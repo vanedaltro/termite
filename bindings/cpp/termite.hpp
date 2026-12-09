@@ -12,10 +12,14 @@
 #include <vector>
 
 namespace termite {
+// The exception every wrapper call throws when the C ABI reports a status
+// other than TERMITE_OK.
 class Error : public std::runtime_error {
 public:
+    // An error for a TermiteStatus code; what() names the code.
     explicit Error(TermiteStatus value)
         : std::runtime_error("Termite error " + std::to_string(value)), status(value) {}
+    // The status code, such as TERMITE_WRONG_THREAD.
     TermiteStatus status;
 };
 
@@ -23,12 +27,16 @@ public:
 // to it from any thread. Obtain it with Session::waker() on the owner thread.
 class Waker {
 public:
+    // Interrupt a blocking poll on the owner thread (termite_wake).
     void wake() const { check(termite_wake(id_)); }
+    // Queue a tagged message, with or without a UTF-8 payload, for the owner
+    // to read with the poll_posted document operation (termite_post).
     void post(uint64_t tag) const { check(termite_post(id_, tag, nullptr, 0)); }
     void post(uint64_t tag, std::string_view payload) const {
         check(termite_post(id_, tag, reinterpret_cast<const uint8_t *>(payload.data()),
                            payload.size()));
     }
+    // The waker id, for code that calls the C ABI directly.
     TermiteWaker id() const { return id_; }
 
 private:
@@ -40,19 +48,28 @@ private:
     }
 };
 
+// An open session that closes itself when destroyed. It is movable but not
+// copyable, belongs to the thread that opened it, and throws Error for any
+// status other than TERMITE_OK.
 class Session {
 public:
+    // Open a live terminal session, or a headless one of columns by rows.
+    // Throws Error when the library's ABI major version is not 1.
     Session(bool headless, uint16_t columns = 0, uint16_t rows = 0) {
         if (termite_abi_version() >> 16 != 1) throw Error(TERMITE_INVALID_ARGUMENT);
         check(termite_open(headless, columns, rows, &handle_));
     }
+    // Open with a transport options document (termite_open_with_options).
+    // Throws Error(TERMITE_UNSUPPORTED) when the library lacks the feature.
     static Session with_options(std::string_view document) {
         return Session(OptionsTag{}, document);
     }
+    // Closes the session, ignoring errors; call close() to see them.
     ~Session() { if (handle_) termite_close(handle_); }
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
     Session(Session &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
+    // Close this session, then take over other's.
     Session &operator=(Session &&other) {
         if (this != &other) {
             close();
@@ -61,6 +78,8 @@ public:
         return *this;
     }
 
+    // Close now (termite_close). After TERMITE_WRONG_THREAD the session stays
+    // open so the owner thread can close it.
     void close() {
         if (!handle_) return;
         TermiteStatus status = termite_close(handle_);
@@ -68,15 +87,18 @@ public:
         check(status);
     }
 
+    // Replace the view with a node tree (termite_submit).
     void submit(std::span<const TermiteNode> nodes) {
         if (nodes.size() > UINT32_MAX) throw Error(TERMITE_INVALID_ARGUMENT);
         check(termite_submit(handle_, nodes.data(), static_cast<uint32_t>(nodes.size())));
     }
 
+    // Handle one input as if the terminal had sent it (termite_inject).
     void inject(uint32_t kind, uint16_t columns = 0, uint16_t rows = 0) {
         check(termite_inject(handle_, kind, columns, rows));
     }
 
+    // Wait up to timeout for the next input and handle it (termite_poll).
     TermiteEvent poll(std::chrono::milliseconds timeout) {
         if (timeout.count() < 0 || timeout.count() > UINT32_MAX)
             throw Error(TERMITE_INVALID_ARGUMENT);
@@ -85,8 +107,10 @@ public:
         return event;
     }
 
+    // Paint the current tree (termite_draw).
     void draw() { check(termite_draw(handle_)); }
 
+    // The bytes of the last draw in the termite_snapshot encoding.
     std::vector<uint8_t> snapshot() {
         size_t size = 0;
         check(termite_snapshot(handle_, nullptr, 0, &size));
@@ -95,9 +119,12 @@ public:
         return bytes;
     }
 
+    // The library's TERMITE_CAP_* bits (termite_capabilities).
     static uint64_t capabilities() { return termite_capabilities(); }
+    // The library's ABI version: major in the high 16 bits, minor in the low.
     static uint32_t abi_version() { return termite_abi_version(); }
 
+    // Run one document request and return its JSON reply (termite_runtime).
     std::string runtime(std::string_view request) {
         if ((capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
             throw Error(TERMITE_INVALID_ARGUMENT);

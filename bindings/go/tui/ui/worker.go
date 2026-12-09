@@ -9,6 +9,7 @@ import (
 // WorkerState is a worker's lifecycle stage.
 type WorkerState int
 
+// The stages of a worker, in order.
 const (
 	// WorkerPending is a worker that has not started its goroutine yet.
 	WorkerPending WorkerState = iota
@@ -22,6 +23,7 @@ const (
 	WorkerCancelled
 )
 
+// String names the state: pending, running, success, error or cancelled.
 func (state WorkerState) String() string {
 	return [...]string{"pending", "running", "success", "error", "cancelled"}[state]
 }

@@ -14,11 +14,14 @@ typedef struct {
     size_t length;
 } TermiteDocument;
 
+/* One cell of a table row: the column's key and the cell's text. */
 typedef struct {
     uint64_t column;
     const char *text;
 } TermiteTableCell;
 
+/* Append length bytes of text. Bytes past the capacity are counted but not
+ * written; a length overflow sets length to SIZE_MAX. */
 static inline void termite_document_append(TermiteDocument *doc, const char *text, size_t length) {
     if (length > SIZE_MAX - doc->length) {
         doc->length = SIZE_MAX;
@@ -29,16 +32,20 @@ static inline void termite_document_append(TermiteDocument *doc, const char *tex
     doc->length += length;
 }
 
+/* Append a NUL-terminated string as it is (no JSON escaping). */
 static inline void termite_document_literal(TermiteDocument *doc, const char *text) {
     termite_document_append(doc, text, strlen(text));
 }
 
+/* Append an unsigned integer in decimal. */
 static inline void termite_document_integer(TermiteDocument *doc, uint64_t value) {
     char number[21];
     int length = snprintf(number, sizeof number, "%" PRIu64, value);
     termite_document_append(doc, number, (size_t)length);
 }
 
+/* Append text as a JSON string, escaping quotes, backslashes and control
+ * characters. */
 static inline void termite_document_string(TermiteDocument *doc, const char *text) {
     static const char digits[] = "0123456789abcdef";
     termite_document_literal(doc, "\"");
@@ -56,6 +63,8 @@ static inline void termite_document_string(TermiteDocument *doc, const char *tex
     termite_document_literal(doc, "\"");
 }
 
+/* NUL-terminate the document. Returns 1 when it fit in the buffer, and 0
+ * (clearing the buffer) when the buffer is NULL or too small. */
 static inline int termite_document_finish(TermiteDocument *doc) {
     if (!doc->buffer || doc->length >= doc->capacity) {
         if (doc->buffer && doc->capacity) doc->buffer[0] = '\0';
@@ -65,6 +74,7 @@ static inline int termite_document_finish(TermiteDocument *doc) {
     return 1;
 }
 
+/* A style object with foreground and background color codes and bold. */
 static inline void termite_document_style(TermiteDocument *doc, TermiteStyle style) {
     termite_document_literal(doc, "{\"foreground\":");
     termite_document_integer(doc, style.foreground);
@@ -73,6 +83,7 @@ static inline void termite_document_style(TermiteDocument *doc, TermiteStyle sty
     termite_document_literal(doc, style.bold ? ",\"bold\":true}" : ",\"bold\":false}");
 }
 
+/* A label node with key and text, styled when style is not NULL. */
 static inline void termite_document_label(TermiteDocument *doc, uint64_t key, const char *text,
                                            const TermiteStyle *style) {
     termite_document_literal(doc, "{\"kind\":\"label\",\"key\":");
@@ -99,6 +110,7 @@ static inline void termite_document_group(TermiteDocument *doc, uint64_t key, in
     termite_document_literal(doc, "]}");
 }
 
+/* A table row with key and count cells, keyed by column. */
 static inline void termite_document_table_row(TermiteDocument *doc, uint64_t key,
                                                const TermiteTableCell *cells, size_t count) {
     termite_document_literal(doc, "{\"key\":");
@@ -150,6 +162,7 @@ static inline void termite_document_compose(TermiteDocument *doc, const char *ph
     termite_document_literal(doc, "}}");
 }
 
+/* A submit request whose root is a finished node document. */
 static inline void termite_document_submit(TermiteDocument *doc, const char *root) {
     termite_document_literal(doc, "{\"op\":\"submit\",\"root\":");
     termite_document_literal(doc, root);
@@ -181,6 +194,7 @@ static inline void termite_document_member(TermiteDocument *doc, int *first, con
     *first = 0;
 }
 
+/* A "name":"text" member, left out when text is NULL. */
 static inline void termite_document_text_member(TermiteDocument *doc, int *first, const char *name,
                                                  const char *text) {
     if (!text) return;
@@ -188,6 +202,7 @@ static inline void termite_document_text_member(TermiteDocument *doc, int *first
     termite_document_string(doc, text);
 }
 
+/* A "name":key member, left out when key is zero. */
 static inline void termite_document_key_member(TermiteDocument *doc, int *first, const char *name,
                                                 uint64_t key) {
     if (!key) return;

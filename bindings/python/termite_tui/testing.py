@@ -445,6 +445,7 @@ class Pilot:
         self.close()
 
     def close(self) -> None:
+        """Close the session if the pilot opened it; a session passed in stays open."""
         if self._owned:
             self.session.close()
 
@@ -483,6 +484,7 @@ class Pilot:
         return routed
 
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
+        """Paste ``text`` as one bracketed paste."""
         return self.send({"kind": "paste", "text": text})
 
     def text(self, text: str) -> Optional[Dict[str, Any]]:
@@ -529,6 +531,7 @@ class Pilot:
         raise LookupError(f"node {key} is not visible")
 
     def click_key(self, key: int) -> List[Dict[str, Any]]:
+        """Click the middle of the visible area of the node with key ``key``."""
         return self.click_at(*self.click_point(key))
 
     def click(self, selector: str) -> List[Dict[str, Any]]:
@@ -539,6 +542,7 @@ class Pilot:
         return self.click_key(int(keys[0]))
 
     def resize(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
+        """Resize the headless terminal to ``columns`` by ``rows``."""
         return self.send({"kind": "resize", "columns": columns, "rows": rows})
 
     def advance(self, millis: int) -> None:
@@ -546,6 +550,7 @@ class Pilot:
         self.call("advance_clock", millis=millis)
 
     def snapshot_text(self) -> str:
+        """The current frame as snapshot text, with styles (see :func:`snapshot_text`)."""
         return snapshot_text(self)
 
     def screen_text(self) -> str:
@@ -556,6 +561,8 @@ class Pilot:
 
     def assert_snapshot(self, name: str, *, directory: Any = None, svg: bool = False,
                         update: Optional[str] = None) -> None:
+        """Assert that the current frame matches the stored snapshot ``name`` (see :func:`assert_snapshot`).
+        """
         check_snapshot(self, name, directory=directory, svg=svg, update=update, _depth=2)
 
     # Accessibility ------------------------------------------------------------

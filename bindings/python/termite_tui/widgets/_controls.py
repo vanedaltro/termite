@@ -66,6 +66,7 @@ class Static(Widget):
 
     @property
     def renderable(self) -> str:
+        """The text shown, as set by the constructor or :meth:`update`."""
         return self._renderable
 
     def update(self, renderable: object = "") -> None:
@@ -110,6 +111,7 @@ class Button(Widget):
 
     @property
     def label(self) -> str:
+        """The button's text; setting it redraws the button."""
         return self._label
 
     @label.setter
@@ -180,6 +182,7 @@ class Input(_Stateful):
 
     @property
     def value(self) -> str:
+        """The text in the field; setting it replaces the text."""
         return self._value
 
     @value.setter
@@ -189,6 +192,7 @@ class Input(_Stateful):
             self._remount()
 
     def clear(self) -> None:
+        """Empty the field."""
         self.value = ""
 
     @property
@@ -246,12 +250,15 @@ class TextArea(_Stateful):
     _consumes_text: ClassVar[bool] = True
 
     class Changed(Message):
+        """The text was edited; :attr:`text` is the new text."""
+
         def __init__(self, text_area: "TextArea") -> None:
             super().__init__()
             self.text_area = text_area
 
         @property
         def text(self) -> str:
+            """The editor's text after the edit."""
             return self.text_area.text
 
     def __init__(self, text: str = "", *, language: Optional[str] = None,
@@ -270,6 +277,7 @@ class TextArea(_Stateful):
 
     @property
     def text(self) -> str:
+        """The whole text; setting it is :meth:`load_text`."""
         return self._text
 
     @text.setter
@@ -277,6 +285,7 @@ class TextArea(_Stateful):
         self.load_text(value)
 
     def load_text(self, text: str) -> None:
+        """Replace the whole text (the editor is remounted when the text differs)."""
         if text != self._text:
             self._text = text
             self._remount()
@@ -364,6 +373,8 @@ class Checkbox(_Toggle):
     """A labelled check box. Toggling it posts :class:`Checkbox.Changed`."""
 
     class Changed(Message):
+        """The check box was toggled; ``value`` is the new state."""
+
         def __init__(self, checkbox: "Checkbox", value: bool) -> None:
             super().__init__()
             self.checkbox = checkbox
@@ -379,6 +390,8 @@ class Switch(_Toggle):
     _control: ClassVar[str] = "switch"
 
     class Changed(Message):
+        """The switch was toggled; ``value`` is the new state."""
+
         def __init__(self, switch: "Switch", value: bool) -> None:
             super().__init__()
             self.switch = switch
@@ -402,6 +415,8 @@ class RadioSet(_Stateful):
     can_focus: ClassVar[bool] = True
 
     class Changed(Message):
+        """An option was chosen; ``index`` and ``pressed`` are its position and label."""
+
         def __init__(self, radio_set: "RadioSet", index: int, pressed: str) -> None:
             super().__init__()
             self.radio_set = radio_set
@@ -429,6 +444,7 @@ class RadioSet(_Stateful):
 
     @property
     def pressed_label(self) -> Optional[str]:
+        """The label of the chosen option, or ``None`` when none is chosen."""
         return self.labels[self._index] if 0 <= self._index < len(self.labels) else None
 
     def _node_fields(self) -> Dict[str, Any]:
@@ -458,6 +474,8 @@ class Select(_Stateful, Generic[V]):
     BLANK: ClassVar[Any] = _Blank()
 
     class Changed(Message):
+        """An option was chosen or the choice cleared; ``value`` is the new value or :attr:`Select.BLANK`."""
+
         def __init__(self, select: "Select[Any]", value: Any) -> None:
             super().__init__()
             self.select = select
@@ -486,6 +504,7 @@ class Select(_Stateful, Generic[V]):
             self._remount()
 
     def set_options(self, options: Iterable[Tuple[str, V]]) -> None:
+        """Replace the options; the value becomes :attr:`Select.BLANK`."""
         self._options = list(options)
         self._value = Select.BLANK
         self._remount()
@@ -540,6 +559,8 @@ class ListView(_Stateful):
     can_focus: ClassVar[bool] = True
 
     class Highlighted(Message):
+        """The cursor moved; ``item`` and ``index`` are the highlighted item, or ``None``."""
+
         def __init__(self, list_view: "ListView", item: Optional[ListItem],
                      index: Optional[int]) -> None:
             super().__init__()
@@ -548,6 +569,8 @@ class ListView(_Stateful):
             self.index = index
 
     class Selected(Message):
+        """An item was activated with Enter or a click."""
+
         def __init__(self, list_view: "ListView", item: ListItem, index: int) -> None:
             super().__init__()
             self.list_view = list_view
@@ -569,20 +592,24 @@ class ListView(_Stateful):
 
     @property
     def items(self) -> Tuple[ListItem, ...]:
+        """The items, in order."""
         return tuple(self._items)
 
     def __len__(self) -> int:
         return len(self._items)
 
     def append(self, item: Union[str, ListItem]) -> None:
+        """Add an item (a label or a :class:`ListItem`) at the end."""
         self._items.append(self._item(item))
         self.refresh()
 
     def extend(self, items: Iterable[Union[str, ListItem]]) -> None:
+        """Add items at the end."""
         self._items.extend(self._item(item) for item in items)
         self.refresh()
 
     def clear(self) -> None:
+        """Remove every item."""
         self._items = []
         self.index = None
         self._remount()

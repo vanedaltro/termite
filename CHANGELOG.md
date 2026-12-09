@@ -20,6 +20,30 @@ operations, so clients built against an older 1.x ABI keep working.
   `just cookbook` and a new `cookbook` CI job instantiate every starter out
   of tree and run its format, lint and snapshot tests
   (`tests/verify_cookbook.py`).
+- API references for Python, Go, C and C++ on the website (Milestone 11,
+  reference). `site/build.py` generates `api/python/`, `api/go/`, `api/c/` and
+  `api/cpp/` next to the Rust documentation: Python signatures with type hints
+  and docstrings from `inspect`, Go declarations and doc comments from
+  `go/doc` (`site/godoc`; without a Go toolchain the build leaves the Go
+  reference out with a warning), and the C and C++ headers' functions,
+  types, constants and capability bits with their comments. Names in doc comments link to their
+  entries.
+- Site search: every page has a keyboard-accessible search box (a combobox:
+  arrows, Enter, Escape and a `/` shortcut) over a search index of pages,
+  guide sections and API symbols built with the site, and `search.html` lists
+  every result with language filters. It needs no server and loads nothing
+  from other sites.
+- `tests/verify_site.py` and `tests/verify_site_search.cjs` (`just
+  site-check`, run by the `site` CI job) check the index, the anchors, that
+  every public Python, Go, C and C++ item has a doc comment, and the search
+  in Chromium.
+
+### Changed
+
+- Doc comments for the public Python, Go, C and C++ items that had none,
+  including the C status codes, node, input and event kinds, `termite_close`,
+  `termite_inject`, `termite_poll` and `termite_draw`. Go's capability
+  constants are grouped in one documented block. No behaviour or ABI change.
 
 ## [0.5.0] - 2026-12-09
 

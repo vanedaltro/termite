@@ -15,6 +15,10 @@ import (
 	"unsafe"
 )
 
+// Node kinds (Node.Kind), the Root parent, input kinds for [Session.Inject]
+// and event kinds (Event.Kind). They have the values of the C constants
+// TERMITE_ROW, TERMITE_TAB, TERMITE_IDLE and so on; Root is the parent of
+// the first node of a tree.
 const (
 	Row       = C.TERMITE_ROW
 	Column    = C.TERMITE_COLUMN
@@ -36,69 +40,74 @@ const (
 	Targeted  = C.TERMITE_TARGETED
 )
 
-const CapabilityDashboardDocument = C.TERMITE_CAP_DASHBOARD_DOCUMENT
-const CapabilityInteractionDocument = C.TERMITE_CAP_INTERACTION_DOCUMENT
-const CapabilityContentDocument = C.TERMITE_CAP_CONTENT_DOCUMENT
-const CapabilityTransportOptions = C.TERMITE_CAP_TRANSPORT_OPTIONS
-const CapabilityPointerBoundaries = C.TERMITE_CAP_POINTER_BOUNDARIES
-const CapabilityFocusEvents = C.TERMITE_CAP_FOCUS_EVENTS
-const CapabilityScreenModes = C.TERMITE_CAP_SCREEN_MODES
-const CapabilityHelpPanels = C.TERMITE_CAP_HELP_PANELS
-const CapabilityMessageRouting = C.TERMITE_CAP_MESSAGE_ROUTING
-const CapabilityReactiveState = C.TERMITE_CAP_REACTIVE_STATE
-const CapabilityScrollRegions = C.TERMITE_CAP_SCROLL_REGIONS
-const CapabilityScrollbars = C.TERMITE_CAP_SCROLLBARS
-const CapabilityScrollbarInteraction = C.TERMITE_CAP_SCROLLBAR_INTERACTION
-const CapabilityScrollbarStylesheet = C.TERMITE_CAP_SCROLLBAR_STYLESHEET
-const CapabilityThemePalettes = C.TERMITE_CAP_THEME_PALETTES
-const CapabilityBorderCaptions = C.TERMITE_CAP_BORDER_CAPTIONS
-const CapabilityPointerShapes = C.TERMITE_CAP_POINTER_SHAPES
-const CapabilityForceScroll = C.TERMITE_CAP_FORCE_SCROLL
-const CapabilitySessionSubtitle = C.TERMITE_CAP_SESSION_SUBTITLE
-const CapabilityTerminalSuspension = C.TERMITE_CAP_TERMINAL_SUSPENSION
-const CapabilityOutputRouting = C.TERMITE_CAP_OUTPUT_ROUTING
-const CapabilityTimerControl = C.TERMITE_CAP_TIMER_CONTROL
-const CapabilityWorkerGroups = C.TERMITE_CAP_WORKER_GROUPS
-const CapabilityWorkerProgress = C.TERMITE_CAP_WORKER_PROGRESS
-const CapabilityTableLabels = C.TERMITE_CAP_TABLE_LABELS
-const CapabilityStyledTableCells = C.TERMITE_CAP_STYLED_TABLE_CELLS
-const CapabilityTableRowHeights = C.TERMITE_CAP_TABLE_ROW_HEIGHTS
-const CapabilityTableRowStyles = C.TERMITE_CAP_TABLE_ROW_STYLES
-const CapabilityTableSortAndWidths = C.TERMITE_CAP_TABLE_SORT_AND_WIDTHS
-const CapabilityFieldValidators = C.TERMITE_CAP_FIELD_VALIDATORS
-const CapabilityInputTemplates = C.TERMITE_CAP_INPUT_TEMPLATES
-const CapabilityValidationEvents = C.TERMITE_CAP_VALIDATION_EVENTS
-const CapabilityPatternValidators = C.TERMITE_CAP_PATTERN_VALIDATORS
-const CapabilityHostValidators = C.TERMITE_CAP_HOST_VALIDATORS
-const CapabilityLogOperations = C.TERMITE_CAP_LOG_OPERATIONS
-const CapabilityLogWrap = C.TERMITE_CAP_LOG_WRAP
-const CapabilityLogLineLimit = C.TERMITE_CAP_LOG_LINE_LIMIT
-const CapabilityLogTextFormat = C.TERMITE_CAP_LOG_TEXT_FORMAT
-const CapabilityLogReprHighlight = C.TERMITE_CAP_LOG_REPR_HIGHLIGHT
-const CapabilityLogHighlightRules = C.TERMITE_CAP_LOG_HIGHLIGHT_RULES
-const CapabilityLogRenderable = C.TERMITE_CAP_LOG_RENDERABLE
-const CapabilityLogWriteScroll = C.TERMITE_CAP_LOG_WRITE_SCROLL
-const CapabilityLogWidthOptions = C.TERMITE_CAP_LOG_WIDTH_OPTIONS
-const CapabilityLogDeferredWrites = C.TERMITE_CAP_LOG_DEFERRED_WRITES
-const CapabilityLogAnimatedScroll = C.TERMITE_CAP_LOG_ANIMATED_SCROLL
-const CapabilityComponentQueries = C.TERMITE_CAP_COMPONENT_QUERIES
-const CapabilityTimerMissedTicks = C.TERMITE_CAP_TIMER_MISSED_TICKS
-const CapabilityTimerDiagnostics = C.TERMITE_CAP_TIMER_DIAGNOSTICS
-const CapabilityWorkerStates = C.TERMITE_CAP_WORKER_STATES
-const CapabilityReactiveRefresh = C.TERMITE_CAP_REACTIVE_REFRESH
-const CapabilityTableCellGeometry = C.TERMITE_CAP_TABLE_CELL_GEOMETRY
-const CapabilityTableCursorStyle = C.TERMITE_CAP_TABLE_CURSOR_STYLE
-const CapabilityTableCursorMovement = C.TERMITE_CAP_TABLE_CURSOR_MOVEMENT
-const CapabilityTableClickActivation = C.TERMITE_CAP_TABLE_CLICK_ACTIVATION
-const CapabilityTableAnimatedReveal = C.TERMITE_CAP_TABLE_ANIMATED_REVEAL
-const CapabilityAttributedSnapshot = C.TERMITE_CAP_ATTRIBUTED_SNAPSHOT
-const CapabilityAttributedText = C.TERMITE_CAP_ATTRIBUTED_TEXT
-const CapabilityTabStrip = C.TERMITE_CAP_TAB_STRIP
-const CapabilityCalendarEvents = C.TERMITE_CAP_CALENDAR_EVENTS
-const CapabilityCalendarPresentation = C.TERMITE_CAP_CALENDAR_PRESENTATION
-const CapabilityLineGauge = C.TERMITE_CAP_LINE_GAUGE
-const CapabilitySparklinePresentation = C.TERMITE_CAP_SPARKLINE_PRESENTATION
-const CapabilityFooterActions = C.TERMITE_CAP_FOOTER_ACTIONS
+// Capability bits reported by [Capabilities], one per ABI 1 feature. Each
+// matches the C macro TERMITE_CAP_* of the same name; test a bit before
+// using its feature, so an older library is detected.
+const (
+	CapabilityDashboardDocument     = C.TERMITE_CAP_DASHBOARD_DOCUMENT
+	CapabilityInteractionDocument   = C.TERMITE_CAP_INTERACTION_DOCUMENT
+	CapabilityContentDocument       = C.TERMITE_CAP_CONTENT_DOCUMENT
+	CapabilityTransportOptions      = C.TERMITE_CAP_TRANSPORT_OPTIONS
+	CapabilityPointerBoundaries     = C.TERMITE_CAP_POINTER_BOUNDARIES
+	CapabilityFocusEvents           = C.TERMITE_CAP_FOCUS_EVENTS
+	CapabilityScreenModes           = C.TERMITE_CAP_SCREEN_MODES
+	CapabilityHelpPanels            = C.TERMITE_CAP_HELP_PANELS
+	CapabilityMessageRouting        = C.TERMITE_CAP_MESSAGE_ROUTING
+	CapabilityReactiveState         = C.TERMITE_CAP_REACTIVE_STATE
+	CapabilityScrollRegions         = C.TERMITE_CAP_SCROLL_REGIONS
+	CapabilityScrollbars            = C.TERMITE_CAP_SCROLLBARS
+	CapabilityScrollbarInteraction  = C.TERMITE_CAP_SCROLLBAR_INTERACTION
+	CapabilityScrollbarStylesheet   = C.TERMITE_CAP_SCROLLBAR_STYLESHEET
+	CapabilityThemePalettes         = C.TERMITE_CAP_THEME_PALETTES
+	CapabilityBorderCaptions        = C.TERMITE_CAP_BORDER_CAPTIONS
+	CapabilityPointerShapes         = C.TERMITE_CAP_POINTER_SHAPES
+	CapabilityForceScroll           = C.TERMITE_CAP_FORCE_SCROLL
+	CapabilitySessionSubtitle       = C.TERMITE_CAP_SESSION_SUBTITLE
+	CapabilityTerminalSuspension    = C.TERMITE_CAP_TERMINAL_SUSPENSION
+	CapabilityOutputRouting         = C.TERMITE_CAP_OUTPUT_ROUTING
+	CapabilityTimerControl          = C.TERMITE_CAP_TIMER_CONTROL
+	CapabilityWorkerGroups          = C.TERMITE_CAP_WORKER_GROUPS
+	CapabilityWorkerProgress        = C.TERMITE_CAP_WORKER_PROGRESS
+	CapabilityTableLabels           = C.TERMITE_CAP_TABLE_LABELS
+	CapabilityStyledTableCells      = C.TERMITE_CAP_STYLED_TABLE_CELLS
+	CapabilityTableRowHeights       = C.TERMITE_CAP_TABLE_ROW_HEIGHTS
+	CapabilityTableRowStyles        = C.TERMITE_CAP_TABLE_ROW_STYLES
+	CapabilityTableSortAndWidths    = C.TERMITE_CAP_TABLE_SORT_AND_WIDTHS
+	CapabilityFieldValidators       = C.TERMITE_CAP_FIELD_VALIDATORS
+	CapabilityInputTemplates        = C.TERMITE_CAP_INPUT_TEMPLATES
+	CapabilityValidationEvents      = C.TERMITE_CAP_VALIDATION_EVENTS
+	CapabilityPatternValidators     = C.TERMITE_CAP_PATTERN_VALIDATORS
+	CapabilityHostValidators        = C.TERMITE_CAP_HOST_VALIDATORS
+	CapabilityLogOperations         = C.TERMITE_CAP_LOG_OPERATIONS
+	CapabilityLogWrap               = C.TERMITE_CAP_LOG_WRAP
+	CapabilityLogLineLimit          = C.TERMITE_CAP_LOG_LINE_LIMIT
+	CapabilityLogTextFormat         = C.TERMITE_CAP_LOG_TEXT_FORMAT
+	CapabilityLogReprHighlight      = C.TERMITE_CAP_LOG_REPR_HIGHLIGHT
+	CapabilityLogHighlightRules     = C.TERMITE_CAP_LOG_HIGHLIGHT_RULES
+	CapabilityLogRenderable         = C.TERMITE_CAP_LOG_RENDERABLE
+	CapabilityLogWriteScroll        = C.TERMITE_CAP_LOG_WRITE_SCROLL
+	CapabilityLogWidthOptions       = C.TERMITE_CAP_LOG_WIDTH_OPTIONS
+	CapabilityLogDeferredWrites     = C.TERMITE_CAP_LOG_DEFERRED_WRITES
+	CapabilityLogAnimatedScroll     = C.TERMITE_CAP_LOG_ANIMATED_SCROLL
+	CapabilityComponentQueries      = C.TERMITE_CAP_COMPONENT_QUERIES
+	CapabilityTimerMissedTicks      = C.TERMITE_CAP_TIMER_MISSED_TICKS
+	CapabilityTimerDiagnostics      = C.TERMITE_CAP_TIMER_DIAGNOSTICS
+	CapabilityWorkerStates          = C.TERMITE_CAP_WORKER_STATES
+	CapabilityReactiveRefresh       = C.TERMITE_CAP_REACTIVE_REFRESH
+	CapabilityTableCellGeometry     = C.TERMITE_CAP_TABLE_CELL_GEOMETRY
+	CapabilityTableCursorStyle      = C.TERMITE_CAP_TABLE_CURSOR_STYLE
+	CapabilityTableCursorMovement   = C.TERMITE_CAP_TABLE_CURSOR_MOVEMENT
+	CapabilityTableClickActivation  = C.TERMITE_CAP_TABLE_CLICK_ACTIVATION
+	CapabilityTableAnimatedReveal   = C.TERMITE_CAP_TABLE_ANIMATED_REVEAL
+	CapabilityAttributedSnapshot    = C.TERMITE_CAP_ATTRIBUTED_SNAPSHOT
+	CapabilityAttributedText        = C.TERMITE_CAP_ATTRIBUTED_TEXT
+	CapabilityTabStrip              = C.TERMITE_CAP_TAB_STRIP
+	CapabilityCalendarEvents        = C.TERMITE_CAP_CALENDAR_EVENTS
+	CapabilityCalendarPresentation  = C.TERMITE_CAP_CALENDAR_PRESENTATION
+	CapabilityLineGauge             = C.TERMITE_CAP_LINE_GAUGE
+	CapabilitySparklinePresentation = C.TERMITE_CAP_SPARKLINE_PRESENTATION
+	CapabilityFooterActions         = C.TERMITE_CAP_FOOTER_ACTIONS
+)
 
 // Capabilities reports the loaded library's supported document features.
 func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
@@ -106,11 +115,17 @@ func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
 // ABIVersion reports the loaded library version, with the major in the upper 16 bits.
 func ABIVersion() uint32 { return uint32(C.termite_abi_version()) }
 
+// Style colors a node: Foreground and Background are color codes (0 default,
+// 1 white, 2 cyan, 0x100|index for the 256-color palette, 0x01RRGGBB).
 type Style struct {
 	Foreground, Background uint32
 	Bold                   bool
 }
 
+// Node is one node of a tree for [Session.Submit]. Key is unique in the
+// tree; Action is what a Button reports when activated; Kind is Row,
+// Column, Label or Button; Parent is the index of an earlier Row or Column,
+// or Root for the first node. A non-nil Style styles the node.
 type Node struct {
 	Key, Action  uint64
 	Kind, Parent uint32
@@ -119,14 +134,20 @@ type Node struct {
 	Style        *Style
 }
 
+// Event is what [Session.Poll] reports: Kind is Idle, Updated, Resized,
+// Action, Quit or Targeted; Action holds the reported action or targeted
+// key; Columns and Rows hold the size after a resize.
 type Event struct {
 	Kind          uint32
 	Action        uint64
 	Columns, Rows uint16
 }
 
+// Error is a status code from the C ABI other than TERMITE_OK, such as
+// TERMITE_WRONG_THREAD (3) or TERMITE_CLOSED (8).
 type Error int32
 
+// Error names the status code.
 func (status Error) Error() string { return fmt.Sprintf("Termite error %d", status) }
 
 func check(status C.TermiteStatus) error {
@@ -141,6 +162,9 @@ type request struct {
 	done chan error
 }
 
+// Session is an open Termite session. Its calls run on the dedicated OS
+// thread that opened it, so any goroutine may use it; after Close they
+// report TERMITE_CLOSED.
 type Session struct {
 	mutex sync.Mutex
 	work  chan request
@@ -209,6 +233,8 @@ func (session *Session) send(run func(C.TermiteHandle) error) error {
 	return <-done
 }
 
+// Close closes the session, gives the terminal back and ends the session's
+// thread. Closing a closed session does nothing.
 func (session *Session) Close() error {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
@@ -223,6 +249,8 @@ func (session *Session) Close() error {
 	return err
 }
 
+// Submit replaces the view with a tree of 1 to 65,536 nodes in parent
+// order, whose texts total at most 1 MiB.
 func (session *Session) Submit(nodes []Node) error {
 	if len(nodes) == 0 || len(nodes) > 65536 {
 		return Error(C.TERMITE_INVALID_ARGUMENT)
@@ -263,12 +291,17 @@ func (session *Session) Submit(nodes []Node) error {
 	})
 }
 
+// Inject handles one input (Tab, BackTab, Enter, Escape, Interrupt, Resize
+// or Pointer) as if the terminal had sent it. Resize takes the new size and
+// Pointer the clicked cell. Read the outcome with Poll.
 func (session *Session) Inject(kind uint32, columns, rows uint16) error {
 	return session.call(func(handle C.TermiteHandle) error {
 		return check(C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
 	})
 }
 
+// Poll waits up to timeoutMs milliseconds for the next input and handles it.
+// With nothing to handle it reports an Idle event.
 func (session *Session) Poll(timeoutMs uint32) (Event, error) {
 	var event C.TermiteEvent
 	err := session.call(func(handle C.TermiteHandle) error {
@@ -277,10 +310,14 @@ func (session *Session) Poll(timeoutMs uint32) (Event, error) {
 	return Event{uint32(event.kind), uint64(event.action), uint16(event.columns), uint16(event.rows)}, err
 }
 
+// Draw lays out and paints the submitted tree and keeps the frame for
+// Snapshot.
 func (session *Session) Draw() error {
 	return session.call(func(handle C.TermiteHandle) error { return check(C.termite_draw(handle)) })
 }
 
+// Snapshot returns the last drawn frame in the termite_snapshot encoding
+// (see termite.h); it is empty before the first Draw.
 func (session *Session) Snapshot() ([]byte, error) {
 	var bytes []byte
 	err := session.call(func(handle C.TermiteHandle) error {

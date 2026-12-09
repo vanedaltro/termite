@@ -1,0 +1,22 @@
+<!-- title: Search -->
+<!-- description: Search the Termite guides and the Rust, Python, Go, C and C++ API references. -->
+<!-- nav: search -->
+<div class="page-head">
+  <h1>Search</h1>
+  <p class="lede">Search every page, guide section and API symbol on this site. The index is built with the site,
+    so it matches this release, and the search runs in your browser.</p>
+</div>
+<form class="search-page" role="search" action="search.html" aria-label="Search the documentation">
+  <label for="search-page-input">Search for</label>
+  <div class="search-row">
+    <input id="search-page-input" type="search" name="q" autocomplete="off" spellcheck="false"
+      placeholder="Session.poll, termite_open, reactive, DataTable…" aria-describedby="search-page-help">
+    <button type="submit">Search</button>
+  </div>
+  <p id="search-page-help" class="search-help">Filter by language with <kbd>python:</kbd>, <kbd>go:</kbd>,
+    <kbd>c:</kbd>, <kbd>cpp:</kbd>, <kbd>rust:</kbd> or <kbd>guide:</kbd>, for example <code>go: RunTest</code>.</p>
+</form>
+<p id="search-page-status" class="search-status" role="status" aria-live="polite"></p>
+<ol id="search-page-results" class="search-results" aria-label="Search results"></ol>
+<noscript><p class="note">Search needs JavaScript. Browse the <a href="guides/index.html">guides</a> or the
+  <a href="api/index.html">API reference</a> instead.</p></noscript>

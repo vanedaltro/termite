@@ -94,6 +94,7 @@ class Binding:
     id: Optional[str] = None
 
     def keys(self) -> List[str]:
+        """The keys this binding matches: ``key`` split at commas (a lone ``","`` is the comma key)."""
         if self.key == ",":
             return [","]
         return [part.strip() for part in self.key.split(",") if part.strip()]

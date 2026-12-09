@@ -24,13 +24,28 @@ jobs:
 
   site:
     # A quick check that the website still builds: every injected example and
-    # guide exists and every internal link resolves. The Website workflow also
-    # publishes the API documentation.
+    # guide exists, every internal link resolves, the Python, Go, C and C++
+    # references cover every public item, and the search works from the
+    # keyboard. The Website workflow also publishes the Rust API documentation.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
       - name: Build the site and check its links
         run: python3 site/build.py --out "$RUNNER_TEMP/site"
+      - name: Check the API references and the search index
+        run: python3 tests/verify_site.py "$RUNNER_TEMP/site"
+      - name: Drive the search in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_site_search.cjs "$RUNNER_TEMP/site"
 
   wasm:
     # The runtime compiles for wasm32-unknown-unknown, and the website's live
@@ -42,6 +57,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: false
       - name: Build the WebAssembly demo module
         env:
           RUSTUP_TOOLCHAIN: 1.88.0

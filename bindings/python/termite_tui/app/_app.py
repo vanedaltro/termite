@@ -81,6 +81,8 @@ class _ThreadCall:
 
 
 class Size(NamedTuple):
+    """A size in terminal cells."""
+
     width: int
     height: int
 
@@ -116,6 +118,7 @@ class Key(Message, bubble=True):
 
     @property
     def is_printable(self) -> bool:
+        """Whether the key produced a printable character."""
         return self.character is not None and self.character.isprintable()
 
 
@@ -172,6 +175,7 @@ class Timer:
 
     @property
     def active(self) -> bool:
+        """Whether the timer can still fire: false once it was stopped or ran out of repeats."""
         return not self._stopped
 
     def _schedule(self) -> None:
@@ -212,14 +216,17 @@ class Timer:
             app._call("control_timer", ticket=self._ticket, control=control)
 
     def pause(self) -> None:
+        """Hold the timer: a scheduled event waits until :meth:`resume`."""
         self._paused = True
         self._control("pause")
 
     def resume(self) -> None:
+        """Let a paused timer run again; one that was created paused starts its first delay now."""
         self._paused = False
         self._control("resume")
 
     def reset(self) -> None:
+        """Start the initial delay again, zero :attr:`count` and restore the repeat limit."""
         self.count = 0
         self._control("reset")
 
@@ -333,18 +340,22 @@ class App(DOMNode, Generic[R]):
 
     @property
     def screen_stack(self) -> Tuple[Screen, ...]:
+        """The screens on the stack, the base screen first and the active one last."""
         return tuple(self._screen_stack)
 
     @property
     def size(self) -> Size:
+        """The terminal size the app last laid out for."""
         return self._size
 
     @property
     def is_running(self) -> bool:
+        """Whether the app is running (between start-up and exit)."""
         return self._running
 
     @property
     def return_value(self) -> Optional[R]:
+        """The ``result`` passed to :meth:`exit`, or ``None``."""
         return self._return_value
 
     @property
@@ -354,6 +365,7 @@ class App(DOMNode, Generic[R]):
 
     @property
     def title(self) -> str:
+        """The title shown in the :class:`~termite_tui.widgets.Header`; setting it updates a running app."""
         return self._title
 
     @title.setter
@@ -364,6 +376,7 @@ class App(DOMNode, Generic[R]):
 
     @property
     def sub_title(self) -> str:
+        """The subtitle shown after the title; setting it updates a running app."""
         return self._sub_title
 
     @sub_title.setter
@@ -413,6 +426,7 @@ class App(DOMNode, Generic[R]):
 
     def mount(self, *widgets: Widget, before: Optional[Union[int, Widget]] = None,
               after: Optional[Union[int, Widget]] = None) -> None:
+        """Mount widgets on the active screen; ``before`` or ``after`` places them by index or widget."""
         self.screen.mount(*widgets, before=before, after=after)
 
     def on_mount(self) -> Any:
@@ -1359,11 +1373,13 @@ class App(DOMNode, Generic[R]):
             self._flush()
 
     def set_focus(self, widget: Optional[Widget]) -> None:
+        """Give keyboard focus to ``widget``, or clear focus with ``None``."""
         self._focus(widget)
 
     # Screens ----------------------------------------------------------------------
 
     def install_screen(self, screen: Screen, name: str) -> None:
+        """Register ``screen`` under ``name`` for :meth:`push_screen` and the screen actions."""
         self._installed[name] = screen
 
     def _resolve_screen(self, screen: Union[Screen, str]) -> Screen:
@@ -1546,6 +1562,7 @@ class App(DOMNode, Generic[R]):
         raise ActionError(f"no action_{name}() for {action!r} on {target!r}")
 
     def run_action(self, action: str) -> None:
+        """Run an action string such as ``"app.quit"`` or ``"toggle_class('#panel', 'open')"``."""
         self._run_action(action, self)
 
     def get_commands(self) -> Iterable[Command]:
@@ -1570,45 +1587,57 @@ class App(DOMNode, Generic[R]):
     # Built-in actions ----------------------------------------------------------------
 
     def action_quit(self) -> None:
+        """The ``quit`` action: exit the app."""
         self.exit()
 
     def action_bell(self) -> None:
+        """The ``bell`` action: ring the terminal bell."""
         self._call("bell")
 
     def action_push_screen(self, screen: str) -> None:
+        """The ``push_screen`` action: push the installed or registered screen ``screen``."""
         self.push_screen(screen)
 
     def action_pop_screen(self) -> None:
+        """The ``pop_screen`` action: pop the active screen."""
         self.pop_screen()
 
     def action_switch_screen(self, screen: str) -> None:
+        """The ``switch_screen`` action: replace the active screen with ``screen``."""
         self.switch_screen(screen)
 
     def action_toggle_dark(self) -> None:
+        """The ``toggle_dark`` action: switch between the light and dark themes."""
         # Without a THEME the app paints with the dark palette's tokens, so an
         # unnamed theme counts as dark and the first toggle goes light.
         state = self._call("theme_state")
         self._call("switch_theme", name="dark" if state.get("name") == "light" else "light")
 
     def action_notify(self, message: str, title: str = "", severity: str = "information") -> None:
+        """The ``notify`` action: show a toast (see :meth:`notify`)."""
         self.notify(message, title=title or None, severity=severity)
 
     def action_focus(self, widget_id: str) -> None:
+        """The ``focus`` action: focus the widget with id ``widget_id``."""
         self.query_one(f"#{widget_id}").focus()
 
     def action_add_class(self, selector: str, name: str) -> None:
+        """The ``add_class`` action: add class ``name`` to every widget matching ``selector``."""
         for widget in self.query(selector):
             widget.add_class(name)
 
     def action_remove_class(self, selector: str, name: str) -> None:
+        """The ``remove_class`` action: remove class ``name`` from every widget matching ``selector``."""
         for widget in self.query(selector):
             widget.remove_class(name)
 
     def action_toggle_class(self, selector: str, name: str) -> None:
+        """The ``toggle_class`` action: toggle class ``name`` on every widget matching ``selector``."""
         for widget in self.query(selector):
             widget.toggle_class(name)
 
     def action_command_palette(self) -> None:
+        """The ``command_palette`` action: open the command palette (see :meth:`get_commands`)."""
         from ._palette import CommandPalette
         if isinstance(self.screen, CommandPalette):
             return
@@ -1659,6 +1688,7 @@ class App(DOMNode, Generic[R]):
         return True
 
     def call_after_refresh(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool:
+        """Run ``callback`` after the current work; the same as :meth:`call_later`."""
         return self.call_later(callback, *args, **kwargs)
 
     def call_from_thread(self, callback: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -1754,6 +1784,7 @@ class App(DOMNode, Generic[R]):
         self._call("notify", **fields)
 
     def bell(self) -> None:
+        """Ring the terminal bell."""
         self._call("bell")
 
     # Accessibility ----------------------------------------------------------------------
@@ -1858,11 +1889,13 @@ class AppPilot:
         return routed
 
     def type(self, text: str) -> None:
+        """Type ``text`` one character at a time, as key presses."""
         for character in text:
             self.send({"kind": "key", "key": {"character": character}, "phase": "press",
                        "modifiers": {}})
 
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
+        """Paste ``text`` as one bracketed paste."""
         return self.send({"kind": "paste", "text": text})
 
     def text(self, text: str) -> Optional[Dict[str, Any]]:
@@ -1883,6 +1916,7 @@ class AppPilot:
         self._pilot.click_key(widget._key)
 
     def resize(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
+        """Resize the headless terminal to ``columns`` by ``rows``."""
         return self.send({"kind": "resize", "columns": columns, "rows": rows})
 
     def advance(self, seconds: float) -> None:
@@ -1895,13 +1929,16 @@ class AppPilot:
         self.app._process(None)
 
     def snapshot_text(self) -> str:
+        """The current frame as snapshot text, with styles (see ``termite_tui.testing``)."""
         return self._pilot.snapshot_text()
 
     def screen_text(self) -> str:
+        """The current frame's symbols, one line per row."""
         return self._pilot.screen_text()
 
     def assert_snapshot(self, name: str, *, directory: Optional[Union[str, Path]] = None,
                         update: Optional[str] = None) -> None:
+        """Compare the current frame with the stored snapshot ``name`` (see the testing guide)."""
         from ..testing import check_snapshot
         check_snapshot(self._pilot, name, directory=directory, update=update, _depth=2)
 
