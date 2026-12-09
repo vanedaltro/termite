@@ -7,7 +7,8 @@
 // SITE_WITH_WASM is `python3 site/build.py --wasm termite_web.wasm --out DIR`
 // output; SITE_WITHOUT_WASM, when given, is a build without --wasm. The check
 // serves each directory over HTTP, opens the playground, clicks and types into
-// the calculator, counter, to-do and system monitor demos, and reads the result back from the
+// the calculator, counter, to-do and system monitor demos, composes a to-do
+// task through the input-method textarea, and reads the result back from the
 // painted DOM cells. Without the module it expects the fallback notes. Needs
 // Playwright with Chromium on NODE_PATH.
 
@@ -138,6 +139,32 @@ async function verifyTodo(page) {
     console.log("WebAssembly to-do list: typing, Enter and clicks add and tick tasks");
 }
 
+// The demos load the same painter, so its input-method textarea follows the
+// to-do field's caret and composition events become `compose` inputs.
+async function verifyTodoComposition(page) {
+    const frame = await demoFrame(page, "todo");
+    await clickText(page, frame, "What needs doing?");
+    await frame.waitForFunction(() => document.activeElement?.matches("#screen textarea.composer"),
+        null, {timeout: 10_000});
+    const caret = await frame.evaluate(() => {
+        const composer = document.activeElement;
+        return [composer.style.left, composer.style.top, composer.getAttribute("aria-hidden")];
+    });
+    const fire = (type, data) => frame.evaluate(([type, data]) => {
+        document.activeElement.dispatchEvent(new CompositionEvent(type, {data, bubbles: true}));
+    }, [type, data]);
+    await fire("compositionstart", "");
+    await fire("compositionupdate", "ぎゅうにゅう");
+    // screenText leaves a blank in the second column of each wide cluster.
+    await waitForText(frame, /ぎ ゅ う に ゅ う/, "to-do preedit");
+    await fire("compositionupdate", "牛乳");
+    await fire("compositionend", "牛乳");
+    await page.keyboard.press("Enter");
+    await waitForText(frame, /\[ \] 牛 乳/, "to-do task typed with an input method");
+    assert.equal(caret[2], "true");
+    console.log(`WebAssembly to-do list: the input-method textarea sat on the caret (${caret[0]}, ${caret[1]}) and a composed task was added`);
+}
+
 async function verifyMonitor(page) {
     const frame = await demoFrame(page, "monitor");
     let rows = await waitForText(frame, /termite sysmon/, "monitor start");
@@ -233,6 +260,7 @@ async function main() {
         await verifyCalculator(page);
         await verifyCounter(page);
         await verifyTodo(page);
+        await verifyTodoComposition(page);
         await verifyMonitor(page);
         await verifyHeartbeat(page, origin);
         await verifyErrors(page, origin);

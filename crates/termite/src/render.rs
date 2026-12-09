@@ -71,12 +71,16 @@ pub struct Frame {
     pub(crate) caret: Option<FrameCaret>,
 }
 
-/// The screen cell under the caret of the focused field or editor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct FrameCaret {
-    pub(crate) column: u16,
-    pub(crate) row: u16,
-    pub(crate) width: u16,
+/// The screen cell under the caret of the focused field or editor
+/// (ABI 1.NEXT): where a transport places its input-method surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FrameCaret {
+    /// The caret's screen column.
+    pub column: u16,
+    /// The caret's screen row.
+    pub row: u16,
+    /// The cells of the cluster under the caret (1 at the end of the text).
+    pub width: u16,
 }
 
 /// A painted loading cover. It consumes pointer input over the geometry
@@ -326,6 +330,15 @@ impl Frame {
     }
     pub fn size(&self) -> Size {
         self.size
+    }
+
+    /// The screen cell of the focused field or editor caret, when one is
+    /// focused and its caret is visible inside its clip (ABI 1.NEXT). With
+    /// an open input-method composition it is the caret inside the preedit.
+    /// Browser frames report it as `caret` so the page can place its input
+    /// method there; it is not part of the binary snapshot.
+    pub fn caret(&self) -> Option<FrameCaret> {
+        self.caret
     }
 
     /// Encode the frame in the little-endian Termite ABI 1 snapshot format.

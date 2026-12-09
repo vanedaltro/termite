@@ -392,6 +392,7 @@ async function verify() {
         await verifyStructuredList(page);
         await verifyMaximize(page);
         await verifyKeymaps(page);
+        await verifyComposition(page);
         await verifySplitPanes(page);
         await verifyChartInteraction(page);
         await verifyBreakpoints(page);
@@ -1726,6 +1727,202 @@ async function verifyKeymaps(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         console.log("Chromium verified keymap dispatch and footer hints for a remapped binding");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
+// The page's input-method textarea (text package D.6): it follows the frame
+// caret, takes the focus while a field or editor is focused, and maps
+// composition events, beforeinput text and multi-scalar keys to `compose`
+// and `text` inputs while keys that belong to the input method stay local.
+async function verifyComposition(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--composition"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 160, height: 80});
+        await page.goto(url);
+        const row = (index) => page.evaluate((index) => {
+            const {cells, columns} = window.lastTermiteFrame;
+            return cells.slice(index * columns, (index + 1) * columns).map((cell) => cell.symbol).join("");
+        }, index);
+        const showsRow = (index, text) => page.waitForFunction(([index, text]) => {
+            const frame = window.lastTermiteFrame;
+            return frame?.columns === 20 && frame.cells.slice(index * 20, (index + 1) * 20)
+                .map((cell) => cell.symbol).join("").startsWith(text);
+        }, [index, text]);
+        const caretAt = (caret) => page.waitForFunction((caret) =>
+            JSON.stringify(window.lastTermiteFrame?.caret ?? null) === JSON.stringify(caret), caret);
+        const composerState = () => page.evaluate(() => {
+            const composer = document.querySelector("#screen textarea.composer");
+            return {
+                focused: document.activeElement === composer,
+                screen: document.activeElement === document.querySelector("#screen"),
+                left: composer.style.left, top: composer.style.top, width: composer.style.width,
+                hidden: composer.getAttribute("aria-hidden"), value: composer.value,
+            };
+        });
+        // Routed inputs since `start`, without key releases (key phases are on).
+        const inputs = (start) => page.evaluate((start) => window.termiteFrames.slice(start)
+            .map((event) => event.input).filter((input) => input.phase !== "release"), start);
+        const mark = () => page.evaluate(() => window.termiteFrames.length);
+        // Dispatch one event on the textarea; returns whether the page cancelled it.
+        const fire = (type, init) => page.evaluate(([type, init]) => {
+            const composer = document.querySelector("#screen textarea.composer");
+            const options = {bubbles: true, cancelable: true, ...init};
+            const event = type.startsWith("composition") ? new CompositionEvent(type, options)
+                : type === "keydown" || type === "keyup" ? new KeyboardEvent(type, options)
+                    : new InputEvent(type, options);
+            return !composer.dispatchEvent(event);
+        }, [type, init]);
+        const committed = (start) => page.waitForFunction((start) =>
+            window.termiteFrames.slice(start).some((event) =>
+                event.input.kind === "compose" && event.input.phase === "commit"), start);
+
+        // The focused field's caret is after "ab"; the textarea sits on it and has the focus.
+        await showsRow(0, "ab");
+        await caretAt({column: 2, row: 0, width: 1});
+        await page.waitForFunction(() =>
+            document.activeElement === document.querySelector("#screen textarea.composer"));
+        assert.deepEqual(await composerState(), {
+            focused: true, screen: false, left: "16px", top: "0px", width: "8px",
+            hidden: "true", value: "",
+        });
+
+        // Japanese: kana in the preedit, then converted to kanji and committed.
+        let start = await mark();
+        assert.equal(await fire("compositionstart", {data: ""}), false);
+        // Keys during the composition belong to the input method.
+        assert.equal(await fire("keydown", {key: "k", isComposing: true}), false);
+        assert.equal(await fire("keydown", {key: "Process"}), false);
+        await fire("compositionupdate", {data: "か"});
+        await showsRow(0, "abか");
+        await fire("compositionupdate", {data: "漢字"});
+        await showsRow(0, "ab漢字");
+        await caretAt({column: 6, row: 0, width: 1});
+        await page.waitForFunction(() =>
+            document.querySelector("#screen textarea.composer").style.left === "48px");
+        // The preedit cells carry the underline; the value has no preedit.
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells[2].attributes?.underline), "single");
+        await fire("compositionend", {data: "漢字"});
+        await committed(start);
+        await page.keyboard.type("x");
+        await showsRow(0, "ab漢字x");
+        assert.equal(await page.evaluate(() =>
+            window.lastTermiteFrame.cells[2].attributes?.underline ?? "none"), "none");
+        assert.deepEqual((await inputs(start)).map((input) => input.kind === "key"
+            ? `key ${input.key.character}` : `${input.kind} ${input.phase} ${input.text ?? ""}`), [
+            "compose start ",
+            "compose update か",
+            "compose update 漢字",
+            "compose commit 漢字",
+            "key x",
+        ]);
+        assert.ok((await page.evaluate((start) => window.termiteFrames.slice(start)
+            .every((event) => event.target === 2), start)));
+
+        // A caret inside the composition follows the textarea selection, as a byte offset.
+        start = await mark();
+        await fire("compositionstart", {data: ""});
+        await fire("compositionupdate", {data: "かな"});
+        await page.evaluate(() => {
+            const composer = document.querySelector("#screen textarea.composer");
+            composer.value = "かな";
+            composer.setSelectionRange(1, 1);
+        });
+        await fire("input", {inputType: "insertCompositionText", data: "かな", isComposing: true});
+        await caretAt({column: 9, row: 0, width: 2});
+        // The input method cancels: an empty commit drops the preedit.
+        await fire("compositionend", {data: ""});
+        await committed(start);
+        await showsRow(0, "ab漢字x ");
+        assert.deepEqual((await inputs(start)).slice(1), [
+            {kind: "compose", phase: "update", text: "かな"},
+            {kind: "compose", phase: "update", text: "かな", caret: 3},
+            {kind: "compose", phase: "commit"},
+        ]);
+        assert.equal((await composerState()).value, "");
+
+        // A dead key stays local; its result arrives as beforeinput text.
+        start = await mark();
+        assert.equal(await fire("keydown", {key: "Dead", code: "Quote"}), false);
+        assert.equal(await fire("beforeinput", {inputType: "insertText", data: "é"}), true);
+        // A key that types several scalars arrives as one text input.
+        assert.equal(await fire("keydown", {key: "🇧🇷"}), true);
+        assert.equal(await fire("keyup", {key: "🇧🇷"}), false);
+        // Text without a key (emoji picker, dictation) and a virtual keyboard's delete.
+        await page.keyboard.insertText("👍🏽");
+        await showsRow(0, "ab漢字xé🇧🇷👍🏽");
+        assert.equal(await fire("beforeinput", {inputType: "deleteContentBackward"}), true);
+        await showsRow(0, "ab漢字xé🇧🇷 ");
+        assert.deepEqual(await inputs(start), [
+            {kind: "text", text: "é"},
+            {kind: "text", text: "🇧🇷"},
+            {kind: "text", text: "👍🏽"},
+            {kind: "key", key: "backspace", phase: "press",
+                modifiers: {alt: false, control: false, hyper: false, meta: false, shift: false, super_key: false}},
+        ]);
+        assert.equal((await composerState()).value, "");
+
+        // Chromium's own input-method path (DevTools Input.imeSetComposition).
+        const devtools = await page.context().newCDPSession(page);
+        start = await mark();
+        await devtools.send("Input.imeSetComposition", {text: "に", selectionStart: 1, selectionEnd: 1});
+        await showsRow(0, "ab漢字xé🇧🇷に");
+        await devtools.send("Input.insertText", {text: "二"});
+        await showsRow(0, "ab漢字xé🇧🇷二");
+        await committed(start);
+        assert.deepEqual((await inputs(start)).map((input) => `${input.kind} ${input.phase}`)
+            .filter((entry, index, all) => all.indexOf(entry) === index),
+        ["compose start", "compose update", "compose commit"]);
+        await devtools.detach();
+
+        // A focused button has no caret: the keyboard focus returns to the screen.
+        start = await mark();
+        await page.keyboard.press("Tab");
+        await page.waitForFunction(() => window.lastTermiteFrame.caret === undefined &&
+            document.activeElement === document.querySelector("#screen"));
+        // Tab again: the soft-wrapped document takes the caret and the textarea the focus.
+        await page.keyboard.press("Tab");
+        await caretAt({column: 0, row: 2, width: 1});
+        await page.waitForFunction(() =>
+            document.activeElement === document.querySelector("#screen textarea.composer"));
+        await fire("compositionstart", {data: ""});
+        await fire("compositionupdate", {data: "あいうえおかきくけこ"});
+        // Nineteen cells per row (one is kept for the caret): the preedit wraps.
+        await showsRow(2, "あいうえおかきくけ");
+        await showsRow(3, "こ");
+        await caretAt({column: 2, row: 3, width: 1});
+        await page.waitForFunction(() =>
+            document.querySelector("#screen textarea.composer").style.top === "48px");
+        await fire("compositionend", {data: "あいうえおかきくけこ"});
+        await committed(start);
+        // Moving between the screen and the textarea never reported a terminal blur.
+        assert.ok(await page.evaluate(() => window.termiteFrames.every((event) =>
+            event.input.kind !== "terminal_focus" || event.input.focused)));
+        assert.equal(await row(1), "Go                  ");
+
+        // Losing the focus in the middle of a composition cancels it.
+        start = await mark();
+        await fire("compositionstart", {data: ""});
+        await fire("compositionupdate", {data: "ね"});
+        await showsRow(3, "こね");
+        await page.evaluate(() => document.querySelector("#screen textarea.composer").blur());
+        await page.waitForFunction((start) => window.termiteFrames.slice(start)
+            .some((event) => event.input.kind === "terminal_focus"), start);
+        await page.waitForFunction(() => window.lastTermiteFrame.cells[62].symbol === " ");
+        assert.deepEqual((await inputs(start)).map((input) => input.phase ?? input.kind),
+            ["start", "update", "cancel", "terminal_focus"]);
+
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium input-method textarea: caret following, synthetic and DevTools composition, dead keys, beforeinput text, multi-scalar keys and focus hand-over verified");
     } finally {
         output.close();
         if (host.exitCode === null) host.kill();

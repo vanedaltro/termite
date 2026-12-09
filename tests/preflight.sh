@@ -84,7 +84,7 @@ compile_cpp() {
     "${compiler[@]}" -std=c++17 -Wall -Wextra -Werror -pedantic -I crates/termite-ffi/include -I bindings/c \
         -c -o "$objects/out.o" "$header" || { echo "failed: the C headers as C++17"; status=1; }
     rm -rf "$(dirname "$header")"
-    for source in examples/cpp/*.cpp tests/syntax_grammar/syntax_grammar.cpp; do
+    for source in examples/cpp/*.cpp tests/c/*.cpp tests/syntax_grammar/syntax_grammar.cpp; do
         "${compiler[@]}" -std=c++20 -Wall -Wextra -Werror -pedantic -I crates/termite-ffi/include -I bindings/c \
             -I bindings/cpp -c -o "$objects/out.o" "$source" || { echo "failed: ${compiler[*]} $source"; status=1; }
     done

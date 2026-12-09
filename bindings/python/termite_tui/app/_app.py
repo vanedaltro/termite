@@ -1783,6 +1783,16 @@ class AppPilot:
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
         return self.send({"kind": "paste", "text": text})
 
+    def text(self, text: str) -> Optional[Dict[str, Any]]:
+        """Send committed text that no single key carries (an emoji, an input-method commit)."""
+        return self.send({"kind": "text", "text": text})
+
+    def compose(self, phase: str, text: str = "", caret: Optional[int] = None,
+                ) -> Optional[Dict[str, Any]]:
+        """Send one input-method composition step (see ``termite_tui.testing.Pilot.compose``)."""
+        from ..testing import compose_input
+        return self.send(compose_input(phase, text, caret))
+
     def click(self, selector: Union[str, Widget]) -> None:
         """Click the middle of a widget given by app selector or instance."""
         widget = selector if isinstance(selector, Widget) else self.app.query_one(selector)

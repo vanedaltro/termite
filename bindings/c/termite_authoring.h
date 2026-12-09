@@ -125,6 +125,31 @@ static inline void termite_document_write_output(TermiteDocument *doc, const cha
     termite_document_literal(doc, "}");
 }
 
+/* ABI 1.141: an inject_interaction request carrying committed text that no
+ * single key carries (an emoji, an input-method commit). Route it with
+ * poll_interaction like any other input. */
+static inline void termite_document_text_input(TermiteDocument *doc, const char *text) {
+    termite_document_literal(doc, "{\"op\":\"inject_interaction\",\"input\":{\"kind\":\"text\",\"text\":");
+    termite_document_string(doc, text);
+    termite_document_literal(doc, "}}");
+}
+
+/* ABI 1.141: an inject_interaction request with one input-method composition
+ * step. phase is "start", "update", "commit" or "cancel"; caret is a byte
+ * offset into text, or negative for the end of the preedit. */
+static inline void termite_document_compose(TermiteDocument *doc, const char *phase,
+                                            const char *text, int64_t caret) {
+    termite_document_literal(doc, "{\"op\":\"inject_interaction\",\"input\":{\"kind\":\"compose\",\"phase\":");
+    termite_document_string(doc, phase);
+    termite_document_literal(doc, ",\"text\":");
+    termite_document_string(doc, text);
+    if (caret >= 0) {
+        termite_document_literal(doc, ",\"caret\":");
+        termite_document_integer(doc, (uint64_t)caret);
+    }
+    termite_document_literal(doc, "}}");
+}
+
 static inline void termite_document_submit(TermiteDocument *doc, const char *root) {
     termite_document_literal(doc, "{\"op\":\"submit\",\"root\":");
     termite_document_literal(doc, root);

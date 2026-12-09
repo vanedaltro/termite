@@ -54,6 +54,24 @@ function authoring.output_printer(session, stream)
     end
 end
 
+-- ABI 1.141: an inject_interaction request with committed text that no
+-- single key carries (an emoji, an input-method commit).
+function authoring.text_input(text)
+    return '{"op":"inject_interaction","input":{"kind":"text","text":' .. quote(text) .. '}}'
+end
+
+-- ABI 1.141: an inject_interaction request with one input-method composition
+-- step. phase is "start", "update", "commit" or "cancel"; caret is a byte
+-- offset into text, or nil for the end of the preedit.
+function authoring.compose(phase, text, caret)
+    local request = '{"op":"inject_interaction","input":{"kind":"compose","phase":' .. quote(phase)
+        .. ',"text":' .. quote(text or "")
+    if caret ~= nil then
+        request = request .. string.format(',"caret":%d', caret)
+    end
+    return request .. '}}'
+end
+
 function authoring.submit(root)
     return '{"op":"submit","root":' .. root .. '}'
 end

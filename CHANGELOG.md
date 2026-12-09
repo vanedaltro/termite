@@ -156,6 +156,27 @@ operations, so clients built against an older 1.x ABI keep working.
   moves the hidden terminal cursor to the focused field or editor caret
   after each draw, so terminal input methods draw their preedit there. The
   default leaves terminal output unchanged.
+- Browser input methods and preedit reporting (ABI 1.NEXT, text package
+  D.5, D.6, E.4 and E.7). Field and editor caret, scrolling and soft-wrap
+  measurement use the session's width profile, so a preedit (and the text
+  around it) lines up with its painted cells under `ambiguous: wide` and
+  other profiles; the default profile measures as before. `widget_state`
+  adds `preedit` (`text`, byte-offset `caret`) while a composition is open;
+  the new `frame_state` operation and browser and WebAssembly frames report
+  the focused caret cell as `caret` (`Frame::caret` in Rust), and the
+  binary snapshot layout is unchanged. The bundled browser page (and the
+  WebAssembly demos) keeps a hidden `textarea` on that cell and gives it
+  the keyboard focus while a field or editor is focused, maps
+  `composition*` events to `compose` inputs and `beforeinput` text and
+  multi-scalar keys to `text` inputs, and leaves `isComposing`, `Process`
+  and `Dead` keys to the input method. Python `Pilot.compose`,
+  `Pilot.text` and `Input.preedit`/`TextArea.preedit`, Go `tui.Compose`,
+  `tui.Text`, `App.Preedit` and tuitest `Pilot.Compose`/`Pilot.Text`, C
+  `termite_document_compose`/`termite_document_text_input`, C++
+  `termite::authoring::compose`/`text_input` and Lua
+  `termite_authoring.compose`/`text_input` build the inputs. The
+  [preedit replay](tests/fixtures/input-preedit.ndjson) runs in all six
+  languages.
 - Unicode text core (Milestone 10, text package A): `termite::text`
   (`termite_render::text`, alloc-only) segments grapheme clusters with an
   ASCII fast path and measures them under a `WidthProfile`: a `unicode`,

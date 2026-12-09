@@ -176,6 +176,8 @@ logic.
 | `press_with(key, modifiers)` | `press("tab", shift=True)` | Presses a key with modifiers |
 | `type_text("Ada")` | `type("Ada")` | Presses each character as a key; a cluster of several characters (an emoji sequence, a letter with combining marks) goes as one `text` input |
 | `paste("text")` | `paste("text")` | Sends one bracketed paste |
+| `session.inject_interaction(InteractionInput::Text { .. })` | `text("👍🏽")` | Sends committed text that no single key carries |
+| `session.inject_interaction(InteractionInput::Compose { .. })` | `compose("update", "かん", caret=1)` | Sends one input-method composition step (`start`, `update`, `commit`, `cancel`); the Python `caret` is a character index |
 | `click("#save")` | `click("#save")` | Clicks the middle of the first node matching a selector |
 | `click_key(key)`, `click_at(column, row)` | `click_key(key)`, `click_at(column, row)` | Clicks a node or a cell |
 | `resize(columns, rows)` | `resize(columns, rows)` | Resizes the viewport |

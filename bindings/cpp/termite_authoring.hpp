@@ -57,6 +57,22 @@ inline std::string write_output(const std::string &stream, const std::string &te
     });
 }
 
+/// ABI 1.141. An `inject_interaction` request with committed text that no
+/// single key carries (an emoji, an input-method commit).
+inline std::string text_input(const std::string &text) {
+    return detail::write([&](auto writer) { termite_document_text_input(writer, text.c_str()); });
+}
+
+/// ABI 1.141. An `inject_interaction` request with one input-method
+/// composition step: `phase` is "start", "update", "commit" or "cancel" and
+/// `caret` a byte offset into `text` (negative for the end of the preedit).
+inline std::string compose(const std::string &phase, const std::string &text = "",
+                           int64_t caret = -1) {
+    return detail::write([&](auto writer) {
+        termite_document_compose(writer, phase.c_str(), text.c_str(), caret);
+    });
+}
+
 /// A stream buffer that turns each flush of an attached std::ostream into one
 /// `write_output` request and hands it to `sink`, for example a lambda that
 /// calls Session::runtime. Text is buffered until the stream flushes.
