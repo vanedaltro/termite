@@ -705,6 +705,45 @@ impl Tree {
         !self.styled_labels.is_empty()
     }
 
+    /// The rows arranged in `allocated_rows`, with each entry's label, level,
+    /// position among its siblings and expansion, for the semantic tree.
+    pub(crate) fn accessible_rows(
+        &self,
+        allocated_rows: u16,
+    ) -> Vec<crate::accessibility::TreeRow> {
+        let rows = self.rows.min(allocated_rows);
+        let visible = self.visible();
+        let mut sizes: std::collections::HashMap<Option<Key>, u64> =
+            std::collections::HashMap::new();
+        let positions: Vec<u64> = visible
+            .iter()
+            .map(|row| {
+                let size = sizes.entry(row.parent).or_insert(0);
+                *size += 1;
+                *size
+            })
+            .collect();
+        let scroll = self.displayed_offset(&visible, rows);
+        (scroll..visible.len())
+            .take(usize::from(rows))
+            .map(|index| {
+                let row = &visible[index];
+                let label = self
+                    .styled_labels
+                    .get(&row.entry.key)
+                    .map_or_else(|| row.entry.label.clone(), crate::accessibility::plain_text);
+                crate::accessibility::TreeRow {
+                    key: row.entry.key,
+                    label,
+                    level: u32::try_from(row.depth + 1).unwrap_or(u32::MAX),
+                    position: [positions[index], sizes[&row.parent]],
+                    expanded: (!matches!(row.entry.children, NodeChildren::Leaf))
+                        .then(|| self.expanded.contains(&row.entry.key)),
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn display(&self, focused: bool, allocated_rows: u16) -> RichText {
         self.display_attributed(focused, allocated_rows).into_text()
     }

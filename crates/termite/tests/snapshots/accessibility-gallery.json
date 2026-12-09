@@ -1,0 +1,1954 @@
+{
+  "active": "2:10",
+  "focus": 2,
+  "nodes": [
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        40
+      ],
+      "depth": 0,
+      "id": "screen",
+      "name": "Termite Gallery",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Termite Gallery",
+      "parent": "screen",
+      "role": "banner"
+    },
+    {
+      "bounds": [
+        0,
+        1,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "role": "separator"
+    },
+    {
+      "bounds": [
+        0,
+        2,
+        120,
+        13
+      ],
+      "depth": 1,
+      "id": "2",
+      "key": 2,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "relations": {
+        "active_descendant": "2:10"
+      },
+      "role": "tablist",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:10",
+      "item": 10,
+      "key": 2,
+      "name": "Content",
+      "parent": "2",
+      "position": [
+        1,
+        5
+      ],
+      "relations": {
+        "controls": [
+          "2:panel"
+        ]
+      },
+      "role": "tab",
+      "states": {
+        "focused": true,
+        "selected": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:20",
+      "item": 20,
+      "key": 2,
+      "name": "Editors",
+      "parent": "2",
+      "position": [
+        2,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:30",
+      "item": 30,
+      "key": 2,
+      "name": "Controls",
+      "parent": "2",
+      "position": [
+        3,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:40",
+      "item": 40,
+      "key": 2,
+      "name": "Visuals",
+      "parent": "2",
+      "position": [
+        4,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:50",
+      "item": 50,
+      "key": 2,
+      "name": "Motion",
+      "parent": "2",
+      "position": [
+        5,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        12
+      ],
+      "depth": 1,
+      "id": "2:panel",
+      "key": 2,
+      "name": "Content",
+      "parent": "screen",
+      "role": "tabpanel"
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "11",
+      "key": 11,
+      "name": "Markup and Markdown",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        4,
+        120,
+        5
+      ],
+      "depth": 2,
+      "id": "12",
+      "key": 12,
+      "parent": "2:panel",
+      "role": "document",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "bounds": [
+        0,
+        9,
+        120,
+        2
+      ],
+      "depth": 2,
+      "id": "13",
+      "key": 13,
+      "live": "polite",
+      "parent": "2:panel",
+      "role": "log",
+      "value": {
+        "text": "Gallery initialized"
+      }
+    },
+    {
+      "bounds": [
+        0,
+        11,
+        120,
+        4
+      ],
+      "depth": 2,
+      "id": "14",
+      "key": 14,
+      "name": "{ \"session\": { \"profiles\": 6, \"terminal\": true } }",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        16,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "9",
+      "key": 9,
+      "name": "Keys",
+      "parent": "screen",
+      "role": "toolbar"
+    },
+    {
+      "depth": 2,
+      "description": "Escape",
+      "id": "9:0",
+      "item": 0,
+      "key": 9,
+      "name": "Exit",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F1",
+      "id": "9:1",
+      "item": 1,
+      "key": 9,
+      "name": "Content",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F2",
+      "id": "9:2",
+      "item": 2,
+      "key": 9,
+      "name": "Editors",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F3",
+      "id": "9:3",
+      "item": 3,
+      "key": 9,
+      "name": "Controls",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F4",
+      "id": "9:4",
+      "item": 4,
+      "key": 9,
+      "name": "Visuals",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F5",
+      "id": "9:5",
+      "item": 5,
+      "key": 9,
+      "name": "Motion",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F6",
+      "id": "9:6",
+      "item": 6,
+      "key": 9,
+      "name": "Replay",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F7",
+      "id": "9:7",
+      "item": 7,
+      "key": 9,
+      "name": "Reduce motion",
+      "parent": "9",
+      "role": "button"
+    }
+  ]
+}
+{
+  "active": "2:20",
+  "focus": 2,
+  "nodes": [
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        40
+      ],
+      "depth": 0,
+      "id": "screen",
+      "name": "Termite Gallery",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Termite Gallery",
+      "parent": "screen",
+      "role": "banner"
+    },
+    {
+      "bounds": [
+        0,
+        1,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "role": "separator"
+    },
+    {
+      "bounds": [
+        0,
+        2,
+        120,
+        10
+      ],
+      "depth": 1,
+      "id": "2",
+      "key": 2,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "relations": {
+        "active_descendant": "2:20"
+      },
+      "role": "tablist",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:10",
+      "item": 10,
+      "key": 2,
+      "name": "Content",
+      "parent": "2",
+      "position": [
+        1,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:20",
+      "item": 20,
+      "key": 2,
+      "name": "Editors",
+      "parent": "2",
+      "position": [
+        2,
+        5
+      ],
+      "relations": {
+        "controls": [
+          "2:panel"
+        ]
+      },
+      "role": "tab",
+      "states": {
+        "focused": true,
+        "selected": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:30",
+      "item": 30,
+      "key": 2,
+      "name": "Controls",
+      "parent": "2",
+      "position": [
+        3,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:40",
+      "item": 40,
+      "key": 2,
+      "name": "Visuals",
+      "parent": "2",
+      "position": [
+        4,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:50",
+      "item": 50,
+      "key": 2,
+      "name": "Motion",
+      "parent": "2",
+      "position": [
+        5,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        9
+      ],
+      "depth": 1,
+      "id": "2:panel",
+      "key": 2,
+      "name": "Editors",
+      "parent": "screen",
+      "role": "tabpanel"
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "21",
+      "key": 21,
+      "name": "Editable field",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        4,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "22",
+      "key": 22,
+      "name": "Type or paste here",
+      "parent": "2:panel",
+      "role": "textbox",
+      "states": {
+        "focusable": true
+      },
+      "value": {
+        "text": ""
+      }
+    },
+    {
+      "bounds": [
+        0,
+        5,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "23",
+      "key": 23,
+      "name": "Document · Ctrl+Z undo · Ctrl+Y redo",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        6,
+        120,
+        4
+      ],
+      "depth": 2,
+      "description": "line 3, column 2",
+      "id": "24",
+      "key": 24,
+      "parent": "2:panel",
+      "role": "textbox",
+      "states": {
+        "focusable": true,
+        "multiline": true
+      },
+      "value": {
+        "text": "fn main() {\n    let ready = true;\n}"
+      }
+    },
+    {
+      "bounds": [
+        0,
+        10,
+        120,
+        2
+      ],
+      "depth": 2,
+      "id": "25",
+      "key": 25,
+      "name": "Read-only JSON",
+      "parent": "2:panel",
+      "relations": {
+        "controls": [
+          "25:panel"
+        ]
+      },
+      "role": "button",
+      "states": {
+        "expanded": true,
+        "focusable": true
+      }
+    },
+    {
+      "bounds": [
+        0,
+        11,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "25:panel",
+      "key": 25,
+      "name": "Read-only JSON",
+      "parent": "2:panel",
+      "role": "region"
+    },
+    {
+      "bounds": [
+        0,
+        11,
+        120,
+        1
+      ],
+      "depth": 3,
+      "description": "line 1, column 18",
+      "id": "26",
+      "key": 26,
+      "parent": "25:panel",
+      "role": "textbox",
+      "states": {
+        "focusable": true,
+        "multiline": true,
+        "read_only": true
+      },
+      "value": {
+        "text": "{\"gallery\": true}"
+      }
+    },
+    {
+      "bounds": [
+        0,
+        13,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "9",
+      "key": 9,
+      "name": "Keys",
+      "parent": "screen",
+      "role": "toolbar"
+    },
+    {
+      "depth": 2,
+      "description": "Escape",
+      "id": "9:0",
+      "item": 0,
+      "key": 9,
+      "name": "Exit",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F1",
+      "id": "9:1",
+      "item": 1,
+      "key": 9,
+      "name": "Content",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F2",
+      "id": "9:2",
+      "item": 2,
+      "key": 9,
+      "name": "Editors",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F3",
+      "id": "9:3",
+      "item": 3,
+      "key": 9,
+      "name": "Controls",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F4",
+      "id": "9:4",
+      "item": 4,
+      "key": 9,
+      "name": "Visuals",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F5",
+      "id": "9:5",
+      "item": 5,
+      "key": 9,
+      "name": "Motion",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F6",
+      "id": "9:6",
+      "item": 6,
+      "key": 9,
+      "name": "Replay",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F7",
+      "id": "9:7",
+      "item": 7,
+      "key": 9,
+      "name": "Reduce motion",
+      "parent": "9",
+      "role": "button"
+    }
+  ]
+}
+{
+  "active": "2:30",
+  "focus": 2,
+  "nodes": [
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        40
+      ],
+      "depth": 0,
+      "id": "screen",
+      "name": "Termite Gallery",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Termite Gallery",
+      "parent": "screen",
+      "role": "banner"
+    },
+    {
+      "bounds": [
+        0,
+        1,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "role": "separator"
+    },
+    {
+      "bounds": [
+        0,
+        2,
+        120,
+        9
+      ],
+      "depth": 1,
+      "id": "2",
+      "key": 2,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "relations": {
+        "active_descendant": "2:30"
+      },
+      "role": "tablist",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:10",
+      "item": 10,
+      "key": 2,
+      "name": "Content",
+      "parent": "2",
+      "position": [
+        1,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:20",
+      "item": 20,
+      "key": 2,
+      "name": "Editors",
+      "parent": "2",
+      "position": [
+        2,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:30",
+      "item": 30,
+      "key": 2,
+      "name": "Controls",
+      "parent": "2",
+      "position": [
+        3,
+        5
+      ],
+      "relations": {
+        "controls": [
+          "2:panel"
+        ]
+      },
+      "role": "tab",
+      "states": {
+        "focused": true,
+        "selected": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:40",
+      "item": 40,
+      "key": 2,
+      "name": "Visuals",
+      "parent": "2",
+      "position": [
+        4,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:50",
+      "item": 50,
+      "key": 2,
+      "name": "Motion",
+      "parent": "2",
+      "position": [
+        5,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        8
+      ],
+      "depth": 1,
+      "id": "2:panel",
+      "key": 2,
+      "name": "Controls",
+      "parent": "screen",
+      "role": "tabpanel"
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "31",
+      "key": 31,
+      "name": "Choices, directories, and tables",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        4,
+        40,
+        3
+      ],
+      "depth": 2,
+      "id": "33",
+      "key": 33,
+      "name": "Enable alerts",
+      "parent": "2:panel",
+      "role": "checkbox",
+      "states": {
+        "checked": false,
+        "focusable": true
+      }
+    },
+    {
+      "bounds": [
+        40,
+        4,
+        40,
+        3
+      ],
+      "depth": 2,
+      "id": "34",
+      "key": 34,
+      "parent": "2:panel",
+      "role": "radiogroup",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 3,
+      "id": "34:1",
+      "item": 1,
+      "key": 34,
+      "name": "Fast",
+      "parent": "34",
+      "position": [
+        1,
+        3
+      ],
+      "role": "radio",
+      "states": {
+        "checked": true
+      }
+    },
+    {
+      "depth": 3,
+      "id": "34:2",
+      "item": 2,
+      "key": 34,
+      "name": "Disabled",
+      "parent": "34",
+      "position": [
+        2,
+        3
+      ],
+      "role": "radio",
+      "states": {
+        "checked": false,
+        "disabled": true
+      }
+    },
+    {
+      "depth": 3,
+      "id": "34:3",
+      "item": 3,
+      "key": 34,
+      "name": "Slow",
+      "parent": "34",
+      "position": [
+        3,
+        3
+      ],
+      "role": "radio",
+      "states": {
+        "checked": false
+      }
+    },
+    {
+      "bounds": [
+        80,
+        4,
+        40,
+        3
+      ],
+      "depth": 2,
+      "id": "35",
+      "key": 35,
+      "parent": "2:panel",
+      "role": "listbox",
+      "states": {
+        "focusable": true,
+        "multiselectable": true
+      }
+    },
+    {
+      "depth": 3,
+      "id": "35:1",
+      "item": 1,
+      "key": 35,
+      "name": "Alpha",
+      "parent": "35",
+      "position": [
+        1,
+        2
+      ],
+      "role": "option",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 3,
+      "id": "35:2",
+      "item": 2,
+      "key": 35,
+      "name": "Beta",
+      "parent": "35",
+      "position": [
+        2,
+        2
+      ],
+      "role": "option",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        7,
+        60,
+        4
+      ],
+      "depth": 2,
+      "id": "37",
+      "key": 37,
+      "parent": "2:panel",
+      "role": "tree",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "bounds": [
+        0,
+        7,
+        60,
+        1
+      ],
+      "depth": 3,
+      "id": "37:1",
+      "item": 1,
+      "key": 37,
+      "level": 1,
+      "name": "project",
+      "parent": "37",
+      "position": [
+        1,
+        2
+      ],
+      "role": "treeitem",
+      "states": {
+        "expanded": false,
+        "selected": true
+      }
+    },
+    {
+      "bounds": [
+        0,
+        8,
+        60,
+        1
+      ],
+      "depth": 3,
+      "id": "37:2",
+      "item": 2,
+      "key": 37,
+      "level": 1,
+      "name": "missing",
+      "parent": "37",
+      "position": [
+        2,
+        2
+      ],
+      "role": "treeitem",
+      "states": {
+        "expanded": false,
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        60,
+        7,
+        60,
+        4
+      ],
+      "depth": 2,
+      "id": "38",
+      "key": 38,
+      "parent": "2:panel",
+      "role": "grid",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 3,
+      "id": "38:header",
+      "key": 38,
+      "parent": "38",
+      "role": "row"
+    },
+    {
+      "depth": 4,
+      "id": "38:header:1",
+      "item": 1,
+      "key": 38,
+      "name": "ID",
+      "parent": "38:header",
+      "role": "columnheader"
+    },
+    {
+      "depth": 4,
+      "id": "38:header:2",
+      "item": 2,
+      "key": 38,
+      "name": "Widget",
+      "parent": "38:header",
+      "role": "columnheader"
+    },
+    {
+      "depth": 3,
+      "id": "38:1",
+      "item": 1,
+      "key": 38,
+      "parent": "38",
+      "position": [
+        1,
+        3
+      ],
+      "role": "row",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:1:1",
+      "item": 1,
+      "key": 38,
+      "name": "1",
+      "parent": "38:1",
+      "role": "gridcell",
+      "states": {
+        "selected": true
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:1:2",
+      "item": 2,
+      "key": 38,
+      "name": "Editor",
+      "parent": "38:1",
+      "role": "gridcell",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 3,
+      "id": "38:2",
+      "item": 2,
+      "key": 38,
+      "parent": "38",
+      "position": [
+        2,
+        3
+      ],
+      "role": "row",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:2:1",
+      "item": 1,
+      "key": 38,
+      "name": "2",
+      "parent": "38:2",
+      "role": "gridcell",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:2:2",
+      "item": 2,
+      "key": 38,
+      "name": "Calendar",
+      "parent": "38:2",
+      "role": "gridcell",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 3,
+      "id": "38:3",
+      "item": 3,
+      "key": 38,
+      "parent": "38",
+      "position": [
+        3,
+        3
+      ],
+      "role": "row",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:3:1",
+      "item": 1,
+      "key": 38,
+      "name": "3",
+      "parent": "38:3",
+      "role": "gridcell",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 4,
+      "id": "38:3:2",
+      "item": 2,
+      "key": 38,
+      "name": "Chart",
+      "parent": "38:3",
+      "role": "gridcell",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        12,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "9",
+      "key": 9,
+      "name": "Keys",
+      "parent": "screen",
+      "role": "toolbar"
+    },
+    {
+      "depth": 2,
+      "description": "Escape",
+      "id": "9:0",
+      "item": 0,
+      "key": 9,
+      "name": "Exit",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F1",
+      "id": "9:1",
+      "item": 1,
+      "key": 9,
+      "name": "Content",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F2",
+      "id": "9:2",
+      "item": 2,
+      "key": 9,
+      "name": "Editors",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F3",
+      "id": "9:3",
+      "item": 3,
+      "key": 9,
+      "name": "Controls",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F4",
+      "id": "9:4",
+      "item": 4,
+      "key": 9,
+      "name": "Visuals",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F5",
+      "id": "9:5",
+      "item": 5,
+      "key": 9,
+      "name": "Motion",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F6",
+      "id": "9:6",
+      "item": 6,
+      "key": 9,
+      "name": "Replay",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F7",
+      "id": "9:7",
+      "item": 7,
+      "key": 9,
+      "name": "Reduce motion",
+      "parent": "9",
+      "role": "button"
+    }
+  ]
+}
+{
+  "active": "2:40",
+  "focus": 2,
+  "nodes": [
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        40
+      ],
+      "depth": 0,
+      "id": "screen",
+      "name": "Termite Gallery",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Termite Gallery",
+      "parent": "screen",
+      "role": "banner"
+    },
+    {
+      "bounds": [
+        0,
+        1,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "role": "separator"
+    },
+    {
+      "bounds": [
+        0,
+        2,
+        120,
+        14
+      ],
+      "depth": 1,
+      "id": "2",
+      "key": 2,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "relations": {
+        "active_descendant": "2:40"
+      },
+      "role": "tablist",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:10",
+      "item": 10,
+      "key": 2,
+      "name": "Content",
+      "parent": "2",
+      "position": [
+        1,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:20",
+      "item": 20,
+      "key": 2,
+      "name": "Editors",
+      "parent": "2",
+      "position": [
+        2,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:30",
+      "item": 30,
+      "key": 2,
+      "name": "Controls",
+      "parent": "2",
+      "position": [
+        3,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:40",
+      "item": 40,
+      "key": 2,
+      "name": "Visuals",
+      "parent": "2",
+      "position": [
+        4,
+        5
+      ],
+      "relations": {
+        "controls": [
+          "2:panel"
+        ]
+      },
+      "role": "tab",
+      "states": {
+        "focused": true,
+        "selected": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:50",
+      "item": 50,
+      "key": 2,
+      "name": "Motion",
+      "parent": "2",
+      "position": [
+        5,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        13
+      ],
+      "depth": 1,
+      "id": "2:panel",
+      "key": 2,
+      "name": "Visuals",
+      "parent": "screen",
+      "role": "tabpanel"
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "41",
+      "key": 41,
+      "name": "Visual Gallery",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        4,
+        60,
+        8
+      ],
+      "depth": 2,
+      "description": "2 series: signal, samples; x from 0 to 8; y from 0 to 8; latest signal 2, samples 3",
+      "id": "43",
+      "key": 43,
+      "parent": "2:panel",
+      "role": "figure",
+      "role_description": "chart"
+    },
+    {
+      "bounds": [
+        60,
+        4,
+        60,
+        8
+      ],
+      "depth": 2,
+      "id": "44",
+      "key": 44,
+      "name": "February 2024",
+      "parent": "2:panel",
+      "role": "grid",
+      "role_description": "calendar",
+      "states": {
+        "focusable": true
+      },
+      "value": {
+        "text": "2024-02-29"
+      }
+    },
+    {
+      "bounds": [
+        0,
+        12,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "45",
+      "key": 45,
+      "name": "Replay 100%",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        17,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "9",
+      "key": 9,
+      "name": "Keys",
+      "parent": "screen",
+      "role": "toolbar"
+    },
+    {
+      "depth": 2,
+      "description": "Escape",
+      "id": "9:0",
+      "item": 0,
+      "key": 9,
+      "name": "Exit",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F1",
+      "id": "9:1",
+      "item": 1,
+      "key": 9,
+      "name": "Content",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F2",
+      "id": "9:2",
+      "item": 2,
+      "key": 9,
+      "name": "Editors",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F3",
+      "id": "9:3",
+      "item": 3,
+      "key": 9,
+      "name": "Controls",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F4",
+      "id": "9:4",
+      "item": 4,
+      "key": 9,
+      "name": "Visuals",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F5",
+      "id": "9:5",
+      "item": 5,
+      "key": 9,
+      "name": "Motion",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F6",
+      "id": "9:6",
+      "item": 6,
+      "key": 9,
+      "name": "Replay",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F7",
+      "id": "9:7",
+      "item": 7,
+      "key": 9,
+      "name": "Reduce motion",
+      "parent": "9",
+      "role": "button"
+    }
+  ]
+}
+{
+  "active": "2:50",
+  "focus": 2,
+  "nodes": [
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        40
+      ],
+      "depth": 0,
+      "id": "screen",
+      "name": "Termite Gallery",
+      "parent": null,
+      "role": "application"
+    },
+    {
+      "bounds": [
+        0,
+        0,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "3",
+      "key": 3,
+      "name": "Termite Gallery",
+      "parent": "screen",
+      "role": "banner"
+    },
+    {
+      "bounds": [
+        0,
+        1,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "4",
+      "key": 4,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "role": "separator"
+    },
+    {
+      "bounds": [
+        0,
+        2,
+        120,
+        6
+      ],
+      "depth": 1,
+      "id": "2",
+      "key": 2,
+      "orientation": "horizontal",
+      "parent": "screen",
+      "relations": {
+        "active_descendant": "2:50"
+      },
+      "role": "tablist",
+      "states": {
+        "focusable": true
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:10",
+      "item": 10,
+      "key": 2,
+      "name": "Content",
+      "parent": "2",
+      "position": [
+        1,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:20",
+      "item": 20,
+      "key": 2,
+      "name": "Editors",
+      "parent": "2",
+      "position": [
+        2,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:30",
+      "item": 30,
+      "key": 2,
+      "name": "Controls",
+      "parent": "2",
+      "position": [
+        3,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:40",
+      "item": 40,
+      "key": 2,
+      "name": "Visuals",
+      "parent": "2",
+      "position": [
+        4,
+        5
+      ],
+      "role": "tab",
+      "states": {
+        "selected": false
+      }
+    },
+    {
+      "depth": 2,
+      "id": "2:50",
+      "item": 50,
+      "key": 2,
+      "name": "Motion",
+      "parent": "2",
+      "position": [
+        5,
+        5
+      ],
+      "relations": {
+        "controls": [
+          "2:panel"
+        ]
+      },
+      "role": "tab",
+      "states": {
+        "focused": true,
+        "selected": true
+      }
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        5
+      ],
+      "depth": 1,
+      "id": "2:panel",
+      "key": 2,
+      "name": "Motion",
+      "parent": "screen",
+      "role": "tabpanel"
+    },
+    {
+      "bounds": [
+        0,
+        3,
+        120,
+        1
+      ],
+      "depth": 2,
+      "id": "51",
+      "key": 51,
+      "name": "Motion · F6 replay · F7 reduced motion",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        5,
+        120,
+        3
+      ],
+      "depth": 2,
+      "id": "54",
+      "key": 54,
+      "name": "4",
+      "parent": "2:panel",
+      "role": "text"
+    },
+    {
+      "bounds": [
+        0,
+        9,
+        120,
+        1
+      ],
+      "depth": 1,
+      "id": "9",
+      "key": 9,
+      "name": "Keys",
+      "parent": "screen",
+      "role": "toolbar"
+    },
+    {
+      "depth": 2,
+      "description": "Escape",
+      "id": "9:0",
+      "item": 0,
+      "key": 9,
+      "name": "Exit",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F1",
+      "id": "9:1",
+      "item": 1,
+      "key": 9,
+      "name": "Content",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F2",
+      "id": "9:2",
+      "item": 2,
+      "key": 9,
+      "name": "Editors",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F3",
+      "id": "9:3",
+      "item": 3,
+      "key": 9,
+      "name": "Controls",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F4",
+      "id": "9:4",
+      "item": 4,
+      "key": 9,
+      "name": "Visuals",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F5",
+      "id": "9:5",
+      "item": 5,
+      "key": 9,
+      "name": "Motion",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F6",
+      "id": "9:6",
+      "item": 6,
+      "key": 9,
+      "name": "Replay",
+      "parent": "9",
+      "role": "button"
+    },
+    {
+      "depth": 2,
+      "description": "F7",
+      "id": "9:7",
+      "item": 7,
+      "key": 9,
+      "name": "Reduce motion",
+      "parent": "9",
+      "role": "button"
+    }
+  ]
+}

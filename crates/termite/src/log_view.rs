@@ -431,6 +431,17 @@ impl LogView {
         self.tail_motion = None;
     }
 
+    /// The plain text of the newest entry.
+    pub(crate) fn last_text(&self) -> Option<String> {
+        let entry = self.entries.back()?;
+        let text: String = entry
+            .spans
+            .iter()
+            .map(|span| span.span.text.as_str())
+            .collect();
+        Some(text.trim_end_matches('\n').to_owned())
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }

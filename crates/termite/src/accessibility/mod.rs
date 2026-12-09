@@ -1,0 +1,642 @@
+//! The semantic accessibility tree of a session.
+//!
+//! A session derives the tree on demand from the arranged frame and the node
+//! tree of its active screen: [`Session::accessibility_tree`] returns the
+//! nodes in depth-first order, [`Session::accessibility_text`] the linear
+//! screen-reader rendering, and [`Session::poll_accessibility_event`] the
+//! focus, name, value and state changes and announcements since the previous
+//! poll. Nothing is derived or retained until something asks: a session that
+//! never queries the tree or polls its events pays nothing.
+//!
+//! Roles follow WAI-ARIA 1.2 so the browser mirror can map them one to one.
+//! Applications refine the built-in mapping with [`Node::with_accessible`]
+//! and an [`Accessible`] override, or the scene protocol's `accessible` node
+//! field.
+//!
+//! [`Session::accessibility_tree`]: crate::Session::accessibility_tree
+//! [`Session::accessibility_text`]: crate::Session::accessibility_text
+//! [`Session::poll_accessibility_event`]: crate::Session::poll_accessibility_event
+//! [`Node::with_accessible`]: crate::Node::with_accessible
+
+mod derive;
+mod events;
+mod session;
+mod text;
+
+use serde::Serialize;
+
+use crate::Key;
+
+pub use events::{ANNOUNCEMENT_HISTORY, AccessibilityEvent, Announcement, LIVE_COALESCE};
+pub(crate) use events::{Consumer, History};
+
+/// A WAI-ARIA 1.2 role.
+///
+/// The set is closed: an unknown role name is rejected by the scene
+/// protocol. New roles may be added, so matches outside this crate need a
+/// wildcard arm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum Role {
+    Application,
+    Dialog,
+    Alertdialog,
+    Region,
+    Group,
+    Banner,
+    Contentinfo,
+    Heading,
+    Text,
+    Paragraph,
+    Button,
+    Checkbox,
+    Switch,
+    Radio,
+    Radiogroup,
+    Combobox,
+    Listbox,
+    Option,
+    List,
+    Listitem,
+    Tree,
+    Treeitem,
+    Table,
+    Grid,
+    Row,
+    Columnheader,
+    Rowheader,
+    Cell,
+    Gridcell,
+    Tablist,
+    Tab,
+    Tabpanel,
+    Textbox,
+    Searchbox,
+    Document,
+    Log,
+    Status,
+    Alert,
+    Timer,
+    Progressbar,
+    Meter,
+    Slider,
+    Img,
+    Figure,
+    Separator,
+    Scrollbar,
+    Toolbar,
+    Menu,
+    Menuitem,
+    Tooltip,
+    /// Presentational: the node is folded into its parent.
+    None,
+}
+
+impl Role {
+    const ALL: [Self; 51] = [
+        Self::Application,
+        Self::Dialog,
+        Self::Alertdialog,
+        Self::Region,
+        Self::Group,
+        Self::Banner,
+        Self::Contentinfo,
+        Self::Heading,
+        Self::Text,
+        Self::Paragraph,
+        Self::Button,
+        Self::Checkbox,
+        Self::Switch,
+        Self::Radio,
+        Self::Radiogroup,
+        Self::Combobox,
+        Self::Listbox,
+        Self::Option,
+        Self::List,
+        Self::Listitem,
+        Self::Tree,
+        Self::Treeitem,
+        Self::Table,
+        Self::Grid,
+        Self::Row,
+        Self::Columnheader,
+        Self::Rowheader,
+        Self::Cell,
+        Self::Gridcell,
+        Self::Tablist,
+        Self::Tab,
+        Self::Tabpanel,
+        Self::Textbox,
+        Self::Searchbox,
+        Self::Document,
+        Self::Log,
+        Self::Status,
+        Self::Alert,
+        Self::Timer,
+        Self::Progressbar,
+        Self::Meter,
+        Self::Slider,
+        Self::Img,
+        Self::Figure,
+        Self::Separator,
+        Self::Scrollbar,
+        Self::Toolbar,
+        Self::Menu,
+        Self::Menuitem,
+        Self::Tooltip,
+        Self::None,
+    ];
+
+    /// The ARIA name of the role, such as `"checkbox"`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Application => "application",
+            Self::Dialog => "dialog",
+            Self::Alertdialog => "alertdialog",
+            Self::Region => "region",
+            Self::Group => "group",
+            Self::Banner => "banner",
+            Self::Contentinfo => "contentinfo",
+            Self::Heading => "heading",
+            Self::Text => "text",
+            Self::Paragraph => "paragraph",
+            Self::Button => "button",
+            Self::Checkbox => "checkbox",
+            Self::Switch => "switch",
+            Self::Radio => "radio",
+            Self::Radiogroup => "radiogroup",
+            Self::Combobox => "combobox",
+            Self::Listbox => "listbox",
+            Self::Option => "option",
+            Self::List => "list",
+            Self::Listitem => "listitem",
+            Self::Tree => "tree",
+            Self::Treeitem => "treeitem",
+            Self::Table => "table",
+            Self::Grid => "grid",
+            Self::Row => "row",
+            Self::Columnheader => "columnheader",
+            Self::Rowheader => "rowheader",
+            Self::Cell => "cell",
+            Self::Gridcell => "gridcell",
+            Self::Tablist => "tablist",
+            Self::Tab => "tab",
+            Self::Tabpanel => "tabpanel",
+            Self::Textbox => "textbox",
+            Self::Searchbox => "searchbox",
+            Self::Document => "document",
+            Self::Log => "log",
+            Self::Status => "status",
+            Self::Alert => "alert",
+            Self::Timer => "timer",
+            Self::Progressbar => "progressbar",
+            Self::Meter => "meter",
+            Self::Slider => "slider",
+            Self::Img => "img",
+            Self::Figure => "figure",
+            Self::Separator => "separator",
+            Self::Scrollbar => "scrollbar",
+            Self::Toolbar => "toolbar",
+            Self::Menu => "menu",
+            Self::Menuitem => "menuitem",
+            Self::Tooltip => "tooltip",
+            Self::None => "none",
+        }
+    }
+
+    /// The role with the ARIA name `name`, or `None` for an unknown name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|role| role.as_str() == name)
+    }
+
+    /// Landmarks and containers that the screen outline names.
+    pub(crate) fn landmark(self) -> bool {
+        matches!(
+            self,
+            Self::Banner
+                | Self::Contentinfo
+                | Self::Region
+                | Self::Dialog
+                | Self::Alertdialog
+                | Self::Toolbar
+                | Self::Tabpanel
+                | Self::Document
+                | Self::Log
+                | Self::Figure
+        )
+    }
+}
+
+/// Whether and how a node announces its own changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Live {
+    #[default]
+    Off,
+    Polite,
+    Assertive,
+}
+
+impl Live {
+    fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+
+    pub(crate) fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "off" => Some(Self::Off),
+            "polite" => Some(Self::Polite),
+            "assertive" => Some(Self::Assertive),
+            _ => None,
+        }
+    }
+}
+
+/// How urgently an announcement interrupts the user.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Politeness {
+    /// Read when the user is idle.
+    #[default]
+    Polite,
+    /// Read at once, interrupting other speech.
+    Assertive,
+}
+
+/// A checked state that can also be mixed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Checked {
+    False,
+    True,
+    Mixed,
+}
+
+impl Serialize for Checked {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::False => serializer.serialize_bool(false),
+            Self::True => serializer.serialize_bool(true),
+            Self::Mixed => serializer.serialize_str("mixed"),
+        }
+    }
+}
+
+/// The axis along which a node is laid out or moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Orientation {
+    Horizontal,
+    Vertical,
+}
+
+/// A node's value: a text, and a numeric value within a range.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct AccessibleValue {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub now: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+}
+
+impl AccessibleValue {
+    pub(crate) fn text(text: impl Into<String>) -> Self {
+        Self {
+            text: Some(text.into()),
+            ..Self::default()
+        }
+    }
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// The states of a semantic node. Absent optional states do not apply.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct AccessibleStates {
+    #[serde(skip_serializing_if = "is_false")]
+    pub focused: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub focusable: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub disabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expanded: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked: Option<Checked>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pressed: Option<bool>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub read_only: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub required: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub invalid: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub busy: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub modal: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub multiline: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub multiselectable: bool,
+}
+
+impl AccessibleStates {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Relationships to other semantic nodes, by node id.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Relations {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub labelled_by: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub described_by: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_descendant: Option<String>,
+}
+
+impl Relations {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// One node of the semantic tree.
+///
+/// `id` is unique in the tree: the component key for a component, the
+/// component key and an item key or index for a synthetic child such as a
+/// tree item, a tab or a table cell (`"7:3"`), and `"screen"` for the root.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AccessibleNode {
+    pub id: String,
+    /// The component that owns the node; `None` for the screen root.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<Key>,
+    /// The item key of a synthetic child, such as a tree entry or a table row.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<Key>,
+    pub role: Role,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role_description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<AccessibleValue>,
+    #[serde(skip_serializing_if = "AccessibleStates::is_empty")]
+    pub states: AccessibleStates,
+    /// The heading or tree level, from 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<u32>,
+    /// The position in the set, from 1, and the set size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<[u64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orientation: Option<Orientation>,
+    #[serde(skip_serializing_if = "Live::is_off")]
+    pub live: Live,
+    #[serde(skip_serializing_if = "Relations::is_empty")]
+    pub relations: Relations,
+    /// The arranged cell bounds as `[x, y, width, height]`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bounds: Option<[i64; 4]>,
+    /// The parent node's id; `None` for the root.
+    pub parent: Option<String>,
+    pub depth: usize,
+}
+
+impl AccessibleNode {
+    pub(crate) fn new(id: String, key: Option<Key>, role: Role) -> Self {
+        Self {
+            id,
+            key,
+            item: None,
+            role,
+            role_description: None,
+            name: None,
+            description: None,
+            value: None,
+            states: AccessibleStates::default(),
+            level: None,
+            position: None,
+            orientation: None,
+            live: Live::Off,
+            relations: Relations::default(),
+            bounds: None,
+            parent: None,
+            depth: 0,
+        }
+    }
+
+    /// The value text, or the numeric value when there is no text.
+    pub fn value_text(&self) -> Option<String> {
+        let value = self.value.as_ref()?;
+        value.text.clone().or_else(|| value.now.map(format_number))
+    }
+}
+
+pub(crate) fn format_number(value: f64) -> String {
+    if value.fract() == 0.0 && value.abs() < 1e15 {
+        format!("{}", value as i64)
+    } else {
+        let text = format!("{value:.2}");
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    }
+}
+
+/// The semantic tree of the active screen.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AccessibilityTree {
+    /// The focused component.
+    pub focus: Option<Key>,
+    /// The node that has focus: the focused component's node, or its active
+    /// descendant such as the current tree item.
+    pub active: Option<String>,
+    /// Nodes in depth-first order, the screen root first.
+    pub nodes: Vec<AccessibleNode>,
+}
+
+impl AccessibilityTree {
+    /// The node with `id`.
+    pub fn node(&self, id: &str) -> Option<&AccessibleNode> {
+        self.nodes.iter().find(|node| node.id == id)
+    }
+
+    /// The node of the component `key` itself.
+    pub fn component(&self, key: Key) -> Option<&AccessibleNode> {
+        self.nodes
+            .iter()
+            .find(|node| node.key == Some(key) && node.item.is_none())
+    }
+
+    /// The direct children of the node `id`, in order.
+    pub fn children<'a>(&'a self, id: &'a str) -> impl Iterator<Item = &'a AccessibleNode> + 'a {
+        self.nodes
+            .iter()
+            .filter(move |node| node.parent.as_deref() == Some(id))
+    }
+
+    /// Keep only the subtree rooted at the component `key`.
+    pub(crate) fn subtree(mut self, key: Key) -> Option<Self> {
+        let start = self
+            .nodes
+            .iter()
+            .position(|node| node.key == Some(key) && node.item.is_none())?;
+        let depth = self.nodes[start].depth;
+        let end = self.nodes[start + 1..]
+            .iter()
+            .position(|node| node.depth <= depth)
+            .map_or(self.nodes.len(), |offset| start + 1 + offset);
+        self.nodes.truncate(end);
+        self.nodes.drain(..start);
+        Some(self)
+    }
+}
+
+/// The plain text of attributed text.
+pub(crate) fn plain_text(text: &crate::AttributedRichText) -> String {
+    text.as_text()
+        .spans
+        .iter()
+        .map(|span| span.text.as_str())
+        .collect()
+}
+
+/// One arranged tree row, as the tree widget reports it.
+pub(crate) struct TreeRow {
+    pub(crate) key: Key,
+    pub(crate) label: String,
+    pub(crate) level: u32,
+    pub(crate) position: [u64; 2],
+    pub(crate) expanded: Option<bool>,
+}
+
+/// The arranged part of a table, as the table widget reports it.
+pub(crate) struct TableView {
+    pub(crate) header: bool,
+    /// Visible columns with their header text.
+    pub(crate) columns: Vec<(Key, String)>,
+    pub(crate) rows: Vec<TableViewRow>,
+    /// All body rows, displayed or not.
+    pub(crate) total: usize,
+}
+
+pub(crate) struct TableViewRow {
+    pub(crate) index: usize,
+    pub(crate) key: Key,
+    pub(crate) label: Option<String>,
+    pub(crate) selected: bool,
+    /// Column key, text and whether the cursor highlights the cell.
+    pub(crate) cells: Vec<(Key, String, bool)>,
+}
+
+/// The accessibility state of a session. The tree itself is kept only while
+/// a consumer polls events.
+#[derive(Debug, Default)]
+pub(crate) struct SessionAccessibility {
+    pub(crate) history: History,
+    pub(crate) consumer: Option<Box<Consumer>>,
+    /// Fields whose last validation event failed.
+    pub(crate) invalid: std::collections::HashSet<Key>,
+    /// How many trees the session derived, for the no-consumer guarantee.
+    pub(crate) derivations: std::cell::Cell<u64>,
+}
+
+/// An application override of a node's semantics, attached with
+/// [`Node::with_accessible`](crate::Node::with_accessible).
+///
+/// Fields left unset keep the built-in mapping. Relationships name other
+/// mounted components by key; a key that is not mounted is rejected as an
+/// invalid view.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Accessible {
+    pub role: Option<Role>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub value_text: Option<String>,
+    pub live: Option<Live>,
+    pub role_description: Option<String>,
+    pub labelled_by: Option<Key>,
+    pub described_by: Option<Key>,
+    pub controls: Option<Key>,
+    /// Remove a decorative node and its subtree from the tree.
+    pub hidden: bool,
+}
+
+impl Accessible {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn role(mut self, role: Role) -> Self {
+        self.role = Some(role);
+        self
+    }
+
+    pub fn name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
+    }
+
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
+
+    pub fn value_text(mut self, text: impl Into<String>) -> Self {
+        self.value_text = Some(text.into());
+        self
+    }
+
+    pub fn live(mut self, live: Live) -> Self {
+        self.live = Some(live);
+        self
+    }
+
+    pub fn role_description(mut self, description: impl Into<String>) -> Self {
+        self.role_description = Some(description.into());
+        self
+    }
+
+    pub fn labelled_by(mut self, key: Key) -> Self {
+        self.labelled_by = Some(key);
+        self
+    }
+
+    pub fn described_by(mut self, key: Key) -> Self {
+        self.described_by = Some(key);
+        self
+    }
+
+    pub fn controls(mut self, key: Key) -> Self {
+        self.controls = Some(key);
+        self
+    }
+
+    pub fn hidden(mut self, hidden: bool) -> Self {
+        self.hidden = hidden;
+        self
+    }
+
+    /// The components this override relates to.
+    pub(crate) fn related(&self) -> impl Iterator<Item = Key> + '_ {
+        [self.labelled_by, self.described_by, self.controls]
+            .into_iter()
+            .flatten()
+    }
+}

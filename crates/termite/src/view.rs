@@ -37,6 +37,8 @@ pub struct Node {
     pub(crate) markdown_regions: Option<std::sync::Arc<[u8]>>,
     /// Opt-in keyboard focus for a `row`, `column` or `grid` container.
     pub(crate) container_focus: Option<crate::container_focus::ContainerFocus>,
+    /// Application overrides of the node's accessibility semantics.
+    pub(crate) accessible: Option<Box<crate::accessibility::Accessible>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -669,6 +671,19 @@ impl Node {
 
     /// Show styled content in an automatic tooltip after the pointer dwells over this
     /// component or a descendant without content of its own.
+    /// Override the node's accessibility semantics: its role, name,
+    /// description, value text, live politeness and relationships, or hide
+    /// a decorative node and its subtree. Rendering is unchanged.
+    pub fn with_accessible(mut self, accessible: crate::accessibility::Accessible) -> Self {
+        self.accessible = Some(Box::new(accessible));
+        self
+    }
+
+    /// The node's accessibility override, if any.
+    pub fn accessible(&self) -> Option<&crate::accessibility::Accessible> {
+        self.accessible.as_deref()
+    }
+
     pub fn with_tooltip(mut self, tooltip: impl Into<AttributedRichText>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
@@ -693,6 +708,7 @@ impl Node {
             loading: None,
             markdown_regions: None,
             container_focus: None,
+            accessible: None,
         }
     }
 
@@ -712,10 +728,14 @@ impl Node {
         if self.mount == crate::MountMode::Deferred {
             return Err(ViewError::UnsupportedProperty(self.key));
         }
+        let mut related = Vec::new();
         let mut pending = vec![(self, None, 0)];
         while let Some((node, parent, depth)) = pending.pop() {
             if depth >= 128 {
                 return Err(ViewError::TooDeep);
+            }
+            if let Some(accessible) = &node.accessible {
+                related.extend(accessible.related());
             }
             if !keys.insert(node.key) {
                 return Err(ViewError::DuplicateKey(node.key));
@@ -889,6 +909,10 @@ impl Node {
                 } => buttons.push((node.key, *action)),
                 _ => {}
             }
+        }
+        // Accessibility relationships name components of the same view.
+        if let Some(&missing) = related.iter().find(|key| !keys.contains(key)) {
+            return Err(ViewError::UnknownComponent(missing));
         }
         Ok(ValidatedView {
             buttons,

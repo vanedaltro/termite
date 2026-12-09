@@ -778,6 +778,23 @@ enum Request {
     DevtoolsStop,
     DevtoolsStatus,
     DevtoolsTree,
+    /// ABI 1.NEXT: the semantic accessibility tree of the active screen.
+    AccessibilityTree {
+        root: Option<Key>,
+        bounds: Option<bool>,
+    },
+    /// ABI 1.NEXT: the linear screen-reader rendering of the active screen.
+    AccessibilityText {
+        width: Option<u16>,
+    },
+    /// ABI 1.NEXT: tree changes and announcements since the previous call.
+    AccessibilityEvents,
+    /// ABI 1.NEXT: queue a message for assistive technology.
+    Announce {
+        text: String,
+        #[serde(default)]
+        politeness: crate::accessibility::Politeness,
+    },
     DevtoolsStyle {
         key: Key,
     },
@@ -2283,8 +2300,51 @@ struct SceneNode {
     item_grid: Option<SceneItemGrid>,
     loading: Option<SceneLoading>,
     focusable: Option<SceneFocusable>,
+    /// ABI 1.NEXT: accessibility overrides.
+    accessible: Option<SceneAccessible>,
     #[serde(flatten)]
     layout: SceneLayout,
+}
+
+/// Overrides of a node's accessibility semantics (ABI 1.NEXT).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneAccessible {
+    role: Option<String>,
+    name: Option<String>,
+    description: Option<String>,
+    value_text: Option<String>,
+    live: Option<String>,
+    role_description: Option<String>,
+    labelled_by: Option<Key>,
+    described_by: Option<Key>,
+    controls: Option<Key>,
+    #[serde(default)]
+    hidden: bool,
+}
+
+impl SceneAccessible {
+    fn build(self, key: Key) -> Result<crate::accessibility::Accessible, DocumentError> {
+        use crate::accessibility::{Accessible, Live, Role};
+        let invalid = || DocumentError::from(Error::InvalidView(ViewError::InvalidWidget(key)));
+        let mut accessible = Accessible::new().hidden(self.hidden);
+        accessible.role = self
+            .role
+            .map(|role| Role::from_name(&role).ok_or_else(invalid))
+            .transpose()?;
+        accessible.live = self
+            .live
+            .map(|live| Live::from_name(&live).ok_or_else(invalid))
+            .transpose()?;
+        accessible.name = self.name;
+        accessible.description = self.description;
+        accessible.value_text = self.value_text;
+        accessible.role_description = self.role_description;
+        accessible.labelled_by = self.labelled_by;
+        accessible.described_by = self.described_by;
+        accessible.controls = self.controls;
+        Ok(accessible)
+    }
 }
 
 /// Container focus: `true` or `false`, or options that also make the
@@ -3081,6 +3141,7 @@ impl SceneNode {
             item_grid,
             loading,
             focusable,
+            accessible,
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -3129,6 +3190,9 @@ impl SceneNode {
         }
         if let Some(focusable) = focusable {
             node = focusable.apply(node);
+        }
+        if let Some(accessible) = accessible {
+            node = node.with_accessible(accessible.build(key)?);
         }
         Ok(node)
     }
@@ -4145,7 +4209,9 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
 }
 
 /// The document operations the browser inspector may run.
-const INSPECTOR_OPERATIONS: [&str; 12] = [
+const INSPECTOR_OPERATIONS: [&str; 14] = [
+    "accessibility_tree",
+    "accessibility_text",
     "devtools_status",
     "devtools_tree",
     "devtools_style",
@@ -5288,6 +5354,38 @@ impl Request {
                 let nodes = session.devtools_tree()?;
                 json!({ "nodes": nodes, "focus": session.focused_key(),
                         "selected": session.devtools_status().selected })
+            }
+            Self::AccessibilityTree { root, bounds } => {
+                let mut tree = match root {
+                    Some(key) => session.accessibility_subtree(key)?,
+                    None => session.accessibility_tree()?,
+                };
+                if bounds == Some(false) {
+                    for node in &mut tree.nodes {
+                        node.bounds = None;
+                    }
+                }
+                json!(tree)
+            }
+            Self::AccessibilityText { width } => {
+                json!({ "text": session.accessibility_text(width.filter(|&width| width > 0))? })
+            }
+            Self::AccessibilityEvents => {
+                let mut events = Vec::new();
+                let mut announcements = Vec::new();
+                while let Some(event) = session.poll_accessibility_event()? {
+                    match event {
+                        crate::accessibility::AccessibilityEvent::Announcement(announcement) => {
+                            announcements.push(announcement);
+                        }
+                        event => events.push(event),
+                    }
+                }
+                json!({ "events": events, "announcements": announcements })
+            }
+            Self::Announce { text, politeness } => {
+                session.announce(text, politeness)?;
+                Value::Null
             }
             Self::DevtoolsStyle { key } => json!(session.computed_style(key)?),
             Self::DevtoolsEvents { since, kinds } => {

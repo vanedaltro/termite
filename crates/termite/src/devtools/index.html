@@ -15,9 +15,19 @@
         <span id="status" role="status"></span>
     </header>
     <main>
-        <section id="tree-panel" aria-labelledby="tree-heading">
-            <h2 id="tree-heading">Components</h2>
-            <ul id="tree" role="tree"></ul>
+        <section id="tree-panel">
+            <div role="tablist" aria-label="Trees" id="tree-tabs">
+                <button type="button" role="tab" id="components-tab" aria-selected="true" aria-controls="components-view">Components</button>
+                <button type="button" role="tab" id="accessibility-tab" aria-selected="false" aria-controls="accessibility-view">Accessibility</button>
+            </div>
+            <div id="components-view" role="tabpanel" aria-labelledby="components-tab">
+                <ul id="tree" role="tree" aria-label="Components"></ul>
+            </div>
+            <div id="accessibility-view" role="tabpanel" aria-labelledby="accessibility-tab" hidden>
+                <ul id="a11y-tree" role="tree" aria-label="Accessibility tree"></ul>
+                <h2>Screen-reader text</h2>
+                <pre id="a11y-text" class="hint"></pre>
+            </div>
         </section>
         <section id="details">
             <div class="panel" aria-labelledby="style-heading">

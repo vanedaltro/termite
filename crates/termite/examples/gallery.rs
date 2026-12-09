@@ -292,7 +292,7 @@ fn start_motion(session: &mut Session) -> Result<(), Error> {
     )
 }
 
-fn bind(session: &mut Session) -> Result<(), Error> {
+pub(crate) fn bind(session: &mut Session) -> Result<(), Error> {
     for (key, label, action) in [
         (KeySymbol::Escape, "Exit", QUIT),
         (KeySymbol::Function(1), "Content", CONTENT),

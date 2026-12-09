@@ -22,15 +22,15 @@ D  themes, contrast, reduced motion ┴─────────────�
 
 ## A. Semantic tree core and query operations
 
-- [ ] A.1 Add `crates/termite/src/accessibility/` with `Role`, `AccessibleNode`, `AccessibleValue`, `AccessibleStates`, `Checked`, `Live`, `Relations` and the `Accessible` override builder; serialize to the JSON shape in design section 2.6.
-- [ ] A.2 Derive the tree from the arranged frame and node tree: displayed nodes only, modal covering, folding of unnamed layout containers, position in set and levels, visible rows only for tables, trees, logs and lists.
-- [ ] A.3 Implement the built-in mapping for every component kind, choice kind and pane mode in design section 2.3, reusing the `widget_state` readers; add a test per row.
-- [ ] A.4 Add `Node::with_accessible` and the scene `accessible` node field with validation (unknown role, unmounted relationship key).
-- [ ] A.5 Keep the previous tree only while a consumer exists and diff it into `AccessibilityEvent`s (focus, name, value, state, live-region changes); prove with a test that a session without a consumer derives nothing.
-- [ ] A.6 Add announcements: `Session::announce`, the `announce` operation, notification and validation announcements, live nodes, 500 ms coalescing, 10% progress steps, a 50-entry history.
-- [ ] A.7 Add the `accessibility_tree`, `accessibility_text` and `accessibility_events` operations and the Rust methods; implement the linear text rendering of design section 3.2 (shared with B).
-- [ ] A.8 Add `accessibility_tree` and `accessibility_text` to the inspector allow-list and an "Accessibility" tab in the browser inspector.
-- [ ] A.9 Add semantic snapshot tests for the gallery and each widget kind, and the `accessibility.ndjson` replay fixture; bump the ABI minor version and document the operations.
+- [x] A.1 Add `crates/termite/src/accessibility/` with `Role`, `AccessibleNode`, `AccessibleValue`, `AccessibleStates`, `Checked`, `Live`, `Relations` and the `Accessible` override builder; serialize to the JSON shape in design section 2.6.
+- [x] A.2 Derive the tree from the arranged frame and node tree: displayed nodes only, modal covering, folding of unnamed layout containers, position in set and levels, visible rows only for tables, trees, logs and lists.
+- [x] A.3 Implement the built-in mapping for every component kind, choice kind and pane mode in design section 2.3, reusing the `widget_state` readers; add a test per row.
+- [x] A.4 Add `Node::with_accessible` and the scene `accessible` node field with validation (unknown role, unmounted relationship key).
+- [x] A.5 Keep the previous tree only while a consumer exists and diff it into `AccessibilityEvent`s (focus, name, value, state, live-region changes); prove with a test that a session without a consumer derives nothing.
+- [x] A.6 Add announcements: `Session::announce`, the `announce` operation, notification and validation announcements, live nodes, 500 ms coalescing, 10% progress steps, a 50-entry history.
+- [x] A.7 Add the `accessibility_tree`, `accessibility_text` and `accessibility_events` operations and the Rust methods; implement the linear text rendering of design section 3.2 (shared with B).
+- [x] A.8 Add `accessibility_tree` and `accessibility_text` to the inspector allow-list and an "Accessibility" tab in the browser inspector.
+- [x] A.9 Add semantic snapshot tests for the gallery and each widget kind, and the `accessibility.ndjson` replay fixture; bump the ABI minor version and document the operations.
 
 ## B. Terminal screen-reader mode (depends on A)
 
@@ -69,6 +69,16 @@ D  themes, contrast, reduced motion ┴─────────────�
 - [ ] E.5 Add support-matrix rows (screen-reader mode per reader and platform, browser mirror per reader and browser, palettes, reduced motion), and update the protocol documents, README, changelog, roadmap and website.
 - [ ] E.6 Run `openspec validate --all --strict`, the six-language suite and the browser suite; archive this change.
 
+Package A notes: the tree lives in `crates/termite/src/accessibility/`
+(`mod.rs` types and overrides, `derive.rs` mapping, `events.rs` diffing and
+announcements, `text.rs` linear rendering, `session.rs` methods); tests in
+`crates/termite/tests/accessibility.rs` with gallery snapshots under
+`crates/termite/tests/snapshots/accessibility-gallery.*`; the replay fixture
+is `tests/fixtures/accessibility.ndjson`; the protocol is documented as ABI
+1.NEXT pending the integrator's number. Logs expose their newest line as the
+value rather than visible rows, and Markdown viewers map to `document`
+without heading children; both are left for E.
+
 ## Open questions for the maintainer
 
 1. The built-in `light` palette's `accent` (4.44:1) and `muted` (4.46:1) on `panel` fail WCAG AA, and `accent` on `panel` is the focused button. Fix them (changes default output and screenshots) or leave them and point users to `high-contrast-light`?
@@ -76,3 +86,9 @@ D  themes, contrast, reduced motion ┴─────────────�
 3. Plan a direct speech-server sink (speech-dispatcher over SSIP) for a later release, or rely on the user's screen reader only?
 4. Should the Python and Go application layers follow host preferences (`TERMITE_ACCESSIBILITY`, browser media queries) by default, or stay opt-in like Rust?
 5. Use `role="application"` on the browser screen element (keys reach the app, browse mode must be toggled by the user), or a `document`-style mirror with focusable elements?
+
+Maintainer decisions (recorded in design section 9): (1) leave `light`
+unchanged and point to `high-contrast-light`; (2) ship the proposed review
+keys, rebindable; (3) no direct speech-server sink now; (4) Python and Go
+stay opt-in like Rust; (5) `role="application"` on the browser screen as
+designed.

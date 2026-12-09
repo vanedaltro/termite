@@ -459,6 +459,15 @@ async function verifyDevtools(page) {
         assert.match(await save.textContent(), /^button#save\.primary 3 \[0, 1, 30, 1\]$/);
         assert.match(await inspector.locator('#tree button[data-key="2"]').textContent(), /^label#title\.hero 2/);
 
+        // The Accessibility tab lists the semantic tree and the screen-reader text.
+        await inspector.locator("#accessibility-tab").click();
+        const semanticSave = inspector.locator('#a11y-tree li[data-key="3"]');
+        await semanticSave.waitFor();
+        assert.match(await semanticSave.textContent(), /^button Save/);
+        await inspector.waitForFunction(() => document.querySelector("#a11y-text").textContent.includes("button Save"));
+        await inspector.locator("#components-tab").click();
+        await save.waitFor({state: "visible"});
+
         // Selecting a node shows its cascade and outlines it in the terminal.
         await save.click();
         await inspector.locator('#style .rule[data-selector="#save"]').waitFor();
