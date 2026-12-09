@@ -220,7 +220,7 @@ pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
-pub use render::Frame;
+pub use render::{Frame, FrameCaret};
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;

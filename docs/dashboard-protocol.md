@@ -70,6 +70,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
 | `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
+| `frame_state` | None | `columns`, `rows`, the application `cursor` and the focused field or editor `caret` cell (`column`, `row`, `width`), each or null ([committed text and composition](workspace-protocol.md#committed-text-and-composition), ABI 1.NEXT) |
 | `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
 | `append_chart_points` | `key` of a chart presentation, `dataset` index or legend name, `points` with `x` and `y` | `length` and `dropped` ([live series](#live-series), ABI 1.132) |
@@ -1151,7 +1152,9 @@ outcome includes the selected keys in view order.
   [editor syntax profiles](#editor-syntax-profiles)). Validation accepts `none`, `required`, `digits`, or
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
-  and matching suggestions. Masking applies to rendered cells.
+  and matching suggestions, plus `preedit` (`text` and a byte-offset
+  `caret`) while an input-method composition is open (ABI 1.NEXT).
+  Masking applies to rendered cells.
   `apply_editor_suggestion` applies a current match by widget `key` and
   zero-based `index`, then scrolls the field to reveal the caret.
 - ABI 1.30 advertises `TERMITE_CAP_FIELD_VALIDATORS`. A field can specify

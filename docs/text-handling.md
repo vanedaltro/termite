@@ -8,8 +8,8 @@ terminals do not all agree on that number. This guide covers how Termite
 decides cell widths, how to adapt them to the terminal in front of the user,
 and what stays the same unless you opt in.
 
-Bidirectional text and input-method composition are later parts of the same
-milestone and are not available yet.
+Input methods are covered [below](#input-methods). Bidirectional text is a
+later part of the same milestone and is not available yet.
 
 ## The default
 
@@ -183,3 +183,46 @@ per-code-point `wcwidth`, label painting and wrapping at every width, and the
 [`text-corpus` replay](../tests/fixtures/text-corpus.ndjson) draws every
 line in a label, and the lines without control characters in a field,
 through C, C++, Python, Go and Lua.
+
+## Input methods
+
+Input methods (Japanese, Chinese and Korean IMEs, dead keys, the emoji
+picker, dictation) reach a session in two forms: **committed text**, the
+`text` input, and a **composition**, the `compose` input with `start`,
+`update`, `commit` and `cancel` steps. While a composition is open, the
+focused field or editor shows the uncommitted **preedit** at its caret,
+underlined and styled by the `preedit` stylesheet part, and its value,
+undo history and events do not change until the commit. The
+[workspace protocol](workspace-protocol.md#committed-text-and-composition)
+describes both inputs.
+
+The preedit is measured with the active width profile, like the text around
+it, so the caret inside it, the field's scrolling and the soft wrap of a
+document agree with the painted cells under every profile. A field scrolls
+to keep the preedit caret visible.
+
+What each transport does:
+
+- **Terminals.** The terminal runs the input method and draws its preedit
+  and candidate window itself, at the terminal cursor; only committed text
+  reaches Termite. Turn on `terminal_caret: follow`
+  (`Session::set_terminal_caret`) so the hidden terminal cursor sits on the
+  focused caret and the input method draws in the right place. With key
+  phases on Unix, Kitty-protocol terminals report the text a key types
+  (flag 16), so dead keys, AltGr and multi-scalar keys arrive as typed.
+- **Browser and WebAssembly.** Frames report the focused caret cell as
+  `caret`. The bundled page keeps a visually hidden `textarea` on that cell
+  and moves the keyboard focus to it while a field or editor is focused,
+  so the browser attaches its input method there. `compositionstart`,
+  `compositionupdate` and `compositionend` become `compose` steps (the
+  textarea's selection inside the composition becomes the preedit caret),
+  `beforeinput` text outside a composition (`insertText`,
+  `insertReplacementText`) becomes `text`, and keys that belong to the
+  input method (`isComposing`, `Process`, `Dead`) are not forwarded. A key
+  whose `key` value is several scalars (a flag, an emoji with a modifier)
+  is sent as `text`.
+- **Embedding hosts and tests** send `text` and `compose` inputs
+  themselves, with `inject_interaction` or the binding helpers (Python
+  `Pilot.compose`, Go `tui.Compose`, C `termite_document_compose`, C++
+  `termite::authoring::compose`, Lua `termite_authoring.compose`), and read
+  the preedit from `widget_state` and the caret cell from `frame_state`.

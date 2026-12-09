@@ -84,6 +84,20 @@ func (pilot *Pilot) Type(text string) []tui.Event {
 	return events
 }
 
+// Text sends committed text that no single key carries, such as an emoji
+// or an input-method commit, as one input.
+func (pilot *Pilot) Text(text string) []tui.Event {
+	pilot.t.Helper()
+	return pilot.Send(tui.Text(text))
+}
+
+// Compose sends one input-method composition step to the focused Input or
+// TextArea; caret is a byte offset into text, or negative for the end.
+func (pilot *Pilot) Compose(phase tui.ComposePhase, text string, caret int) []tui.Event {
+	pilot.t.Helper()
+	return pilot.Send(tui.Compose(phase, text, caret))
+}
+
 // Resize changes the headless screen size.
 func (pilot *Pilot) Resize(columns, rows int) []tui.Event {
 	pilot.t.Helper()

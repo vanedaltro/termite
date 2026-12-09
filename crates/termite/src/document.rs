@@ -844,6 +844,7 @@ enum Request {
     SnapshotAttributed,
     SnapshotSvg,
     SnapshotText,
+    FrameState,
     SnapshotDiff {
         expected: String,
         actual: Option<String>,
@@ -5434,6 +5435,9 @@ impl Request {
                         "scroll": [widget.scroll_x, widget.scroll_y],
                         "suggestions": editor.suggestions().collect::<Vec<_>>(),
                     });
+                    if let Some(preedit) = editor.preedit() {
+                        state["preedit"] = json!({"text": preedit.text, "caret": preedit.caret});
+                    }
                     if let Some(completion) = editor.completion_state() {
                         state["completion"] = json!(completion);
                     }
@@ -5686,6 +5690,16 @@ impl Request {
             Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
             Self::SnapshotText => {
                 json!({"version": 1, "text": session.inspect_frame()?.snapshot_text()})
+            }
+            Self::FrameState => {
+                let frame = session.inspect_frame()?;
+                let (size, caret) = (frame.size(), frame.caret());
+                json!({
+                    "columns": size.columns, "rows": size.rows, "cursor": session.cursor()?,
+                    "caret": caret.map(|caret| {
+                        json!({"column": caret.column, "row": caret.row, "width": caret.width})
+                    }),
+                })
             }
             Self::SnapshotDiff { expected, actual, name } => {
                 let actual = match actual {

@@ -44,6 +44,25 @@ fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
     Ok(session)
 }
 
+/// A field, a button and a soft-wrapped document for the browser input-method
+/// checks: the page's textarea follows the field caret and its composition
+/// events arrive as `compose` inputs.
+fn composition() -> Result<Session, Box<dyn std::error::Error>> {
+    let mut session = Session::headless(Size::new(20, 5), Theme::default())?;
+    let mut document = Editor::new(EditMode::Document, "");
+    document.soft_wrap = true;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::widget(2, Widget::editor(Editor::new(EditMode::Field, "ab"), 1)),
+            Node::button(3, "Go", 42),
+            Node::widget(4, Widget::editor(document, 2)),
+        ],
+    ))?;
+    session.focus(2)?;
+    Ok(session)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut session;
     let clipboard = std::env::args().any(|argument| argument == "--clipboard");
@@ -54,7 +73,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let devtools = std::env::args().any(|argument| argument == "--devtools");
     let split_panes = std::env::args().any(|argument| argument == "--split-panes");
     let chart_interaction = std::env::args().any(|argument| argument == "--chart-interaction");
-    if std::env::args().any(|argument| argument == "--tooltips") {
+    if std::env::args().any(|argument| argument == "--composition") {
+        session = composition()?;
+    } else if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
         session = Session::headless(Size::new(60, 16), Theme::default())?;

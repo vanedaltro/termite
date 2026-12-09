@@ -217,6 +217,18 @@ def assert_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool 
     check_snapshot(source, name, directory=directory, svg=svg, update=update, _depth=2)
 
 
+def compose_input(phase: str, text: str = "", caret: Optional[int] = None) -> Dict[str, Any]:
+    """The protocol input for one composition step; ``caret`` is a character index."""
+    if phase not in ("start", "update", "commit", "cancel"):
+        raise ValueError("phase must be 'start', 'update', 'commit' or 'cancel'")
+    interaction: Dict[str, Any] = {"kind": "compose", "phase": phase, "text": text}
+    if caret is not None:
+        if not 0 <= caret <= len(text):
+            raise ValueError("caret must be a character index into text")
+        interaction["caret"] = len(text[:caret].encode("utf-8"))
+    return interaction
+
+
 def _key_symbol(key: Any) -> Any:
     """Map a key name or single character to the protocol's key symbol."""
     if isinstance(key, str) and len(key) == 1:
@@ -276,6 +288,23 @@ class Pilot:
 
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
         return self.send({"kind": "paste", "text": text})
+
+    def text(self, text: str) -> Optional[Dict[str, Any]]:
+        """Send committed text that no single key carries (an emoji, an input-method commit)."""
+        return self.send({"kind": "text", "text": text})
+
+    def compose(self, phase: str, text: str = "", caret: Optional[int] = None,
+                ) -> Optional[Dict[str, Any]]:
+        """Send one input-method composition step, as a browser or GUI host would.
+
+        ``phase`` is ``"start"``, ``"update"`` (``text`` is the preedit),
+        ``"commit"`` (``text`` is inserted as one edit) or ``"cancel"``.
+        ``caret`` is a character index into ``text`` (the end when omitted);
+        it is sent as the protocol's UTF-8 byte offset. The focused ``Input``
+        or ``TextArea`` shows the preedit without changing its value until
+        the commit. Needs ABI 1.141 (feature ``input_composition``).
+        """
+        return self.send(compose_input(phase, text, caret))
 
     def click_at(self, column: int, row: int) -> List[Dict[str, Any]]:
         """Press and release the left button on a cell."""

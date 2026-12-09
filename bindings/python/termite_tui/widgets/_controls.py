@@ -35,6 +35,18 @@ class _Stateful(Widget):
             app._focus(self)
 
 
+def _preedit(widget: Widget) -> Optional[Tuple[str, int]]:
+    if widget._key is None or widget._app is None:
+        return None
+    state = widget._call("widget_state", key=widget._key)
+    preedit = state.get("preedit") if isinstance(state, dict) else None
+    if not isinstance(preedit, dict):
+        return None
+    text = str(preedit.get("text", ""))
+    caret = int(preedit.get("caret", len(text.encode("utf-8"))))
+    return text, len(text.encode("utf-8")[:caret].decode("utf-8", "ignore"))
+
+
 class Static(Widget):
     """A block of text (a ``label`` node). :meth:`update` replaces the text."""
 
@@ -171,6 +183,16 @@ class Input(_Stateful):
     def clear(self) -> None:
         self.value = ""
 
+    @property
+    def preedit(self) -> Optional[Tuple[str, int]]:
+        """The open input-method composition as ``(text, caret)``, or None.
+
+        The preedit is shown at the caret with an underline (style it with the
+        ``preedit`` part) but is not part of the value until it is committed.
+        ``caret`` is a character index into ``text``.
+        """
+        return _preedit(self)
+
     def _node_fields(self) -> Dict[str, Any]:
         options: Dict[str, Any] = {}
         if self.placeholder:
@@ -249,6 +271,16 @@ class TextArea(_Stateful):
         if text != self._text:
             self._text = text
             self._remount()
+
+    @property
+    def preedit(self) -> Optional[Tuple[str, int]]:
+        """The open input-method composition as ``(text, caret)``, or None.
+
+        The preedit is shown at the caret with an underline (style it with the
+        ``preedit`` part) but is not part of the value until it is committed.
+        ``caret`` is a character index into ``text``.
+        """
+        return _preedit(self)
 
     def _node_fields(self) -> Dict[str, Any]:
         options: Dict[str, Any] = {}

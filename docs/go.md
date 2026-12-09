@@ -612,6 +612,14 @@ func TestCounter(t *testing.T) {
 ```
 
 `Press`, `Type`, `Click(selector)`, `Resize` and `Advance(duration)` return
-the events each input produced; `ScreenText` returns the frame's text. The
+the events each input produced; `ScreenText` returns the frame's text.
+`Text(text)` sends committed text that no single key carries and
+`Compose(phase, text, caret)` one input-method composition step
+(`tui.ComposeStart`, `ComposeUpdate`, `ComposeCommit`, `ComposeCancel`;
+`caret` is a byte offset, negative for the end). The focused `Input` or
+`TextArea` shows the preedit until the commit, which arrives as one
+`InputChanged`; `App.Preedit(id)` reads the open composition. Outside
+tests, `app.Inject(tui.Compose(...))` and `app.Inject(tui.Text(...))`
+send the same inputs, for example from a GUI host's input method. The
 counter example's test compares its frames with the Python counter's
 snapshot files.

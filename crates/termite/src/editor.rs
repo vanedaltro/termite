@@ -931,8 +931,9 @@ impl Editor {
             preedit: None,
             preedit_paint: None,
         };
-        // D.5 replaces these widths with the active width profile; the copy
-        // keeps paint on the editor's own measurement until then.
+        // The copy is measured like the editor itself, under the session's
+        // active width profile, so a preedit of ambiguous or emoji clusters
+        // scrolls and wraps by the cells it is painted with.
         if let Some(template) = &self.template {
             // A template shows the slots the preedit would fill, if it fits.
             let pending = normalize(self.mode, &preedit.text);
@@ -1233,9 +1234,9 @@ impl Editor {
             let width = display[offset..]
                 .graphemes(true)
                 .next()
-                .map_or(1, |glyph| termite_render::display_symbol(glyph).width());
+                .map_or(1, cluster_cells);
             return (
-                u16::try_from(display[..offset].width()).unwrap_or(u16::MAX),
+                u16::try_from(text_cells(&display[..offset])).unwrap_or(u16::MAX),
                 0,
                 u16::try_from(width.max(1)).unwrap_or(u16::MAX),
             );
@@ -1291,7 +1292,7 @@ impl Editor {
 
     pub(crate) fn scroll_limits(&self, columns: u16, rows: u16) -> (u16, u16) {
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
-            let width = self.template_display(template).width().saturating_add(1);
+            let width = text_cells(&self.template_display(template)).saturating_add(1);
             return (
                 u16::try_from(width.saturating_sub(usize::from(columns))).unwrap_or(u16::MAX),
                 1u16.saturating_sub(rows),
@@ -1546,7 +1547,7 @@ impl Editor {
                 };
                 if let Some(layout) = layout
                     && grapheme != "\n"
-                    && termite_render::display_symbol(&value).width() > layout.width
+                    && cluster_cells(&value) > layout.width
                 {
                     value = "�".into();
                 }
@@ -1571,7 +1572,7 @@ impl Editor {
                 let value: String = self
                     .mask
                     .map_or_else(|| editor_display_glyph(grapheme).into(), String::from);
-                if at_end && index == 0 && termite_render::display_symbol(&value).width() != 1 {
+                if at_end && index == 0 && cluster_cells(&value) != 1 {
                     spans.push(caret.span(" "));
                     at_end = false;
                 }
@@ -2002,6 +2003,28 @@ fn editor_display_glyph(grapheme: &str) -> &str {
     }
 }
 
+/// The cells a displayed cluster takes under the session's active width
+/// profile: the same measurement the painter lays the cells out with, so
+/// the caret, scrolling, soft wrap and the preedit agree with the paint. A
+/// control cluster is shown as U+FFFD, one cell.
+fn cluster_cells(cluster: &str) -> usize {
+    if cluster.len() == 1 {
+        return 1;
+    }
+    termite_render::text::cluster_width(cluster, &termite_render::text::active_profile())
+}
+
+/// The cells of displayed text under the active width profile. The default
+/// profile keeps the whole-string measurement fields have always used.
+fn text_cells(text: &str) -> usize {
+    let profile = termite_render::text::active_profile();
+    if profile.is_default() {
+        text.width()
+    } else {
+        termite_render::text::str_width(text, &profile)
+    }
+}
+
 fn editor_surface_text(text: &str) -> std::borrow::Cow<'_, str> {
     if text.contains('\t') {
         text.replace('\t', editor_display_glyph("\t")).into()
@@ -2248,7 +2271,7 @@ impl Editor {
                 .template_display(template)
                 .graphemes(true)
                 .position(|glyph| {
-                    start += termite_render::display_symbol(glyph).width();
+                    start += cluster_cells(glyph);
                     start > column
                 });
             let offset = index
@@ -2280,10 +2303,10 @@ impl Editor {
         if self.expands_tab(grapheme) {
             return self.tab_padding(column);
         }
-        self.mask.map_or_else(
-            || termite_render::display_symbol(grapheme).width(),
-            |mask| termite_render::display_symbol(&mask.to_string()).width(),
-        )
+        match self.mask {
+            Some(mask) => cluster_cells(mask.encode_utf8(&mut [0; 4])),
+            None => cluster_cells(grapheme),
+        }
     }
 
     fn line_cells<'a>(
