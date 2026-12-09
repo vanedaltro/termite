@@ -507,7 +507,8 @@ The benchmarks join `crates/termite-bench/benches/frames.rs` (or a new
    now, or wait for a dictionary-capable segmenter (ICU4X) for Thai, Lao,
    Khmer and Burmese?
    **Decision:** `unicode-linebreak` only as an opt-in wrap mode, optional
-   in the first wave (task A.11, not implemented yet).
+   in the first wave. Applied in task A.11: `text-wrap: unicode`; see the
+   implementation notes (task A.11).
 5. Arabic shaping with presentation forms (as some terminal apps do) or
    leave glyph shaping to the terminal and font?
    **Decision:** no presentation-form shaping; shaping stays with the
@@ -682,3 +683,34 @@ What the bidi implementation settled where the design above left room:
   `AttributedRichText::layout_with_bidi` and `CellBuffer::paint_with_bidi`
   take the context explicitly; `bidi::with_bidi` (feature `std`) sets it
   for a scope.
+
+## Implementation notes (task A.11)
+
+- **The value.** `text-wrap: unicode` (rather than a separate property)
+  word-wraps like `wrap` and adds UAX #14 opportunities. The stylesheet
+  maps it to `TextFlow { word_wrap: true, line_breaks: LineBreaks::Unicode }`;
+  `TextFlow` gained the `line_breaks` field and `Default` (a struct-literal
+  change recorded in the changelog), so the mode travels with the flow
+  through measurement, painting and hit tests without a scoped context.
+  The feature name is `unicode_line_breaks` (ABI 1.NEXT).
+- **Where opportunities apply.** The opportunities of the whole text are
+  computed once per layout (`text::line_break_opportunities`) and a break
+  is allowed before a cluster whose start offset is an opportunity; one
+  inside a cluster never matches, and one after an undrawn zero-width
+  cluster (U+200B, U+00AD) lands on the next drawn cluster. A run of spaces
+  is a break only when UAX #14 allows one after it, but stays the fallback
+  when no opportunity precedes the overflow ("Bonjour !"), and a segment
+  wider than the line is still split between clusters, as with `wrap`.
+  Mandatory breaks other than Termite's hard breaks (VT, FF) are treated as
+  opportunities, not forced breaks, so hard breaks stay as they are.
+- **Scope.** Labels, button captions, rich text, markup and Markdown views.
+  Editors keep their own soft wrap after spaces (`unicode` turns soft wrap
+  on, like `wrap`); table cells keep space wrapping. Justification still
+  stretches spaces only.
+- **Dictionary scripts.** `unicode-linebreak` resolves class SA (Thai,
+  Lao, Khmer, Burmese) to AL, so those words break only at spaces and
+  U+200B; the tests pin that Thai wraps identically under both values.
+- **Dependency.** `unicode-linebreak` 0.1.5 (Unicode 15.0, `no_std`, no
+  dependencies, Apache-2.0) is a plain dependency of `termite-render`: the
+  table is small and the alloc-only build and the thumbv7em and WebAssembly
+  builds pass with it.
