@@ -58,10 +58,12 @@ class Message:
 
     @property
     def is_stopped(self) -> bool:
+        """Whether :meth:`stop` ended the message's bubbling."""
         return self._stopped
 
     @property
     def is_prevented(self) -> bool:
+        """Whether :meth:`prevent_default` asked the posting widget to skip its default reaction."""
         return self._prevented
 
     def stop(self, stop: bool = True) -> None:

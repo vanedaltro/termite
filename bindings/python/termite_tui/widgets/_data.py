@@ -89,6 +89,7 @@ class Digits(Widget):
 
     @property
     def value(self) -> str:
+        """The digits shown."""
         return self._value
 
     def update(self, value: str) -> None:
@@ -121,9 +122,11 @@ class Markdown(Widget):
 
     @property
     def source(self) -> str:
+        """The Markdown source shown."""
         return self._markdown
 
     def update(self, markdown: str) -> None:
+        """Show new Markdown source."""
         self._markdown = markdown
         self.refresh()
 
@@ -162,6 +165,7 @@ class MarkdownViewer(_Stateful):
 
     @property
     def source(self) -> str:
+        """The Markdown source shown."""
         return self._markdown
 
     def update(self, markdown: str) -> None:
@@ -226,9 +230,11 @@ class Log(Widget):
         return self
 
     def write_line(self, line: str) -> "Log":
+        """Append one line; returns the log for chaining."""
         return self.write_lines([line])
 
     def write_lines(self, lines: Iterable[str]) -> "Log":
+        """Append lines, scrolling to the end when ``auto_scroll`` is set; returns the log."""
         lines = [str(line) for line in lines]
         self.line_count += len(lines)
         if self.is_mounted:
@@ -239,6 +245,7 @@ class Log(Widget):
         return self
 
     def clear(self) -> "Log":
+        """Remove every line; returns the log for chaining."""
         self._buffer = []
         self._partial = ""
         self.line_count = 0
@@ -278,15 +285,18 @@ class ProgressBar(Widget):
 
     @property
     def percentage(self) -> Optional[float]:
+        """Progress as a fraction from 0 to 1, or ``None`` while the total is unknown or zero."""
         if not self.total:
             return None
         return min(1.0, self.progress / self.total)
 
     def advance(self, advance: float = 1) -> None:
+        """Add ``advance`` to the progress."""
         self.update(advance=advance)
 
     def update(self, *, total: Optional[float] = None, progress: Optional[float] = None,
                advance: Optional[float] = None) -> None:
+        """Set the total or the progress, or add ``advance`` to the progress, and redraw."""
         if total is not None:
             self.total = total
         if progress is not None:
@@ -320,6 +330,7 @@ class Sparkline(Widget):
 
     @property
     def data(self) -> List[float]:
+        """The values drawn; setting them redraws the sparkline."""
         return list(self._data)
 
     @data.setter
@@ -344,6 +355,8 @@ class DataTable(_Stateful, Generic[T]):
     can_focus: ClassVar[bool] = True
 
     class RowHighlighted(Message):
+        """The cursor moved to a row; ``cursor_row`` is its index and ``row_key`` its key."""
+
         def __init__(self, data_table: "DataTable[Any]", cursor_row: int, row_key: str) -> None:
             super().__init__()
             self.data_table = data_table
@@ -351,6 +364,8 @@ class DataTable(_Stateful, Generic[T]):
             self.row_key = row_key
 
     class RowSelected(Message):
+        """A row was activated with Enter or a click."""
+
         def __init__(self, data_table: "DataTable[Any]", cursor_row: int, row_key: str) -> None:
             super().__init__()
             self.data_table = data_table
@@ -358,6 +373,8 @@ class DataTable(_Stateful, Generic[T]):
             self.row_key = row_key
 
     class CellSelected(Message):
+        """A cell was activated; ``value`` is its content. Posted after :class:`DataTable.RowSelected`."""
+
         def __init__(self, data_table: "DataTable[Any]", value: Any, row_key: str,
                      column_key: str) -> None:
             super().__init__()
@@ -367,6 +384,8 @@ class DataTable(_Stateful, Generic[T]):
             self.column_key = column_key
 
     class HeaderSelected(Message):
+        """A column header was selected; ``column_key`` and ``label`` identify the column."""
+
         def __init__(self, data_table: "DataTable[Any]", column_key: str, label: str) -> None:
             super().__init__()
             self.data_table = data_table
@@ -391,18 +410,22 @@ class DataTable(_Stateful, Generic[T]):
 
     @property
     def row_count(self) -> int:
+        """The number of rows."""
         return len(self._rows)
 
     @property
     def columns(self) -> List[str]:
+        """The column keys, in order."""
         return [column["name"] for column in self._columns]
 
     @property
     def rows(self) -> List[str]:
+        """The row keys, in order."""
         return [row["name"] for row in self._rows]
 
     def add_column(self, label: str, *, width: Optional[int] = None,
                    key: Optional[str] = None) -> str:
+        """Add a column and return its key (``key``, or the label); keys must be unique."""
         name = key or label
         if any(column["name"] == name for column in self._columns):
             raise ValueError(f"duplicate column key {name!r}")
@@ -412,9 +435,11 @@ class DataTable(_Stateful, Generic[T]):
         return name
 
     def add_columns(self, *labels: str) -> List[str]:
+        """Add a column per label and return their keys."""
         return [self.add_column(label) for label in labels]
 
     def add_row(self, *cells: Any, key: Optional[str] = None) -> str:
+        """Add a row of cells and return its key; a key is generated when none is given."""
         name = key if key is not None else f"row-{len(self._rows)}-{self._ids + 1}"
         if any(row["name"] == name for row in self._rows):
             raise ValueError(f"duplicate row key {name!r}")
@@ -423,13 +448,16 @@ class DataTable(_Stateful, Generic[T]):
         return name
 
     def add_rows(self, rows: Iterable[Sequence[Any]]) -> List[str]:
+        """Add rows of cells and return their keys."""
         return [self.add_row(*row) for row in rows]
 
     def remove_row(self, row_key: str) -> None:
+        """Remove the row with key ``row_key``."""
         self._rows = [row for row in self._rows if row["name"] != row_key]
         self.refresh()
 
     def clear(self, columns: bool = False) -> None:
+        """Remove every row, and every column too when ``columns`` is true."""
         self._rows = []
         if columns:
             self._columns = []
@@ -442,14 +470,17 @@ class DataTable(_Stateful, Generic[T]):
         raise LookupError(f"no row {row_key!r}")
 
     def get_row(self, row_key: str) -> List[Any]:
+        """The cells of the row with key ``row_key``."""
         return list(self._row(row_key)["cells"])
 
     def get_cell(self, row_key: str, column_key: str) -> Any:
+        """The value in the given row and column, or ``None`` when the row is shorter."""
         cells = self._row(row_key)["cells"]
         index = self.columns.index(column_key)
         return cells[index] if index < len(cells) else None
 
     def update_cell(self, row_key: str, column_key: str, value: Any) -> None:
+        """Set the value in the given row and column and redraw the table."""
         cells = self._row(row_key)["cells"]
         index = self.columns.index(column_key)
         while len(cells) <= index:
@@ -529,18 +560,22 @@ class TreeNode(Generic[T]):
         return node
 
     def add_leaf(self, label: str, data: Optional[T] = None) -> "TreeNode[T]":
+        """Add a child that cannot be expanded and return it."""
         return self.add(label, data, allow_expand=False)
 
     def expand(self) -> "TreeNode[T]":
+        """Show the node's children; returns the node for chaining."""
         self._expand = True
         return self
 
     def remove_children(self) -> None:
+        """Remove the node's children."""
         self.children = []
         self.tree.refresh()
 
     @property
     def is_expanded(self) -> bool:
+        """Whether the node's children are shown."""
         return self._expand
 
     def _entry(self) -> Dict[str, Any]:
@@ -560,24 +595,32 @@ class Tree(_Stateful, Generic[T]):
     can_focus: ClassVar[bool] = True
 
     class NodeHighlighted(Message):
+        """The cursor moved to ``node``."""
+
         def __init__(self, tree: "Tree[Any]", node: TreeNode[Any]) -> None:
             super().__init__()
             self.tree = tree
             self.node = node
 
     class NodeSelected(Message):
+        """``node`` was activated with Enter or a click."""
+
         def __init__(self, tree: "Tree[Any]", node: TreeNode[Any]) -> None:
             super().__init__()
             self.tree = tree
             self.node = node
 
     class NodeExpanded(Message):
+        """``node`` was expanded."""
+
         def __init__(self, tree: "Tree[Any]", node: TreeNode[Any]) -> None:
             super().__init__()
             self.tree = tree
             self.node = node
 
     class NodeCollapsed(Message):
+        """``node`` was collapsed."""
+
         def __init__(self, tree: "Tree[Any]", node: TreeNode[Any]) -> None:
             super().__init__()
             self.tree = tree
@@ -600,6 +643,7 @@ class Tree(_Stateful, Generic[T]):
         return self._node_ids
 
     def get_node_by_id(self, node_id: int) -> TreeNode[T]:
+        """The node with id ``node_id``; raises ``KeyError`` when there is none."""
         return self._nodes[node_id]
 
     def _node_fields(self) -> Dict[str, Any]:

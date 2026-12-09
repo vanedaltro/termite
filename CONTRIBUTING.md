@@ -126,6 +126,11 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   working.
 - **Docs track features.** Update `docs/support-matrix.md` and the relevant
   protocol document with each feature.
+- **Every public binding item has a doc comment.** The website generates the
+  Python, Go, C and C++ API references from docstrings, Go doc comments and
+  the comments directly above declarations in the headers. Document what you
+  add; `python3 site/apiref.py` lists the gaps and `just site-check` (the
+  `site` CI job) fails on them, and also drives the site search in Chromium.
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
 

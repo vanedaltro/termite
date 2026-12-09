@@ -57,6 +57,8 @@ type Mismatch struct {
 	Diff                            string
 }
 
+// Error describes the mismatch: the paths, the cell diff or report, and how
+// to accept the new frame.
 func (m *Mismatch) Error() string {
 	if m.Missing {
 		return fmt.Sprintf("snapshot `%s` is missing: %s\nactual frame: %s\nrun with TERMITE_UPDATE_SNAPSHOTS=1 to record it",

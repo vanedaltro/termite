@@ -6,9 +6,15 @@
 extern "C" {
 #endif
 
+/* A session handle written by termite_open or termite_open_with_options.
+ * Zero is never a valid handle. */
 typedef uint64_t TermiteHandle;
+/* The result of every call that can fail: TERMITE_OK or another status code. */
 typedef int32_t TermiteStatus;
 
+/* Status codes: TERMITE_OK on success, otherwise the reason the call failed.
+ * TERMITE_WRONG_THREAD means the call ran on a thread that does not own the
+ * session; TERMITE_INVALID_VIEW means a submitted node tree was malformed. */
 enum {
     TERMITE_OK = 0,
     TERMITE_INVALID_ARGUMENT = 1,
@@ -25,6 +31,10 @@ enum {
     TERMITE_QUEUE_FULL = 11
 };
 
+/* Node kinds and flags: TermiteNode.kind is TERMITE_ROW, TERMITE_COLUMN,
+ * TERMITE_LABEL or TERMITE_BUTTON, and TermiteNode.flags combines
+ * TERMITE_DISABLED and TERMITE_STYLED (apply TermiteNode.style). Only rows
+ * and columns have children. */
 enum {
     TERMITE_ROW = 1,
     TERMITE_COLUMN = 2,
@@ -34,6 +44,8 @@ enum {
     TERMITE_STYLED = 2
 };
 
+/* Input kinds for termite_inject. TERMITE_RESIZE uses columns and rows as
+ * the new size; TERMITE_POINTER uses them as the cell that was clicked. */
 enum {
     TERMITE_TAB = 1,
     TERMITE_BACK_TAB = 2,
@@ -44,6 +56,13 @@ enum {
     TERMITE_POINTER = 7
 };
 
+/* Event kinds in TermiteEvent.kind. TERMITE_IDLE: nothing happened.
+ * TERMITE_UPDATED: state changed, so draw again. TERMITE_RESIZED: columns
+ * and rows hold the new size. TERMITE_ACTION: a button or binding reported
+ * TermiteEvent.action. TERMITE_QUIT: the session should end (Escape, or an
+ * interrupt with no quit binding to confirm). TERMITE_TARGETED: a pointer
+ * press or a focusable container's activation hit the node whose key is in
+ * TermiteEvent.action. */
 enum {
     TERMITE_IDLE = 0,
     TERMITE_UPDATED = 1,
@@ -58,6 +77,10 @@ typedef struct {
     uint32_t foreground, background, bold;
 } TermiteStyle;
 
+/* One node of a submitted tree. key is unique in the tree; action is what a
+ * button reports when activated; text and text_length are the UTF-8 label;
+ * parent is the index of an earlier row or column, or UINT32_MAX for the
+ * root; kind is a node kind and flags a set of node flags. */
 typedef struct {
     uint64_t key, action;
     const uint8_t *text;
@@ -65,12 +88,16 @@ typedef struct {
     TermiteStyle style;
 } TermiteNode;
 
+/* What termite_poll reports: kind is an event kind, action the reported
+ * action or targeted key, and columns and rows the size after a resize. */
 typedef struct {
     uint64_t action;
     uint32_t kind;
     uint16_t columns, rows;
 } TermiteEvent;
 
+/* Capability bits reported by termite_capabilities, one per ABI 1 feature.
+ * Test a bit before using its feature, so an older library is detected. */
 #define TERMITE_CAP_DASHBOARD_DOCUMENT UINT64_C(1)
 #define TERMITE_CAP_INTERACTION_DOCUMENT UINT64_C(2)
 #define TERMITE_CAP_CONTENT_DOCUMENT UINT64_C(4)
@@ -143,7 +170,12 @@ uint32_t termite_abi_version(void);
  * size-query contract and remains valid until the next runtime request or
  * close. A failed request clears the reply. See docs/dashboard-protocol.md. */
 uint64_t termite_capabilities(void);
+/* ABI 1.1. Run one document request (a JSON object, see above). The previous
+ * reply is cleared first. An empty or oversized request is
+ * TERMITE_INVALID_ARGUMENT and invalid UTF-8 is TERMITE_INVALID_UTF8. */
 TermiteStatus termite_runtime(TermiteHandle handle, const uint8_t *input, size_t length);
+/* ABI 1.1. Copy the reply of the last successful termite_runtime call, with
+ * the same buffer and size-query rules as termite_snapshot. */
 TermiteStatus termite_runtime_reply(TermiteHandle handle, uint8_t *output,
                                     size_t capacity, size_t *required);
 
@@ -158,6 +190,8 @@ TermiteStatus termite_open(uint32_t headless, uint16_t columns, uint16_t rows,
  * is zero. Thread ownership and close semantics match termite_open. */
 TermiteStatus termite_open_with_options(const uint8_t *input, size_t length,
                                        TermiteHandle *output);
+/* Close the session on its owner thread and give the terminal back. The
+ * handle is released even when restoring the terminal fails. */
 TermiteStatus termite_close(TermiteHandle handle);
 
 /* Nodes have unique keys. The root is first and uses parent UINT32_MAX. Each
@@ -166,10 +200,15 @@ TermiteStatus termite_close(TermiteHandle handle);
  * the node data and text. Nonempty text needs readable UTF-8 bytes. */
 TermiteStatus termite_submit(TermiteHandle handle, const TermiteNode *nodes,
                              uint32_t count);
+/* Handle one input (an input kind) as if the terminal had sent it, mainly
+ * for headless sessions and tests. Read the outcome with termite_poll. */
 TermiteStatus termite_inject(TermiteHandle handle, uint32_t kind, uint16_t columns,
                              uint16_t rows);
-/* output points to one writable TermiteEvent. */
+/* Wait up to timeout_ms for the next input and handle it. output points to
+ * one writable TermiteEvent; nothing to handle reports TERMITE_IDLE. */
 TermiteStatus termite_poll(TermiteHandle handle, uint32_t timeout_ms, TermiteEvent *output);
+/* Lay out and paint the submitted tree to the terminal (or the headless
+ * buffer) and keep the frame for termite_snapshot. */
 TermiteStatus termite_draw(TermiteHandle handle);
 
 /* Copy the last successful draw. Query with output = NULL and capacity = 0.
@@ -217,6 +256,7 @@ typedef uint64_t TermiteWaker;
 #define TERMITE_LOOP_WAIT_HANDLE UINT64_C(8)
 #define TERMITE_LOOP_NEXT_DEADLINE UINT64_C(16)
 
+/* The event-loop calls this library supports, as TERMITE_LOOP_* bits. */
 uint64_t termite_event_loop_features(void);
 
 /* Owner thread. Enable wakeups for the session and write its waker id. Once

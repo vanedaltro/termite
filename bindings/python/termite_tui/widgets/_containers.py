@@ -167,6 +167,7 @@ class TabbedContent(Widget):
 
     @property
     def active(self) -> Optional[str]:
+        """The id of the shown pane; setting it shows that pane."""
         return self._active
 
     @active.setter
@@ -179,12 +180,14 @@ class TabbedContent(Widget):
 
     @property
     def active_pane(self) -> Optional[TabPane]:
+        """The shown pane: the one with the :attr:`active` id, or the first pane."""
         for child in self._children:
             if isinstance(child, TabPane) and (self._active is None or child.id == self._active):
                 return child
         return None
 
     def get_pane(self, pane_id: str) -> TabPane:
+        """The pane with id ``pane_id``; raises ``LookupError`` when there is none."""
         for child in self._children:
             if isinstance(child, TabPane) and child.id == pane_id:
                 return child
@@ -219,6 +222,8 @@ class Tabs(Widget):
     _node_kind: ClassVar[str] = "panes"
 
     class TabActivated(Message):
+        """A tab was activated; ``index`` and ``label`` identify it."""
+
         def __init__(self, tabs: "Tabs", index: int, label: str) -> None:
             super().__init__()
             self.tabs = tabs

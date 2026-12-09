@@ -147,6 +147,7 @@ class Worker(Generic[R]):
 
     @property
     def state(self) -> WorkerState:
+        """The worker's lifecycle stage."""
         return self._state
 
     @property
@@ -166,10 +167,12 @@ class Worker(Generic[R]):
 
     @property
     def is_running(self) -> bool:
+        """Whether the worker's function is running."""
         return self._state is WorkerState.RUNNING
 
     @property
     def is_finished(self) -> bool:
+        """Whether the worker succeeded, failed or was cancelled."""
         return self._state in _FINISHED
 
     @property
@@ -179,10 +182,12 @@ class Worker(Generic[R]):
 
     @property
     def completed(self) -> float:
+        """The progress reported with :meth:`update` or :meth:`advance`."""
         return self._completed
 
     @property
     def total(self) -> Optional[float]:
+        """The total progress reported with :meth:`update`, or ``None`` when unknown."""
         return self._total
 
     def _set_state(self, state: WorkerState) -> None:
@@ -389,6 +394,7 @@ class WorkerManager:
         return cancelled
 
     def cancel_all(self) -> None:
+        """Cancel every worker the manager tracks."""
         for worker in self:
             worker.cancel()
 

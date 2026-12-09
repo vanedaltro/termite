@@ -73,6 +73,7 @@ class Pilot(Generic[A]):
             await self.send(interaction)
 
     async def paste(self, text: str) -> None:
+        """Paste ``text`` as one bracketed paste."""
         await self.send({"kind": "paste", "text": text})
 
     async def text(self, text: str) -> bool:
@@ -127,6 +128,7 @@ class Pilot(Generic[A]):
         await self.send({"kind": "pointer", "column": column, "row": row, "pointer": "move"})
 
     async def resize(self, columns: int, rows: int) -> None:
+        """Resize the headless terminal to ``columns`` by ``rows``."""
         await self.send({"kind": "resize", "columns": columns, "rows": rows})
 
     async def pause(self, delay: Optional[float] = None) -> None:
@@ -179,6 +181,7 @@ class Pilot(Generic[A]):
             await asyncio.wait({self._task})
 
     def snapshot_text(self) -> str:
+        """The current frame as snapshot text, with styles (see ``termite_tui.testing``)."""
         return self._pilot.snapshot_text()
 
     def screen_text(self) -> str:

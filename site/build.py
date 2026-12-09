@@ -28,6 +28,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import apiref
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 REPO = "https://github.com/vanedaltro/termite"
@@ -577,7 +579,377 @@ def build_pages(out, template, live=False):
                                  wide=meta.get("wide") == "true"), encoding="utf-8")
 
 
-def build_api(out, template, api):
+# ─── API references ─────────────────────────────────────────────────────────
+
+API_LANGUAGES = [
+    ("python", "Python", "termite_tui: the low-level session, the application layer, widgets and testing helpers."),
+    ("go", "Go", "The termite, tui, tui/ui, termitetest and tui/tuitest packages."),
+    ("c", "C", "termite.h, the stable C ABI, and the header-only termite_authoring.h helpers."),
+    ("cpp", "C++", "termite.hpp, the RAII session wrapper, and the termite_authoring.hpp request builders."),
+]
+API_SOURCES = {"python": "bindings/python/termite_tui", "go": "bindings/go",
+               "c": "crates/termite-ffi/include/termite.h", "cpp": "bindings/cpp"}
+API_HOW = {
+    "python": "Generated from the package in <code>bindings/python</code> with <code>inspect</code>: signatures "
+              "show the type hints as written, and every description is the docstring in the source.",
+    "go": "Generated with <code>go/doc</code> by <code>site/godoc</code> for linux/amd64 with cgo: the "
+          "declarations and doc comments that <code>go doc -all</code> prints.",
+    "c": "Generated from the declarations in the headers and the comments directly above them.",
+    "cpp": "Generated from the declarations in the headers and the comments directly above them. Private "
+           "members and <code>detail</code> namespaces are left out.",
+}
+LANGUAGE_LABELS = {lang: label for lang, label, _ in API_LANGUAGES}
+SYMBOL = r"\b(?:termite_\w+|Termite[A-Z]\w*|TERMITE_[A-Z0-9_]+)\b"
+URL = r"https?://[^\s<>()]+[^\s<>().,]"
+
+
+class SymbolIndex:
+    """Resolve a name written in a doc comment to its page and anchor."""
+
+    def __init__(self, modules):
+        self.exact, self.short = {}, {}
+        for module in modules:
+            for item in module.walk():
+                target = (module.lang, module.slug, item.anchor)
+                for name in [item.name, *(row[0] for row in item.rows)]:
+                    dotted = name.replace("::", ".")
+                    row_target = target if name == item.name or item.kind not in ROW_KINDS else (
+                        module.lang, module.slug, row_anchor(module, item, name))
+                    for key in (f"{module.lang}:{module.slug}:{dotted}", f"{module.lang}:{module.title}.{dotted}"):
+                        self.exact.setdefault(key, row_target)
+                    self.short.setdefault((module.lang, dotted.split(".")[-1]), set()).add(row_target)
+                    if dotted.startswith("authoring."):
+                        self.short.setdefault((module.lang, dotted[len("authoring."):]), set()).add(row_target)
+
+    def resolve(self, module, name, owner=""):
+        lang = module.lang
+        name = name.lstrip("~*").replace("()", "").replace("::", ".").strip(".")
+        if not name:
+            return None
+        keys = [f"{lang}:{module.slug}:{owner}.{name}" if owner else None, f"{lang}:{module.slug}:{name}",
+                f"{lang}:{name}"]
+        for key in keys:
+            if key and key in self.exact:
+                return self.exact[key]
+        parts = name.split(".")
+        for cut in range(1, len(parts)):
+            # A module-qualified name, such as termite_tui.app.App or ui.Widget.
+            tail = ".".join(parts[cut:])
+            for key in (f"{lang}:{'.'.join(parts[:cut])}.{tail}", f"{lang}:{module.slug}:{tail}"):
+                if key in self.exact:
+                    return self.exact[key]
+            for other in self.modules_named(lang, parts[:cut]):
+                key = f"{lang}:{other}:{tail}"
+                if key in self.exact:
+                    return self.exact[key]
+        matches = self.short.get((lang, parts[-1]), set())
+        if len(matches) == 1 and len(parts) == 1:
+            return next(iter(matches))
+        return None
+
+    def modules_named(self, lang, parts):
+        """Module slugs whose title ends with the given package path (Go: ui, tui, tuitest)."""
+        suffix = "/".join(parts)
+        return {key.split(":")[1] for key in self.exact if key.startswith(f"{lang}:")
+                and (key.split(":")[1] == suffix or key.split(":")[1].endswith("-" + suffix))}
+
+    @staticmethod
+    def href(module, target):
+        lang, slug_, anchor = target
+        if (lang, slug_) == (module.lang, module.slug):
+            return f"#{anchor}"
+        return f"{slug_}.html#{anchor}"
+
+
+ROW_KINDS = ("constants", "macros", "enum")
+
+
+def row_anchor(module, item, name):
+    """C macros and enumerators are global names; elsewhere a row belongs to its item."""
+    return name if module.lang == "c" else f"{item.anchor}.{name}"
+INLINE = {
+    "rst": re.compile(r"(?P<code>``(?P<code_text>.+?)``)"
+                      r"|(?P<role>:(?:py:)?(?:class|meth|func|mod|attr|data|exc|obj|const):`(?P<role_text>[^`]+)`)"
+                      r"|(?P<tick>`(?P<tick_text>[^`]+)`)"
+                      rf"|(?P<url>{URL})"),
+    "go": re.compile(r"(?P<link>\[(?P<link_text>\*?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*){0,2})\](?!\())"
+                     rf"|(?P<url>{URL})"),
+    "c": re.compile(r"(?P<tick>`(?P<tick_text>[^`]+)`)"
+                    r"|(?P<doc>\bdocs/(?P<doc_name>[\w-]+)\.md\b)"
+                    rf"|(?P<url>{URL})"
+                    rf"|(?P<sym>{SYMBOL})"),
+}
+
+
+class DocRenderer:
+    """Render doc comments as HTML: reStructuredText-style docstrings (rst), Go
+    doc comments (go) and header comments (c). Names that resolve to an API
+    item become links; everything else is escaped text."""
+
+    BULLET = re.compile(r"^(\s*)(?:[-*+•]|\d+[.)])\s+(.*)$")
+
+    def __init__(self, symbols):
+        self.symbols = symbols
+
+    def inline(self, text, module, owner=""):
+        fmt = module.doc_format
+        out, last = [], 0
+        for match in INLINE[fmt].finditer(text):
+            out.append(html.escape(text[last:match.start()], quote=False))
+            last = match.end()
+            groups = match.groupdict()
+            if groups.get("url"):
+                url = html.escape(groups["url"])
+                out.append(f'<a href="{url}">{url}</a>')
+            elif groups.get("code"):
+                out.append(f"<code>{html.escape(groups['code_text'])}</code>")
+            elif groups.get("doc"):
+                guide = groups["doc_name"]
+                if any(g[0] == guide for g in GUIDES):
+                    out.append(f'<a href="../../guides/{guide}.html">docs/{guide}.md</a>')
+                else:
+                    out.append(html.escape(groups["doc"]))
+            else:
+                raw = groups.get("role_text") or groups.get("tick_text") or groups.get("link_text") or groups["sym"]
+                label = raw.lstrip("~")
+                if raw.startswith("~"):
+                    label = label.split(".")[-1]
+                name = raw.lstrip("~")
+                linkable = re.fullmatch(r"\*?[\w.:]+(?:\(\))?", name) is not None
+                target = self.symbols.resolve(module, name, owner) if linkable else None
+                if groups.get("link") and not target:
+                    out.append(html.escape(groups["link"]))  # [text] that names no symbol
+                    continue
+                code = html.escape(label) if groups.get("sym") else f"<code>{html.escape(label)}</code>"
+                if groups.get("sym"):
+                    code = f"<code>{code}</code>"
+                out.append(f'<a href="{SymbolIndex.href(module, target)}">{code}</a>' if target else code)
+        out.append(html.escape(text[last:], quote=False))
+        return "".join(out)
+
+    def render(self, text, module, owner=""):
+        if not text or not text.strip():
+            return ""
+        fmt = module.doc_format
+        lines = text.expandtabs(4).splitlines()
+        blocks, para = [], []
+        i = 0
+
+        def flush():
+            if para:
+                blocks.append(f"<p>{self.inline(' '.join(l.strip() for l in para), module, owner)}</p>")
+                para.clear()
+
+        def indented_block(i):
+            block = []
+            while i < len(lines) and (not lines[i].strip() or lines[i][:1] == " "):
+                block.append(lines[i])
+                i += 1
+            while block and not block[-1].strip():
+                block.pop()
+            return block, i
+
+        while i < len(lines):
+            line = lines[i]
+            if not line.strip():
+                flush()
+                i += 1
+            elif fmt == "rst" and line.lstrip().startswith(">>>"):
+                flush()
+                block = []
+                while i < len(lines) and lines[i].strip():
+                    block.append(lines[i])
+                    i += 1
+                blocks.append(code_block("\n".join(dedent(block)) + "\n", "python"))
+            elif fmt == "rst" and line.rstrip().endswith("::"):
+                head = line.rstrip()[:-2].rstrip()
+                if head:
+                    para.append(head + ":")
+                flush()
+                block, i = indented_block(i + 1)
+                if block:
+                    blocks.append(code_block("\n".join(dedent(block)).strip("\n") + "\n", "python"))
+            elif fmt == "go" and line.startswith("# ") and not para:
+                blocks.append(f'<p class="api-heading"><strong>{html.escape(line[2:].strip())}</strong></p>')
+                i += 1
+            elif (match := self.BULLET.match(line)) and not para:
+                items, indent = [], len(match.group(1))
+                while i < len(lines):
+                    current = self.BULLET.match(lines[i])
+                    if current and len(current.group(1)) == indent:
+                        items.append([current.group(2)])
+                    elif lines[i].strip() and items and len(lines[i]) - len(lines[i].lstrip()) > indent:
+                        items[-1].append(lines[i].strip())
+                    else:
+                        break
+                    i += 1
+                lis = "".join(f"<li>{self.inline(' '.join(item), module, owner)}</li>" for item in items)
+                blocks.append(f"<ul>{lis}</ul>")
+            elif fmt == "go" and line[:1] == " " and not para:
+                block, i = indented_block(i)
+                blocks.append(code_block("\n".join(dedent(block)) + "\n", "go"))
+            else:
+                para.append(line)
+                i += 1
+        flush()
+        return "\n".join(blocks)
+
+
+def doc_mentions(pattern):
+    """The first guide section that mentions each name matching pattern: {name: (guide, anchor, heading)}."""
+    found = {}
+    for name, source, *_ in GUIDES:
+        if not source.startswith("docs/"):
+            continue
+        ids, anchor, heading, fenced = set(), "", "", False
+        for line in read(source).splitlines():
+            stripped = line.strip()
+            if stripped.startswith("```"):
+                fenced = not fenced
+            match = None if fenced else re.match(r"(#{1,6})\s+(.*?)\s*#*$", stripped)
+            if match:
+                base = slug(match.group(2)) or "section"
+                anchor, count = base, 1
+                while anchor in ids:
+                    anchor = f"{base}-{count}"
+                    count += 1
+                ids.add(anchor)
+                heading = re.sub(r"[`*_]", "", match.group(2))
+                continue
+            for term in re.findall(pattern, line):
+                found.setdefault(term, (name, anchor, heading))
+    return found
+
+
+def module_label(module):
+    """A short name: termite, tui/ui, termite_tui.app, termite.h."""
+    if module.lang == "go":
+        return module.title.replace(apiref.GO_MODULE, "termite").replace("termite/", "", 1) \
+            if module.title != apiref.GO_MODULE else "termite"
+    return module.title
+
+
+def api_nav(current_lang, current_slug, by_lang, prefix, rust):
+    """The left navigation of the API pages: every language, and the current language's modules."""
+    marker = ' aria-current="page"'
+    parts = [f'<li><a href="{prefix}index.html"{marker if current_lang is None else ""}>Overview</a></li>']
+    if rust:
+        parts.append(f'<li><a href="{prefix}termite/index.html">Rust</a></li>')
+    for lang, label, _ in API_LANGUAGES:
+        here = current_lang == lang and current_slug is None
+        parts.append(f'<li><a href="{prefix}{lang}/index.html"{marker if here else ""}>{label}</a>')
+        if lang == current_lang and by_lang.get(lang):
+            sub = "".join(f'<li><a href="{prefix}{lang}/{m.slug}.html"{marker if m.slug == current_slug else ""}>'
+                          f'{html.escape(module_label(m))}</a></li>' for m in by_lang[lang])
+            parts.append(f'<ul class="api-sub">{sub}</ul>')
+        parts.append("</li>")
+    return f'<nav class="doc-nav" aria-label="API reference"><h2>API reference</h2><ul>{"".join(parts)}</ul></nav>'
+
+
+class ApiPages:
+    """HTML pages for the Python, Go, C and C++ references."""
+
+    def __init__(self, template, modules, mentions, rust):
+        self.template = template
+        self.modules = modules
+        self.rust = rust
+        self.by_lang = {}
+        for module in modules:
+            self.by_lang.setdefault(module.lang, []).append(module)
+        self.docs = DocRenderer(SymbolIndex(modules))
+        self.mentions = mentions
+
+    def rows(self, module, item):
+        if not item.rows or item.kind not in ROW_KINDS:
+            return ""
+        capability = any(name.startswith(("TERMITE_CAP_", "CAP_")) for name, *_ in item.rows)
+        described = capability or any(doc for _, _, doc in item.rows)
+        head = "<th>Name</th><th>Value</th>" + (
+            "<th>Documented in</th>" if capability else "<th>Description</th>" if described else "")
+        body = []
+        for name, value, doc in item.rows:
+            if capability:
+                macro = name if name.startswith("TERMITE_") else f"TERMITE_{name}"
+                where = self.mentions.get(macro)
+                note = (f'<a href="../../guides/{where[0]}.html#{where[1]}">{html.escape(where[2] or where[0])}</a>'
+                        if where else "")
+                if module.lang != "c":
+                    note = f'<a href="../c/termite-h.html#{macro}"><code>{macro}</code></a>' + (
+                        f" · {note}" if note else "")
+            else:
+                note = self.docs.inline(doc, module)
+            body.append(f'<tr id="{row_anchor(module, item, name)}"><td><code>{html.escape(name)}</code></td>'
+                        f'<td><code>{html.escape(value)}</code></td>' + (f"<td>{note}</td>" if described else "") + "</tr>")
+        return f'<div class="table"><table><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+
+    def item(self, module, item, depth, owner=""):
+        level = min(2 + depth, 6)
+        source = (f'<a class="api-source" href="{BLOB}{item.source}#L{item.line}">source</a>'
+                  if item.source and item.line else "")
+        short = item.name if depth == 0 else item.name.replace("::", ".").split(".")[-1]
+        heading = (f'<h{level} class="api-name"><code>{html.escape(short)}</code> '
+                   f'<span class="api-kind">{html.escape(item.kind)}</span>{source}'
+                   f'<a class="anchor" href="#{item.anchor}" aria-label="Link to {html.escape(item.name)}">#</a>'
+                   f'</h{level}>')
+        code = code_block(item.code.rstrip() + "\n", module.code_lang) if item.code else ""
+        scope = item.name.replace("::", ".") if item.kind in ("class", "struct", "exception", "enum", "type") else owner
+        doc = self.docs.render(item.doc, module, scope)
+        children = "".join(self.item(module, child, depth + 1, scope) for child in item.children)
+        if children:
+            children = f'<div class="api-members">{children}</div>'
+        return (f'<section class="api-item" id="{item.anchor}">{heading}{code}{doc}'
+                f'{self.rows(module, item)}{children}</section>')
+
+    def module_page(self, module):
+        body = "".join(self.item(module, item, 0) for item in module.items)
+        intro = self.docs.render(module.doc, module)
+        toc = "".join(f'<li class="toc-2"><a href="#{item.anchor}">{html.escape(item.name)}</a></li>'
+                      for item in module.items)
+        label = LANGUAGE_LABELS[module.lang]
+        content = (f'<div class="doc-layout">{api_nav(module.lang, module.slug, self.by_lang, "../", self.rust)}'
+                   f'<article class="prose api-page"><p class="api-crumb"><a href="index.html">{label} reference</a>'
+                   f'</p><h1><code>{html.escape(module_label(module))}</code></h1>{intro}'
+                   f'{code_block(module.usage + chr(10), module.code_lang)}{body}'
+                   f'<p class="source-note">Source: <a href="{BLOB}{module.source}">{module.source}</a></p></article>'
+                   f'<nav class="toc" aria-label="On this page"><h2>On this page</h2><ul>{toc}</ul></nav></div>')
+        return render(self.template, title=f"{module_label(module)} ({label} API)", description=module.summary,
+                      nav="api", content=content, root="../../", wide=True)
+
+    def language_page(self, lang, label, summary, note=None):
+        modules = self.by_lang.get(lang, [])
+        cards = "".join(f'<a class="card" href="{m.slug}.html"><h3>{html.escape(module_label(m))}</h3>'
+                        f'<p>{html.escape(m.summary)}</p></a>' for m in modules)
+        body = f'<div class="cards">{cards}</div>' if modules else f'<p class="note">{note}</p>'
+        content = (f'<div class="doc-layout">{api_nav(lang, None, self.by_lang, "../", self.rust)}'
+                   f'<article class="prose api-page"><h1>{label} API reference</h1><p class="lede">{summary}</p>'
+                   f'{body}<p class="source-note">{API_HOW[lang]} Source: '
+                   f'<a href="{BLOB}{API_SOURCES[lang]}">{API_SOURCES[lang]}</a></p></article></div>')
+        return render(self.template, title=f"{label} API reference", description=summary, nav="api",
+                      content=content, root="../../", wide=True)
+
+
+def load_references(skip_go=False):
+    """Every language's reference, and a note for each language left out."""
+    modules, notes = [], {}
+    try:
+        modules += apiref.python_reference()
+        go = None if skip_go else apiref.find_go()
+        if go is None:
+            # The site check (tests/verify_site.py) requires the Go reference, so CI cannot skip it.
+            notes["go"] = ("This build was made without the Go reference. Set <code>GO</code> or put "
+                           "<code>go</code> on <code>PATH</code> and run <code>just site</code> to include it.")
+            if not skip_go:
+                print("warning: no Go toolchain (set GO or put go on PATH); the Go reference is left out",
+                      file=sys.stderr)
+        else:
+            modules += apiref.go_reference(go)
+        modules += apiref.c_reference()
+    except apiref.ApiReferenceError as error:
+        raise BuildError(str(error)) from error
+    return modules, notes
+
+
+def build_api(out, template, api, modules, notes):
     target = out / "api"
     if api:
         api = Path(api)
@@ -586,31 +958,158 @@ def build_api(out, template, api):
                 raise BuildError(f"{api} has no rustdoc output for {crate}; run cargo doc first")
         shutil.copytree(api, target, ignore=shutil.ignore_patterns(".lock", "*.json.bak"), dirs_exist_ok=True)
     built = api is not None
-    links = ('<div class="cards">'
-             '<a class="card" href="termite/index.html"><h3>termite-tui</h3><p>The runtime: sessions, views, '
-             'widgets, stylesheets, input, motion and transports. Imported as <code>termite</code>.</p></a>'
-             '<a class="card" href="termite_render/index.html"><h3>termite-render</h3><p>The <code>no_std</code> '
-             'renderer: geometry, styles, grapheme-aware text and cell buffers.</p></a></div>') if built else (
+    if not (ROOT / "bindings/lua/termite.c").is_file():
+        _missing("bindings/lua/termite.c")
+    pages = ApiPages(template, modules, doc_mentions(r"\bTERMITE_CAP_[A-Z0-9_]+\b"), built)
+    for lang, label, summary in API_LANGUAGES:
+        folder = target / lang
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(pages.language_page(lang, label, summary, notes.get(lang)),
+                                           encoding="utf-8")
+        for module in pages.by_lang.get(lang, []):
+            (folder / f"{module.slug}.html").write_text(pages.module_page(module), encoding="utf-8")
+    rust = ('<a class="card" href="termite/index.html"><h3>Rust: termite-tui</h3><p>The runtime: sessions, views, '
+            'widgets, stylesheets, input, motion and transports. Imported as <code>termite</code>.</p></a>'
+            '<a class="card" href="termite_render/index.html"><h3>Rust: termite-render</h3><p>The <code>no_std</code> '
+            'renderer: geometry, styles, grapheme-aware text and cell buffers.</p></a>') if built else ""
+    missing = "" if built else (
         '<p class="note">This build was made without the Rust API documentation. Run <code>just site</code> to '
         'include it, or read it locally with <code>just doc</code>.</p>')
-    content = (f'<div class="page-head"><h1>API reference</h1><p class="lede">Rust documentation for both '
-               f'published crates, generated by <code>cargo doc</code> from the same commit as this site.</p></div>'
-               f'{links}<h2 id="c-abi">C ABI and bindings</h2><p>The foreign bindings all build on one stable C ABI. '
-               f'Its header documents every function, structure and capability bit.</p><ul class="link-list">'
-               f'<li><a href="{BLOB}crates/termite-ffi/include/termite.h">termite.h</a> — the C ABI</li>'
-               f'<li><a href="{BLOB}bindings/cpp/termite.hpp">termite.hpp</a> — the C++ RAII wrapper</li>'
-               f'<li><a href="{BLOB}bindings/python/termite_tui/__init__.py">termite_tui</a> — the Python package</li>'
-               f'<li><a href="{BLOB}bindings/go/session.go">bindings/go</a> — the Go module</li>'
+    languages = "".join(f'<a class="card" href="{lang}/index.html"><h3>{label}</h3><p>{html.escape(summary)}</p></a>'
+                        for lang, label, summary in API_LANGUAGES)
+    content = (f'<div class="doc-layout">{api_nav(None, None, pages.by_lang, "", built)}'
+               f'<article class="prose api-page"><h1>API reference</h1><p class="lede">Reference documentation for '
+               f'every language, generated from the same commit as this site: <code>cargo doc</code> for Rust, and '
+               f'the docstrings, doc comments and header comments of the Python, Go, C and C++ bindings.</p>'
+               f'<div class="cards">{rust}{languages}</div>{missing}'
+               f'<h2 id="other-interfaces">Other interfaces</h2><ul class="link-list">'
                f'<li><a href="{BLOB}bindings/lua/termite.c">termite.c</a> — the Lua 5.4 module</li>'
-               f'<li><a href="../guides/dashboard-protocol.html">Document protocol</a> — the JSON interface shared by every binding</li></ul>')
-    for path in ("bindings/go/session.go", "bindings/cpp/termite.hpp", "bindings/lua/termite.c",
-                 "crates/termite-ffi/include/termite.h"):
-        if not (ROOT / path).is_file():
-            _missing(path)
+               f'<li><a href="../guides/dashboard-protocol.html">Document protocol</a> — the JSON interface shared '
+               f'by every binding</li>'
+               f'<li><a href="../search.html">Search</a> — the guides and every API symbol</li></ul></article></div>')
     target.mkdir(parents=True, exist_ok=True)
     (target / "index.html").write_text(render(template, title="API reference",
-                                              description="Rust API documentation and the C ABI header.",
-                                              nav="api", content=content, root="../"), encoding="utf-8")
+                                              description="Rust, Python, Go, C and C++ API references.",
+                                              nav="api", content=content, root="../", wide=True), encoding="utf-8")
+    return pages
+
+
+# ─── Search index ───────────────────────────────────────────────────────────
+
+class PageText(HTMLParser):
+    """A page's title, and the headings in <main> with the text that follows each one."""
+
+    SKIP = {"script", "style", "pre", "nav", "button", "figcaption", "dialog", "noscript", "form"}
+    VOID = {"img", "br", "hr", "input", "meta", "link", "source", "wbr"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.title, self.sections = "", []
+        self.in_title = self.in_main = False
+        self.skip = []  # tags that opened a skipped region
+        self.heading = None  # [id, text] inside an h1, h2 or h3
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "title":
+            self.in_title = True
+        elif tag == "main":
+            self.in_main = True
+        elif not self.in_main or tag in self.VOID:
+            return
+        elif self.skip:
+            self.skip.append(tag)
+        elif tag in self.SKIP or "anchor" in (attrs.get("class") or "").split():
+            self.skip.append(tag)
+        elif tag in ("h1", "h2", "h3"):
+            self.heading = [attrs.get("id") or "", ""]
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+        elif tag == "main":
+            self.in_main = False
+        elif self.skip:
+            if self.skip[-1] == tag:
+                self.skip.pop()
+        elif self.heading is not None and tag in ("h1", "h2", "h3"):
+            self.sections.append([self.heading[0], self.heading[1].strip(), ""])
+            self.heading = None
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+        elif self.in_main and not self.skip:
+            if self.heading is not None:
+                self.heading[1] += data
+            elif self.sections:
+                self.sections[-1][2] += " " + data
+            else:
+                self.sections.append(["", "", data])
+
+
+def excerpt_text(text, limit=150):
+    text = re.sub(r"\s+", " ", text or "").strip()
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+
+
+def rust_symbols(out):
+    """The items rustdoc lists on each crate's all.html, when the Rust API docs are part of the build."""
+    entries = []
+    for crate, label in (("termite", "termite-tui"), ("termite_render", "termite-render")):
+        page = out / "api" / crate / "all.html"
+        if not page.is_file():
+            continue
+        text = page.read_text(encoding="utf-8")
+        for section in re.finditer(r'<h3 id="(\w+)">([^<]+)</h3>\s*<ul class="all-items">(.*?)</ul>', text, re.DOTALL):
+            kind = re.sub(r"(e?s)$", "", section.group(2).lower()).replace("type aliase", "type alias")
+            kind = {"macro": "macro", "struct": "struct", "enum": "enum", "constant": "constant", "trait": "trait",
+                    "function": "function", "type aliase": "type alias"}.get(kind, kind)
+            for href, name in re.findall(r'<li><a href="([^"]+)">([^<]+)</a></li>', section.group(3)):
+                entries.append([html.unescape(name), f"api/{crate}/{href}", "rust", f"Rust {kind} · {label}", ""])
+    return entries
+
+
+def build_search_index(out, pages):
+    """Write search-index.js: every page and section, and every API symbol."""
+    entries = []
+    generated = {f"api/{lang}/" for lang, *_ in API_LANGUAGES}
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        if rel.startswith(("demo/", "api/termite/", "api/termite_render/")) or rel == "search.html":
+            continue
+        if rel.startswith("api/") and rel != "api/index.html" and not rel.endswith("/index.html"):
+            continue  # module pages are indexed from their symbols below
+        if any(rel.startswith(prefix) for prefix in ("api/src/", "api/static.files/")) or (
+                rel.startswith("api/") and rel.count("/") > 1 and not any(rel.startswith(p) for p in generated)):
+            continue
+        parser = PageText()
+        parser.feed(page.read_text(encoding="utf-8"))
+        title = re.sub(r"\s*·\s*Termite$", "", parser.title.strip())
+        if title.startswith("Termite —"):
+            title = "Termite"
+        intro = next((text for _, _, text in parser.sections if text.strip()), "")
+        entries.append([title, rel, "page", "", excerpt_text(intro)])
+        for anchor, heading, text in parser.sections:
+            if anchor and heading and heading != title:
+                entries.append([heading, f"{rel}#{anchor}", "section", title, excerpt_text(text)])
+    for module in pages.modules:
+        base = f"api/{module.lang}/{module.slug}.html"
+        label = LANGUAGE_LABELS[module.lang]
+        short = module_label(module)
+        entries.append([short, base, module.lang, f"{label} module", excerpt_text(module.summary)])
+        for item in module.walk():
+            entries.append([item.name, f"{base}#{item.anchor}", module.lang, f"{label} {item.kind} · {short}",
+                            excerpt_text(apiref.first_sentence(item.doc))])
+            for name, _, doc in item.rows:
+                anchor = row_anchor(module, item, name) if item.kind in ROW_KINDS else item.anchor
+                entries.append([name, f"{base}#{anchor}", module.lang, f"{label} constant · {short}",
+                                excerpt_text(apiref.first_sentence(doc))])
+    entries += rust_symbols(out)
+    payload = json.dumps({"version": 1, "entries": entries}, ensure_ascii=False, separators=(",", ":"))
+    # A script rather than a JSON file, so search also works when the site is opened from file:// URLs.
+    (out / "search-index.js").write_text(f"window.TERMITE_SEARCH_INDEX = {payload};\n", encoding="utf-8")
+    return len(entries)
 
 
 # ─── Link check ─────────────────────────────────────────────────────────────
@@ -644,8 +1143,11 @@ def parse(path, cache={}):
 def check_links(out):
     failures, checked = [], 0
     api = out / "api"
+    # Rustdoc output is checked by rustdoc; the generated references are checked here.
+    generated = [api / lang for lang, *_ in API_LANGUAGES]
     pages = [p for p in out.rglob("*.html")
-             if not (p.is_relative_to(api) and p != api / "index.html")]
+             if not (p.is_relative_to(api) and p != api / "index.html"
+                     and not any(p.is_relative_to(folder) for folder in generated))]
     for page in pages:
         parser = parse(page)
         base = out if parser.base == "/termite/" else page.parent
@@ -673,7 +1175,7 @@ def check_links(out):
 
 # ─── Main ───────────────────────────────────────────────────────────────────
 
-def build(out, api, wasm=None):
+def build(out, api, wasm=None, skip_go=False):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -688,9 +1190,11 @@ def build(out, api, wasm=None):
     (out / "guides").mkdir(exist_ok=True)
     for name, source, title, *_ in GUIDES:
         (out / "guides" / f"{name}.html").write_text(guide_page(template, name, source, title), encoding="utf-8")
-    build_api(out, template, api)
+    modules, notes = load_references(skip_go)
+    pages = build_api(out, template, api, modules, notes)
+    entries = build_search_index(out, pages)
     (out / ".nojekyll").write_text("", encoding="utf-8")
-    return check_links(out)
+    return (*check_links(out), entries, apiref.undocumented(modules))
 
 
 def serve(out, port):
@@ -718,17 +1222,22 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "_site"), help="output directory (default: _site)")
     parser.add_argument("--api", help="rustdoc output directory (target/doc) to publish under api/")
     parser.add_argument("--wasm", help="termite_web.wasm from `just wasm`, to include the live demos")
+    parser.add_argument("--skip-go", action="store_true",
+                        help="leave out the Go reference (left out with a warning when no Go is found)")
     parser.add_argument("--serve", action="store_true", help="serve the site after building it")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     out = Path(args.out).resolve()
     try:
-        pages, links = build(out, args.api, args.wasm)
+        pages, links, entries, gaps = build(out, args.api, args.wasm, args.skip_go)
     except BuildError as error:
         print(f"site build failed: {error}", file=sys.stderr)
         sys.exit(1)
     demos = "with" if args.wasm else "without"
-    print(f"Built {out}: {pages} pages, {links} internal links checked, {demos} live demos")
+    print(f"Built {out}: {pages} pages, {links} internal links checked, {entries} search entries, "
+          f"{demos} live demos")
+    if gaps:
+        print(f"note: {len(gaps)} API items have no doc comment; python3 site/apiref.py lists them")
     if args.serve:
         serve(out, args.port)
 

@@ -4,8 +4,13 @@ Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings.
 
 **Website:** [vanedaltro.github.io/termite](https://vanedaltro.github.io/termite/) has the
 gallery, quick starts for all six languages, a step-by-step
-[tutorial](https://vanedaltro.github.io/termite/tutorial.html), rendered guides, and the
-[API reference](https://vanedaltro.github.io/termite/api/index.html).
+[tutorial](https://vanedaltro.github.io/termite/tutorial.html), rendered guides, the
+[API reference](https://vanedaltro.github.io/termite/api/index.html) for Rust,
+[Python](https://vanedaltro.github.io/termite/api/python/index.html),
+[Go](https://vanedaltro.github.io/termite/api/go/index.html),
+[C](https://vanedaltro.github.io/termite/api/c/index.html) and
+[C++](https://vanedaltro.github.io/termite/api/cpp/index.html), and a
+[search](https://vanedaltro.github.io/termite/search.html) over all of it.
 
 ## Quick start
 
@@ -641,7 +646,10 @@ and fail with a cell diff and a side-by-side HTML report. The
 
 The website's source is in [`site/`](site): `just site` (or `python3 site/build.py`)
 builds it into `_site/`, pulling every code sample from the example files and
-failing on a missing file or a broken internal link.
+failing on a missing file or a broken internal link. It also generates the
+Python, Go, C and C++ API references from the docstrings, doc comments and
+headers (the Go one only when a Go toolchain is found), and a search index
+for the search box on every page; `just site-check` verifies both.
 
 Set `GO`, `LUA`, `LUA_PKG_CONFIG` or `NODE_PATH` to point the recipes at
 other toolchains; `just consumers` finds Homebrew's `lua@5.4` by itself.

@@ -37,6 +37,7 @@ import (
 	termite "github.com/vanedaltro/termite/bindings/go"
 )
 
+// Errors that App methods return.
 var (
 	// ErrClosed reports a call on a closed App.
 	ErrClosed = errors.New("tui: the app is closed")

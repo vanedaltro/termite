@@ -9,6 +9,7 @@ Node = Dict[str, Any]
 
 
 def label(key: int, text: str, style: Any = None) -> Node:
+    """A label node; ``style`` is a :class:`termite_tui.Style`, or ``None`` for the default."""
     node: Node = {"key": key, "kind": "label", "text": text}
     if style is not None:
         node["style"] = asdict(style)
@@ -16,14 +17,17 @@ def label(key: int, text: str, style: Any = None) -> Node:
 
 
 def row(key: int, *children: Node) -> Node:
+    """A row node that lays its children out side by side."""
     return {"key": key, "kind": "row", "children": list(children)}
 
 
 def column(key: int, *children: Node) -> Node:
+    """A column node that stacks its children."""
     return {"key": key, "kind": "column", "children": list(children)}
 
 
 def table_row(key: int, cells: Mapping[Any, str]) -> Node:
+    """A table row whose cells map column keys to text."""
     return {"key": key, "cells": {str(column_id): text for column_id, text in cells.items()}}
 
 

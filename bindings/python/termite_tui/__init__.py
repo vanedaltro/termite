@@ -91,6 +91,8 @@ STATUS_QUEUE_FULL = 11
 
 
 class Kind(IntEnum):
+    """Node kinds for :attr:`Node.kind` (the C constants ``TERMITE_ROW`` and so on)."""
+
     ROW = 1
     COLUMN = 2
     LABEL = 3
@@ -98,6 +100,11 @@ class Kind(IntEnum):
 
 
 class Input(IntEnum):
+    """Inputs for :meth:`Session.inject`.
+
+    ``RESIZE`` takes the new size and ``POINTER`` the clicked cell as columns and rows.
+    """
+
     TAB = 1
     BACK_TAB = 2
     ENTER = 3
@@ -108,6 +115,14 @@ class Input(IntEnum):
 
 
 class EventKind(IntEnum):
+    """Event kinds in :attr:`Event.kind`.
+
+    ``IDLE``: nothing happened. ``UPDATED``: state changed, so draw again. ``RESIZED``:
+    the event holds the new size. ``ACTION``: a button or binding reported
+    :attr:`Event.action`. ``QUIT``: the session should end. ``TARGETED``: a pointer press
+    or a focusable container's activation hit the node whose key is in :attr:`Event.action`.
+    """
+
     IDLE = 0
     UPDATED = 1
     RESIZED = 2
@@ -118,6 +133,12 @@ class EventKind(IntEnum):
 
 @dataclass(frozen=True)
 class Style:
+    """Colors and weight of a styled :class:`Node`.
+
+    Colors are codes: 0 default, 1 white, 2 cyan, ``0x100 | index`` for the 256-color
+    palette and ``0x01RRGGBB`` for RGB.
+    """
+
     foreground: int = 0
     background: int = 0
     bold: bool = False
@@ -125,6 +146,13 @@ class Style:
 
 @dataclass(frozen=True)
 class Node:
+    """One node of a tree for :meth:`Session.submit`.
+
+    ``key`` is unique in the tree, ``action`` is what a button reports when activated,
+    and ``parent`` is the index of an earlier row or column (the default marks the root).
+    A ``style`` styles the node.
+    """
+
     key: int
     kind: Kind
     parent: int = 0xFFFFFFFF
@@ -136,6 +164,8 @@ class Node:
 
 @dataclass(frozen=True)
 class Event:
+    """What :meth:`Session.poll` reports; ``columns`` and ``rows`` hold the size after a resize."""
+
     kind: EventKind
     action: int
     columns: int
@@ -155,6 +185,8 @@ class Posted:
 
 
 class TermiteError(RuntimeError):
+    """A status code from the C ABI other than success, in :attr:`status`."""
+
     def __init__(self, status: int):
         super().__init__(f"Termite error {status}")
         self.status = status
@@ -316,6 +348,11 @@ class Session:
         self.close()
 
     def close(self) -> None:
+        """Close the session and give the terminal back.
+
+        Closing twice does nothing. A call from another thread raises :class:`TermiteError` with
+        :data:`STATUS_WRONG_THREAD` and leaves the session open.
+        """
         if self._handle:
             status = self._lib.termite_close(self._handle)
             if status != 3:
@@ -323,6 +360,7 @@ class Session:
             _check(status)
 
     def submit(self, nodes: Sequence[Node]) -> None:
+        """Replace the view with ``nodes``: the root first, then each node after its parent."""
         wire = (_Node * len(nodes))()
         for index, node in enumerate(nodes):
             text = node.text.encode()
@@ -336,19 +374,23 @@ class Session:
         _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
 
     def inject(self, kind: Input, columns: int = 0, rows: int = 0) -> None:
+        """Handle one input as if the terminal had sent it; read the outcome with :meth:`poll`."""
         _check(self._lib.termite_inject(self._handle, kind,
                                        _unsigned(columns, 16), _unsigned(rows, 16)))
 
     def poll(self, timeout_ms: int = 0) -> Event:
+        """Wait up to ``timeout_ms`` for the next input and handle it; nothing to handle is ``IDLE``."""
         native = _Event()
         _check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
                                       ct.byref(native)))
         return Event(EventKind(native.kind), native.action, native.columns, native.rows)
 
     def draw(self) -> None:
+        """Lay out and paint the submitted tree, keeping the frame for :meth:`snapshot`."""
         _check(self._lib.termite_draw(self._handle))
 
     def snapshot(self) -> bytes:
+        """The last drawn frame in the ``termite_snapshot`` encoding (empty before the first draw)."""
         length = ct.c_size_t()
         _check(self._lib.termite_snapshot(self._handle, None, 0, ct.byref(length)))
         data = (ct.c_uint8 * length.value)()
@@ -357,6 +399,7 @@ class Session:
 
     @property
     def capabilities(self) -> int:
+        """The library's capability bits (the ``CAP_*`` constants), or 0 when it has none."""
         query = getattr(self._lib, "termite_capabilities", None)
         return int(query()) if query is not None else 0
 
