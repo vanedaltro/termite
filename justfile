@@ -219,6 +219,12 @@ consumers revision="HEAD":
 snapshot-bindings:
     GO="{{ go }}" tests/verify-snapshot-bindings.sh
 
+# Run the Python and Go cookbook starters' headless tests against the C ABI library.
+[group('test')]
+cookbook-bindings *args:
+    cargo build --locked -p termite-tui-ffi
+    GO="{{ go }}" python3 tests/verify_cookbook_bindings.py {{ args }}
+
 # Accept every Rust snapshot that changed (review the diff before committing).
 [group('test')]
 snapshots-update:

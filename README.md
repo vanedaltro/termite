@@ -435,6 +435,11 @@ underneath offers a node builder and an event channel, and
 [`live_chart`](bindings/go/examples/live_chart/main.go) streams samples from
 a producer goroutine.
 
+To start a real app, copy a [cookbook starter](docs/cookbook.md): a log
+viewer, a form wizard and a monitoring dashboard, as single-file
+[Python apps](cookbook/python/README.md) for `pipx run` and as
+[Go modules](cookbook/go/README.md) for `go run`, each with a headless test.
+
 ## What's new
 
 **Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
@@ -807,7 +812,9 @@ just immediate-demo   # tabs, gauges, a sparkline, a list and a chart, redrawn e
 Six starter apps to copy with `cargo generate`, each a small, commented
 immediate-mode program with snapshot tests and CI: a log viewer, a form
 wizard, a file manager, a chat client, a monitoring dashboard and a
-read-only git client.
+read-only git client. The log viewer, form wizard and dashboard also come
+as [Python](cookbook/python/README.md) and [Go](cookbook/go/README.md)
+starters for `pipx run` and `go run`.
 
 ```sh
 cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/file-manager --name my-files
