@@ -8,7 +8,7 @@
 // output; SITE_WITHOUT_WASM, when given, is a build without --wasm. The check
 // serves each directory over HTTP, opens the playground, clicks and types into
 // the calculator, counter, to-do and system monitor demos, and reads the result back from the
-// painted DOM cells. Without the module it expects the fallback notes. Needs
+// painted DOM cells. The counter is also driven through its accessibility mirror. Without the module it expects the fallback notes. Needs
 // Playwright with Chromium on NODE_PATH.
 
 const assert = require("node:assert/strict");
@@ -124,6 +124,27 @@ async function verifyCounter(page) {
     console.log("WebAssembly counter: button clicks update the painted count");
 }
 
+async function verifyCounterAccessibility(page) {
+    // The painter mirrors the semantic tree for screen readers, as BrowserHost's page does.
+    const frame = await demoFrame(page, "counter");
+    const application = frame.getByRole("application");
+    await application.waitFor({state: "attached"});
+    assert.equal(await frame.locator("#screen > .cells").getAttribute("aria-hidden"), "true");
+    const plus = frame.getByRole("button", {name: "[+]"});
+    await plus.waitFor({state: "attached"});
+    assert.equal(await frame.getByRole("button", {name: "[-]"}).count(), 1);
+    const count = async () => Number((await screenText(frame)).join("\n").match(/Count: (-?\d+)/)[1]);
+    const before = await count();
+    // A screen reader's press on the mirrored button is an accessibility action.
+    await plus.dispatchEvent("click");
+    await waitForText(frame, new RegExp(`Count: ${before + 1}`), "counter accessibility action");
+    await frame.waitForFunction((expected) => [...document.querySelectorAll("#screen .a11y div")]
+        .some((element) => element.textContent === expected), `Count: ${before + 1}`);
+    const snapshot = await frame.locator("#screen").ariaSnapshot();
+    assert.ok(snapshot.includes('- button "[+]"') && snapshot.includes(`Count: ${before + 1}`), snapshot);
+    console.log("WebAssembly counter: the accessibility mirror exposes the buttons by role and name, and a press on one counts");
+}
+
 async function verifyTodo(page) {
     const frame = await demoFrame(page, "todo");
     await waitForText(frame, /0 of 3 done/, "to-do start");
@@ -232,6 +253,7 @@ async function main() {
         await page.goto(`${origin}/playground.html`);
         await verifyCalculator(page);
         await verifyCounter(page);
+        await verifyCounterAccessibility(page);
         await verifyTodo(page);
         await verifyMonitor(page);
         await verifyHeartbeat(page, origin);

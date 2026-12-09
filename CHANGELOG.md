@@ -135,6 +135,23 @@ operations, so clients built against an older 1.x ABI keep working.
   50 announcements are kept. The tree is derived only while something asks
   for it, so other sessions and every existing fixture are unchanged. The
   browser inspector gains an Accessibility tab.
+- Browser and WebAssembly ARIA mirror (Milestone 10, accessibility package
+  C; browser frame protocol only, no new scene operation). The connect
+  packet takes `accessibility: true` and `preferences` (the page's
+  `prefers-reduced-motion`, `prefers-contrast` and `forced-colors`); frame
+  responses carry the semantic tree with a `revision` only when it
+  changed, new `announcements`, and `reduced_motion`; new `preferences`
+  and `accessibility_action` packets (`focus`, `activate`, `increment`,
+  `decrement`, `expand`, `collapse`, `select`) route through the
+  application's dispatch like other input. `BrowserHost` and `BrowserPage`
+  share the code, so the WebAssembly demos get it unchanged. The painter
+  sets `role="application"` and `aria-activedescendant` on `#screen`, hides
+  the painted cells from assistive technology, keeps a keyed, invisible
+  mirror of the tree over the cells (a reader's press on a mirror element
+  sends an action) and fills polite and assertive live regions. Its blink
+  now also stops when the session's reduced-motion flag is on.
+  `Session::host_preferences` and `set_host_preferences` record the
+  reported preferences without acting on them. The page looks the same.
 - Committed text and input-method composition (ABI 1.141, text package
   D.1 to D.4 and E.2). `InteractionInput::Text` carries committed text not
   tied to one key and `InteractionInput::Compose` a composition step

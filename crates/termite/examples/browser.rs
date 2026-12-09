@@ -54,6 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let devtools = std::env::args().any(|argument| argument == "--devtools");
     let split_panes = std::env::args().any(|argument| argument == "--split-panes");
     let chart_interaction = std::env::args().any(|argument| argument == "--chart-interaction");
+    let accessibility = std::env::args().any(|argument| argument == "--accessibility");
     if std::env::args().any(|argument| argument == "--tooltips") {
         session = tooltips()?;
     } else if clipboard {
@@ -147,6 +148,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else if devtools {
         session = Session::headless(Size::new(30, 6), Theme::default())?;
         configure_devtools(&mut session)?;
+    } else if accessibility {
+        session = Session::headless(Size::new(48, 14), Theme::default())?;
+        configure_accessibility(&mut session)?;
     } else if std::env::args().any(|argument| argument == "--notifications") {
         session = Session::headless(Size::new(60, 16), Theme::default())?;
         configure_notifications(&mut session)?;
@@ -187,6 +191,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if fuzzy {
             return command_fuzzy(session, routed);
+        }
+        if accessibility {
+            return accessibility_effects(session, routed);
         }
         if let Event::Action(action) = routed.outcome {
             eprintln!("Action({action})");
@@ -312,6 +319,102 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })?;
     eprintln!("{exit:?}");
+    Ok(())
+}
+
+const A11Y_MOTION: u64 = 11;
+const A11Y_SAVE_ACTION: u64 = 90;
+
+/// A settings screen for the accessibility mirror: a banner, a separator,
+/// tabs, a checkbox, a select, a button that shows a notification and
+/// blinking text.
+fn configure_accessibility(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
+    let items = |labels: &[&str]| -> Vec<ChoiceItem> {
+        labels
+            .iter()
+            .enumerate()
+            .map(|(index, label)| ChoiceItem::new(index as u64 + 1, *label))
+            .collect()
+    };
+    session.set_title("Settings")?;
+    session.submit(Node::column(
+        1,
+        vec![
+            Node::chrome(2, termite::Chrome::Header),
+            Node::chrome(3, termite::Chrome::Separator),
+            Node::panes(
+                4,
+                termite::PaneMode::Tabs,
+                vec![
+                    Pane {
+                        label: "General".into(),
+                        node: Node::column(
+                            10,
+                            vec![
+                                Node::widget(
+                                    A11Y_MOTION,
+                                    Widget::Choice(Choice::new(
+                                        ChoiceKind::Checkbox,
+                                        items(&["Reduce motion"]),
+                                        1,
+                                    )),
+                                ),
+                                Node::widget(
+                                    12,
+                                    Widget::Choice(
+                                        Choice::new(
+                                            ChoiceKind::Select,
+                                            items(&["Dark", "Light", "High contrast"]),
+                                            3,
+                                        )
+                                        .with_prompt("Theme"),
+                                    ),
+                                ),
+                                Node::button(13, "Save", A11Y_SAVE_ACTION),
+                                Node::attributed_text(
+                                    14,
+                                    AttributedRichText::from_markup("[blink]Unsaved changes[/]")?,
+                                ),
+                            ],
+                        ),
+                    },
+                    Pane {
+                        label: "About".into(),
+                        node: Node::label(20, "Termite settings demo"),
+                    },
+                ],
+                Some(10),
+            ),
+        ],
+    ))?;
+    session.focus(A11Y_MOTION)?;
+    Ok(())
+}
+
+/// Save shows a notification; the checkbox switches reduced motion.
+fn accessibility_effects(
+    session: &mut Session,
+    routed: &termite::RoutedInput,
+) -> Result<(), termite::Error> {
+    if routed.outcome == Event::Action(A11Y_SAVE_ACTION) {
+        eprintln!("Action({A11Y_SAVE_ACTION})");
+        session.notify(
+            Notification::new(RichText::plain("Settings stored"))
+                .with_title("Saved")
+                .with_timeout(Duration::from_secs(30)),
+        )?;
+    }
+    while let Some(event) = session.poll_widget()? {
+        if let (A11Y_MOTION, WidgetOutcome::Chosen { selected, .. }) = (event.key, event.outcome) {
+            session.set_reduced_motion(!selected.is_empty())?;
+            eprintln!("ReducedMotion({})", !selected.is_empty());
+        }
+    }
+    let preferences = session.host_preferences();
+    eprintln!(
+        "Preferences(reduced_motion={}, contrast={:?}, forced_colors={})",
+        preferences.reduced_motion, preferences.contrast, preferences.forced_colors
+    );
     Ok(())
 }
 

@@ -17,8 +17,9 @@ use serde_json::{Value, json};
 pub use host::BrowserHost;
 
 use crate::{
-    Backend, Blink, Color, Cursor, Error, Frame, InputModes, InteractionInput, RoutedInput,
-    Session, TextAttributes, Underline,
+    Backend, Blink, Color, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, RoutedInput, Session, TextAttributes, Underline,
+    accessibility::{AccessibilityTree, HostPreferences, Orientation, Role},
 };
 
 const MAX_COLUMNS: u16 = 240;
@@ -48,14 +49,58 @@ enum Message {
         input: InputModes,
         columns: u16,
         rows: u16,
+        /// Send the semantic tree and announcements with each frame response.
+        #[serde(default)]
+        accessibility: bool,
+        #[serde(default)]
+        preferences: Option<HostPreferences>,
     },
     Input {
         input: InteractionInput,
         #[serde(default)]
         outside_viewport: bool,
     },
+    /// The page's media queries changed.
+    Preferences {
+        preferences: HostPreferences,
+    },
+    /// An assistive technology acted on a mirror element.
+    AccessibilityAction {
+        key: NodeRef,
+        action: AccessibilityAction,
+    },
     Refresh,
     Disconnect,
+}
+
+/// A semantic node named by its id (`"7"`, `"7:3"`) or its component key.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum NodeRef {
+    Key(u64),
+    Id(String),
+}
+
+impl NodeRef {
+    fn id(&self) -> String {
+        match self {
+            Self::Key(key) => key.to_string(),
+            Self::Id(id) => id.clone(),
+        }
+    }
+}
+
+/// What an assistive technology asks of a mirror element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AccessibilityAction {
+    Focus,
+    Activate,
+    Increment,
+    Decrement,
+    Expand,
+    Collapse,
+    Select,
 }
 
 /// The answer to one client packet, before a transport encodes it.
@@ -156,6 +201,13 @@ impl Connection {
         let elapsed = elapsed();
         if client.connected {
             session.advance_clock(elapsed).map_err(io::Error::other)?;
+        }
+        if let Message::Connect {
+            accessibility: true,
+            ..
+        } = &packet.message
+        {
+            client.mirror = Some(Mirror::default());
         }
         let result =
             apply(session, packet.message, self.supported, dispatch).map_err(io::Error::other)?;
@@ -278,6 +330,15 @@ struct ClientState {
     last_view: Option<(Frame, Option<Cursor>)>,
     /// Image ids whose data the page already holds.
     sent_images: std::collections::HashSet<u64>,
+    /// The accessibility mirror, when the client asked for it.
+    mirror: Option<Mirror>,
+}
+
+/// The semantic tree the page holds and its revision.
+#[derive(Default)]
+struct Mirror {
+    revision: u64,
+    sent: Option<AccessibilityTree>,
 }
 
 #[derive(Serialize)]
@@ -382,6 +443,26 @@ impl ClientState {
         if let Some(text) = clipboard {
             payload["clipboard"] = Value::String(text);
         }
+        payload["reduced_motion"] =
+            Value::Bool(session.reduced_motion().map_err(io::Error::other)?);
+        if let Some(mirror) = &mut self.mirror {
+            let (tree, announcements) = session.mirror_accessibility().map_err(io::Error::other)?;
+            if mirror.sent.as_ref() != Some(&tree) {
+                mirror.revision += 1;
+                let mut value = json!(tree);
+                value["revision"] = json!(mirror.revision);
+                payload["accessibility"] = value;
+                mirror.sent = Some(tree);
+            }
+            if !announcements.is_empty() {
+                payload["announcements"] = announcements
+                    .into_iter()
+                    .map(|announcement| {
+                        json!({"text": announcement.text, "politeness": announcement.politeness})
+                    })
+                    .collect();
+            }
+        }
         Ok(payload.to_string().into_bytes())
     }
 }
@@ -434,7 +515,12 @@ fn apply(
             input,
             columns,
             rows,
+            preferences,
+            ..
         } => {
+            if let Some(preferences) = preferences {
+                session.set_host_preferences(preferences)?;
+            }
             session.configure_input_modes(InputModes {
                 mouse: input.mouse && supported.mouse,
                 paste: input.paste && supported.paste,
@@ -447,8 +533,32 @@ fn apply(
             input,
             outside_viewport,
         } => (input, outside_viewport),
+        Message::Preferences { preferences } => {
+            session.set_host_preferences(preferences)?;
+            return Ok(Value::Null);
+        }
+        Message::AccessibilityAction { key, action } => {
+            let mut result = Value::Null;
+            for input in accessibility_inputs(session, &key.id(), action)? {
+                let routed = route(session, input, false, dispatch)?;
+                if !routed.is_null() {
+                    result = routed;
+                }
+            }
+            return Ok(result);
+        }
         _ => return Ok(Value::Null),
     };
+    route(session, input, outside_viewport, dispatch)
+}
+
+/// Queue one input, route it and hand the result to `dispatch`.
+fn route(
+    session: &mut Session,
+    input: InteractionInput,
+    outside_viewport: bool,
+    dispatch: &mut impl FnMut(&mut Session, &RoutedInput) -> Result<(), Error>,
+) -> Result<Value, Error> {
     // Chromium grants clipboard writes after a key press or pointer button activation.
     // The grant covers routing, where a screen selection copy runs, and the dispatch.
     let gesture = match &input {
@@ -480,6 +590,92 @@ fn apply(
     Ok(
         json!({"input": routed.input, "target": routed.target, "outcome": crate::document::event(routed.outcome)}),
     )
+}
+
+/// Map an accessibility action on the node `id` to focus and key presses.
+///
+/// The node's component takes focus first; an item such as a tab, an option
+/// or a tree item is reached by stepping the component's cursor to its
+/// position. Nodes that are not in the tree, belong to no component or whose
+/// component cannot take focus are ignored.
+fn accessibility_inputs(
+    session: &mut Session,
+    id: &str,
+    action: AccessibilityAction,
+) -> Result<Vec<InteractionInput>, Error> {
+    let tree = session.accessibility_tree()?;
+    let Some(key) = tree.node(id).and_then(|node| node.key) else {
+        return Ok(Vec::new());
+    };
+    if session.focused_key() != Some(key) {
+        match session.focus(key) {
+            Ok(()) => {}
+            Err(Error::InvalidFocus(_)) => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        }
+    }
+    // Focusing the component may have moved its active item.
+    let tree = session.accessibility_tree()?;
+    let Some(node) = tree.node(id) else {
+        return Ok(Vec::new());
+    };
+    let press = |key: KeySymbol| InteractionInput::Key {
+        key,
+        phase: KeyPhase::Press,
+        modifiers: Modifiers::default(),
+    };
+    let mut inputs = Vec::new();
+    if node.item.is_some() {
+        // Step the component's cursor from the active item to this one.
+        let parent = node.parent.as_deref().and_then(|parent| tree.node(parent));
+        let current = tree
+            .active
+            .as_deref()
+            .and_then(|active| tree.node(active))
+            .filter(|active| active.key == Some(key) && active.parent == node.parent)
+            .and_then(|active| active.position);
+        if let (Some([to, _]), Some([from, _])) = (node.position, current) {
+            let horizontal = node.role == Role::Tab
+                || parent.is_some_and(|parent| parent.orientation == Some(Orientation::Horizontal));
+            let (next, previous) = if horizontal {
+                (KeySymbol::Right, KeySymbol::Left)
+            } else {
+                (KeySymbol::Down, KeySymbol::Up)
+            };
+            let step = if to >= from { next } else { previous };
+            for _ in 0..to.abs_diff(from) {
+                inputs.push(press(step.clone()));
+            }
+        }
+        if action == AccessibilityAction::Select && node.role == Role::Radio {
+            inputs.push(press(KeySymbol::Character(' ')));
+        }
+    }
+    match action {
+        AccessibilityAction::Focus | AccessibilityAction::Select => {}
+        AccessibilityAction::Activate => inputs.push(press(KeySymbol::Enter)),
+        AccessibilityAction::Increment | AccessibilityAction::Decrement => {
+            let increment = action == AccessibilityAction::Increment;
+            inputs.push(press(match (node.orientation, increment) {
+                (Some(Orientation::Horizontal), true) => KeySymbol::Right,
+                (Some(Orientation::Horizontal), false) => KeySymbol::Left,
+                (_, true) => KeySymbol::Up,
+                (_, false) => KeySymbol::Down,
+            }));
+        }
+        AccessibilityAction::Expand | AccessibilityAction::Collapse => {
+            let expand = action == AccessibilityAction::Expand;
+            if node.states.expanded == Some(!expand) {
+                inputs.push(press(match (node.role, expand) {
+                    (Role::Treeitem, true) => KeySymbol::Right,
+                    (Role::Treeitem, false) => KeySymbol::Left,
+                    (Role::Combobox, false) => KeySymbol::Escape,
+                    _ => KeySymbol::Enter,
+                }));
+            }
+        }
+    }
+    Ok(inputs)
 }
 
 fn valid_size(columns: u16, rows: u16) -> bool {

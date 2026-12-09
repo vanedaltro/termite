@@ -24,6 +24,230 @@ let latestDimensions;
 let primaryCapture = null;
 const imageSources = new Map();
 
+// Screen readers get a keyed mirror of the semantic tree instead of the painted
+// cells, which are hidden from them. #screen keeps keyboard focus and points at
+// the focused mirror element with aria-activedescendant.
+screen.setAttribute("role", "application");
+screen.setAttribute("aria-roledescription", "terminal application");
+if (!screen.hasAttribute("aria-label")) screen.setAttribute("aria-label", "Terminal screen");
+const cells = document.createElement("div");
+cells.className = "cells";
+cells.setAttribute("aria-hidden", "true");
+const mirror = document.createElement("div");
+mirror.className = "a11y";
+screen.replaceChildren(cells, mirror);
+const liveRegions = {polite: liveRegion("status", "polite"), assertive: liveRegion("alert", "assertive")};
+const mirrorElements = new Map();
+const mirrorAttributes = new WeakMap();
+const mirrorLabels = new WeakMap();
+// Range roles carry their value in aria-value*; text inputs as their content.
+const rangeRoles = new Set(["progressbar", "meter", "slider", "scrollbar", "separator", "spinbutton"]);
+const contentValueRoles = new Set(["textbox", "searchbox", "combobox"]);
+const contentNameRoles = new Set(["text", "paragraph"]);
+// Announcements reach the reader through the two live regions only.
+const implicitlyLive = new Set(["log", "status", "alert", "timer", "marquee"]);
+// What a reader's "press" on a mirror element asks for.
+const selectRoles = new Set(["tab", "treeitem", "row", "gridcell"]);
+const mediaQueries = {
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)"),
+    moreContrast: matchMedia("(prefers-contrast: more)"),
+    lessContrast: matchMedia("(prefers-contrast: less)"),
+    forcedColors: matchMedia("(forced-colors: active)"),
+};
+let reportedPreferences;
+
+function liveRegion(role, politeness) {
+    const region = document.createElement("div");
+    region.className = "a11y-live";
+    region.setAttribute("role", role);
+    region.setAttribute("aria-live", politeness);
+    document.body.append(region);
+    return region;
+}
+
+function preferences() {
+    return {
+        reduced_motion: mediaQueries.reducedMotion.matches,
+        contrast: mediaQueries.moreContrast.matches ? "more" : mediaQueries.lessContrast.matches ? "less" : "no_preference",
+        forced_colors: mediaQueries.forcedColors.matches,
+    };
+}
+
+function reportPreferences() {
+    const current = preferences();
+    const text = JSON.stringify(current);
+    if (text === reportedPreferences) return;
+    reportedPreferences = text;
+    enqueue({kind: "preferences", preferences: current});
+}
+
+// The ARIA attributes of one semantic node.
+function nodeAttributes(node, ids) {
+    const attributes = {};
+    const set = (name, value) => {
+        if (value !== undefined && value !== null) attributes[name] = String(value);
+    };
+    if (node.role === "none") set("role", "none");
+    else if (node.role !== "text") set("role", node.role);
+    if (!contentNameRoles.has(node.role)) set("aria-label", node.name);
+    set("aria-roledescription", node.role_description);
+    const value = node.value ?? {};
+    const valueText = value.text ?? (value.now !== undefined ? String(value.now) : undefined);
+    if (rangeRoles.has(node.role)) {
+        set("aria-valuenow", value.now);
+        set("aria-valuemin", value.min);
+        set("aria-valuemax", value.max);
+        set("aria-valuetext", value.text);
+        set("aria-description", node.description);
+    } else if (contentValueRoles.has(node.role)) {
+        set("aria-description", node.description);
+    } else {
+        const description = [node.description, valueText].filter(Boolean).join(". ");
+        set("aria-description", description || undefined);
+    }
+    const states = node.states ?? {};
+    if (states.disabled) set("aria-disabled", true);
+    set("aria-selected", states.selected);
+    set("aria-expanded", states.expanded);
+    set("aria-checked", states.checked);
+    set("aria-pressed", states.pressed);
+    if (states.read_only) set("aria-readonly", true);
+    if (states.required) set("aria-required", true);
+    if (states.invalid) set("aria-invalid", true);
+    if (states.busy) set("aria-busy", true);
+    if (states.modal) set("aria-modal", true);
+    if (states.multiline) set("aria-multiline", true);
+    if (states.multiselectable) set("aria-multiselectable", true);
+    set("aria-level", node.level);
+    if (node.position && node.role === "row") {
+        set("aria-rowindex", node.position[0]);
+    } else if (node.position) {
+        set("aria-posinset", node.position[0]);
+        set("aria-setsize", node.position[1]);
+    }
+    set("aria-orientation", node.orientation);
+    if (implicitlyLive.has(node.role)) set("aria-live", "off");
+    const relations = node.relations ?? {};
+    const refer = (list) => {
+        const known = (list ?? []).filter((id) => ids.has(id)).map((id) => "a11y-" + id);
+        return known.length ? known.join(" ") : undefined;
+    };
+    set("aria-labelledby", refer(relations.labelled_by));
+    set("aria-describedby", refer(relations.described_by));
+    set("aria-controls", refer(relations.controls));
+    return attributes;
+}
+
+function setAttributes(element, attributes) {
+    for (const name of mirrorAttributes.get(element) ?? []) {
+        if (!(name in attributes)) element.removeAttribute(name);
+    }
+    for (const [name, value] of Object.entries(attributes)) {
+        if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+    }
+    mirrorAttributes.set(element, Object.keys(attributes));
+}
+
+// The text a node shows as content: a text node's name, a text input's value.
+function setContent(element, text) {
+    let label = mirrorLabels.get(element);
+    if (!text) {
+        label?.remove();
+        mirrorLabels.delete(element);
+        return;
+    }
+    if (!label) {
+        label = document.createTextNode("");
+        mirrorLabels.set(element, label);
+    }
+    if (label.data !== text) label.data = text;
+    if (element.firstChild !== label) element.insertBefore(label, element.firstChild);
+}
+
+// Reconcile the mirror with a new tree by node id, so unchanged elements keep
+// their identity and the reader's position.
+function renderAccessibility(tree) {
+    const root = tree.nodes.find((node) => node.parent === null);
+    if (!root) return;
+    screen.setAttribute("aria-label", root.name || "Terminal screen");
+    if (root.role === "dialog") {
+        setAttributes(mirror, {"role": "dialog", "aria-modal": "true", "aria-label": root.name || "Dialog"});
+    } else {
+        setAttributes(mirror, {});
+    }
+    const ids = new Set(tree.nodes.map((node) => node.id));
+    const attributes = new Map();
+    for (const node of tree.nodes) {
+        if (node === root) continue;
+        attributes.set(node.id, nodeAttributes(node, ids));
+    }
+    // Grid rows give their table its row count.
+    for (const node of tree.nodes) {
+        if (node.role === "row" && node.position && attributes.has(node.parent)) {
+            attributes.get(node.parent)["aria-rowcount"] = String(node.position[1]);
+        }
+    }
+    const origins = new Map([[root.id, [root.bounds?.[0] ?? 0, root.bounds?.[1] ?? 0]]]);
+    const placed = new Map();
+    for (const node of tree.nodes) {
+        if (node === root) continue;
+        let element = mirrorElements.get(node.id);
+        if (!element) {
+            element = document.createElement("div");
+            element.id = "a11y-" + node.id;
+            element.dataset.node = node.id;
+            mirrorElements.set(node.id, element);
+        }
+        const parent = node.parent === root.id ? mirror : mirrorElements.get(node.parent) ?? mirror;
+        const origin = origins.get(node.parent) ?? [0, 0];
+        if (node.bounds) {
+            const [x, y, width, height] = node.bounds;
+            origins.set(node.id, [x, y]);
+            Object.assign(element.style, {
+                left: (x - origin[0]) * cellWidth + "px", top: (y - origin[1]) * cellHeight + "px",
+                width: width * cellWidth + "px", height: height * cellHeight + "px",
+            });
+        } else {
+            origins.set(node.id, origin);
+            Object.assign(element.style, {left: "0px", top: "0px", width: "", height: ""});
+        }
+        setAttributes(element, attributes.get(node.id));
+        const value = node.value?.text ?? (node.value?.now !== undefined ? String(node.value.now) : "");
+        setContent(element, contentNameRoles.has(node.role) ? node.name : contentValueRoles.has(node.role) ? value : "");
+        const previous = placed.get(parent);
+        const label = mirrorLabels.get(parent);
+        const slot = previous ? previous.nextSibling : label && parent.firstChild === label ? label.nextSibling : parent.firstChild;
+        if (slot !== element) parent.insertBefore(element, slot);
+        placed.set(parent, element);
+    }
+    for (const [id, element] of mirrorElements) {
+        if (!ids.has(id) || id === root.id) {
+            element.remove();
+            mirrorElements.delete(id);
+        }
+    }
+    const active = tree.active && mirrorElements.get(tree.active);
+    if (active) screen.setAttribute("aria-activedescendant", active.id);
+    else screen.removeAttribute("aria-activedescendant");
+}
+
+// Clear and refill a live region so a repeated message is read again.
+function announce(announcements) {
+    for (const [politeness, region] of Object.entries(liveRegions)) {
+        const messages = announcements.filter((announcement) => announcement.politeness === politeness);
+        if (!messages.length) continue;
+        region.replaceChildren(...messages.map((announcement) => {
+            const line = document.createElement("p");
+            line.textContent = announcement.text;
+            return line;
+        }));
+    }
+}
+
+function accessibilityAction(key, action) {
+    enqueue({kind: "accessibility_action", key, action});
+}
+
 function dimensions() {
     return {
         columns: Math.max(1, Math.min(240, Math.floor(screen.clientWidth / cellWidth))),
@@ -102,7 +326,7 @@ function render(frame) {
     }
     // Replacement glyphs resume the document's blink phase.
     screen.style.setProperty("--blink-delay", `${-(document.timeline.currentTime ?? 0)}ms`);
-    screen.replaceChildren(result);
+    cells.replaceChildren(result);
     screen.dataset.columns = frame.columns;
     screen.dataset.rows = frame.rows;
 }
@@ -148,6 +372,10 @@ async function send(message) {
     sequence = payload.sequence;
     capabilities = payload.input;
     if (payload.frame) render(payload.frame);
+    if (payload.accessibility) renderAccessibility(payload.accessibility);
+    if (payload.announcements) announce(payload.announcements);
+    // The painter's blink follows the session's flag as well as the media query.
+    screen.classList.toggle("reduced-motion", payload.reduced_motion === true);
     screen.style.cursor = payload.pointer || "";
     if (typeof payload.clipboard === "string") exportClipboard(payload.clipboard);
     screen.dispatchEvent(new CustomEvent("termite:frame", {detail: payload}));
@@ -215,6 +443,23 @@ function endPrimaryCapture(event) {
     pointer(event, {up: "left"}, true);
 }
 
+// A reader's "press" on a mirror element arrives as a click on it; pointer
+// clicks never reach the mirror, which ignores pointer events.
+mirror.addEventListener("click", (event) => {
+    const node = event.target.closest?.("[data-node]");
+    if (!node || !connected) return;
+    event.preventDefault();
+    accessibilityAction(node.dataset.node, selectRoles.has(node.getAttribute("role")) ? "select" : "activate");
+});
+// Pages and tests can ask for any action on a node.
+screen.addEventListener("termite:accessibility-action", (event) => {
+    if (connected) accessibilityAction(event.detail.key, event.detail.action);
+});
+for (const query of Object.values(mediaQueries)) {
+    query.addEventListener("change", () => {
+        if (connected) reportPreferences();
+    });
+}
 screen.addEventListener("keydown", keyEvent);
 screen.addEventListener("keyup", keyEvent);
 screen.addEventListener("pointerdown", (event) => {
@@ -273,7 +518,10 @@ async function connect() {
     if (transport.unavailable) return seal(transport.unavailable);
     latestDimensions = dimensions();
     const input = {mouse: true, paste: true, focus: true, key_phases: true};
-    await send({kind: "connect", input, ...latestDimensions});
+    const current = preferences();
+    reportedPreferences = JSON.stringify(current);
+    const accessibility = transport.accessibility !== false;
+    await send({kind: "connect", input, accessibility, preferences: current, ...latestDimensions});
     connected = true;
     // Embedded demos wait for a click instead of taking focus from their page.
     if (transport.autofocus !== false) screen.focus();
