@@ -17,7 +17,13 @@ The Go module `github.com/vanedaltro/termite/bindings/go` has three layers:
 Both upper layers are pure Go over `termite.Session.Runtime`. They need the
 same cgo setup as the low-level binding (see the
 [installation guide](install.md#go)), Go 1.22 or later and ABI 1.136, which
-added the wakeable event loop.
+added the wakeable event loop. With a release, the installer
+command fetches the matching prebuilt library and prints that setup
+([prebuilt packages](install.md#go-module-and-installer)):
+
+```sh
+eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"
+```
 
 ## A counter
 
