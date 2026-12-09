@@ -75,6 +75,7 @@ fn named_features_have_no_legacy_bit() {
             "text_width_profiles",
             "frame_caret",
             "bidi_text",
+            "screen_reader_mode",
         ]
     );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
@@ -94,6 +95,8 @@ fn named_features_have_no_legacy_bit() {
     assert_eq!(document::NAMED_FEATURES[5], ("frame_caret", 144));
     // Bidirectional text arrived in ABI 1.145.
     assert_eq!(document::NAMED_FEATURES[6], ("bidi_text", 145));
+    // The screen-reader mode arrived in ABI 1.146.
+    assert_eq!(document::NAMED_FEATURES[7], ("screen_reader_mode", 146));
 }
 
 #[test]

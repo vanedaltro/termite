@@ -1,0 +1,28 @@
+{"request":{"op":"set_title","title":"Settings"},"expect":null}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"choice","key":2,"control":"checkbox","items":[{"key":1,"label":"Reduce motion"}],"accessible":{"description":"Turns off animation"}},{"kind":"choice","key":3,"control":"select","prompt":"Theme","items":[{"key":1,"label":"dark"},{"key":2,"label":"light"}],"selected":[1]},{"kind":"button","key":4,"text":"Save","action":1}]}},"expect":{"lifecycle":[{"component":{"generation":1,"key":1,"kind":"column","parent":null},"event":"mounted"},{"component":{"generation":2,"key":2,"kind":"choice","parent":1},"event":"mounted"},{"component":{"generation":3,"key":3,"kind":"choice","parent":1},"event":"mounted"},{"component":{"generation":4,"key":4,"kind":"button","parent":1},"event":"mounted"}]}}
+{"request":{"op":"screen_reader"},"expect":{"enabled":false}}
+{"request":{"op":"screen_reader","enabled":true},"expect":null}
+{"request":{"op":"screen_reader"},"expect":{"enabled":true}}
+{"request":{"op":"reduced_motion"},"expect":{"enabled":true}}
+{"request":{"op":"reduced_motion","enabled":false},"expect":null}
+{"request":{"op":"reduced_motion"},"expect":{"enabled":true}}
+{"request":{"op":"screen_reader_transcript"},"expect":{"lines":[{"kind":"screen","text":"Screen: Settings"},{"kind":"outline","text":"checkbox Reduce motion, not checked"},{"kind":"outline","text":"combobox Theme, dark, collapsed"},{"kind":"outline","text":"button Save"},{"kind":"focus","text":"Focus: checkbox Reduce motion, not checked, 1 of 3 controls"}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"tab","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"tab","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"screen_reader_transcript"},"expect":{"lines":[{"kind":"focus","text":"combobox Theme, dark, collapsed, 2 of 3 controls"}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"tab","phase":"press","modifiers":{"shift":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":"tab","kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":true,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":3}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":" "},"phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":{"character":" "},"kind":"key","modifiers":{"alt":false,"control":false,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"announce","text":"Saved"},"expect":null}
+{"request":{"op":"announce","text":"Disk full","politeness":"assertive"},"expect":null}
+{"request":{"op":"screen_reader_transcript"},"expect":{"lines":[{"kind":"focus","text":"checkbox Reduce motion, not checked, 1 of 3 controls"},{"kind":"alert","text":"Alert: Disk full"},{"kind":"change","text":"checked"},{"kind":"announcement","text":"Saved"}]}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"r"},"phase":"press","modifiers":{"control":true,"alt":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":{"character":"r"},"kind":"key","modifiers":{"alt":true,"control":true,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"n"},"phase":"press","modifiers":{"control":true,"alt":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":{"character":"n"},"kind":"key","modifiers":{"alt":true,"control":true,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"s"},"phase":"press","modifiers":{"control":true,"alt":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"key":{"character":"s"},"kind":"key","modifiers":{"alt":true,"control":true,"hyper":false,"meta":false,"shift":false,"super_key":false},"phase":"press"},"outcome":{"kind":"updated"},"target":2}}
+{"request":{"op":"screen_reader_transcript"},"expect":{"lines":[{"kind":"review","text":"checkbox Reduce motion, checked, 1 of 3 controls. Turns off animation"},{"kind":"review","text":"Saved"},{"kind":"review","text":"Alert: Disk full"},{"kind":"screen","text":"Screen: Settings"},{"kind":"outline","text":"checkbox Reduce motion, checked"},{"kind":"outline","text":"combobox Theme, dark, collapsed"},{"kind":"outline","text":"button Save"},{"kind":"focus","text":"Focus: checkbox Reduce motion, checked, 1 of 3 controls"}]}}
+{"request":{"op":"screen_reader","enabled":false},"expect":null}
+{"request":{"op":"reduced_motion"},"expect":{"enabled":false}}

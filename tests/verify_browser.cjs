@@ -2121,6 +2121,22 @@ async function verifyDeferredMount(page) {
         await page.mouse.click(12, 24);
         await page.waitForFunction((start) => window.termiteFrames.slice(start).some((event) =>
             event.input.kind === "pointer" && event.target === 3), start);
+        // The press reaches the page before the release activates the button,
+        // so wait for the host's action before disconnecting.
+        await new Promise((resolve, reject) => {
+            const check = () => {
+                if (/Action\(61\)/.test(trace)) {
+                    host.stderr.off("data", check);
+                    resolve();
+                }
+            };
+            AbortSignal.timeout(15000).addEventListener("abort", () => {
+                host.stderr.off("data", check);
+                reject(new Error(`no Action(61) from the deferred button: ${trace}`));
+            });
+            host.stderr.on("data", check);
+            check();
+        });
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /Action\(61\)/);

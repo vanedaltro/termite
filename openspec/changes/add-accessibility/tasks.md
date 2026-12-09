@@ -34,12 +34,28 @@ D  themes, contrast, reduced motion ┴─────────────�
 
 ## B. Terminal screen-reader mode (depends on A)
 
-- [ ] B.1 Add `AccessibilityOptions` to `SessionOptions` with a serde default, the `accessibility` open option, and `from_environment()` sampling `TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY`.
-- [ ] B.2 Add the linear transcript adapter: normal screen buffer, no absolute cursor moves, no colour or blink, cursor after the last line; route it through an `AnnouncementSink` trait.
-- [ ] B.3 Write screen outlines on screen open, push, pop, mode switch and modal; focus lines; changed-value lines; announcement lines with the "Alert:" prefix for assertive ones; force reduced motion while active.
-- [ ] B.4 Add the three review bindings (reread focus, read screen, replay announcements), rebindable through scoped shortcuts and listed in the help panel.
-- [ ] B.5 Add pseudo-terminal tests: no alternate screen, cursor-position, SGR blink, box-drawing, block or braille output; expected lines for focus moves and review keys; inline, fixed and fullscreen viewport options all produce the transcript.
+- [x] B.1 Add `AccessibilityOptions` to `SessionOptions` with a serde default, the `accessibility` open option, and `from_environment()` sampling `TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY`.
+- [x] B.2 Add the linear transcript adapter: normal screen buffer, no absolute cursor moves, no colour or blink, cursor after the last line; route it through an `AnnouncementSink` trait.
+- [x] B.3 Write screen outlines on screen open, push, pop, mode switch and modal; focus lines; changed-value lines; announcement lines with the "Alert:" prefix for assertive ones; force reduced motion while active.
+- [x] B.4 Add the three review bindings (reread focus, read screen, replay announcements), rebindable through scoped shortcuts and listed in the help panel.
+- [x] B.5 Add pseudo-terminal tests: no alternate screen, cursor-position, SGR blink, box-drawing, block or braille output; expected lines for focus moves and review keys; inline, fixed and fullscreen viewport options all produce the transcript.
 - [ ] B.6 Check the gallery by hand with Orca in GNOME Terminal, NVDA in Windows Terminal and VoiceOver in Terminal.app, and record the findings for E.4.
+
+Package B notes: the mode lives in
+`crates/termite/src/accessibility/screen_reader.rs` (options, transcript
+lines, `AnnouncementSink`, review bindings, session methods) and the
+`Surface::Transcript` arm of `crates/termite/src/terminal.rs`; tests in
+`crates/termite/tests/screen_reader.rs`, the replay fixture
+`tests/fixtures/screen-reader.ndjson` (operations `screen_reader` and
+`screen_reader_transcript`, feature name `screen_reader_mode`), and the
+pseudo-terminal check `tests/verify_screen_reader.py` (`just screen-reader`,
+in the foundation CI job on Linux and macOS) with the new `screen_reader`
+example and `gallery --screen-reader`. The protocol is ABI 1.146.
+`TERMITE_ACCESSIBILITY` reads `screen-reader` and `reduced-motion`; selecting
+the `high-contrast` and `colorblind` palettes from it is left to E with the
+other host preferences. B.6 is open: VoiceOver cannot be driven
+non-interactively on the development Mac, and Orca and NVDA need Linux and
+Windows desktops, so no screen reader has heard the transcript yet.
 
 ## C. Browser and WebAssembly ARIA mirror (depends on A)
 

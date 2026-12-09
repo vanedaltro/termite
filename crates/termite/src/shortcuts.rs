@@ -491,6 +491,13 @@ impl Shortcuts {
         }
     }
 
+    /// Remove the global registrations of `actions`.
+    pub(crate) fn remove_global(&mut self, actions: &[ActionId]) {
+        self.registrations.retain(|item| {
+            item.owner != Owner::Global || !actions.contains(&item.registration.binding.action)
+        });
+    }
+
     fn set_availability(
         &mut self,
         owner: Owner,

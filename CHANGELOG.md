@@ -263,6 +263,28 @@ operations, so clients built against an older 1.x ABI keep working.
   builds. With reordering off, every frame and terminal byte is unchanged.
 - `tests/fixtures/text-corpus/bidi-expected.json`: the expected visual order
   of the corpus lines with right-to-left text, and the `bidi-text` replay.
+- Terminal screen-reader mode (Milestone 10, accessibility package B,
+  ABI 1.146). `AccessibilityOptions` in `SessionOptions` and the
+  `accessibility` open option (`screen_reader`, `reduced_motion`,
+  `environment`) turn it on; `AccessibilityOptions::from_environment()`
+  samples `TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY`
+  (`screen-reader`, `reduced-motion`) only when the application asks. In
+  the fullscreen, fixed and inline viewports the session then writes a
+  linear transcript instead of painting cells: no alternate screen, cursor
+  positioning, colour or blink, the cursor after the last line. It holds
+  the screen outline on open, push, pop, mode switch and modal, one line
+  per focus move and per value or state change of the focused item, and
+  announcements with `Alert:` before assertive ones; reduced motion stays
+  on. Ctrl+Alt+R, Ctrl+Alt+S and Ctrl+Alt+N reread the focused item, the
+  screen and the last ten announcements; they are listed in the help panel
+  and rebindable. `AnnouncementSink` and `Session::set_announcement_sink`
+  redirect the lines; `screen_reader` and `screen_reader_transcript` (and
+  `Session::set_screen_reader`, `review`, `take_screen_reader_lines`) serve
+  headless sessions, with the `screen_reader_mode` feature name and the
+  [screen-reader replay](tests/fixtures/screen-reader.ndjson). The
+  `screen_reader` example and `gallery -- --screen-reader` show it, and
+  `just screen-reader` checks the bytes in a pseudo-terminal.
+- `SessionOptions` implements `Default` (a fullscreen Crossterm session).
 
 ### Changed
 
@@ -282,7 +304,10 @@ operations, so clients built against an older 1.x ABI keep working.
   pilots) send a cluster of several characters, such as an emoji sequence
   or a letter with combining marks, as one `text` input instead of one key
   per character. Single characters are still pressed as keys.
-
+- `SessionOptions` has a new `accessibility` field. Struct literals that
+  list every field add `..SessionOptions::default()` or
+  `accessibility: AccessibilityOptions::default()`; JSON open options are
+  unchanged.
 - Under the no-colour preference or monochrome depth, the focused tab
   strip's active tab and a focused calendar's selected date are drawn in
   reverse video, because their focus background was lost without colour.
