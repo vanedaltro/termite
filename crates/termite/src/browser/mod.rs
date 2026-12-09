@@ -362,7 +362,7 @@ impl ClientState {
             let (images, sources) = self.image_layer(session, &frame);
             let mut view = json!({ "columns": frame.size().columns, "rows": frame.size().rows, "cells": cells, "cursor": cursor });
             if let Some(caret) = frame.caret() {
-                // Where the page places its input-method textarea (ABI 1.NEXT).
+                // Where the page places its input-method textarea (ABI 1.144).
                 view["caret"] =
                     json!({"column": caret.column, "row": caret.row, "width": caret.width});
             }

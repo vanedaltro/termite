@@ -39,7 +39,7 @@ An `input` message carries any interaction input of the
 committed `text` and input-method `compose` steps, which a page or a
 WebAssembly host can send for the focused field.
 
-From ABI 1.NEXT a frame also carries `caret`, the screen cell of the
+From ABI 1.144 a frame also carries `caret`, the screen cell of the
 focused field or editor caret, as `{"column":4,"row":1,"width":2}`; the
 key is absent when no field or editor has focus or its caret is clipped.
 Inside an input-method composition it is the caret inside the preedit.

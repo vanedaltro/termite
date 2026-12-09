@@ -70,7 +70,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `poll` | `timeout_ms` | One input event |
 | `draw` | None | `snapshot`, `geometry`, `components`, and `focus` |
 | `snapshot_text` | None | `version` (`1`) and `text`, the current frame as [snapshot text](#snapshot-testing) (ABI 1.127) |
-| `frame_state` | None | `columns`, `rows`, the application `cursor` and the focused field or editor `caret` cell (`column`, `row`, `width`), each or null ([committed text and composition](workspace-protocol.md#committed-text-and-composition), ABI 1.NEXT) |
+| `frame_state` | None | `columns`, `rows`, the application `cursor` and the focused field or editor `caret` cell (`column`, `row`, `width`), each or null ([committed text and composition](workspace-protocol.md#committed-text-and-composition), ABI 1.144) |
 | `snapshot_diff` | `expected`, optional `actual` and `name` | `equal`, `differing_cells`, the readable `diff`, and the HTML `report` (ABI 1.127) |
 | `feature_capabilities` | None | `features`, the sorted names of the supported [document features](#discover-document-features) |
 | `append_chart_points` | `key` of a chart presentation, `dataset` index or legend name, `points` with `x` and `y` | `length` and `dropped` ([live series](#live-series), ABI 1.132) |
@@ -158,12 +158,15 @@ each such name and the ABI minor that first supported it.
 | `input_composition` | 1.141 |
 | `text_width_probe` | 1.142 |
 | `text_width_profiles` | 1.142 |
+| `frame_caret` | 1.144 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
 the `terminal_caret` and `set_terminal_caret` operations; the
 [workspace protocol](workspace-protocol.md#committed-text-and-composition)
-describes them.
+describes them. `frame_caret` covers the `frame_state` operation, the
+`caret` key of browser and WebAssembly frames and the editor
+`widget_state` `preedit`.
 
 A library older than ABI 1.100 rejects the operation as an unknown
 request and reports an invalid argument. Check `termite_abi_version`
@@ -1153,7 +1156,7 @@ outcome includes the selected keys in view order.
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions, plus `preedit` (`text` and a byte-offset
-  `caret`) while an input-method composition is open (ABI 1.NEXT).
+  `caret`) while an input-method composition is open (ABI 1.144).
   Masking applies to rendered cells.
 - ABI 1.143 adds cluster and column units to the editor `widget_state`:
   `cursor_grapheme` (the number of grapheme clusters before the cursor),

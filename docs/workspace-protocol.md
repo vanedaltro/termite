@@ -78,7 +78,8 @@ The preedit is measured with the session's
 under `ambiguous: wide`, for example, `①` takes two cells in the preedit
 as it does in the value. A field scrolls to keep the caret inside the
 preedit visible, and a soft-wrapped document wraps the preedit onto the
-following rows. ABI 1.NEXT reports the open composition and the caret:
+following rows. ABI 1.144 (feature name `frame_caret`) reports the open
+composition and the caret:
 
 - `widget_state` of a field or editor adds
   `"preedit":{"text":"かん","caret":3}` while a composition is open

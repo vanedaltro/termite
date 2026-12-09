@@ -156,9 +156,9 @@ operations, so clients built against an older 1.x ABI keep working.
   moves the hidden terminal cursor to the focused field or editor caret
   after each draw, so terminal input methods draw their preedit there. The
   default leaves terminal output unchanged.
-- Browser input methods and preedit reporting (ABI 1.NEXT, text package
-  D.5, D.6, E.4 and E.7). Field and editor caret, scrolling and soft-wrap
-  measurement use the session's width profile, so a preedit (and the text
+- Browser input methods and preedit reporting (ABI 1.144, feature name
+  `frame_caret`, text package D.5, D.6, E.4 and E.7). Field and editor
+  caret, scrolling and soft-wrap measurement use the session's width profile, so a preedit (and the text
   around it) lines up with its painted cells under `ambiguous: wide` and
   other profiles; the default profile measures as before. `widget_state`
   adds `preedit` (`text`, byte-offset `caret`) while a composition is open;

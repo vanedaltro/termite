@@ -72,7 +72,7 @@ pub struct Frame {
 }
 
 /// The screen cell under the caret of the focused field or editor
-/// (ABI 1.NEXT): where a transport places its input-method surface.
+/// (ABI 1.144): where a transport places its input-method surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FrameCaret {
     /// The caret's screen column.
@@ -333,7 +333,7 @@ impl Frame {
     }
 
     /// The screen cell of the focused field or editor caret, when one is
-    /// focused and its caret is visible inside its clip (ABI 1.NEXT). With
+    /// focused and its caret is visible inside its clip (ABI 1.144). With
     /// an open input-method composition it is the caret inside the preedit.
     /// Browser frames report it as `caret` so the page can place its input
     /// method there; it is not part of the binary snapshot.

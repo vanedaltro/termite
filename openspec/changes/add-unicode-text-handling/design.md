@@ -616,9 +616,11 @@ What the first implementation settled where the design above left room:
   `frame_state` (`columns`, `rows`, the application `cursor`, the focused
   `caret`), read from the inspected frame like `snapshot_text`. The
   browser frame adds `caret` only when present, so frames of sessions
-  without a focused field keep their exact JSON. Discovery is by ABI
-  version (1.NEXT); no feature name was added, so the feature list and its
-  fixture are unchanged.
+  without a focused field keep their exact JSON. ABI 1.144 adds the
+  feature name `frame_caret` for `frame_state`, the frame `caret` and the
+  editor `preedit`, as the language-bindings requirement asks every
+  addition to be discoverable by name; the `feature-capabilities` replay
+  lists it.
 - **Browser focus hand-over.** The textarea lives inside `#screen`, after
   the cells (the painter replaces the cells with a range and keeps the
   textarea, so a composition survives repaints), so keys typed into it
