@@ -143,6 +143,14 @@ the retained nodes use: `&LineGauge`, `&Sparkline`, `&ChartPresentation`,
 `&BarChart`, `&Histogram`, `&Heatmap`, `&PieChart`, `&BigText`, `&RichText`
 and `&AttributedRichText`.
 
+### Third-party widgets
+
+A type that implements `termite::widget_api::CustomWidget` draws with
+`frame.render_custom(&widget, area)` (or `render_custom_with` and a
+`RenderContext` for focus and part styles), and `widget_api::dispatch`
+hands it an input. The same value mounts in a retained view with
+`Node::custom_widget`. See [writing widgets](writing-widgets.md).
+
 ## Mixing with retained views
 
 **Retained nodes in a frame.** `frame.render_node(node, rect)` lays out and

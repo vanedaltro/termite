@@ -1,0 +1,13 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A {{widget_name}} widget for Termite"
+license = "MIT OR Apache-2.0"
+keywords = ["tui", "terminal", "termite", "widget"]
+categories = ["command-line-interface"]
+
+[dependencies]
+# The widget contract (termite::widget_api) arrived in termite-tui 0.5.
+termite-tui = "0.5"

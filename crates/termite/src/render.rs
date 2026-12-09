@@ -3497,6 +3497,7 @@ impl<'view> Painter<'_, 'view> {
                 .unwrap_or(0),
             Kind::Buffer(buffer) => buffer.size().columns,
             Kind::Immediate { size, .. } => size.columns,
+            Kind::Custom(custom) => custom.intrinsic_columns(),
             Kind::Drawing(drawing) => drawing.columns,
             Kind::Image(image) => image.intrinsic_columns(),
             Kind::Canvas(commands) => commands
@@ -4384,6 +4385,72 @@ impl<'view> Painter<'_, 'view> {
     }
 
     /// Paint a logical cell buffer from its top-left cell at `bounds`.
+    fn paint_drawing(&mut self, drawing: &crate::drawing::DrawingView, bounds: Rect, clip: Rect) {
+        let area = Rect::new(
+            bounds.x,
+            bounds.y,
+            bounds.width.min(drawing.columns),
+            bounds.height.min(drawing.rows),
+        );
+        let clip = clip.intersection(area);
+        let base = self.glyph_style(self.theme.text);
+        let animated = self.animated_style;
+        let opacity = self.background.text_opacity;
+        let foreground = base.composite(self.theme.text.background).foreground;
+        drawing.render(
+            area.width,
+            area.height,
+            foreground,
+            |x, y, text, mut style, preserve| {
+                let x = bounds.x.saturating_add(x);
+                let y = bounds.y.saturating_add(y);
+                if preserve
+                    && style.background.is_none()
+                    && x >= clip.x
+                    && x < clip.right()
+                    && y >= clip.y
+                    && y < clip.bottom()
+                {
+                    let index = self.frame.index(x as u16, y as u16);
+                    style.background = Some(self.frame.background_at(index));
+                }
+                self.frame.write_text(
+                    x,
+                    y,
+                    clip,
+                    text,
+                    base.apply(style).apply(animated).text_opacity(opacity),
+                );
+            },
+        );
+    }
+
+    /// Draw a Rust custom widget into a buffer of its laid-out size.
+    fn paint_custom_widget(
+        &self,
+        node: &Node,
+        custom: &crate::widget_api::CustomNode,
+        widget: &crate::widget_api::SharedWidget,
+        bounds: Rect,
+    ) -> crate::immediate::Buffer {
+        let area = Rect::new(0, 0, bounds.width, bounds.height);
+        let mut buffer = crate::immediate::Buffer::try_empty(area)
+            .unwrap_or_else(|| crate::immediate::Buffer::empty(Rect::default()));
+        let context = self.details.selectors;
+        let resolve = |part: &str| {
+            let child = Node::label(node.key, "").class(format!("{}--{part}", custom.type_name));
+            let mut path: Vec<&Node> = self.path.clone();
+            path.push(&child);
+            self.styles.declared_patch(&path, context)
+        };
+        let render = crate::widget_api::RenderContext::new(self.theme)
+            .with_focus(context.focus == Some(node.key))
+            .with_hover(context.hovered == Some(node.key))
+            .with_resolver(&resolve);
+        crate::widget_api::lock(widget).render(buffer.area(), &mut buffer, &render);
+        buffer
+    }
+
     fn paint_cell_buffer(&mut self, buffer: &crate::CellBuffer, bounds: Rect, clip: Rect) {
         let size = buffer.size();
         let visible = clip.intersection(Rect::new(bounds.x, bounds.y, size.columns, size.rows));
@@ -5403,45 +5470,16 @@ impl<'view> Painter<'_, 'view> {
                 let painted = canvas.paint(Size::new(bounds.width, bounds.height), self.theme);
                 self.paint_cell_buffer(painted.cells(), bounds, clip);
             }
-            Kind::Drawing(drawing) => {
-                let area = Rect::new(
-                    bounds.x,
-                    bounds.y,
-                    bounds.width.min(drawing.columns),
-                    bounds.height.min(drawing.rows),
-                );
-                let clip = clip.intersection(area);
-                let base = self.glyph_style(self.theme.text);
-                let animated = self.animated_style;
-                let opacity = self.background.text_opacity;
-                let foreground = base.composite(self.theme.text.background).foreground;
-                drawing.render(
-                    area.width,
-                    area.height,
-                    foreground,
-                    |x, y, text, mut style, preserve| {
-                        let x = bounds.x.saturating_add(x);
-                        let y = bounds.y.saturating_add(y);
-                        if preserve
-                            && style.background.is_none()
-                            && x >= clip.x
-                            && x < clip.right()
-                            && y >= clip.y
-                            && y < clip.bottom()
-                        {
-                            let index = self.frame.index(x as u16, y as u16);
-                            style.background = Some(self.frame.background_at(index));
-                        }
-                        self.frame.write_text(
-                            x,
-                            y,
-                            clip,
-                            text,
-                            base.apply(style).apply(animated).text_opacity(opacity),
-                        );
-                    },
-                );
-            }
+            Kind::Drawing(drawing) => self.paint_drawing(drawing, bounds, clip),
+            Kind::Custom(custom) => match &custom.source {
+                crate::widget_api::CustomSource::Scene { drawing } => {
+                    self.paint_drawing(drawing, bounds, clip)
+                }
+                crate::widget_api::CustomSource::Rust { widget, .. } => {
+                    let painted = self.paint_custom_widget(node, custom, widget, bounds);
+                    self.paint_cell_buffer(painted.cells(), bounds, clip);
+                }
+            },
             Kind::Image(image) => self.paint_image(node.key, image, bounds, clip),
             Kind::Canvas(commands) => {
                 for command in commands {
