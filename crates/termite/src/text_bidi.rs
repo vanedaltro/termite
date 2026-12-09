@@ -82,6 +82,7 @@ pub struct BidiState {
 
 /// BDSM, ECMA-48 mode 8: `CSI 8 h` (implicit, the terminal reorders) or
 /// `CSI 8 l` (explicit, it does not).
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) const fn bdsm(implicit: bool) -> &'static [u8] {
     if implicit { b"\x1b[8h" } else { b"\x1b[8l" }
 }
