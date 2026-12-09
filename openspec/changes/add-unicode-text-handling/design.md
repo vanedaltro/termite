@@ -608,10 +608,10 @@ What the first implementation settled where the design above left room:
   and masks, the template display width, the soft-wrap layout) read the
   active width profile. The preedit paint copy, the caret cell, scroll
   limits, soft-wrap rows and column hits then all agree with the painter
-  under every profile. Under the default profile they return exactly the
-  previous widths (whole-string `unicode-width` for template displays), so
-  frames and replays are unchanged. This also covers the measurement half
-  of task B.3.
+  under every profile. Package B landed the same helpers first
+  (`cluster_cells`, `text_cells`, summing cluster widths), so the
+  integration kept B's versions; existing frames and replays are
+  unchanged.
 - **`frame_state`.** No frame-level operation existed, so E.4 adds
   `frame_state` (`columns`, `rows`, the application `cursor`, the focused
   `caret`), read from the inspected frame like `snapshot_text`. The
