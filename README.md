@@ -432,6 +432,13 @@ a producer goroutine.
 
 ## What's new
 
+**Milestone 10 (on `main`, not yet released): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
+
+- Unicode text: grapheme clusters everywhere text is measured, wrapped or edited, width profiles with a terminal probe and fallback table, cluster-aware editing with opt-in word movement, and opt-in UAX #14 line breaking ([text handling guide](docs/text-handling.md)).
+- Bidirectional text: opt-in reordering of Arabic, Hebrew and Persian lines, a `direction` property and visual caret movement ([bidi](docs/text-handling.md#bidirectional-text)).
+- Input methods: inline preedit in fields and editors, from the Kitty keyboard protocol in terminals and from the browser's input method in the browser and WebAssembly page ([input methods](docs/text-handling.md#input-methods)).
+- Accessibility: a semantic tree, a terminal screen-reader mode, an ARIA mirror in the browser and WebAssembly painter, high-contrast and colourblind palettes, contrast checks and full reduced-motion coverage, in all six languages ([accessibility guide](docs/accessibility.md)). The manual screen-reader audit is still pending.
+
 **Milestone 9 (on `main`, ships in 0.5.0): immediate mode and third-party widgets.**
 
 - [Immediate mode in Rust](#immediate-mode-in-rust): `ImmediateTerminal::draw(|frame| ...)` with a cell `Buffer`, `Layout` constraints and immediate widgets, plus a [Ratatui porting guide](docs/porting-from-ratatui.md).
@@ -457,9 +464,8 @@ a producer goroutine.
 
 Milestone 6 covered the terminal UI feature catalog of Textual 8.2.8; the
 [support matrix](docs/support-matrix.md) links each feature to its checks.
-The [roadmap](openspec/roadmap.md) lists what comes next: Unicode text,
-right-to-left text, input methods and [accessibility](docs/accessibility.md)
-in Milestone 10, then the 1.0 stability work in Milestone 11.
+The [roadmap](openspec/roadmap.md) lists what comes next: the 1.0
+stability work in Milestone 11.
 
 ## Screenshot gallery
 

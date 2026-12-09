@@ -80,3 +80,43 @@ The scene protocol SHALL add `post`, `poll_posted`, `wake` and `next_deadline` o
 - GIVEN the `event-loop` fixture with posts, a wake, timers, input and a transition
 - WHEN it is replayed through the Rust, C, C++, Python, Go and Lua consumers
 - THEN every reply SHALL match, and a wake or pending post SHALL end a 20-second poll immediately
+
+### Requirement: Text handling in the protocol and ABI
+Under a new ABI minor version, the document and workspace protocols SHALL add a text width setting and state reply, the `direction` style property, a `bidi` session setting, an editor `caret_movement` option, the `text` and `compose` inputs, editor state with grapheme, column and preedit positions beside the byte offsets, and an optional caret in browser and WebAssembly frames, each discoverable by feature name.
+
+#### Scenario: Feature discovery
+- GIVEN a library with this change
+- WHEN a client requests `feature_capabilities`
+- THEN the reply SHALL include `text_width_profiles`, `text_width_probe`, `bidi_text`, `text_input` and `input_composition`
+
+### Requirement: Additive text handling ABI
+The text handling additions SHALL be additive: existing requests and replies, the binary snapshot layout and ABI 1.0 clients SHALL keep working, and no capability bit SHALL be required.
+
+#### Scenario: Old clients unaffected
+- GIVEN every existing replay fixture
+- WHEN it replays against the new library
+- THEN every reply SHALL be unchanged
+
+### Requirement: Corpus in every language
+The C, C++, Python, Go and Lua consumers SHALL replay a fixture that paints every corpus line in a label and a field and SHALL receive the same cells, widths and editor state as Rust.
+
+#### Scenario: Six-language corpus replay
+- GIVEN the corpus replay fixture
+- WHEN the consumer suite replays it in all six languages
+- THEN every language SHALL report identical replies
+
+### Requirement: Accessibility in every language API
+The accessibility node overrides, the `announce`, `accessibility_tree`, `accessibility_text`, `accessibility_events`, `theme_contrast` and `contrast_audit` operations, the `accessibility` open option and the reduced-motion getter SHALL be reachable from Rust, C, C++, Python, Go and Lua through the scene protocol without a new exported C function. Each delivered package that adds protocol SHALL bump the ABI minor version, and ABI 1.0 clients SHALL keep working.
+
+#### Scenario: Six languages see the same tree
+- GIVEN the accessibility replay fixture
+- WHEN it is replayed through Rust, C, C++, Python, Go and Lua
+- THEN every reply SHALL match the expected replies
+
+### Requirement: Accessibility in the application layers
+The Python application layer SHALL offer accessible name, description, role, live and hidden options on widgets, `App.announce`, a reduced-motion property and a screen-reader option on `run`. The Go application layer SHALL offer matching widget options, `App.Announce`, a reduced-motion accessor and a screen-reader option.
+
+#### Scenario: App layers name a widget
+- GIVEN a Python app and a Go app that each label an icon-only button "Refresh" through the accessible-name option
+- WHEN their accessibility trees are read in a test pilot
+- THEN each SHALL contain a `button` named "Refresh"

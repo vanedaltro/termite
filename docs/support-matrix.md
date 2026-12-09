@@ -101,6 +101,27 @@ image decoding and the C ABI: briefly on every pull request and for five
 minutes each night.
 [Terminal compatibility](terminal-compatibility.md) · [Fuzzing](fuzzing.md)
 
+## Assistive technology
+
+Milestone 10 (on `main`, not yet released) adds the accessibility features
+below, all opt-in except the browser mirror, which the bundled page
+requests. Automated checks run in CI; the screen-reader rows are a manual
+release check that has not been run yet, so each one is pending. The
+[accessibility guide](accessibility.md#manual-audit) has the checklist and
+records the results.
+
+| Feature | Reader or check | Host | Automated evidence | Manual check |
+| --- | --- | --- | --- | --- |
+| Terminal screen-reader mode (ABI 1.146) | Orca | GNOME Terminal (Linux) | [PTY transcript check](../tests/verify_screen_reader.py) on Linux and macOS, [screen-reader replay](../tests/fixtures/screen-reader.ndjson) in six APIs | Pending |
+| Terminal screen-reader mode | NVDA | Windows Terminal | As above | Pending |
+| Terminal screen-reader mode | VoiceOver | Terminal.app (macOS) | As above | Pending |
+| Browser and WebAssembly ARIA mirror | VoiceOver | Safari (macOS) | [Chromium accessibility tree](../tests/verify_browser.cjs), [WebAssembly playground](../tests/verify_wasm.cjs) | Pending |
+| Browser and WebAssembly ARIA mirror | VoiceOver | Chrome (macOS) | As above | Pending |
+| Browser and WebAssembly ARIA mirror | NVDA | Firefox (Windows) | As above | Pending |
+| Browser and WebAssembly ARIA mirror | NVDA | Chrome (Windows) | As above | Pending |
+| Accessible palettes (ABI 1.139) | WCAG AAA and AA ratios, OKLab separation under three colour-vision simulations | Every backend and colour depth | [contrast](../crates/termite/tests/contrast.rs) and [palette](../crates/termite/tests/theme_palettes.rs) tests of every built-in palette, `theme_contrast` and `contrast_audit` in the replay | Readability per palette in the audit checklist: pending |
+| Reduced motion (ABI 1.139) | One test per animation, no SGR blink in any backend, the browser painter's blink | Every backend, browser and WebAssembly | [Reduced-motion tests](../crates/termite/tests/reduced_motion.rs), [Chromium](../tests/verify_browser.cjs) | "Nothing moves or blinks" in the audit checklist: pending |
+
 ## Capability evidence
 
 “Six APIs” refers to the shared document or counter checks from the

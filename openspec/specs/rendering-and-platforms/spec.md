@@ -191,3 +191,77 @@ A live session on Windows SHALL require virtual terminal processing and SHALL re
 - GIVEN a live session on Windows
 - WHEN it samples the host wall time
 - THEN the time SHALL carry the local UTC offset reported by the C runtime and no zone abbreviation
+
+### Requirement: Browser text input and composition
+The browser and WebAssembly transports SHALL attach a hidden text input at the caret cell reported by each frame, SHALL send `compose` inputs for composition start, update and end, SHALL send `text` inputs for committed text from `beforeinput` and for keys whose value has more than one scalar, and SHALL NOT forward key events that belong to a composition or a dead key.
+
+#### Scenario: Composition in Chromium
+- GIVEN the browser transport with a focused field
+- WHEN synthetic composition start, update and end events with `にほん` and then `日本` are dispatched
+- THEN the session SHALL receive matching `compose` inputs and the field value SHALL become `日本` only after the end event
+
+#### Scenario: Emoji picker text
+- GIVEN the browser transport with a focused field
+- WHEN a `beforeinput` event inserts `👍🏽` without key events
+- THEN the field value SHALL end with `👍🏽`
+
+### Requirement: Alloc-only text module
+The shared text module (segmentation, width profiles, bidi reordering) SHALL be available in the alloc-only rendering crate without the standard library, and SHALL add only dependencies that build without the standard library under the existing license policy.
+
+#### Scenario: Embedded build
+- GIVEN the alloc-only consumer build
+- WHEN it lays out a bidirectional corpus line
+- THEN it SHALL build without the standard library and paint the same cells as the full runtime
+
+### Requirement: Browser accessibility protocol
+When a browser or WebAssembly page connects with accessibility enabled, the host SHALL send the semantic tree in the frame response whenever it changes, and pending announcements with every response. Pages that do not enable accessibility SHALL receive unchanged responses.
+
+#### Scenario: Unchanged responses without accessibility
+- GIVEN a page that connects without enabling accessibility
+- WHEN frames are exchanged
+- THEN the responses SHALL contain no accessibility tree or announcements and SHALL match the responses before this change
+
+### Requirement: Browser accessible mirror
+The painter SHALL hide painted cells from assistive technology and keep a visually hidden DOM mirror with one element per semantic node carrying its ARIA role, name, description, value and states, positioned over the node's cell bounds without intercepting pointer input and reconciled by key. It SHALL expose the focused node with `aria-activedescendant` on the focused screen element and write announcements into polite and assertive live regions.
+
+#### Scenario: Chromium sees roles and names
+- GIVEN the widget gallery served over the browser transport with accessibility enabled, opened in Chromium
+- WHEN the page's accessibility tree is queried by role
+- THEN a checkbox, a combobox, a tab list with a selected tab and a button SHALL be found with their labels as names
+- AND no painted cell glyph SHALL appear in the accessibility tree
+
+#### Scenario: Focus follows the app
+- GIVEN the gallery with accessibility enabled and the first control focused
+- WHEN Tab is pressed in the page
+- THEN the screen element's `aria-activedescendant` SHALL name the mirror element of the newly focused control
+
+#### Scenario: Notifications reach the live region
+- GIVEN the gallery with accessibility enabled
+- WHEN the app shows an information notification
+- THEN the polite live region SHALL contain the announcement text
+
+#### Scenario: The WebAssembly demos get the mirror
+- GIVEN the website playground's counter demo
+- WHEN it is opened in Chromium
+- THEN its increment button SHALL be found by role `button` and its name
+
+### Requirement: Accessibility actions from the page
+The browser frame protocol SHALL accept an `accessibility_action` input packet with a node key and an action (`focus`, `activate`, `increment`, `decrement`, `expand`, `collapse` or `select`) and SHALL route it through the session's existing focus, activation and key handling. An action for a key that is not in the current semantic tree SHALL be ignored without error.
+
+#### Scenario: Activating a button from assistive technology
+- GIVEN the counter demo with accessibility enabled
+- WHEN the page sends `accessibility_action` with the increment button's key and `activate`
+- THEN the count SHALL increase by one, as for a key press on the focused button
+
+### Requirement: Host accessibility preferences
+The browser painter SHALL report the page's `prefers-reduced-motion`, `prefers-contrast` and `forced-colors` media queries in its connect packet and when they change, and the session SHALL expose them as host preferences. A session SHALL apply them only when the application opted in to following host preferences. The painter's blink animation SHALL stop when either the operating system or the session requests reduced motion.
+
+#### Scenario: Reduced motion from the page
+- GIVEN an app that follows host preferences, opened in Chromium emulating `prefers-reduced-motion: reduce`
+- WHEN the page connects
+- THEN the session's reduced-motion state SHALL be true
+
+#### Scenario: Session flag stops browser blink
+- GIVEN a page whose operating system does not request reduced motion, showing blinking text
+- WHEN the session enables reduced motion
+- THEN the painter SHALL show the text steadily

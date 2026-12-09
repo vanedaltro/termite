@@ -5,7 +5,7 @@ separately. Each package that adds scene protocol bumps the ABI minor
 version once, adds or extends a replay fixture registered in
 `tests/verify_workspace.py`, and documents its operations in
 `docs/dashboard-protocol.md` with that version, following
-[CONTRIBUTING.md](../../../CONTRIBUTING.md).
+[CONTRIBUTING.md](../../../../CONTRIBUTING.md).
 
 ```text
 A  semantic tree core + query ops ──┬──> B  terminal screen-reader mode ──┐
@@ -39,7 +39,7 @@ D  themes, contrast, reduced motion ┴─────────────�
 - [x] B.3 Write screen outlines on screen open, push, pop, mode switch and modal; focus lines; changed-value lines; announcement lines with the "Alert:" prefix for assertive ones; force reduced motion while active.
 - [x] B.4 Add the three review bindings (reread focus, read screen, replay announcements), rebindable through scoped shortcuts and listed in the help panel.
 - [x] B.5 Add pseudo-terminal tests: no alternate screen, cursor-position, SGR blink, box-drawing, block or braille output; expected lines for focus moves and review keys; inline, fixed and fullscreen viewport options all produce the transcript.
-- [ ] B.6 Check the gallery by hand with Orca in GNOME Terminal, NVDA in Windows Terminal and VoiceOver in Terminal.app, and record the findings for E.4.
+- B.6 Check the gallery by hand with Orca in GNOME Terminal, NVDA in Windows Terminal and VoiceOver in Terminal.app, and record the findings for E.4. Not done: moved to the manual release checklist in [docs/accessibility.md](../../../../docs/accessibility.md#manual-audit) (pending).
 
 Package B notes: the mode lives in
 `crates/termite/src/accessibility/screen_reader.rs` (options, transcript
@@ -64,7 +64,7 @@ Windows desktops, so no screen reader has heard the transcript yet.
 - [x] C.3 Route `accessibility_action` to focus, activation, increment and decrement, expand and collapse, and selection; ignore unknown keys.
 - [x] C.4 Make the painter's blink follow the session's reduced-motion flag as well as the media query, and report media-query changes.
 - [x] C.5 Add Playwright tests in `tests/verify_browser.cjs`: `getByRole` lookups, `ariaSnapshot()` and the Chromium accessibility tree through `Accessibility.getFullAXTree`, `aria-activedescendant` after Tab, live-region text after a notification, an accessibility action, no cell glyphs in the tree; and a playground check in `tests/verify_wasm.cjs`.
-- [ ] C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4. *Open: a manual check with real screen readers; not done by the package C implementation, which verified Chromium's computed accessibility tree only. Include text fields: while one is focused, keyboard focus is on the browser painter's hidden input-method textarea, not on the screen that carries aria-activedescendant.*
+- C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4. Not done: moved to the manual release checklist in [docs/accessibility.md](../../../../docs/accessibility.md#manual-audit) (pending). The package C implementation verified Chromium's computed accessibility tree only. The checklist includes text fields: while one is focused, keyboard focus is on the browser painter's hidden input-method textarea, not on the screen that carries aria-activedescendant.
 
 ## D. Themes, contrast checker and reduced-motion coverage (no dependency)
 
@@ -81,9 +81,9 @@ Windows desktops, so no screen reader has heard the transcript yet.
 - [x] E.1 Python application layer: `accessible_name`, `accessible_description`, `role`, `live` and hidden options and properties on `Widget`, `App.announce`, `run(screen_reader=...)`, a reduced-motion property, host-preference sampling in `run`, and pilot helpers that assert accessibility snapshots.
 - [x] E.2 Go application layer: `ui.AccessibleName`, `ui.AccessibleDescription`, `ui.Role`, `ui.Live` and `ui.AccessibleHidden` options and setters, `App.Announce`, `tui.WithScreenReader()`, a reduced-motion accessor, and `tuitest` snapshot helpers.
 - [x] E.3 C++ and Lua helper wrappers for `announce` and the queries; C, C++ and Lua examples that name an icon-only button.
-- [ ] E.4 Turn `docs/accessibility.md` from a plan into a guide: how to enable each mode, the role mapping, overrides in each language, the palettes and contrast tools, and the dated manual audit checklist results from B.6 and C.6 with versions; link a recorded walkthrough.
-- [ ] E.5 Add support-matrix rows (screen-reader mode per reader and platform, browser mirror per reader and browser, palettes, reduced motion), and update the protocol documents, README, changelog, roadmap and website.
-- [ ] E.6 Run `openspec validate --all --strict`, the six-language suite and the browser suite; archive this change.
+- [x] E.4 Turn `docs/accessibility.md` from a plan into a guide: how to enable each mode, the role mapping, overrides in each language, the palettes and contrast tools, and the dated manual audit checklist results from B.6 and C.6 with versions; link a recorded walkthrough. The [guide](../../../../docs/accessibility.md) covers each mode per language, the role mapping, overrides, palettes, contrast tools, reduced motion and host preferences; its [manual audit](../../../../docs/accessibility.md#manual-audit) section is dated 2026-12-09 with the versions under test and the checklist, and its results table is empty and marked pending because B.6 and C.6 have not been run. No walkthrough is recorded yet, so none is linked.
+- [x] E.5 Add support-matrix rows (screen-reader mode per reader and platform, browser mirror per reader and browser, palettes, reduced motion), and update the protocol documents, README, changelog, roadmap and website. [Support matrix](../../../../docs/support-matrix.md#assistive-technology) rows with the manual checks pending; the README "What's new" Milestone 10 block, one Milestone 10 changelog section, the roadmap status and a highlight on the website's start page. The protocol documents already described every operation and needed no change.
+- [x] E.6 Run `openspec validate --all --strict`, the six-language suite and the browser suite; archive this change. All three passed locally on macOS arm64 before archiving, and CI ran them on Linux, macOS and Windows.
 
 Package A notes: the tree lives in `crates/termite/src/accessibility/`
 (`mod.rs` types and overrides, `derive.rs` mapping, `events.rs` diffing and

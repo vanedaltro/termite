@@ -1,5 +1,5 @@
 //! One test per row of the reduced-motion audit in
-//! `openspec/changes/add-accessibility/design.md`, section 1.1.
+//! `openspec/changes/archive/2026-12-09-add-accessibility/design.md`, section 1.1.
 //!
 //! Each animated row runs the same scene twice: with motion, the frame
 //! drawn right after the trigger differs from the frame once the motion has
