@@ -187,8 +187,42 @@ operations, so clients built against an older 1.x ABI keep working.
 - Text benchmarks: `text_ascii_wrap` (gated), `text_mixed_wrap`,
   `editor_type_ascii`, `editor_type_cjk` and `emoji_label_update`.
 - The [text handling guide](docs/text-handling.md).
+- Opt-in word movement and deletion in fields and editors (text package
+  B): with `Editor::word_movement` (scene `options.word_movement`),
+  Ctrl or Alt with Left/Right moves to the previous word start or the next
+  word end, Shift extends the selection, Ctrl/Alt+Backspace and Delete
+  delete to there, and Alt+B, Alt+F and Alt+D (what macOS terminals send
+  for Option) do the same. Words follow UAX #29 word boundaries and never
+  split a grapheme cluster; Chinese, Japanese and Thai step one cluster at
+  a time, masked fields move and delete to the line ends, and template
+  fields keep their group keys. Without the option these keys stay free
+  for application bindings, as before.
+- Editor `widget_state` reports `cursor_grapheme`, `selection_graphemes`
+  and `cursor_column` beside the byte offsets (ABI 1.NEXT), and Rust has
+  `Editor::cursor_grapheme`, `selection_graphemes` and `cursor_column`.
+  The [text-editing replay](tests/fixtures/text-editing.ndjson) checks
+  them and word movement in all six languages.
+- `termite_tui.testing.clusters` splits text into grapheme clusters with
+  the Python standard library (it agrees with every corpus line).
 
 ### Changed
+
+- Fields and editors measure with the session's width profile: caret
+  position and width, scroll limits, soft-wrap rows, pointer hits,
+  Up/Down columns and template carets now match what is painted when a
+  `text_width` setting is active. The default profile measures exactly as
+  before.
+- Text lengths and matching count grapheme clusters everywhere: the
+  reactive `Text { min_length, max_length }` rule (it counted code points,
+  unlike the field `length` validator), select type-ahead ranking, and
+  `fuzzy_match`, which compares whole clusters so a combining mark never
+  matches alone; its `offsets` list every character of a matched cluster.
+  Stylesheet diagnostics report cluster columns. Text without multi-
+  character clusters gives the same results as before.
+- The Rust `Pilot::type_text` and Python `Pilot.type` (session and app
+  pilots) send a cluster of several characters, such as an emoji sequence
+  or a letter with combining marks, as one `text` input instead of one key
+  per character. Single characters are still pressed as keys.
 
 - Under the no-colour preference or monochrome depth, the focused tab
   strip's active tab and a focused calendar's selected date are drawn in

@@ -732,7 +732,12 @@ impl Choice {
             .filter_map(|(index, item)| {
                 let label = self.row_label(item).to_lowercase();
                 let byte = label.find(&needle)?;
-                Some((label[..byte].chars().count(), index, item.key))
+                // Rank by the clusters before the match, not code points.
+                Some((
+                    crate::text::clusters(&label[..byte]).count(),
+                    index,
+                    item.key,
+                ))
             })
             .min_by_key(|&(offset, index, _)| (offset, index))
             .map(|(_, _, key)| key);

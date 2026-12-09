@@ -29,6 +29,7 @@ import inspect
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
 
@@ -217,6 +218,96 @@ def assert_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool 
     check_snapshot(source, name, directory=directory, svg=svg, update=update, _depth=2)
 
 
+_VIRAMAS = frozenset("्্્୍్്")
+_HANGUL_PAIRS = frozenset({
+    ("L", "L"), ("L", "V"), ("L", "LV"), ("L", "LVT"), ("LV", "V"), ("LV", "T"),
+    ("V", "V"), ("V", "T"), ("LVT", "T"), ("T", "T"),
+})
+
+
+def _pictographic(code: int) -> bool:
+    return (0x1F000 <= code <= 0x1FAFF or 0x2600 <= code <= 0x27BF or 0x2300 <= code <= 0x23FF
+            or 0x2B00 <= code <= 0x2BFF or 0x2190 <= code <= 0x21FF
+            or code in (0xA9, 0xAE, 0x203C, 0x2049, 0x2122, 0x2139, 0x3030, 0x303D, 0x3297,
+                        0x3299))
+
+
+def _joins(character: str) -> bool:
+    """Whether a character never starts a cluster (UAX #29 Extend, ZWJ, SpacingMark)."""
+    code = ord(character)
+    return (unicodedata.category(character) in ("Mn", "Me", "Mc")
+            # ZWNJ, ZWJ, Thai and Lao SARA AM, halfwidth (semi-)voiced marks
+            or code in (0x200C, 0x200D, 0x0E33, 0x0EB3, 0xFF9E, 0xFF9F)
+            or 0xFE00 <= code <= 0xFE0F
+            or 0x1F3FB <= code <= 0x1F3FF or 0xE0020 <= code <= 0xE007F
+            or 0xE0100 <= code <= 0xE01EF)
+
+
+def _hangul(character: str) -> str:
+    code = ord(character)
+    if 0x1100 <= code <= 0x115F or 0xA960 <= code <= 0xA97F:
+        return "L"
+    if 0x1160 <= code <= 0x11A7 or 0xD7B0 <= code <= 0xD7C6:
+        return "V"
+    if 0x11A8 <= code <= 0x11FF or 0xD7CB <= code <= 0xD7FB:
+        return "T"
+    if 0xAC00 <= code <= 0xD7A3:
+        return "LV" if (code - 0xAC00) % 28 == 0 else "LVT"
+    return ""
+
+
+def _continues(cluster: str, character: str) -> bool:
+    """Whether ``character`` extends ``cluster`` (a close UAX #29 approximation)."""
+    last = cluster[-1]
+    if last == "\r":
+        return character == "\n"
+    if unicodedata.category(last) == "Cc" or unicodedata.category(character) == "Cc":
+        return False
+    if _joins(character):
+        return True
+    if (_hangul(last), _hangul(character)) in _HANGUL_PAIRS:
+        return True
+    code = ord(character)
+    if 0x1F1E6 <= code <= 0x1F1FF:
+        return len(cluster) == 1 and 0x1F1E6 <= ord(last) <= 0x1F1FF
+    if last == "‍" and _pictographic(code):
+        return any(_pictographic(ord(earlier)) for earlier in cluster[:-1])
+    base = cluster.rstrip("‍")
+    if base and base[-1] in _VIRAMAS and unicodedata.category(character) == "Lo":
+        return ord(character) >> 7 == ord(base[-1]) >> 7
+    return False
+
+
+def clusters(text: str) -> List[str]:
+    """Split ``text`` into grapheme clusters, as the runtime's editors see them.
+
+    A close approximation of UAX #29 extended grapheme clusters from the
+    standard library alone: combining marks, joiners, variation selectors,
+    emoji modifiers and ZWJ sequences, flags, Hangul jamo, Indic conjuncts
+    and CR LF. Where it differs, the editor still merges what it receives
+    into the same value.
+    """
+    result: List[str] = []
+    for character in text:
+        if result and _continues(result[-1], character):
+            result[-1] += character
+        else:
+            result.append(character)
+    return result
+
+
+def _typed_inputs(text: str) -> List[Dict[str, Any]]:
+    """The inputs that type ``text``: keys for single characters, ``text`` for clusters."""
+    inputs: List[Dict[str, Any]] = []
+    for cluster in clusters(text):
+        if len(cluster) > 1 and not any(unicodedata.category(c) == "Cc" for c in cluster):
+            inputs.append({"kind": "text", "text": cluster})
+        else:
+            inputs.extend({"kind": "key", "key": {"character": character}, "phase": "press",
+                           "modifiers": {}} for character in cluster)
+    return inputs
+
+
 def _key_symbol(key: Any) -> Any:
     """Map a key name or single character to the protocol's key symbol."""
     if isinstance(key, str) and len(key) == 1:
@@ -271,8 +362,19 @@ class Pilot:
                           "modifiers": modifiers})
 
     def type(self, text: str) -> List[Dict[str, Any]]:
-        """Press each character of ``text`` as its own key."""
-        return [routed for routed in (self.press(ch) for ch in text) if routed is not None]
+        """Type ``text`` one grapheme cluster at a time.
+
+        A one-character cluster is pressed as its key. A cluster of several
+        characters (an emoji sequence, a letter with combining marks) is sent
+        as one ``text`` input, so it is never split into keys; clusters with
+        control characters (CR LF) are still pressed one key per character.
+        """
+        routed: List[Dict[str, Any]] = []
+        for interaction in _typed_inputs(text):
+            reply = self.send(interaction)
+            if reply is not None:
+                routed.append(reply)
+        return routed
 
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
         return self.send({"kind": "paste", "text": text})

@@ -172,6 +172,52 @@ writer and the hyperlink writer all do this. `resync: false` (or
 `resync=off`) turns it off; `resync: true` turns it on with the default
 profile.
 
+## Editing
+
+Fields and editors keep their value as UTF-8 with byte offsets, and every
+caret position is a cluster boundary: Left and Right step one cluster,
+Backspace and Delete remove one cluster, and a click lands on the boundary
+before the cluster under it. They measure with the session's width
+profile, the same one the painter uses, so the caret column and width,
+horizontal scrolling, soft-wrap rows, pointer hits, the column Up and Down
+keep, and the caret of a template field all agree with the cells on
+screen.
+
+Word movement is opt-in per editor, because the keys it takes were free for
+application bindings before. With `Editor::word_movement` (scene
+`options.word_movement: true`):
+
+| Keys | Does |
+| --- | --- |
+| Ctrl+Left, Alt+Left, Alt+B | Move to the previous word start |
+| Ctrl+Right, Alt+Right, Alt+F | Move to the next word end |
+| The same with Shift | Extend the selection |
+| Ctrl+Backspace, Alt+Backspace | Delete to the previous word start |
+| Ctrl+Delete, Alt+Delete, Alt+D | Delete to the next word end |
+
+Alt+B, Alt+F and Alt+D are what macOS terminals send for Option+Left,
+Option+Right and Option+Delete. Words are UAX #29 word segments that hold a
+letter, a digit or a symbol such as an emoji; spaces, punctuation and
+invisible format characters are skipped. UAX #29 has no dictionary, so
+Chinese, Japanese and Thai text moves one cluster at a time while Latin
+words and numbers inside it stay whole. Movement crosses line breaks in
+documents. A masked field moves and deletes to the start or end of the
+value, so it reveals no word structure, and a template field keeps its
+group keys (Ctrl+Left/Right between groups, Ctrl+W and Ctrl/Alt+Backspace
+to clear a group).
+
+Lengths count clusters everywhere: field `length` validators and
+restrictions, the reactive `Text` rule, select type-ahead (which ranks the
+match with the fewest clusters before it) and command palette fuzzy
+matching (which compares whole clusters, so a combining mark never matches
+alone). Stylesheet diagnostics report cluster columns.
+
+An editor's `widget_state` reports `cursor_grapheme`,
+`selection_graphemes` and `cursor_column` next to the byte offsets, and the
+Rust and Python test pilots type a cluster of several characters (an emoji
+sequence, a letter with combining marks) as one `text` input, as a terminal
+or input method delivers it.
+
 ## The corpus
 
 [`tests/fixtures/text-corpus`](../tests/fixtures/text-corpus/README.md) holds

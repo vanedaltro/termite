@@ -565,3 +565,38 @@ What the first implementation settled where the design above left room:
   (now under the active profile) with `?`; chart presentations, cell plots,
   pies, box plots and tooltips lay out whole clusters with their full
   width.
+
+## Implementation notes (package B)
+
+- **Word movement is opt-in.** The editor option `word_movement`
+  (`Editor::word_movement`, scene `options.word_movement`) turns on
+  Ctrl/Alt+Left/Right, Ctrl/Alt+Backspace/Delete and the readline Alt+B,
+  Alt+F and Alt+D that macOS terminals send for Option. Off by default,
+  because the existing `input-template-groups` replay pins these keys as
+  unclaimed in plain fields (applications may bind them) and every existing
+  fixture must replay unchanged. Turning it on by default later is a
+  fixture update and a changelog entry, nothing more.
+- **What a word is.** A UAX #29 word segment (`text::word_bounds`) that
+  holds a letter, a digit or a symbol (emoji count, so Ctrl+Backspace
+  removes a whole emoji cluster); spaces, punctuation and invisible format
+  characters are skipped. Segmentation runs per line, so a keypress costs
+  one line, not the document. Left stops at the previous word start (or the
+  line start), Right at the next word end (or the line end), crossing line
+  breaks. Masked fields move and delete to the line ends so they reveal no
+  word structure.
+- **One measurement.** The editor's `glyph_width`, the template caret and
+  hit test, scroll limits and the paint checks use
+  `text::cluster_width`/`str_width` with the active profile; the session
+  already scopes the profile around paint, input routing and document
+  requests. The template caret now sums cluster widths rather than taking
+  the whole-string `unicode-width` value, matching what is painted.
+- **`cursor_column`** is the caret's column on its source line in cells
+  (tabs expanded, mask glyphs, the template display), without the gutter
+  and ignoring soft wrap, so it is the same with and without wrapping.
+- **Python segmentation.** The Python pilot needs clusters without a
+  dependency, so `termite_tui.testing.clusters` approximates UAX #29 with
+  `unicodedata` (extend and spacing marks, joiners, variation selectors,
+  emoji modifiers and ZWJ sequences, flags, Hangul syllable types, Indic
+  conjuncts, CR LF) and is checked against every corpus line. Where it
+  differs from the runtime, the editor still merges what it receives into
+  the same value.

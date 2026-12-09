@@ -706,6 +706,26 @@ def test_call_later_and_posted_messages_from_tasks() -> None:
     run(scenario)
 
 
+def test_the_async_pilot_types_clusters_as_text_inputs() -> None:
+    class Form(App[None]):
+        def compose(self) -> ComposeResult:
+            yield Input(id="name")
+
+    async def scenario() -> None:
+        app = Form()
+        async with app.run_test(size=(20, 3)) as pilot:
+            app.query_one("#name", Input).focus()
+            await pilot.pause()
+            typed = "ók \U0001F44D\U0001F3FD"
+            await pilot.type(typed)
+            assert app.query_one("#name", Input).value == typed
+            state = pilot.call("widget_state", key=app.query_one("#name", Input)._key)
+            # Four clusters: the accented o, k, the space and the emoji.
+            assert state["cursor_grapheme"] == 4, state
+
+    run(scenario)
+
+
 # ─── The examples ────────────────────────────────────────────────────────────
 
 

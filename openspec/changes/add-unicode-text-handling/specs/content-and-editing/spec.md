@@ -1,15 +1,20 @@
 ## ADDED Requirements
 
 ### Requirement: Word movement and deletion
-Fields and document editors SHALL move the caret to the previous or next UAX #29 word boundary with Control+Left and Control+Right, extend the selection with Shift, and delete to the previous or next word boundary with Control+Backspace and Control+Delete, never inside a grapheme cluster. Template fields SHALL keep their group movement.
+Fields and document editors with the `word_movement` option SHALL move the caret to the previous or next UAX #29 word boundary with Control+Left and Control+Right, extend the selection with Shift, and delete to the previous or next word boundary with Control+Backspace and Control+Delete, never inside a grapheme cluster. Template fields SHALL keep their group movement, and without the option the keys SHALL stay unclaimed.
 
 #### Scenario: Word movement over mixed text
-- GIVEN a field containing `café naïve 中文`
+- GIVEN a field with `word_movement` containing `café naïve 中文`
 - WHEN Control+Right is pressed from the start three times
 - THEN the caret SHALL stop after `café`, after `naïve` and after `中`, because UAX #29 makes each ideograph its own word
 
+#### Scenario: Word keys stay unclaimed by default
+- GIVEN a field without `word_movement` containing `ab cd` with the caret at the end
+- WHEN Control+Left and Alt+Backspace are pressed
+- THEN both keys SHALL be ignored by the field and the value and caret SHALL be unchanged
+
 #### Scenario: Word deletion keeps clusters
-- GIVEN a field ending in `👍🏽 done` with the caret at the end
+- GIVEN a field with `word_movement` ending in `👍🏽 done` with the caret at the end
 - WHEN Control+Backspace is pressed twice
 - THEN the first press SHALL remove `done` and the second SHALL remove the space and the whole `👍🏽` cluster
 

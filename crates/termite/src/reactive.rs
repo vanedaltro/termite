@@ -166,7 +166,8 @@ impl ReactiveRule {
                 min_length,
                 max_length,
             } => value.as_str().is_some_and(|text| {
-                let len = text.chars().count();
+                // Grapheme clusters, as the field `length` validator counts.
+                let len = crate::text::clusters(text).count();
                 min_length.is_none_or(|min| len >= min) && max_length.is_none_or(|max| len <= max)
             }),
         }

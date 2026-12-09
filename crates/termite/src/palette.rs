@@ -307,22 +307,53 @@ impl Session {
 
 /// Score `candidate` against a nonempty `query` like the pinned Textual matcher.
 ///
-/// Returns `None` unless every query character appears in order, ignoring case.
-/// Otherwise returns the best score with its character offsets into the lowercase
-/// candidate. Among equal scores the lexicographically first offsets win, which is
-/// the order in which Textual enumerates them.
+/// Returns `None` unless every query grapheme cluster appears in order,
+/// ignoring case. Otherwise returns the best score with the character offsets
+/// of the matched clusters into the lowercase candidate (every character of a
+/// matched cluster, so a letter with a combining mark highlights whole). Among
+/// equal scores the lexicographically first offsets win, which is the order in
+/// which Textual enumerates them. Matching compares whole clusters, so a
+/// combining mark never matches on its own and `e` does not match `e` with an
+/// accent.
 pub fn fuzzy_match(query: &str, candidate: &str) -> Option<(f64, Vec<usize>)> {
-    let query: Vec<char> = query.to_lowercase().chars().collect();
-    let candidate: Vec<char> = candidate.to_lowercase().chars().collect();
+    let query = query.to_lowercase();
+    let candidate = candidate.to_lowercase();
+    let query: Vec<&str> = crate::text::clusters(&query)
+        .map(|(_, cluster)| cluster)
+        .collect();
+    let mut starts = Vec::new();
+    let mut characters = 0;
+    let clusters: Vec<&str> = crate::text::clusters(&candidate)
+        .map(|(_, cluster)| {
+            starts.push(characters);
+            characters += cluster.chars().count();
+            cluster
+        })
+        .collect();
+    let (score, offsets) = fuzzy_units(&query, &clusters)?;
+    let offsets = offsets
+        .into_iter()
+        .flat_map(|index| starts[index]..starts[index] + clusters[index].chars().count())
+        .collect();
+    Some((score, offsets))
+}
+
+/// The Textual matcher over grapheme clusters, returning cluster indices.
+fn fuzzy_units(query: &[&str], candidate: &[&str]) -> Option<(f64, Vec<usize>)> {
     let count = query.len();
     if count == 0 {
         return None;
     }
-    let word = |character: char| character.is_alphanumeric() || character == '_';
+    let word = |cluster: &str| {
+        cluster
+            .chars()
+            .next()
+            .is_some_and(|character| character.is_alphanumeric() || character == '_')
+    };
     let first: Vec<bool> = candidate
         .iter()
         .enumerate()
-        .map(|(index, &character)| word(character) && (index == 0 || !word(candidate[index - 1])))
+        .map(|(index, &cluster)| word(cluster) && (index == 0 || !word(candidate[index - 1])))
         .collect();
     let score = |offsets: &[usize]| {
         let starts = offsets.iter().filter(|&&offset| first[offset]).count();
@@ -333,10 +364,7 @@ pub fn fuzzy_match(query: &str, candidate: &str) -> Option<(f64, Vec<usize>)> {
         let normalized = (count - (groups - 1)) as f64 / count as f64;
         (count + starts) as f64 * (1.0 + normalized * normalized)
     };
-    if let Some(start) = candidate
-        .windows(count)
-        .position(|window| window == query.as_slice())
-    {
+    if let Some(start) = candidate.windows(count).position(|window| window == query) {
         let offsets: Vec<usize> = (start..start + count).collect();
         let boost = if candidate == query { 2.0 } else { 1.5 };
         return Some((score(&offsets) * boost, offsets));

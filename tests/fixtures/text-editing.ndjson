@@ -1,0 +1,57 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":40,"rows":4}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"columns":40,"kind":"resized","rows":4},"target":null}}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"editor","key":10,"mode":"field","value":"café naïve 中文 👍🏽 done","options":{"word_movement":true}},{"kind":"editor","key":11,"mode":"document","rows":2,"value":"a\tb±±x\n中文","options":{"word_movement":true,"tab_mode":"literal"}},{"kind":"editor","key":12,"mode":"field","value":"ab cd"}]}},"expect":{}}
+{"request":{"op":"focus","key":10},"expect":null}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 👍🏽 done","cursor":34,"selection":[34,34],"cursor_grapheme":20,"selection_graphemes":[20,20],"cursor_column":23}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"home","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"right","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 👍🏽 done","cursor":17,"selection":[17,17],"cursor_grapheme":12,"selection_graphemes":[12,12],"cursor_column":13}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press","modifiers":{"control":true,"shift":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 👍🏽 done","cursor":14,"selection":[14,17],"cursor_grapheme":11,"selection_graphemes":[11,12],"cursor_column":11}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"end","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"backspace","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"changed","kind":"edit"}}}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 👍🏽 ","cursor":30,"selection":[30,30],"cursor_grapheme":16,"selection_graphemes":[16,16],"cursor_column":19}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"backspace","phase":"press","modifiers":{"alt":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"changed","kind":"edit"}}}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 ","cursor":21,"selection":[21,21],"cursor_grapheme":14,"selection_graphemes":[14,14],"cursor_column":16}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":{"character":"b"},"phase":"press","modifiers":{"alt":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":10}}
+{"request":{"op":"poll_widget"},"expect":{"generation":2,"key":10,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"widget_state","key":10},"expect":{"kind":"editor","value":"café naïve 中文 ","cursor":17,"selection":[17,17],"cursor_grapheme":12,"selection_graphemes":[12,12],"cursor_column":13}}
+{"request":{"op":"focus","key":11},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"up","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":11}}
+{"request":{"op":"poll_widget"},"expect":{"generation":3,"key":11,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"end","phase":"press"}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":11}}
+{"request":{"op":"poll_widget"},"expect":{"generation":3,"key":11,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"widget_state","key":11},"expect":{"kind":"editor","value":"a\tb±±x\n中文","cursor":8,"selection":[8,8],"cursor_grapheme":6,"selection_graphemes":[6,6],"cursor_column":8}}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":11}}
+{"request":{"op":"poll_widget"},"expect":{"generation":3,"key":11,"outcome":{"event":"selection","kind":"edit"}}}
+{"request":{"op":"widget_state","key":11},"expect":{"kind":"editor","value":"a\tb±±x\n中文","cursor":7,"selection":[7,7],"cursor_grapheme":5,"selection_graphemes":[5,5],"cursor_column":7}}
+{"request":{"op":"text_width","ambiguous":"wide"},"expect":{"ambiguous":"wide","base":"unicode","default":false,"fallback":null,"overrides":{},"probe":null,"resync":true,"setting":{"ambiguous":"wide","overrides":{},"probe":false,"probe_timeout_ms":100,"profile":"unicode","resync":null},"terminal":null}}
+{"request":{"op":"widget_state","key":11},"expect":{"kind":"editor","value":"a\tb±±x\n中文","cursor":7,"selection":[7,7],"cursor_grapheme":5,"selection_graphemes":[5,5],"cursor_column":9}}
+{"request":{"op":"text_width"},"expect":{"ambiguous":"narrow","base":"unicode","default":true,"fallback":null,"overrides":{},"probe":null,"resync":false,"setting":{"ambiguous":"narrow","overrides":{},"probe":false,"probe_timeout_ms":100,"profile":"unicode","resync":null},"terminal":null}}
+{"request":{"op":"focus","key":12},"expect":null}
+{"request":{"op":"inject_interaction","input":{"kind":"key","key":"left","phase":"press","modifiers":{"control":true}}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"outcome":{"kind":"updated"},"target":12}}
+{"request":{"op":"poll_widget"},"expect":null}
+{"request":{"op":"widget_state","key":12},"expect":{"kind":"editor","value":"ab cd","cursor":5,"selection":[5,5],"cursor_grapheme":5,"selection_graphemes":[5,5],"cursor_column":5}}
