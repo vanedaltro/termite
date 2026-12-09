@@ -97,6 +97,7 @@ impl ChartLive {
 /// Identifies a dataset of a chart presentation by position or legend name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChartDatasetSelector {
+    /// The dataset at this position, from zero.
     Index(usize),
     /// The plain text of the dataset name; the first match wins.
     Name(String),

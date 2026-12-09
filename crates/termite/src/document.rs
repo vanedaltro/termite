@@ -34,10 +34,15 @@ use crate::{
 /// A malformed dashboard document or a failed runtime operation.
 #[derive(Debug)]
 pub enum DocumentError {
+    /// The document is not valid JSON or does not match the schema.
     Syntax(serde_json::Error),
+    /// A runtime operation the document requested failed.
     Runtime(Error),
+    /// Markup text in the document could not be parsed.
     Markup(crate::MarkupError),
+    /// A color code does not name a color.
     InvalidColor(u32),
+    /// A log highlight rule's regular expression is invalid.
     InvalidLogHighlight(regex::Error),
 }
 

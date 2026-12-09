@@ -1,13 +1,28 @@
+/// A rectangle of cells. The position may be negative or past the screen.
+///
+/// ```
+/// use termite_render::Rect;
+///
+/// let area = Rect::new(0, 0, 10, 4);
+/// let inner = area.intersection(Rect::new(8, 2, 5, 5));
+/// assert_eq!(inner, Rect::new(8, 2, 2, 2));
+/// assert!(inner.contains(9, 3) && !inner.contains(10, 3));
+/// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rect {
+    /// The left column.
     pub x: i32,
+    /// The top row.
     pub y: i32,
+    /// The width in cells.
     pub width: u16,
+    /// The height in rows.
     pub height: u16,
 }
 
 impl Rect {
+    /// A rectangle at `x`, `y` of `width` by `height` cells.
     pub const fn new(x: i32, y: i32, width: u16, height: u16) -> Self {
         Self {
             x,
@@ -17,10 +32,12 @@ impl Rect {
         }
     }
 
+    /// Whether the cell at `x`, `y` is inside.
     pub fn contains(self, x: i32, y: i32) -> bool {
         x >= self.x && x < self.right() && y >= self.y && y < self.bottom()
     }
 
+    /// The overlap of two rectangles; empty when they do not meet.
     pub fn intersection(self, other: Self) -> Self {
         let x = self.x.max(other.x);
         let y = self.y.max(other.y);
@@ -34,12 +51,15 @@ impl Rect {
         )
     }
 
+    /// The column just past the right edge.
     pub fn right(self) -> i32 {
         self.x.saturating_add(i32::from(self.width))
     }
+    /// The row just past the bottom edge.
     pub fn bottom(self) -> i32 {
         self.y.saturating_add(i32::from(self.height))
     }
+    /// Whether the rectangle has no cells.
     pub fn empty(self) -> bool {
         self.width == 0 || self.height == 0
     }
@@ -115,17 +135,22 @@ impl Rect {
     }
 }
 
+/// A size in cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
+    /// The width in cells.
     pub columns: u16,
+    /// The height in rows.
     pub rows: u16,
 }
 
 impl Size {
+    /// A size of `columns` by `rows` cells.
     pub const fn new(columns: u16, rows: u16) -> Self {
         Self { columns, rows }
     }
 
+    /// The number of cells, or `None` when it exceeds 1,048,576.
     pub fn cell_count(self) -> Option<usize> {
         let count = usize::from(self.columns) * usize::from(self.rows);
         (count <= 1_048_576).then_some(count)

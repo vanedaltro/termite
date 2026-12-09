@@ -16,10 +16,15 @@ use crate::{
 /// One open, high, low and close sample of a candlestick dataset.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Candle {
+    /// The sample's position on the X axis.
     pub x: f64,
+    /// The opening value.
     pub open: f64,
+    /// The highest value.
     pub high: f64,
+    /// The lowest value.
     pub low: f64,
+    /// The closing value.
     pub close: f64,
     /// A traded volume drawn as a bar along the bottom of the plot.
     pub volume: Option<f64>,
@@ -39,6 +44,7 @@ pub enum CandleDirection {
 }
 
 impl Candle {
+    /// A sample with no volume.
     pub fn new(x: f64, open: f64, high: f64, low: f64, close: f64) -> Self {
         Self {
             x,
@@ -50,11 +56,13 @@ impl Candle {
         }
     }
 
+    /// Set the traded volume.
     pub fn with_volume(mut self, volume: f64) -> Self {
         self.volume = Some(volume);
         self
     }
 
+    /// Whether the close is above, below or equal to the open.
     pub fn direction(&self) -> CandleDirection {
         if self.close > self.open {
             CandleDirection::Rising

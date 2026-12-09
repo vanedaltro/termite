@@ -3,31 +3,49 @@ use termite::{Color, Event, Input, Node, Size, Style};
 
 use super::{Fallible, INVALID_ARGUMENT, INVALID_UTF8, INVALID_VIEW};
 
+/// One node of a view in `termite_submit`'s flat, parent-first array.
 #[repr(C)]
 pub struct TermiteNode {
+    /// The node's key.
     pub key: u64,
+    /// The action a button reports.
     pub action: u64,
+    /// The node's UTF-8 text; may be null when `text_length` is zero.
     pub text: *const u8,
+    /// The text's length in bytes.
     pub text_length: u32,
+    /// The index of the parent container in the array, or `u32::MAX` for the root.
     pub parent: u32,
+    /// `TERMITE_ROW`, `TERMITE_COLUMN`, `TERMITE_LABEL` or `TERMITE_BUTTON`.
     pub kind: u32,
+    /// `TERMITE_DISABLED` and `TERMITE_STYLED` bits.
     pub flags: u32,
+    /// The style, used when `TERMITE_STYLED` is set.
     pub style: TermiteStyle,
 }
 
+/// A node style. Color codes: 0 default, 1 white, 2 cyan, `0x100 | index`, `0x01RRGGBB`.
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TermiteStyle {
+    /// The text color code.
     pub foreground: u32,
+    /// The background color code.
     pub background: u32,
+    /// Nonzero for bold.
     pub bold: u32,
 }
 
+/// An event `termite_poll` writes.
 #[repr(C)]
 pub struct TermiteEvent {
+    /// The pressed button's action for `TERMITE_ACTION`, or the component key for `TERMITE_TARGETED`.
     pub action: u64,
+    /// `TERMITE_IDLE` through `TERMITE_TARGETED`.
     pub kind: u32,
+    /// The new width, for `TERMITE_RESIZED`.
     pub columns: u16,
+    /// The new height, for `TERMITE_RESIZED`.
     pub rows: u16,
 }
 

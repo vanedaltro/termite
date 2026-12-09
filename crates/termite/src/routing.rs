@@ -17,18 +17,28 @@ const DEFAULT_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum FocusEvent {
+    /// The component lost focus.
     Blur {
+        /// The component.
         component: ComponentId,
     },
+    /// The component gained focus.
     Focus {
+        /// The component.
         component: ComponentId,
     },
+    /// A descendant of the component lost focus.
     DescendantBlur {
+        /// The ancestor that is notified.
         component: ComponentId,
+        /// The descendant that lost focus.
         descendant: ComponentId,
     },
+    /// A descendant of the component gained focus.
     DescendantFocus {
+        /// The ancestor that is notified.
         component: ComponentId,
+        /// The descendant that gained focus.
         descendant: ComponentId,
     },
 }
@@ -521,6 +531,25 @@ impl Session {
     }
 
     /// Poll the next input along with its routing and legacy semantic outcome.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use termite::{Event, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Session, Size, Theme};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::button(1, "OK", 7))?;
+    /// session.inject_interaction(InteractionInput::Key {
+    ///     key: KeySymbol::Enter,
+    ///     phase: KeyPhase::Press,
+    ///     modifiers: Modifiers::default(),
+    /// })?;
+    /// let routed = session.poll_interaction(Duration::ZERO)?.expect("an input");
+    /// assert_eq!(routed.target, Some(1));
+    /// assert_eq!(routed.outcome, Event::Action(7));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn poll_interaction(&mut self, timeout: Duration) -> Result<Option<RoutedInput>, Error> {
         Ok(self
             .poll_interaction_with_pointer_boundaries(timeout)?

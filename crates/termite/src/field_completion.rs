@@ -101,22 +101,29 @@ impl FieldCompletion {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FieldCompletionTicket {
+    /// The mount generation of the field.
     pub generation: u64,
+    /// The provider's id.
     pub provider: u64,
+    /// The revision of the field value the request was made for.
     pub revision: u64,
 }
 
 /// The current field value for a host provider to complete.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldCompletionRequest {
+    /// The ticket to answer with.
     pub ticket: FieldCompletionTicket,
+    /// The field value to complete.
     pub value: String,
 }
 
 /// The canonical completion for the current value and the suffix it displays.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldCompletionState {
+    /// The provider that supplied the completion.
     pub provider: u64,
+    /// The value revision it applies to.
     pub revision: u64,
     /// The current revision is waiting for a host result.
     pub pending: bool,

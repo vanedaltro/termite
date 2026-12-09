@@ -44,13 +44,16 @@ pub struct Heatmap {
     /// Rows of values. `None` and non-finite values are missing and leave
     /// their cells blank. Rows may have different lengths.
     pub values: Vec<Vec<Option<f64>>>,
+    /// Labels before each row, top to bottom.
     pub row_labels: Vec<String>,
+    /// Labels above each column, left to right.
     pub column_labels: Vec<String>,
     /// Color stops from 0 to 1. Empty uses a dark blue, teal and yellow scale.
     pub scale: Vec<GradientStop>,
     /// The values at the bottom and top of the scale. Without one the
     /// range spans the present values.
     pub range: Option<(f64, f64)>,
+    /// How many value rows share a terminal row.
     pub cells: HeatmapCells,
     /// Columns per value.
     pub cell_width: u16,
@@ -60,6 +63,7 @@ pub struct Heatmap {
     pub decimals: u8,
     /// Draw the color bar legend row.
     pub legend: bool,
+    /// When to paint shade glyphs instead of colored cells.
     pub shading: HeatmapShading,
     /// The preferred height. Without one it fits the labels, grid and legend.
     pub rows: Option<u16>,
@@ -68,6 +72,17 @@ pub struct Heatmap {
 impl Eq for Heatmap {}
 
 impl Heatmap {
+    /// A heatmap of rows of `values`, two columns per value, with a legend and the default color scale.
+    ///
+    /// ```
+    /// use termite::{Heatmap, Node};
+    ///
+    /// let heatmap = Heatmap::new([[Some(1.0), Some(4.0)], [None, Some(2.5)]])
+    ///     .with_row_labels(["a", "b"]);
+    /// assert!(heatmap.valid());
+    /// let node = Node::heatmap(1, heatmap);
+    /// # let _ = node;
+    /// ```
     pub fn new<R: IntoIterator<Item = Option<f64>>>(values: impl IntoIterator<Item = R>) -> Self {
         Self {
             values: values
@@ -108,11 +123,13 @@ impl Heatmap {
         heatmap
     }
 
+    /// Set the row labels.
     pub fn with_row_labels<T: Into<String>>(mut self, labels: impl IntoIterator<Item = T>) -> Self {
         self.row_labels = labels.into_iter().map(Into::into).collect();
         self
     }
 
+    /// Set the column labels.
     pub fn with_column_labels<T: Into<String>>(
         mut self,
         labels: impl IntoIterator<Item = T>,
@@ -121,47 +138,56 @@ impl Heatmap {
         self
     }
 
+    /// Set the color stops from 0 to 1.
     pub fn with_scale(mut self, scale: Vec<GradientStop>) -> Self {
         self.scale = scale;
         self
     }
 
+    /// Set the values at the bottom and top of the scale.
     pub fn with_range(mut self, min: f64, max: f64) -> Self {
         self.range = Some((min, max));
         self
     }
 
+    /// Set how many value rows share a terminal row.
     pub fn with_cells(mut self, cells: HeatmapCells) -> Self {
         self.cells = cells;
         self
     }
 
+    /// Set the columns per value; at least 1.
     pub fn with_cell_width(mut self, cell_width: u16) -> Self {
         self.cell_width = cell_width;
         self
     }
 
+    /// Print each value with `decimals` decimal places, up to 6.
     pub fn with_values_shown(mut self, decimals: u8) -> Self {
         self.show_values = true;
         self.decimals = decimals;
         self
     }
 
+    /// Draw or hide the color bar legend.
     pub fn with_legend(mut self, legend: bool) -> Self {
         self.legend = legend;
         self
     }
 
+    /// Set when shade glyphs replace colored cells.
     pub fn with_shading(mut self, shading: HeatmapShading) -> Self {
         self.shading = shading;
         self
     }
 
+    /// Set the preferred height.
     pub fn with_rows(mut self, rows: u16) -> Self {
         self.rows = Some(rows);
         self
     }
 
+    /// Whether the heatmap is valid: a nonzero cell width, at most 6 decimals, a valid range and scale and printable labels.
     pub fn valid(&self) -> bool {
         self.cell_width > 0
             && self.decimals <= 6

@@ -34,7 +34,9 @@ impl From<Breakpoint> for (u16, String) {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Breakpoints {
+    /// Breakpoints on the viewport width, in ascending thresholds.
     pub horizontal: Option<Vec<Breakpoint>>,
+    /// Breakpoints on the viewport height, in ascending thresholds.
     pub vertical: Option<Vec<Breakpoint>>,
 }
 

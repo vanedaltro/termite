@@ -579,6 +579,22 @@ impl Session {
     /// Call this on the owner thread before handing the waker to other
     /// threads. Every clone shares one queue; wakes and posts after the
     /// session closes are rejected.
+    ///
+    /// ```
+    /// use termite::{Session, Size, Theme};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// let waker = session.waker();
+    /// std::thread::spawn(move || waker.post_text(7, "done"))
+    ///     .join()
+    ///     .expect("the worker thread")
+    ///     .expect("the session is open");
+    /// let message = session.poll_posted()?.expect("a posted message");
+    /// assert_eq!((message.tag, message.payload.as_deref()), (7, Some("done")));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn waker(&mut self) -> Waker {
         self.event_loop.waker()
     }
@@ -641,6 +657,7 @@ impl Session {
     /// handle stays owned by the session: do not close or read it, and stop
     /// waiting on it once the session closes. Owner thread only.
     #[cfg(any(unix, windows))]
+    #[cfg_attr(docsrs, doc(cfg(any(unix, windows))))]
     pub fn wait_handle(&mut self) -> Result<RawWaitHandle, Error> {
         self.ensure_open()?;
         let handle = self.event_loop.wait_handle()?;
@@ -870,6 +887,7 @@ impl Events<'_> {
 }
 
 #[cfg(feature = "futures")]
+#[cfg_attr(docsrs, doc(cfg(feature = "futures")))]
 impl futures_core::Stream for Events<'_> {
     type Item = Result<SessionEvent, Error>;
 

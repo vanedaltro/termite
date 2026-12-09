@@ -7,10 +7,13 @@ use crate::{
     raster::{MarkerMode, MarkerRaster, Raster, line_points},
 };
 
+/// A position on a drawing's grid. Cells for commands; subcell markers for marker batches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Point {
+    /// The column, from the left edge.
     pub x: i32,
+    /// The row, from the top edge.
     pub y: i32,
 }
 
@@ -20,64 +23,104 @@ impl From<Point> for (i32, i32) {
     }
 }
 
+/// A shape to plot on a [`Drawing`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DrawingShape {
+    /// One point.
     Point {
+        /// The point.
         at: Point,
     },
+    /// Separate points.
     Points {
+        /// The points.
         points: Vec<Point>,
     },
+    /// A straight line between two points.
     Line {
+        /// The start point.
         from: Point,
+        /// The end point.
         to: Point,
     },
+    /// A rectangle outline.
     Rectangle {
+        /// The top-left corner.
         at: Point,
+        /// The width.
         width: u16,
+        /// The height.
         height: u16,
     },
+    /// A filled rectangle of the command's marker.
     Fill {
+        /// The top-left corner in cells.
         at: Point,
+        /// The width in cells.
         width: u16,
+        /// The height in cells.
         height: u16,
     },
+    /// A rectangle reset to blank, unstyled cells.
     Clear {
+        /// The top-left corner in cells.
         at: Point,
+        /// The width in cells.
         width: u16,
+        /// The height in cells.
         height: u16,
     },
+    /// A circle outline.
     Circle {
+        /// The center.
         center: Point,
+        /// The radius.
         radius: u16,
     },
+    /// Text written from a cell.
     Text {
+        /// The cell the text starts at.
         at: Point,
+        /// The text.
         text: String,
     },
+    /// Lines of text written on consecutive rows.
     Pattern {
+        /// The cell the first line starts at.
         at: Point,
+        /// The lines, top to bottom.
         lines: Vec<String>,
     },
+    /// Points projected from the range `min..=max` onto the whole drawing, with Y increasing upwards. Points outside the range are skipped.
     Map {
+        /// The points in data coordinates.
         points: Vec<Point>,
+        /// The lower corner of the data range.
         min: Point,
+        /// The upper corner of the data range; each coordinate must exceed `min`'s to draw.
         max: Point,
     },
+    /// Braille dots: two columns and four rows of dots per cell.
     Braille {
+        /// The dots, in dot coordinates.
         dots: Vec<Point>,
     },
 }
 
+/// One shape drawn with a marker character and a style.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DrawingCommand {
+    /// The shape.
     pub shape: DrawingShape,
+    /// The character plotted for each point; `'•'` by default.
     pub marker: char,
+    /// The style of the plotted cells.
     pub style: TextStyle,
 }
 
 impl DrawingCommand {
+    /// Draw `shape` with the default `'•'` marker and style.
     pub fn new(shape: DrawingShape) -> Self {
         Self {
             shape,
@@ -87,31 +130,41 @@ impl DrawingCommand {
     }
 }
 
+/// A canvas of shapes drawn in order, `columns` by `rows` cells.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drawing {
+    /// The width in cells.
     pub columns: u16,
+    /// The height in cells.
     pub rows: u16,
+    /// The commands, drawn in order.
     pub commands: Vec<DrawingCommand>,
 }
 
 /// An ordered shape inside a subcell marker batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkerShape {
+    /// The shape: a point, points, line, rectangle, circle or map.
     pub geometry: DrawingShape,
+    /// The style of its markers.
     pub style: TextStyle,
 }
 
 /// Shapes in this batch accumulate at one marker resolution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkerBatch {
+    /// The marker resolution the batch draws at.
     pub mode: MarkerMode,
+    /// The shapes, drawn in order.
     pub shapes: Vec<MarkerShape>,
 }
 
 /// A drawing command or a composite group of markers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DrawingStep {
+    /// A command drawn in cells.
     Command(DrawingCommand),
+    /// A batch of subcell markers.
     Markers(MarkerBatch),
 }
 

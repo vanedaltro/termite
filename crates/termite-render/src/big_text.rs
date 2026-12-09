@@ -57,9 +57,18 @@ impl BigTextFont {
 /// `: . , - + % / = ! ? ( ) ' _` have large forms in every font. Any other
 /// grapheme is painted literally on the bottom row with blank cells above,
 /// so every row has the same width. One blank column separates glyphs.
+///
+/// ```
+/// use termite_render::{BigText, BigTextFont};
+///
+/// let clock = BigText::new("12:30").with_font(BigTextFont::Half);
+/// assert_eq!(clock.text, "12:30");
+/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BigText {
+    /// The text.
     pub text: String,
+    /// The glyph font.
     pub font: BigTextFont,
     /// Horizontal placement of the rows inside the painted area.
     pub align: TextAlign,
@@ -69,6 +78,7 @@ pub struct BigText {
 type LaidCell<'a> = (&'a str, usize, bool);
 
 impl BigText {
+    /// Large text in the default font, aligned at the start.
     pub fn new(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -76,11 +86,13 @@ impl BigText {
         }
     }
 
+    /// Set the glyph font.
     pub fn with_font(mut self, font: BigTextFont) -> Self {
         self.font = font;
         self
     }
 
+    /// Set the horizontal placement.
     pub fn with_align(mut self, align: TextAlign) -> Self {
         self.align = align;
         self

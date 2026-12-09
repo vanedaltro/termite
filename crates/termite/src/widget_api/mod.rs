@@ -225,6 +225,7 @@ pub struct Measure {
 }
 
 impl Measure {
+    /// A measurement with a minimum and a preferred size.
     pub const fn new(min: Size, preferred: Size) -> Self {
         Self { min, preferred }
     }
@@ -242,26 +243,42 @@ pub enum WidgetInput {
     /// A key press or repeat while the widget has focus. Tab and Shift+Tab
     /// move focus and are never delivered.
     Key {
+        /// The key.
         key: KeySymbol,
+        /// The modifiers held with it.
         modifiers: Modifiers,
+        /// Whether this is an auto-repeat rather than a press.
         repeat: bool,
     },
     /// A pointer press, release, drag, wheel or move over the widget (or
     /// captured by it), relative to its top-left cell.
     Pointer {
+        /// The column relative to the widget's left edge.
         column: u16,
+        /// The row relative to the widget's top edge.
         row: u16,
+        /// What the pointer did.
         kind: PointerKind,
+        /// The modifiers held with it.
         modifiers: Modifiers,
     },
     /// Pasted text while the widget has focus.
-    Paste { text: String },
+    Paste {
+        /// The pasted text.
+        text: String,
+    },
     /// Committed text not tied to one key while the widget has focus: an
     /// input-method commit, a multi-scalar key or dictation (ABI 1.141).
     /// Composition steps themselves are not delivered to custom widgets.
-    Text { text: String },
+    Text {
+        /// The committed text.
+        text: String,
+    },
     /// The widget gained (`true`) or lost (`false`) keyboard focus.
-    Focus { focused: bool },
+    Focus {
+        /// Whether the widget now has focus.
+        focused: bool,
+    },
 }
 
 impl WidgetInput {
@@ -354,6 +371,7 @@ pub struct PartStyles {
 }
 
 impl PartStyles {
+    /// No part styles.
     pub fn new() -> Self {
         Self::default()
     }
@@ -364,10 +382,12 @@ impl PartStyles {
         self
     }
 
+    /// Add or replace the patch for `part`.
     pub fn set(&mut self, part: impl Into<String>, style: CellStyle) {
         self.styles.insert(part.into(), style);
     }
 
+    /// The patch for `part`, or an empty patch when it has none.
     pub fn get(&self, part: &str) -> CellStyle {
         self.styles.get(part).copied().unwrap_or_default()
     }
@@ -398,11 +418,13 @@ impl<'a> RenderContext<'a> {
         }
     }
 
+    /// Draw as focused or not.
     pub fn with_focus(mut self, focused: bool) -> Self {
         self.focused = focused;
         self
     }
 
+    /// Draw as hovered or not.
     pub fn with_hover(mut self, hovered: bool) -> Self {
         self.hovered = hovered;
         self
@@ -456,15 +478,19 @@ impl<'a> RenderContext<'a> {
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Accessibility {
+    /// The widget's role.
     #[serde(default)]
     pub role: Role,
+    /// The accessible name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// The value as text, such as `"40%"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
 }
 
 impl Accessibility {
+    /// Metadata with `role` and no label or value.
     pub fn new(role: Role) -> Self {
         Self {
             role,
@@ -473,11 +499,13 @@ impl Accessibility {
         }
     }
 
+    /// Set the accessible name.
     pub fn label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Set the value text.
     pub fn value(mut self, value: impl Into<String>) -> Self {
         self.value = Some(value.into());
         self
@@ -489,16 +517,26 @@ impl Accessibility {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Role {
+    /// A widget with no more specific role.
     #[default]
     Generic,
+    /// A button.
     Button,
+    /// A slider.
     Slider,
+    /// A progress bar.
     ProgressBar,
+    /// A meter: a value within a known range.
     Meter,
+    /// A chart.
     Chart,
+    /// A list.
     List,
+    /// A table.
     Table,
+    /// An image.
     Image,
+    /// Text.
     Text,
 }
 
@@ -517,7 +555,9 @@ pub fn valid_type_name(name: &str) -> bool {
 /// messages it emitted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dispatched {
+    /// Whether the widget used the input.
     pub result: EventResult,
+    /// The messages the widget emitted, in order.
     pub messages: Vec<String>,
 }
 
@@ -639,6 +679,7 @@ impl<W> WidgetHandle<W> {
 }
 
 impl<W: CustomWidget + Send + 'static> WidgetHandle<W> {
+    /// Share `widget` between the application and the session.
     pub fn new(widget: W) -> Self {
         Self {
             widget: Arc::new(Mutex::new(widget)),

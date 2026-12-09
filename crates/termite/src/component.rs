@@ -2,45 +2,82 @@ use std::collections::HashMap;
 
 use crate::{Key, ViewError};
 
+/// The kind of a mounted component, as its node was built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ComponentKind {
+    /// A horizontal container.
     Row,
+    /// A vertical container.
     Column,
+    /// Plain text.
     Label,
+    /// Styled text spans.
     RichText,
+    /// A text editor or field.
     Editor,
+    /// A list, select, options list, radio group or check list.
     Choice,
+    /// A tree.
     Tree,
+    /// A table.
     Table,
+    /// A month calendar.
     Calendar,
+    /// A chart.
     Chart,
+    /// A Markdown viewer.
     #[serde(rename = "markdown_viewer")]
     Markdown,
+    /// A drawing.
     Drawing,
+    /// An image.
     Image,
+    /// A cell buffer or an immediate-mode region.
     Buffer,
+    /// Panes, such as tabs.
     Panes,
+    /// A split with resizable panes.
     Split,
+    /// A container whose child a transition animates.
     Animated,
+    /// The application header.
     Header,
+    /// The application footer.
     Footer,
+    /// A panel of key bindings.
     KeyPanel,
+    /// The help panel.
     HelpPanel,
+    /// A separator.
     Separator,
+    /// A horizontal or vertical rule.
     Rule,
+    /// A placeholder.
     Placeholder,
+    /// Large numerals.
     Digits,
+    /// Large text.
     BigText,
+    /// The welcome screen.
     Welcome,
+    /// A loading indicator.
     LoadingIndicator,
+    /// A log.
     Log,
+    /// A button.
     Button,
+    /// A grid layout.
     Grid,
+    /// A dock layout.
     Dock,
+    /// A stack of layers.
     Layers,
+    /// A scroll container.
     Scroll,
+    /// A canvas of text commands.
     Canvas,
+    /// A custom widget.
     Custom,
 }
 
@@ -90,20 +127,29 @@ impl ComponentKind {
 /// Identifies one mounting of a keyed component within its session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct ComponentId {
+    /// The component's key.
     pub key: Key,
+    /// Which mounting this is: a new mount of the key gets a larger generation.
     pub generation: u64,
 }
 
+/// A component in the mounted view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MountedComponent {
+    /// The component's identity.
     pub id: ComponentId,
+    /// The key of the parent component, or `None` for the root.
     pub parent: Option<Key>,
+    /// What kind of component it is.
     pub kind: ComponentKind,
 }
 
+/// A change to the mounted components after a view submission.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lifecycle {
+    /// A component left the view.
     Unmounted(MountedComponent),
+    /// A component joined the view.
     Mounted(MountedComponent),
 }
 

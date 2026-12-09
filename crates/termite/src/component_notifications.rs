@@ -10,21 +10,36 @@ pub const MAX_COMPONENT_NOTIFICATIONS: usize = 256;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ComponentNotification {
     /// The component became displayed with a nonempty allocation.
-    Show { component: ComponentId },
+    Show {
+        /// The component.
+        component: ComponentId,
+    },
     /// The component stopped being displayed.
-    Hide { component: ComponentId },
+    Hide {
+        /// The component.
+        component: ComponentId,
+    },
     /// The displayed component's content size or scrollable size changed.
     Resize {
+        /// The component.
         component: ComponentId,
+        /// Its content size.
         #[serde(serialize_with = "size_json")]
         size: Size,
+        /// Its scrollable size.
         #[serde(serialize_with = "size_json")]
         virtual_size: Size,
     },
     /// The component gained pointer capture.
-    Capture { component: ComponentId },
+    Capture {
+        /// The component.
+        component: ComponentId,
+    },
     /// The component lost pointer capture.
-    Release { component: ComponentId },
+    Release {
+        /// The component.
+        component: ComponentId,
+    },
 }
 
 impl ComponentNotification {

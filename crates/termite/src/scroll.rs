@@ -8,13 +8,20 @@ use crate::{
     Style, ViewError, view::Kind,
 };
 
+/// A scroll container's offsets, limits and viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ScrollState {
+    /// The horizontal offset in cells.
     pub x: u16,
+    /// The vertical offset in rows.
     pub y: u16,
+    /// The largest horizontal offset.
     pub max_x: u16,
+    /// The largest vertical offset.
     pub max_y: u16,
+    /// The viewport's width in cells.
     pub columns: u16,
+    /// The viewport's height in rows.
     pub rows: u16,
 }
 
@@ -28,19 +35,26 @@ pub enum ScrollAnchor {
     Released,
 }
 
+/// When a scroll bar is drawn.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScrollbarVisibility {
+    /// Never.
     #[default]
     Hidden,
+    /// Only while the content overflows on its axis.
     Auto,
+    /// Always.
     Always,
 }
 
+/// One axis of a scroll container's scroll bars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScrollbarAxis {
+    /// When the bar is drawn.
     pub visibility: ScrollbarVisibility,
+    /// The bar's thickness in cells; 1 by default.
     pub thickness: u16,
 }
 
@@ -56,15 +70,25 @@ impl Default for ScrollbarAxis {
 /// Presentation and gutter options for a scroll region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Scrollbars {
+    /// The horizontal bar along the bottom edge.
     pub horizontal: ScrollbarAxis,
+    /// The vertical bar along the right edge.
     pub vertical: ScrollbarAxis,
+    /// Reserve the space of an `auto` bar even while the content fits.
     pub stable_gutter: bool,
+    /// The track's style.
     pub track: Style,
+    /// The thumb's style.
     pub thumb: Style,
+    /// The style of the corner where both bars meet.
     pub corner: Style,
+    /// The track's style while the pointer is over the bar.
     pub hover_track: Option<Style>,
+    /// The thumb's style while the pointer is over the bar.
     pub hover_thumb: Option<Style>,
+    /// The track's style while the thumb is dragged.
     pub active_track: Option<Style>,
+    /// The thumb's style while it is dragged.
     pub active_thumb: Option<Style>,
 }
 

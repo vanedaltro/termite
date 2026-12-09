@@ -20,56 +20,73 @@ pub(crate) type SyntaxPaint = Arc<[SyntaxRun]>;
 /// broader captures and then from the editor surface.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SyntaxStyle {
+    /// The text color.
     pub foreground: Option<Color>,
+    /// The background color.
     pub background: Option<Color>,
+    /// Bold.
     pub bold: Option<bool>,
+    /// Dim.
     pub dim: Option<bool>,
+    /// Italic.
     pub italic: Option<bool>,
+    /// The underline.
     pub underline: Option<Underline>,
+    /// Strikethrough.
     pub strike: Option<bool>,
+    /// Swapped foreground and background.
     pub reverse: Option<bool>,
 }
 
 impl SyntaxStyle {
+    /// A style that sets nothing, so every field inherits.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Set the text color.
     pub fn foreground(mut self, color: Color) -> Self {
         self.foreground = Some(color);
         self
     }
 
+    /// Set the background color.
     pub fn background(mut self, color: Color) -> Self {
         self.background = Some(color);
         self
     }
 
+    /// Set bold.
     pub fn bold(mut self, bold: bool) -> Self {
         self.bold = Some(bold);
         self
     }
 
+    /// Set dim.
     pub fn dim(mut self, dim: bool) -> Self {
         self.dim = Some(dim);
         self
     }
 
+    /// Set italic.
     pub fn italic(mut self, italic: bool) -> Self {
         self.italic = Some(italic);
         self
     }
 
+    /// Set the underline.
     pub fn underline(mut self, underline: Underline) -> Self {
         self.underline = Some(underline);
         self
     }
 
+    /// Set strikethrough.
     pub fn strike(mut self, strike: bool) -> Self {
         self.strike = Some(strike);
         self
     }
 
+    /// Set swapped foreground and background.
     pub fn reverse(mut self, reverse: bool) -> Self {
         self.reverse = Some(reverse);
         self
@@ -118,6 +135,7 @@ pub struct SyntaxTheme {
 }
 
 impl SyntaxTheme {
+    /// A theme with no capture styles.
     pub fn new() -> Self {
         Self::default()
     }
@@ -128,6 +146,7 @@ impl SyntaxTheme {
         self
     }
 
+    /// The capture styles, by capture name.
     pub fn styles(&self) -> &BTreeMap<String, SyntaxStyle> {
         &self.styles
     }
@@ -225,13 +244,16 @@ impl SyntaxTheme {
 /// A named grammar, highlight query and theme selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxProfile {
+    /// The grammar's name.
     pub grammar: String,
+    /// The registered syntax theme's name.
     pub theme: String,
     /// Highlight query source. `None` uses the grammar's packaged query.
     pub query: Option<String>,
 }
 
 impl SyntaxProfile {
+    /// A profile of `grammar` and `theme` with the grammar's packaged query.
     pub fn new(grammar: impl Into<String>, theme: impl Into<String>) -> Self {
         Self {
             grammar: grammar.into(),
@@ -240,6 +262,7 @@ impl SyntaxProfile {
         }
     }
 
+    /// Use this highlight query source instead of the packaged one.
     pub fn query(mut self, source: impl Into<String>) -> Self {
         self.query = Some(source.into());
         self
@@ -249,6 +272,7 @@ impl SyntaxProfile {
 /// One installed grammar in the catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxGrammarInfo {
+    /// The grammar's name.
     pub name: String,
     /// The parser ABI the grammar was generated with.
     pub abi: u32,
@@ -263,8 +287,11 @@ pub struct SyntaxGrammarInfo {
 pub struct SyntaxCatalog {
     /// Whether this library supports grammar-backed highlighting.
     pub available: bool,
+    /// The installed grammars.
     pub grammars: Vec<SyntaxGrammarInfo>,
+    /// The registered theme names.
     pub themes: Vec<String>,
+    /// The registered profile names.
     pub profiles: Vec<String>,
 }
 
@@ -793,9 +820,11 @@ pub(crate) use registry::SyntaxRegistry;
 
 /// A typed Tree-sitter language for caller-provided grammar registration.
 #[cfg(feature = "syntax")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub use tree_sitter::Language as SyntaxLanguage;
 /// A generated parser entry point, for registering a native grammar module.
 #[cfg(feature = "syntax")]
+#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub use tree_sitter_language::LanguageFn as SyntaxLanguageFn;
 
 fn visit_profiles<'a>(node: &'a crate::Node, visit: &mut impl FnMut(&'a str)) {
@@ -819,6 +848,7 @@ impl crate::Session {
     /// The language and any native module behind it must stay valid until the
     /// registration is removed or the session is dropped.
     #[cfg(feature = "syntax")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
     pub fn register_syntax_grammar(
         &mut self,
         name: &str,

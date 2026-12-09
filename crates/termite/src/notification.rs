@@ -25,17 +25,23 @@ const MAX_PENDING: usize = 256;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NotificationSeverity {
+    /// An informational message.
     #[default]
     Information,
+    /// A warning.
     Warning,
+    /// An error.
     Error,
 }
 
 /// A timed notification shown in the application-wide toast stack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Notification {
+    /// A title above the body.
     pub title: Option<String>,
+    /// The severity, which selects the accent color.
     pub severity: NotificationSeverity,
+    /// The body: plain text, spans or markup.
     pub body: AttributedRichText,
     /// The lifetime from submission. `None` uses the five-second default.
     pub timeout: Option<Duration>,
@@ -55,11 +61,13 @@ impl Notification {
         }
     }
 
+    /// Set the title.
     pub fn with_title(mut self, title: impl Into<String>) -> Self {
         self.title = Some(title.into());
         self
     }
 
+    /// Set the severity.
     pub fn with_severity(mut self, severity: NotificationSeverity) -> Self {
         self.severity = severity;
         self
@@ -81,9 +89,13 @@ impl Notification {
 /// A managed notification that has not expired or been dismissed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NotificationInfo {
+    /// The notification's id.
     pub id: u64,
+    /// Its title.
     pub title: Option<String>,
+    /// Its severity.
     pub severity: NotificationSeverity,
+    /// The component it belongs to, if any.
     pub owner: Option<Key>,
     /// Session-clock time at which the notification expires.
     #[serde(skip)]
@@ -96,7 +108,9 @@ pub struct NotificationInfo {
 /// target is the inline action or link under both the press and release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NotificationClick {
+    /// The dismissed notification.
     pub id: u64,
+    /// The inline action or link clicked, if any.
     pub target: Option<TextTarget>,
 }
 

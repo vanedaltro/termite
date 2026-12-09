@@ -21,6 +21,7 @@ pub struct ItemGrid {
 }
 
 impl ItemGrid {
+    /// Columns at least `min_column_width` cells wide, with children stretched to their row's height.
     pub fn new(min_column_width: u16) -> Self {
         Self {
             min_column_width,
@@ -51,6 +52,7 @@ impl Node {
         self.with_item_grid(ItemGrid::new(min_column_width))
     }
 
+    /// Arrange this row's or column's children with `grid`.
     pub fn with_item_grid(mut self, grid: ItemGrid) -> Self {
         self.item_grid = Some(grid);
         self

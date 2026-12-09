@@ -27,6 +27,7 @@
 // (or write) snapshots here. `tests/demos.rs` drives the demos through the
 // normal library build.
 #![cfg(not(test))]
+#![deny(missing_docs)]
 
 use std::{cell::RefCell, io, time::Duration};
 
@@ -121,7 +122,9 @@ pub struct Demo {
 /// A reply to the page: the HTTP status the browser host would send and its body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
+    /// The HTTP status.
     pub status: u16,
+    /// The response body.
     pub body: String,
 }
 
@@ -174,6 +177,7 @@ impl Demo {
         }
     }
 
+    /// The session the demo runs in.
     pub fn session(&self) -> &Session {
         self.page.session()
     }

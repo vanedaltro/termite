@@ -44,12 +44,16 @@ pub enum ChartAlignment {
 /// One axis of a [`ChartPresentation`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartAxis {
+    /// The value at the start of the axis.
     pub min: f64,
+    /// The value at the end of the axis; must exceed `min`.
     pub max: f64,
+    /// The axis title, if any.
     pub title: Option<AttributedRichText>,
     /// Tick labels from the minimum to the maximum. An empty list leaves
     /// the axis gutter and rule absent.
     pub ticks: Vec<AttributedRichText>,
+    /// Where tick labels sit relative to their positions.
     pub alignment: ChartAlignment,
     /// Applied to the axis rule and beneath the title and tick spans.
     pub style: TextStyle,
@@ -63,6 +67,7 @@ pub struct ChartAxis {
 impl Eq for ChartAxis {}
 
 impl ChartAxis {
+    /// A linear axis from `min` to `max` with no title or tick labels.
     pub fn new(min: f64, max: f64) -> Self {
         Self {
             min,
@@ -76,21 +81,25 @@ impl ChartAxis {
         }
     }
 
+    /// Use `scale` to map values onto the axis.
     pub fn with_scale(mut self, scale: ChartScale) -> Self {
         self.scale = scale;
         self
     }
 
+    /// Place tick labels at generated value ticks.
     pub fn with_value_ticks(mut self, ticks: ChartTicks) -> Self {
         self.value_ticks = Some(ticks);
         self
     }
 
+    /// Set the axis title.
     pub fn with_title(mut self, title: impl Into<AttributedRichText>) -> Self {
         self.title = Some(title.into());
         self
     }
 
+    /// Set the tick labels, spread from the minimum to the maximum.
     pub fn with_ticks<T: Into<AttributedRichText>>(
         mut self,
         ticks: impl IntoIterator<Item = T>,
@@ -99,11 +108,13 @@ impl ChartAxis {
         self
     }
 
+    /// Set where tick labels sit relative to their positions.
     pub fn with_alignment(mut self, alignment: ChartAlignment) -> Self {
         self.alignment = alignment;
         self
     }
 
+    /// Set the style of the axis rule, title and tick labels.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = style;
         self
@@ -179,11 +190,15 @@ impl ChartAxis {
     }
 }
 
+/// How a [`ChartDataset`] is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartDatasetKind {
+    /// Points joined by lines.
     Line,
+    /// Separate points.
     Scatter,
+    /// Bars from the dataset's baseline.
     Bar,
     /// A line filled towards the dataset's Y baseline.
     Area,
@@ -199,7 +214,9 @@ pub struct ChartDataset {
     /// Named datasets appear in the legend. An empty name keeps a legend
     /// row with only the marker, while an absent name omits the dataset.
     pub name: Option<AttributedRichText>,
+    /// How the dataset is drawn.
     pub kind: ChartDatasetKind,
+    /// The `(x, y)` samples.
     pub points: Vec<(f64, f64)>,
     /// Replaces the palette color when present. It is applied over each
     /// separately styled span of the legend name.
@@ -222,6 +239,7 @@ pub struct ChartDataset {
 impl Eq for ChartDataset {}
 
 impl ChartDataset {
+    /// A dataset of `kind` from `points`, on the left Y axis, unnamed and with the palette's color.
     pub fn new(kind: ChartDatasetKind, points: impl IntoIterator<Item = (f64, f64)>) -> Self {
         Self {
             name: None,
@@ -237,26 +255,31 @@ impl ChartDataset {
         }
     }
 
+    /// Measure the dataset against the left or right Y axis.
     pub fn with_axis(mut self, axis: ChartAxisSide) -> Self {
         self.axis = axis;
         self
     }
 
+    /// Name the dataset in the legend.
     pub fn with_name(mut self, name: impl Into<AttributedRichText>) -> Self {
         self.name = Some(name.into());
         self
     }
 
+    /// Replace the palette color.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = Some(style);
         self
     }
 
+    /// Draw the dataset with a named marker mode.
     pub fn with_marker(mut self, marker: MarkerMode) -> Self {
         self.marker = Some(marker);
         self
     }
 
+    /// Set the Y value towards which bars and areas extend.
     pub fn with_baseline(mut self, baseline: f64) -> Self {
         self.baseline = baseline;
         self
@@ -284,26 +307,37 @@ impl ChartDataset {
     }
 }
 
+/// Where the legend sits over the plot.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartLegendPosition {
+    /// The top-left corner.
     TopLeft,
+    /// The top edge, centered.
     Top,
+    /// The top-right corner.
     #[default]
     TopRight,
+    /// The left edge, centered.
     Left,
+    /// The right edge, centered.
     Right,
+    /// The bottom-left corner.
     BottomLeft,
+    /// The bottom edge, centered.
     Bottom,
+    /// The bottom-right corner.
     BottomRight,
 }
 
 /// The largest legend dimension that remains visible.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ChartLegendLimit {
+    /// A number of cells.
     Cells(u16),
     /// A fraction of the plot dimension from zero to one.
     Fraction(f64),
+    /// No limit.
     Uncapped,
 }
 
@@ -332,14 +366,19 @@ impl ChartLegendLimit {
     }
 }
 
+/// A legend's position and largest size. By default it sits at the top right, at most a quarter of the plot in each dimension.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChartLegend {
+    /// Where the legend sits.
     pub position: ChartLegendPosition,
+    /// The widest the legend may be.
     pub width: ChartLegendLimit,
+    /// The tallest the legend may be.
     pub height: ChartLegendLimit,
 }
 
 impl ChartLegend {
+    /// A legend at `position` with the default size limits.
     pub fn new(position: ChartLegendPosition) -> Self {
         Self {
             position,
@@ -347,11 +386,13 @@ impl ChartLegend {
         }
     }
 
+    /// Limit the legend's width.
     pub fn with_width(mut self, width: ChartLegendLimit) -> Self {
         self.width = width;
         self
     }
 
+    /// Limit the legend's height.
     pub fn with_height(mut self, height: ChartLegendLimit) -> Self {
         self.height = height;
         self
@@ -361,9 +402,13 @@ impl ChartLegend {
 /// A chart with measured tick labels, an overlay legend and fractional data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChartPresentation {
+    /// The height in rows.
     pub rows: u16,
+    /// The X axis.
     pub x: ChartAxis,
+    /// The left Y axis.
     pub y: ChartAxis,
+    /// The datasets, drawn in order.
     pub datasets: Vec<ChartDataset>,
     /// `None` hides the legend explicitly.
     pub legend: Option<ChartLegend>,
@@ -376,6 +421,7 @@ pub struct ChartPresentation {
 }
 
 impl ChartPresentation {
+    /// A chart `rows` tall with the default legend and no datasets.
     pub fn new(rows: u16, x: ChartAxis, y: ChartAxis) -> Self {
         Self {
             rows,
@@ -389,31 +435,37 @@ impl ChartPresentation {
         }
     }
 
+    /// Add a second Y axis on the right.
     pub fn with_y2(mut self, axis: ChartAxis) -> Self {
         self.y2 = Some(axis);
         self
     }
 
+    /// Add a reference line or band.
     pub fn with_annotation(mut self, annotation: ChartAnnotation) -> Self {
         self.annotations.push(annotation);
         self
     }
 
+    /// Add a dataset.
     pub fn with_dataset(mut self, dataset: ChartDataset) -> Self {
         self.datasets.push(dataset);
         self
     }
 
+    /// Show the legend with `legend`'s position and limits.
     pub fn with_legend(mut self, legend: ChartLegend) -> Self {
         self.legend = Some(legend);
         self
     }
 
+    /// Hide the legend.
     pub fn without_legend(mut self) -> Self {
         self.legend = None;
         self
     }
 
+    /// Whether the chart is valid: rows, finite and ascending axes, finite data and legend fractions from zero to one.
     pub fn valid(&self) -> bool {
         self.rows > 0
             && self.x.valid()

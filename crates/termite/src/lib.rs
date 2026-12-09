@@ -1,4 +1,92 @@
 //! A caller-driven terminal UI with a native Rust component API.
+//!
+//! Termite draws declarative views in a terminal, a browser page or memory.
+//! The application owns the loop: it builds a tree of [`Node`]s, hands it to
+//! a [`Session`] with [`Session::submit`], draws with [`Session::draw`] and
+//! reads input with [`Session::poll`] or the richer event APIs. Components
+//! keep their state across submissions while their [`Key`] stays mounted, so
+//! a view is cheap to rebuild after every change. The same runtime backs the
+//! C, C++, Python, Go and Lua bindings through `termite-tui-ffi`.
+//!
+//! # Quick start
+//!
+//! A counter with two buttons. [`Session::live`] opens the terminal; this
+//! example uses a headless session and injected keys so it runs anywhere.
+//!
+//! ```
+//! use std::time::Duration;
+//! use termite::{Event, Input, Node, Session, Size, Theme};
+//!
+//! fn view(count: i64) -> Node {
+//!     let buttons = vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)];
+//!     Node::column(1, vec![Node::label(2, format!("Count: {count}")), Node::row(3, buttons)])
+//! }
+//!
+//! # fn main() -> Result<(), termite::Error> {
+//! let mut session = Session::headless(Size::new(20, 2), Theme::default())?;
+//! let mut count = 0;
+//! session.submit(view(count))?;
+//! // Focus starts on the first button: Tab moves it to "[+]" and Enter presses it.
+//! for input in [Input::Tab, Input::Enter] {
+//!     session.inject(input)?;
+//! }
+//! loop {
+//!     session.draw()?;
+//!     match session.poll(Duration::ZERO)? {
+//!         Event::Action(1) => count -= 1,
+//!         Event::Action(2) => count += 1,
+//!         Event::Idle | Event::Quit => break,
+//!         _ => continue,
+//!     }
+//!     session.submit(view(count))?;
+//! }
+//! assert_eq!(count, 1);
+//! session.close()
+//! # }
+//! ```
+//!
+//! The `quickstart` example runs the same counter in a terminal:
+//! `cargo run -p termite-tui --example quickstart`.
+//!
+//! # Module map
+//!
+//! The crate root holds the retained runtime; a few areas live in modules.
+//!
+//! | Area | Where to start |
+//! | --- | --- |
+//! | Sessions and the event loop | [`Session`], [`SessionOptions`], [`Event`], [`InteractionInput`], [`Session::next_event`], [`Waker`] |
+//! | Views and layout | [`Node`], [`Grid`], [`Dock`], [`Layer`], [`Split`], [`Pane`], [`Breakpoints`] |
+//! | Stateful widgets | [`Widget`], [`Editor`], [`Choice`], [`Table`], [`Tree`], [`Calendar`], [`LogView`], [`MarkdownView`], [`StructuredList`] |
+//! | Charts and plots | [`ChartPresentation`], [`InteractiveChart`], [`BarChart`], [`Histogram`], [`Heatmap`], [`PieChart`], [`Chart`], [`Drawing`] |
+//! | Styling | [`Session::set_stylesheet`], [`Style`], [`TextStyle`], [`Theme`], [`ThemePalette`], [`ColorPolicy`] |
+//! | Text | [`RichText`], [`AttributedRichText`], [`TextWidth`], [`text`], [`bidi`] |
+//! | Motion and time | [`Motion`], [`ScrollMotion`], [`TimerOptions`], [`WorkerOptions`] |
+//! | Key bindings and commands | [`KeyBinding`], [`Keymap`], [`CommandEntry`], [`Message`] |
+//! | Accessibility | [`accessibility`], [`contrast`] |
+//! | Immediate mode | [`immediate`] |
+//! | Third-party widgets | [`widget_api`] |
+//! | Tests and snapshots | [`testing`] |
+//! | Inspector | [`devtools`] |
+//! | Dashboard documents | [`document`] |
+//! | Browser transport | `browser` (feature `web`) |
+//!
+//! # Cargo features
+//!
+//! None are enabled by default.
+//!
+//! - `web`: the browser frame and input protocol for in-process hosts such
+//!   as WebAssembly (`browser::BrowserPage`).
+//! - `browser`: `web` plus the local HTTP transport (`browser::BrowserHost`)
+//!   and the inspector server.
+//! - `devtools`: the live inspector's local browser server.
+//! - `futures`: `futures_core::Stream` for [`Session::events`].
+//! - `tokio`: `AsyncSession` and task spawning on a Tokio runtime.
+//! - `syntax`: grammar-backed editor syntax profiles with the packaged
+//!   Tree-sitter catalog.
+//! - `backend-termina`, `backend-termion`, `backend-termwiz`: alternative
+//!   terminal backends on Unix.
+#![deny(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 pub mod accessibility;
 mod authoring;
 #[cfg(not(target_arch = "wasm32"))]
@@ -7,6 +95,7 @@ mod big_text;
 mod border_merge;
 mod breakpoints;
 #[cfg(feature = "web")]
+#[cfg_attr(docsrs, doc(cfg(feature = "web")))]
 pub mod browser;
 mod calendar;
 mod cell_plot;
@@ -165,6 +254,7 @@ pub use drawing::{
 pub use editor::{DocumentTabMode, EditEvent, EditMode, Editor, Preedit, Validation};
 pub use effects::{EffectUnavailable, TransportEffect};
 #[cfg(any(unix, windows))]
+#[cfg_attr(docsrs, doc(cfg(any(unix, windows))))]
 pub use event_loop::RawWaitHandle;
 pub use event_loop::{
     ANIMATION_FRAME_INTERVAL, Events, MAX_POSTED_MESSAGES, MAX_POSTED_PAYLOAD, NextEvent,
@@ -278,6 +368,7 @@ pub use text_width::{
 };
 pub use theme::{BUILT_IN_THEMES, Theme, ThemeAppearance, ThemePalette, ThemeState};
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "tokio", not(target_arch = "wasm32")))))]
 pub use tokio_session::AsyncSession;
 pub use tooltip::{TooltipOptions, TooltipState};
 pub use tree::{Tree, TreeChildren, TreeEntry};
@@ -285,31 +376,52 @@ pub use view::{ActionId, Key, Node, ViewError};
 pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewport};
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
+/// Why a session operation failed.
 #[derive(Debug)]
 pub enum Error {
+    /// The view is not valid, or a key or property does not apply to it.
     InvalidView(ViewError),
+    /// The stylesheet or a style value could not be parsed.
     InvalidStyle(StyleError),
+    /// Markup text could not be parsed.
     InvalidMarkup(MarkupError),
+    /// An unknown theme name, token name or palette selection.
     InvalidTheme,
+    /// A size with no cells or too many cells.
     InvalidSize,
+    /// The operation is not available in this session or build; the text names it.
     UnsupportedOperation(&'static str),
+    /// An unknown timer or worker, or an owner that is not mounted.
     InvalidTask,
+    /// An invalid transition value or timing.
     InvalidMotion,
+    /// The component cannot receive focus.
     InvalidFocus(Key),
+    /// An invalid screen name, result or stack operation.
     InvalidScreen,
+    /// An invalid command provider, match or search.
     InvalidCommand,
+    /// An invalid binding identifier or keymap entry.
     InvalidKeymap,
+    /// Breakpoint thresholds do not ascend, or a class is not a unique identifier.
     InvalidBreakpoints,
+    /// A reactive definition, edit or expression was rejected.
     InvalidReactive(ReactiveError),
     /// An invalid or rejected syntax grammar, theme, query or profile operation.
     InvalidSyntax(String),
     /// An image that could not be decoded, loaded or accepted.
     InvalidImage(ImageError),
+    /// The session reached its worker limit.
     WorkerLimit,
+    /// The session is closed.
     Closed,
+    /// Input injection needs a headless session.
     NotHeadless,
+    /// Another live session already owns the terminal.
     TerminalInUse,
+    /// Live mode needs a terminal for input and output.
     NoTerminal,
+    /// Terminal or file input or output failed.
     Io(io::Error),
 }
 
@@ -392,29 +504,70 @@ fn contextual_help<'a>(
     })
 }
 
+/// A key input in the basic event model that [`Session::poll`] reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
+    /// Tab: focus the next component.
     Tab,
+    /// Shift+Tab: focus the previous component.
     BackTab,
+    /// Enter: press the focused button.
     Enter,
+    /// Escape.
     Escape,
+    /// Ctrl+C.
     Interrupt,
+    /// The terminal changed size.
     Resize(Size),
-    Pointer { column: u16, row: u16 },
+    /// The pointer at a cell.
+    Pointer {
+        /// The column, from zero.
+        column: u16,
+        /// The row, from zero.
+        row: u16,
+    },
+    /// Any other input.
     Other,
 }
 
+/// What [`Session::poll`] returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
+    /// No input arrived before the timeout.
     Idle,
+    /// An input was handled and the view may need a redraw.
     Updated,
+    /// The terminal changed to this size.
     Resized(Size),
+    /// A button with this action was pressed.
     Action(ActionId),
+    /// The pointer is over the component with this key.
     Targeted(Key),
+    /// The user asked to quit, by Escape or Ctrl+C.
     Quit,
 }
 
-/// Session state belongs to its creating thread.
+/// A running Termite application: the mounted view, its state, input,
+/// timers and the terminal or memory screen it draws to.
+///
+/// Open one with [`Session::live`], [`Session::headless`] or
+/// [`Session::open`]. Session state belongs to its creating thread.
+///
+/// ```
+/// use std::time::Duration;
+/// use termite::{Event, Input, Node, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+/// session.submit(Node::button(1, "OK", 7))?;
+/// session.inject(Input::Tab)?;
+/// session.inject(Input::Enter)?;
+/// assert_eq!(session.poll(Duration::ZERO)?, Event::Updated);
+/// assert_eq!(session.focused_key(), Some(1));
+/// assert_eq!(session.poll(Duration::ZERO)?, Event::Action(7));
+/// # Ok(())
+/// # }
+/// ```
 pub struct Session {
     size: Size,
     theme: Theme,
@@ -517,10 +670,14 @@ enum Mode {
 }
 
 impl Session {
+    /// Open a session without a terminal, `size` cells large, that reads input only from [`Session::inject`] and the other injection methods.
+    ///
+    /// Every optional input mode is on. Headless sessions back tests, snapshots and browser hosts.
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
         Self::headless_with_input(size, theme, InputModes::ALL)
     }
 
+    /// Open a headless session that accepts only the input reports `modes` enables.
     pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
         cell_count(size)?;
         let mut session = Self::new(size, theme, Mode::Headless);
@@ -529,6 +686,9 @@ impl Session {
         Ok(session)
     }
 
+    /// Open a live, full-screen session on the process's terminal with the default input modes.
+    ///
+    /// Fails with [`Error::NoTerminal`] without a terminal and with [`Error::TerminalInUse`] when another live session is open.
     pub fn live(theme: Theme) -> Result<Self, Error> {
         Self::live_with_input(theme, InputModes::default())
     }
@@ -631,6 +791,9 @@ impl Session {
         }
     }
 
+    /// Validate `root` and make it the view, mounting and unmounting components by key.
+    ///
+    /// An invalid view leaves the previous one in place.
     pub fn submit(&mut self, root: Node) -> Result<(), Error> {
         self.submit_with_lifecycle(root).map(|_| ())
     }
@@ -744,6 +907,7 @@ impl Session {
         self.components.list()
     }
 
+    /// The mounted component with `key`, if any.
     pub fn component(&self, key: Key) -> Option<MountedComponent> {
         self.components.get(key)
     }
@@ -1085,6 +1249,9 @@ impl Session {
         Ok(self.scheduler.finish_host_worker(id, result))
     }
 
+    /// Cancel a timer or worker. Returns `false` when `id` names no running task.
+    ///
+    /// A cancelled worker reports [`WorkResult::Cancelled`].
     pub fn cancel_task(&mut self, id: TaskId) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(self.scheduler.cancel(id))
@@ -1123,6 +1290,25 @@ impl Session {
             .ok_or(Error::InvalidTask)
     }
 
+    /// Replace the stylesheet with `css`.
+    ///
+    /// A stylesheet that fails to parse leaves the previous one in place and returns [`Error::InvalidStyle`].
+    ///
+    /// ```
+    /// use termite::{Color, Node, Session, Size, Theme};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::label(1, "Saved").class("ok"))?;
+    /// session.set_stylesheet(".ok { color: #00ff00; text-style: bold; }")?;
+    /// let frame = session.draw()?;
+    /// let cell = frame.cell(0, 0).unwrap();
+    /// assert_eq!(cell.style.foreground, Color::Rgb(0, 255, 0));
+    /// assert!(cell.style.bold);
+    /// assert!(session.set_stylesheet(".ok { color: ").is_err());
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_stylesheet(&mut self, css: &str) -> Result<(), Error> {
         self.with_text_width(|session| session.apply_stylesheet(css))
     }
@@ -1143,6 +1329,7 @@ impl Session {
         Ok(())
     }
 
+    /// Replace the theme the view paints with.
     pub fn set_theme(&mut self, theme: Theme) -> Result<(), Error> {
         self.ensure_open()?;
         self.theme = theme;
@@ -1150,6 +1337,7 @@ impl Session {
         Ok(())
     }
 
+    /// Set the color token `name`, which stylesheets read as `$name`. Explicit tokens override every palette.
     pub fn set_color_token(&mut self, name: impl Into<String>, color: Color) -> Result<(), Error> {
         self.ensure_open()?;
         self.styles.tokens.insert(name.into(), color);
@@ -1242,10 +1430,12 @@ impl Session {
         }
     }
 
+    /// The key of the focused component, if any.
     pub fn focused_key(&self) -> Option<Key> {
         self.focus
     }
 
+    /// Queue a basic input for the next [`Session::poll`]. Fails with [`Error::NotHeadless`] on a live session.
     pub fn inject(&mut self, input: Input) -> Result<(), Error> {
         self.ensure_open()?;
         if !matches!(&self.mode, Mode::Headless) {
@@ -1256,6 +1446,9 @@ impl Session {
         Ok(())
     }
 
+    /// Wait up to `timeout` for one input, route it and return what it did.
+    ///
+    /// Returns [`Event::Idle`] when nothing arrived in time.
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
         self.with_text_width(|session| session.poll_with_profile(timeout))
     }
@@ -1429,6 +1622,7 @@ impl Session {
         self.dirty = self.dirty.max(kind);
     }
 
+    /// Set the session title, which the header shows.
     pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), Error> {
         self.ensure_open()?;
         self.title = title.into();
@@ -1458,6 +1652,7 @@ impl Session {
         );
     }
 
+    /// The session title.
     pub fn title(&self) -> Result<&str, Error> {
         self.ensure_open()?;
         Ok(&self.title)
@@ -1695,6 +1890,7 @@ impl Session {
         Ok(())
     }
 
+    /// Whether link text is written as terminal hyperlinks.
     pub fn hyperlinks(&self) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(self.hyperlinks)
@@ -1770,6 +1966,7 @@ impl Session {
             })
     }
 
+    /// Lay out and paint the view, write the changes to a live terminal, and return the painted frame.
     pub fn draw(&mut self) -> Result<Frame, Error> {
         self.ensure_open()?;
         if self.devtools.is_some() {
@@ -1848,6 +2045,7 @@ impl Session {
         Ok(frame)
     }
 
+    /// Close the session: drop the view, cancel tasks and restore a live terminal. Later calls fail with [`Error::Closed`].
     pub fn close(&mut self) -> Result<(), Error> {
         self.devtools = None;
         self.input.clear();

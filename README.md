@@ -5,7 +5,8 @@ Termite is a Rust terminal UI runtime with C, C++, Python, Go, and Lua bindings.
 **Website:** [vanedaltro.github.io/termite](https://vanedaltro.github.io/termite/) has the
 gallery, quick starts for all six languages, a step-by-step
 [tutorial](https://vanedaltro.github.io/termite/tutorial.html), rendered guides, the
-[API reference](https://vanedaltro.github.io/termite/api/index.html) for Rust,
+[API reference](https://vanedaltro.github.io/termite/api/index.html) for Rust (the crates are also
+on [docs.rs](https://docs.rs/termite-tui)),
 [Python](https://vanedaltro.github.io/termite/api/python/index.html),
 [Go](https://vanedaltro.github.io/termite/api/go/index.html),
 [C](https://vanedaltro.github.io/termite/api/c/index.html) and

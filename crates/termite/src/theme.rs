@@ -2,11 +2,16 @@ use std::collections::BTreeMap;
 
 use crate::{Color, Error, Session, Style, stylesheet::PaintColor};
 
+/// The base styles of text and buttons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
+    /// Plain text.
     pub text: Style,
+    /// A button.
     pub button: Style,
+    /// The focused button.
     pub focused_button: Style,
+    /// A disabled button.
     pub disabled_button: Style,
 }
 
@@ -33,15 +38,20 @@ impl Default for Theme {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeAppearance {
+    /// A light background with dark text.
     Light,
+    /// A dark background with light text.
     Dark,
 }
 
 /// Semantic colors and default widget styles applied together when a theme is selected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThemePalette {
+    /// Whether the palette is light or dark.
     pub appearance: ThemeAppearance,
+    /// The base styles.
     pub styles: Theme,
+    /// The color tokens, by name.
     pub tokens: BTreeMap<String, Color>,
 }
 
@@ -460,9 +470,13 @@ fn change_lightness(color: Color, delta: f64) -> Color {
 /// Current styles and resolved tokens, before terminal color quantization.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThemeState {
+    /// The selected palette's name, if one is selected.
     pub name: Option<String>,
+    /// The selected palette's appearance.
     pub appearance: Option<ThemeAppearance>,
+    /// The current base styles.
     pub styles: Theme,
+    /// The resolved color tokens.
     pub tokens: BTreeMap<String, Color>,
 }
 
@@ -527,6 +541,7 @@ impl Session {
         Ok(self.themes.keys().map(String::as_str).collect())
     }
 
+    /// The current styles and resolved color tokens.
     pub fn theme_state(&self) -> Result<ThemeState, Error> {
         self.ensure_open()?;
         Ok(ThemeState {

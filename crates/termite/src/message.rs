@@ -13,11 +13,15 @@ const MAX_ROUTES: usize = 64;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Message {
+    /// The message's name, which handlers register for.
     pub name: String,
+    /// Structured data for the handlers.
     #[serde(default)]
     pub payload: Value,
+    /// Deliver the message to the target's ancestors too, nearest first. On by default.
     #[serde(default = "bubbles_by_default")]
     pub bubbles: bool,
+    /// The name of an action to run after the handlers unless one prevents it.
     #[serde(default)]
     pub default_action: Option<String>,
 }
@@ -30,26 +34,38 @@ const fn bubbles_by_default() -> bool {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MessageControl {
+    /// Stop delivering the message to further handlers.
     pub stop: bool,
+    /// Skip the default action.
     pub prevent_default: bool,
 }
 
+/// What a [`MessageDelivery`] asks the application to run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MessageDeliveryKind {
+    /// A handler a component registered for the message.
     Handler,
+    /// The message's default action.
     DefaultAction,
 }
 
 /// An application callback to dispatch, followed by an optional continuation.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MessageDelivery {
+    /// Identifies the message's route; pass it to [`Session::advance_message`].
     pub ticket: u64,
+    /// The delivery's position in the route; pass it to [`Session::advance_message`].
     pub sequence: u16,
+    /// The component the message was sent to.
     pub target: ComponentId,
+    /// The component whose handler or default action runs, if any.
     pub recipient: Option<ComponentId>,
+    /// The action to run.
     pub action: ActionId,
+    /// Whether this is a handler or the default action.
     pub kind: MessageDeliveryKind,
+    /// The message.
     pub message: Message,
 }
 

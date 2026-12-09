@@ -17,6 +17,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartScale {
+    /// Values map to cells in proportion.
     #[default]
     Linear,
     /// Logarithmic, base 10. The axis range must be positive; samples and
@@ -77,6 +78,7 @@ pub enum ChartNumberFormat {
 /// Label formatting for value ticks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChartTickFormat {
+    /// How numbers are written.
     pub number: ChartNumberFormat,
     /// Fixed decimals, at most 9. `None` picks enough decimals for the tick
     /// step and trims trailing zeros from SI labels. Time labels ignore it.
@@ -88,6 +90,7 @@ pub struct ChartTickFormat {
 }
 
 impl ChartTickFormat {
+    /// A tick format that writes numbers as `number` does, with automatic decimals and no affixes.
     pub fn new(number: ChartNumberFormat) -> Self {
         Self {
             number,
@@ -95,16 +98,19 @@ impl ChartTickFormat {
         }
     }
 
+    /// Write labels with this many decimals; at most 9.
     pub fn with_decimals(mut self, decimals: u8) -> Self {
         self.decimals = Some(decimals);
         self
     }
 
+    /// Write text before every label.
     pub fn with_prefix(mut self, prefix: impl Into<String>) -> Self {
         self.prefix = prefix.into();
         self
     }
 
+    /// Write text after every label.
     pub fn with_suffix(mut self, suffix: impl Into<String>) -> Self {
         self.suffix = suffix.into();
         self
@@ -212,6 +218,7 @@ fn time_of_day(value: f64, seconds: bool) -> String {
 /// whole powers on a logarithmic one.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChartTicks {
+    /// How labels are written.
     pub format: ChartTickFormat,
     /// Explicit tick values. Values outside the axis, and values at or below
     /// zero on a logarithmic axis, are dropped.
@@ -224,6 +231,7 @@ pub struct ChartTicks {
 impl Eq for ChartTicks {}
 
 impl ChartTicks {
+    /// Generated ticks with `format`, no explicit values and no minor ticks.
     pub fn new(format: ChartTickFormat) -> Self {
         Self {
             format,
@@ -231,11 +239,13 @@ impl ChartTicks {
         }
     }
 
+    /// Place ticks at these values instead of generated ones.
     pub fn with_values(mut self, values: impl IntoIterator<Item = f64>) -> Self {
         self.values = values.into_iter().collect();
         self
     }
 
+    /// Mark unlabelled minor ticks on the axis rule.
     pub fn with_minor(mut self, minor: bool) -> Self {
         self.minor = minor;
         self
@@ -250,6 +260,7 @@ impl ChartTicks {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartAxisSide {
+    /// The left Y axis.
     #[default]
     Left,
     /// The chart's second Y axis. The chart is rejected without one.
@@ -326,7 +337,9 @@ impl ChartMark {
 /// label drawn above them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartAnnotation {
+    /// The line or band.
     pub mark: ChartMark,
+    /// The label drawn above the datasets, if any.
     pub label: Option<AttributedRichText>,
     /// Line glyphs. Bands always use the `░` shade pattern.
     pub line: ChartLineStyle,
@@ -343,6 +356,7 @@ pub struct ChartAnnotation {
 impl Eq for ChartAnnotation {}
 
 impl ChartAnnotation {
+    /// An annotation of `mark` with no label, measured against the left Y axis.
     pub fn new(mark: ChartMark) -> Self {
         Self {
             mark,
@@ -354,42 +368,51 @@ impl ChartAnnotation {
         }
     }
 
+    /// A horizontal reference line at `y`.
     pub fn horizontal_line(y: f64) -> Self {
         Self::new(ChartMark::HorizontalLine(y))
     }
 
+    /// A vertical reference line at `x`.
     pub fn vertical_line(x: f64) -> Self {
         Self::new(ChartMark::VerticalLine(x))
     }
 
+    /// A horizontal band from `from` to `to` on the Y axis.
     pub fn horizontal_band(from: f64, to: f64) -> Self {
         Self::new(ChartMark::HorizontalBand(from, to))
     }
 
+    /// A vertical band from `from` to `to` on the X axis.
     pub fn vertical_band(from: f64, to: f64) -> Self {
         Self::new(ChartMark::VerticalBand(from, to))
     }
 
+    /// Set the label.
     pub fn with_label(mut self, label: impl Into<AttributedRichText>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    /// Set the line glyphs.
     pub fn with_line(mut self, line: ChartLineStyle) -> Self {
         self.line = line;
         self
     }
 
+    /// Set where the label sits along the mark.
     pub fn with_label_position(mut self, position: crate::ChartAlignment) -> Self {
         self.label_position = position;
         self
     }
 
+    /// Measure a horizontal mark against the left or right Y axis.
     pub fn with_axis(mut self, axis: ChartAxisSide) -> Self {
         self.axis = axis;
         self
     }
 
+    /// Replace the default style.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = Some(style);
         self

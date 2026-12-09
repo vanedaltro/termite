@@ -54,6 +54,7 @@ pub enum ImageProtocol {
 }
 
 impl ImageProtocol {
+    /// The protocol's lowercase name.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -158,13 +159,16 @@ impl std::error::Error for ImageError {}
 /// The source format of a decoded image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
+    /// A PNG file.
     Png,
+    /// A JPEG file.
     Jpeg,
     /// Pixels supplied directly.
     Rgba,
 }
 
 impl ImageFormat {
+    /// The format's lowercase name.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Png => "png",
@@ -308,14 +312,17 @@ impl Image {
         Self::decode(&bytes)
     }
 
+    /// The width in pixels.
     pub fn width(&self) -> u32 {
         self.0.pixels.width()
     }
 
+    /// The height in pixels.
     pub fn height(&self) -> u32 {
         self.0.pixels.height()
     }
 
+    /// The format the image was decoded from.
     pub fn format(&self) -> ImageFormat {
         self.0.format
     }
@@ -545,6 +552,7 @@ pub struct ImageView {
 }
 
 impl ImageView {
+    /// Show `image` fitted to the node's area with its default alignment and cell fallback.
     pub fn new(image: Image) -> Self {
         Self {
             image,
@@ -557,11 +565,13 @@ impl ImageView {
         }
     }
 
+    /// Set how the image fits its area.
     pub fn with_fit(mut self, fit: ImageFit) -> Self {
         self.layout.fit = fit;
         self
     }
 
+    /// Set where the image sits in its area on each axis.
     pub fn with_align(mut self, horizontal: ImageAlign, vertical: ImageAlign) -> Self {
         self.layout.horizontal = horizontal;
         self.layout.vertical = vertical;
@@ -594,22 +604,27 @@ impl ImageView {
         self
     }
 
+    /// The image.
     pub fn image(&self) -> &Image {
         &self.image
     }
 
+    /// How the image fits and aligns.
     pub fn layout(&self) -> ImageLayout {
         self.layout
     }
 
+    /// The cell fallback for terminals without a graphics protocol.
     pub fn fallback(&self) -> ImageCellMode {
         self.fallback
     }
 
+    /// The graphics protocol the view requests.
     pub fn protocol(&self) -> ImageProtocol {
         self.protocol
     }
 
+    /// The text alternative.
     pub fn alt(&self) -> &str {
         &self.alt
     }
@@ -1071,8 +1086,11 @@ pub struct ImageState {
     pub graphics: bool,
     /// Whether other paint covers part of the visible image.
     pub covered: bool,
+    /// The cell fallback the image uses.
     pub fallback: ImageCellMode,
+    /// How the image fits its area.
     pub fit: ImageFit,
+    /// The source format's name.
     pub format: &'static str,
     /// The decoded image size in pixels.
     pub image: [u32; 2],
@@ -1085,6 +1103,7 @@ pub struct ImageState {
     /// The rendered size of the whole area: pixels for a graphics protocol,
     /// subcells for the cell fallback.
     pub pixels: [u32; 2],
+    /// The text alternative.
     pub alt: String,
 }
 

@@ -39,14 +39,17 @@ impl Pilot {
         Self { session }
     }
 
+    /// The driven session.
     pub fn session(&self) -> &Session {
         &self.session
     }
 
+    /// The driven session, for changes.
     pub fn session_mut(&mut self) -> &mut Session {
         &mut self.session
     }
 
+    /// The driven session, consuming the pilot.
     pub fn into_session(self) -> Session {
         self.session
     }

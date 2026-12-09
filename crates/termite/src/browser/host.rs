@@ -15,6 +15,9 @@ use crate::{Error, RoutedInput, Session};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// A local HTTP server that shows one session in a browser tab.
+///
+/// It listens on an ephemeral loopback port and serves one session URL with a random access token.
 pub struct BrowserHost {
     server: Server,
     origin: String,
@@ -44,6 +47,7 @@ impl BrowserHost {
         })
     }
 
+    /// The session URL, with its access token, to open in a browser.
     pub fn url(&self) -> String {
         format!("{}/#{}", self.origin, self.token)
     }

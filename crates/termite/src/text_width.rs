@@ -80,7 +80,9 @@ impl TextWidthBase {
 /// ambiguous width, then the probe's measurements, then `overrides`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextWidth {
+    /// The width table to start from.
     pub base: TextWidthBase,
+    /// The width of East Asian ambiguous characters.
     pub ambiguous: AmbiguousWidth,
     /// Widths per cluster class, applied last.
     pub overrides: Vec<(ClusterClass, ClassWidth)>,
@@ -234,7 +236,9 @@ fn parse_class_width(width: &str) -> Result<ClassWidth, String> {
 /// What a session knows about its terminal's identity.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct TerminalInfo {
+    /// `TERM_PROGRAM`, if set.
     pub term_program: Option<String>,
+    /// `TERM`, if set.
     pub term: Option<String>,
     /// `VTE_VERSION` is set.
     pub vte: bool,
@@ -274,10 +278,15 @@ pub enum Mode2027 {
     /// No reply.
     #[default]
     Unknown,
+    /// The terminal does not know the mode.
     NotRecognized,
+    /// The mode is set.
     Set,
+    /// The mode is reset.
     Reset,
+    /// The mode is set and cannot be changed.
     PermanentlySet,
+    /// The mode is reset and cannot be changed.
     PermanentlyReset,
 }
 
@@ -435,6 +444,19 @@ impl Session {
     /// first frame uses the measured widths. Headless and browser sessions
     /// have no terminal: the fallback base uses the `unknown` row and the
     /// probe reports why it did not run.
+    ///
+    /// ```
+    /// use termite::{Session, Size, TextWidth, Theme, text::AmbiguousWidth};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(20, 1), Theme::default())?;
+    /// let setting = TextWidth::parse("ambiguous=wide").expect("a valid setting");
+    /// let state = session.set_text_width(setting)?;
+    /// assert_eq!(state.profile.ambiguous, AmbiguousWidth::Wide);
+    /// assert_eq!(session.width_profile().ambiguous, AmbiguousWidth::Wide);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_text_width(&mut self, setting: TextWidth) -> Result<TextWidthState, Error> {
         self.ensure_open()?;
         for &(class, width) in &setting.overrides {

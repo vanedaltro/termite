@@ -11,9 +11,12 @@ use crate::{
 /// What a committed reactive update invalidates.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Invalidation {
+    /// Nothing needs repainting.
     #[default]
     None,
+    /// Only painting is affected.
     Paint,
+    /// Layout and painting are affected.
     Layout,
 }
 
@@ -21,37 +24,54 @@ pub enum Invalidation {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReactiveEffect {
+    /// Refresh nothing; only notify the watcher.
     #[default]
     None,
+    /// Repaint.
     Paint,
+    /// Lay out again and repaint.
     Layout,
+    /// Ask the application to rebuild the owner's view; see [`Session::pending_recomposition`].
     Recompose,
 }
 
 /// Changes to a mounted component. These edits never replace its identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Property {
+    /// Replace a label's or button's text.
     Text(String),
+    /// Replace or clear the component's style.
     Style(Option<Style>),
+    /// Replace or clear the border title.
     BorderTitle(Option<RichText>),
+    /// Replace or clear the border subtitle.
     BorderSubtitle(Option<RichText>),
+    /// Scroll a scroll container to an offset.
     Scroll {
+        /// The horizontal offset in cells.
         x: u16,
+        /// The vertical offset in rows.
         y: u16,
     },
     /// Replace or clear automatic tooltip content. A visible tooltip repaints on its next frame.
     Tooltip(Option<crate::AttributedRichText>),
 }
 
+/// One property change for [`Session::update`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Update {
+    /// The component to change.
     pub key: Key,
+    /// The new value.
     pub property: Property,
 }
 
+/// What [`Session::update`] changed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Changes {
+    /// The changed components, once each, in submission order.
     pub keys: Vec<Key>,
+    /// The largest invalidation the changes caused.
     pub invalidation: Invalidation,
 }
 
@@ -141,15 +161,23 @@ fn replace<T: PartialEq + Clone>(
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReactiveRule {
+    /// Any value.
     #[default]
     Any,
+    /// A boolean.
     Boolean,
+    /// An integer within optional bounds.
     Integer {
+        /// The smallest allowed value.
         min: Option<i64>,
+        /// The largest allowed value.
         max: Option<i64>,
     },
+    /// Text within optional lengths, counted in grapheme clusters.
     Text {
+        /// The fewest clusters allowed.
         min_length: Option<usize>,
+        /// The most clusters allowed.
         max_length: Option<usize>,
     },
 }
@@ -174,10 +202,13 @@ impl ReactiveRule {
     }
 }
 
+/// An operand of a [`ReactiveExpression`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReactiveTerm {
+    /// The current value of the named definition.
     Name(String),
+    /// A literal value.
     Value(Value),
 }
 
@@ -185,22 +216,35 @@ pub enum ReactiveTerm {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReactiveExpression {
+    /// A copy of the operand's value.
     Copy {
+        /// The operand.
         value: ReactiveTerm,
     },
+    /// The integer sum of the operands; fails on a non-integer or overflow.
     Sum {
+        /// The operands.
         terms: Vec<ReactiveTerm>,
     },
+    /// The operands joined as text. Numbers and booleans are written out; other values fail.
     Concat {
+        /// The operands.
         terms: Vec<ReactiveTerm>,
     },
+    /// Whether the two operands are equal.
     Equals {
+        /// The first operand.
         left: ReactiveTerm,
+        /// The second operand.
         right: ReactiveTerm,
     },
+    /// `when_true` when the boolean definition `condition` is true, otherwise `when_false`.
     Choose {
+        /// The name of a boolean definition.
         condition: String,
+        /// The value when the condition is true.
         when_true: Value,
+        /// The value when the condition is false.
         when_false: Value,
     },
 }
@@ -248,30 +292,45 @@ impl ReactiveExpression {
     }
 }
 
+/// One assignment in a [`Session::set_reactive`] transaction.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReactiveEdit {
+    /// The input definition to set.
     pub name: String,
+    /// The new value, which must pass the definition's rule.
     pub value: Value,
 }
 
 /// One registered watcher action after a state transaction commits.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReactiveNotification {
+    /// The component that registered the watcher.
     pub owner: ComponentId,
+    /// The watcher's action.
     pub action: ActionId,
+    /// The watched definition's name.
     pub name: String,
+    /// The value before the transaction.
     pub previous: Value,
+    /// The value after the transaction.
     pub value: Value,
 }
 
+/// Why a reactive definition, edit or expression was rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReactiveError {
+    /// A name was empty.
     InvalidName,
+    /// No definition has this name.
     Unknown(String),
+    /// A definition with this name already exists.
     Duplicate(String),
+    /// A derived definition cannot be set.
     ReadOnly(String),
+    /// The value for this name failed its rule.
     Validation(String),
+    /// The expression for this name could not be evaluated.
     Expression(String),
 }
 
@@ -422,6 +481,7 @@ impl ReactiveState {
 }
 
 impl Session {
+    /// Define an input value `name` with an initial `value` that `rule` validates.
     pub fn define_reactive(
         &mut self,
         name: impl Into<String>,
@@ -460,6 +520,7 @@ impl Session {
         Ok(())
     }
 
+    /// The current value of the definition `name`.
     pub fn reactive_value(&self, name: &str) -> Result<&Value, Error> {
         self.ensure_open()?;
         let index = self.reactive.index(name)?;

@@ -203,7 +203,9 @@ const CODEPOINTS_OVERRIDE: u8 = u8::MAX - 1;
 /// output.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct WidthProfile {
+    /// The width table to start from.
     pub base: WidthBase,
+    /// The width of East Asian ambiguous characters.
     pub ambiguous: AmbiguousWidth,
     overrides: [u8; 12],
 }
@@ -312,6 +314,7 @@ pub fn active_profile() -> WidthProfile {
 /// Run `scope` with `profile` active on this thread, restoring the previous
 /// profile afterwards (also when `scope` panics).
 #[cfg(feature = "std")]
+#[cfg_attr(docsrs, doc(cfg(feature = "std")))]
 pub fn with_profile<T>(profile: WidthProfile, scope: impl FnOnce() -> T) -> T {
     struct Restore(WidthProfile);
     impl Drop for Restore {

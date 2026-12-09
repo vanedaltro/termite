@@ -6,17 +6,24 @@ use crate::{
     AccessibilityOptions, Error, InputModes, Rect, Session, Size, Theme, terminal::LiveTerminal,
 };
 
+/// The terminal I/O library a session writes through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Backend {
+    /// No terminal: a headless session in memory.
     Memory,
+    /// Crossterm, available on every platform.
     Crossterm,
+    /// Termina, with the `backend-termina` feature on Unix.
     Termina,
+    /// Termion, with the `backend-termion` feature on Unix.
     Termion,
+    /// Termwiz, with the `backend-termwiz` feature on Unix.
     Termwiz,
 }
 
 impl Backend {
+    /// Every backend, available in this build or not.
     pub const ALL: [Self; 5] = [
         Self::Memory,
         Self::Crossterm,
@@ -25,6 +32,7 @@ impl Backend {
         Self::Termwiz,
     ];
 
+    /// Whether this build includes the backend.
     pub const fn available(self) -> bool {
         match self {
             Self::Memory | Self::Crossterm => true,
@@ -34,6 +42,7 @@ impl Backend {
         }
     }
 
+    /// Whether the backend is available and supports `viewport`. Memory takes only headless viewports, Crossterm every terminal viewport, and the others only full screen.
     pub const fn accepts(self, viewport: Viewport) -> bool {
         if !self.available() {
             return false;
@@ -46,21 +55,33 @@ impl Backend {
     }
 }
 
+/// Where a session draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Viewport {
+    /// No terminal: an in-memory screen of this size.
     Headless {
+        /// The width in cells.
         columns: u16,
+        /// The height in cells.
         rows: u16,
     },
+    /// The whole terminal, on the alternate screen.
     Fullscreen,
+    /// A fixed rectangle of the terminal.
     Fixed {
+        /// The left column.
         x: u16,
+        /// The top row.
         y: u16,
+        /// The width in cells.
         columns: u16,
+        /// The height in cells.
         rows: u16,
     },
+    /// Rows below the shell prompt, in the main screen and its scrollback.
     Inline {
+        /// The height in rows.
         rows: u16,
     },
 }
@@ -100,11 +121,15 @@ impl Viewport {
     }
 }
 
+/// How [`Session::open`] opens a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionOptions {
+    /// The terminal I/O library.
     pub backend: Backend,
+    /// Where the session draws.
     pub viewport: Viewport,
+    /// The optional input reports to request.
     #[serde(default)]
     pub input: InputModes,
     /// Enable scroll margins when the selected fullscreen terminal supports them.
@@ -129,23 +154,36 @@ impl Default for SessionOptions {
     }
 }
 
+/// A cell position in the viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cursor {
+    /// The column, from zero.
     pub column: u16,
+    /// The row, from zero.
     pub row: u16,
 }
 
+/// What a session's transport supports, from [`Session::transport_capabilities`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct TransportCapabilities {
+    /// The terminal I/O library in use.
     pub backend: Backend,
+    /// Where the session draws.
     pub viewport: Viewport,
+    /// The viewport's area on the terminal screen.
     pub area: Rect,
+    /// The input reports the transport delivers.
     pub input: InputModes,
+    /// The input reports the application requested.
     pub requested_input: InputModes,
+    /// The application can place the terminal cursor.
     pub cursor: bool,
+    /// Output above the viewport stays in the terminal's scrollback (inline viewports).
     pub scrollback: bool,
+    /// The terminal supports scroll margins for fast scrolling.
     pub scrolling_regions: bool,
+    /// Link text is written as terminal hyperlinks.
     pub hyperlinks: bool,
     /// Copies are exported to the host clipboard. Browser clients write only during a gesture.
     pub clipboard_export: bool,
@@ -154,6 +192,22 @@ pub struct TransportCapabilities {
 }
 
 impl Session {
+    /// Open a session with `options`, failing with [`Error::UnsupportedOperation`] when the backend does not accept the viewport.
+    ///
+    /// ```
+    /// use termite::{Backend, Session, SessionOptions, Theme, Viewport};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let options = SessionOptions {
+    ///     backend: Backend::Memory,
+    ///     viewport: Viewport::Headless { columns: 40, rows: 10 },
+    ///     ..SessionOptions::default()
+    /// };
+    /// let session = Session::open(options, Theme::default())?;
+    /// assert_eq!(session.transport_capabilities()?.backend, Backend::Memory);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn open(mut options: SessionOptions, theme: Theme) -> Result<Self, Error> {
         options.accessibility = options.accessibility.resolved();
         let accessibility = options.accessibility;
@@ -265,11 +319,13 @@ impl Session {
         }
     }
 
+    /// Whether a live session has handed the terminal back, for example to run a child process.
     pub fn terminal_suspended(&self) -> Result<bool, Error> {
         self.ensure_open()?;
         Ok(matches!(&self.mode, crate::Mode::Suspended(_)))
     }
 
+    /// What the session's transport supports.
     pub fn transport_capabilities(&self) -> Result<TransportCapabilities, Error> {
         let suspended = self.terminal_suspended()?;
         let (backend, viewport, area, scrolling_regions) = match &self.mode {
@@ -305,6 +361,7 @@ impl Session {
         })
     }
 
+    /// Place the terminal cursor at a viewport cell, or hide it with `None`. A cell outside the viewport fails with [`Error::InvalidSize`].
     pub fn set_cursor(&mut self, cursor: Option<Cursor>) -> Result<(), Error> {
         self.ensure_open()?;
         if cursor
@@ -316,6 +373,7 @@ impl Session {
         Ok(())
     }
 
+    /// The cursor position set with [`Session::set_cursor`], if it is inside the viewport.
     pub fn cursor(&self) -> Result<Option<Cursor>, Error> {
         self.ensure_open()?;
         Ok(self
@@ -323,6 +381,7 @@ impl Session {
             .filter(|point| point.column < self.size.columns && point.row < self.size.rows))
     }
 
+    /// Clear a live terminal's viewport. Does nothing on a headless session.
     pub fn clear_viewport(&mut self) -> Result<(), Error> {
         self.ensure_open()?;
         if let crate::Mode::Live(terminal) = &mut self.mode
