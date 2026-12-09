@@ -1,7 +1,7 @@
 // The C++ composition helpers (termite::authoring::compose and text_input,
 // ABI 1.141) drive a field's preedit through Session::runtime.
 //
-//   c++ -std=c++20 -I crates/termite-ffi/include -I bindings/c -I bindings/cpp \
+//   c++ -std=c++20 -I crates/termite-ffi/include -I bindings/c -I bindings/cpp
 //       tests/c/composition.cpp -L target/debug -ltermite_ffi -o composition-cpp
 //
 // tests/verify-snapshot-bindings.sh runs it on Linux and macOS.
