@@ -239,8 +239,10 @@ pub(crate) fn run(
         if remaining.is_zero() {
             return Ok(replies.report(true));
         }
+        // poll counts whole milliseconds and may wake early, so a quiet
+        // poll only loops back to the deadline check above.
         if !readable(input, remaining)? {
-            return Ok(replies.report(true));
+            continue;
         }
         // SAFETY: the buffer is valid for its length; `input` is an open descriptor.
         let read = unsafe { libc::read(input, buffer.as_mut_ptr().cast(), buffer.len()) };
@@ -267,7 +269,9 @@ fn readable(input: std::os::fd::RawFd, timeout: Duration) -> io::Result<bool> {
         events: libc::POLLIN,
         revents: 0,
     };
-    let millis = libc::c_int::try_from(timeout.as_millis().max(1)).unwrap_or(libc::c_int::MAX);
+    // Round up, so a wait never ends before the requested time.
+    let millis = libc::c_int::try_from(timeout.as_micros().div_ceil(1000).max(1))
+        .unwrap_or(libc::c_int::MAX);
     loop {
         // SAFETY: one valid pollfd for the duration of the call.
         let ready = unsafe { libc::poll(&mut descriptor, 1, millis) };
