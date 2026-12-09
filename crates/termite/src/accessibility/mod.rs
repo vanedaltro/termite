@@ -554,6 +554,54 @@ pub(crate) struct SessionAccessibility {
     pub(crate) invalid: std::collections::HashSet<Key>,
     /// How many trees the session derived, for the no-consumer guarantee.
     pub(crate) derivations: std::cell::Cell<u64>,
+    /// The display preferences the host last reported.
+    pub(crate) host: HostPreferences,
+}
+
+/// The user's display preferences as a host reports them: the browser
+/// painter's `prefers-reduced-motion`, `prefers-contrast` and
+/// `forced-colors` media queries.
+///
+/// The session records them; it does not act on them. An application
+/// reads [`Session::host_preferences`](crate::Session::host_preferences)
+/// and decides, for example, to call
+/// [`Session::set_reduced_motion`](crate::Session::set_reduced_motion).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct HostPreferences {
+    /// The user asked for less motion.
+    pub reduced_motion: bool,
+    /// The contrast the user asked for.
+    pub contrast: ContrastPreference,
+    /// The host forces a limited colour palette, such as Windows contrast
+    /// themes.
+    pub forced_colors: bool,
+}
+
+impl HostPreferences {
+    /// Preferences with every field set.
+    pub const fn new(
+        reduced_motion: bool,
+        contrast: ContrastPreference,
+        forced_colors: bool,
+    ) -> Self {
+        Self {
+            reduced_motion,
+            contrast,
+            forced_colors,
+        }
+    }
+}
+
+/// The `prefers-contrast` media query.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContrastPreference {
+    #[default]
+    NoPreference,
+    More,
+    Less,
 }
 
 /// An application override of a node's semantics, attached with

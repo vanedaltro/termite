@@ -13,8 +13,15 @@ body { margin: 0; background: #000; color: #fff; font: 14px monospace; }
 .image-layer { position: absolute; overflow: hidden; pointer-events: none; }
 .image-layer img { position: absolute; max-width: none; image-rendering: auto; }
 .cell-glyph { display: inline-block; width: 100%; height: 16px; box-sizing: border-box; vertical-align: top; }
+/* The accessibility mirror lies over the cells it describes: invisible, and
+   transparent to the pointer so input still reaches the cells. */
+.a11y { position: absolute; inset: 0; pointer-events: none; }
+.a11y, .a11y div { color: transparent; background: transparent; }
+.a11y div { position: absolute; box-sizing: border-box; overflow: hidden; white-space: pre; line-height: 16px; pointer-events: none; }
+.a11y-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Text blinks unless the system or the session asks for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-    .blink-slow { animation: text-blink 1s step-end var(--blink-delay, 0ms) infinite; }
-    .blink-rapid { animation: text-blink 0.4s step-end var(--blink-delay, 0ms) infinite; }
+    #screen:not(.reduced-motion) .blink-slow { animation: text-blink 1s step-end var(--blink-delay, 0ms) infinite; }
+    #screen:not(.reduced-motion) .blink-rapid { animation: text-blink 0.4s step-end var(--blink-delay, 0ms) infinite; }
 }
 @keyframes text-blink { 50% { opacity: 0; } }

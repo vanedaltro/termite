@@ -46,6 +46,13 @@ monitor reads that clock before each packet is answered, so the heartbeat
 alone makes it sample: each new second appends to its live network chart and
 updates its big digits, and every two seconds it rebuilds the other panels.
 
+The painter also asks for the semantic tree, so screen readers read the demos
+through the same ARIA mirror as a `BrowserHost` page: roles, names and states
+over the painted widgets, `aria-activedescendant` for the focused node, live
+regions for announcements, and accessibility actions when a reader presses a
+mirror element ([browser transport](browser-transport.md#accessibility)).
+`termite-web` needs no change for it.
+
 ## Use it from your own app
 
 Enable the `web` feature and build a `cdylib` for `wasm32-unknown-unknown`:

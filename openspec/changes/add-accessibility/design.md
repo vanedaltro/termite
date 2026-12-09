@@ -717,3 +717,55 @@ reverse, bold, underline or a marker).
 - Validation failures are not painted by any built-in widget; they reach
   users through the validation events and their messages, so no state is
   carried by colour alone.
+
+### Package C (browser and WebAssembly ARIA mirror)
+
+- The protocol additions of section 4.2 are in `browser/mod.rs`'s shared
+  `Connection`, so `BrowserHost` and `BrowserPage` (and the WebAssembly
+  demos) behave the same. `reduced_motion` is in every frame response;
+  `accessibility` and `announcements` only for a client that connected
+  with `accessibility: true`, which starts the session's events consumer.
+  The response reuses the consumer's tree of the last painted frame, so the
+  mirror costs one derivation per painted frame, not per heartbeat, and the
+  tree is resent (with the next `revision`) only when it differs. Other
+  consumer events are dropped: the page gets whole trees.
+- The tree reply is the `accessibility_tree` shape, so mirror element ids
+  are node ids (`a11y-7`, `a11y-7:20`), not bare component keys. The
+  `accessibility_action` `key` takes a node id string or a component key
+  number. Actions become focus plus key presses routed through the normal
+  input path and the application's dispatch: `activate` presses Enter,
+  `increment` and `decrement` an arrow key by orientation, `expand` and
+  `collapse` Right and Left on tree items, Escape to close a select and
+  Enter otherwise (only when the expanded state differs), and items are
+  reached by stepping the cursor from the active item by set position
+  (Right and Left in tab strips and horizontal sets, Down and Up
+  otherwise); `select` on a radio button also presses Space. No synthetic
+  pointer events are used, because item nodes such as tabs carry no bounds.
+- Host preferences (`reduced_motion`, `contrast`, `forced_colors`) arrive
+  on connect and in a `preferences` packet and are stored for
+  `Session::host_preferences`; they are not applied. Applying them is the
+  opt-in of section 6 (decision 4 keeps it opt-in everywhere), which needs
+  the `AccessibilityOptions` of package B.
+- The painter upgrades whatever `#screen` it finds (both `index.html`
+  files now declare `role="application"` too), so pages that load
+  `app.js` need no change. Mirror elements are `div`s, never `span`s,
+  because cell readers select `#screen span`. Names go in `aria-label`,
+  except `text` and `paragraph` nodes, whose name is their text content,
+  and text boxes and comboboxes show their value as content; range roles
+  use `aria-value*` and other values join the description. Mirror
+  elements get `aria-live="off"` where their role implies a live region,
+  so announcements are spoken once, from the two live regions. A reader's
+  press arrives as a click on the element (the pointer never reaches it):
+  tabs, tree items, rows and grid cells send `select`, everything else
+  `activate`.
+- Blink: the CSS animation applies only while `#screen` lacks the
+  `reduced-motion` class, which follows the frame response flag.
+- Tests: Rust protocol tests (revision only on change, no derivation
+  without the mirror, announcements once, preferences, each action kind,
+  ignored nodes), the Chromium check against the `browser` example's
+  `--accessibility` screen (`getByRole`, `ariaSnapshot`, the CDP
+  `Accessibility.getFullAXTree` with no box-drawing or single-cell text,
+  `aria-activedescendant` after Tab, the polite region after a
+  notification, actions, element identity across updates, the blink under
+  the session flag, preference reports and an identical screenshot with
+  and without the mirror) and the WebAssembly counter by role and name.

@@ -408,6 +408,7 @@ async function verify() {
         await verifyHeaderClock(page);
         await verifyComponentNotifications(page);
         await verifyCommandFuzzy(page);
+        await verifyAccessibilityMirror(page);
         await verifyDevtools(page);
     } finally {
         if (browser) await browser.close();
@@ -594,7 +595,7 @@ async function verifySyntax(page) {
         await styled(2, "a");
         assert.deepEqual(await cell(0), ["[", 1, "#ffffff", false]);
         assert.deepEqual(await cell(2), ["a", 1, "#008000", true]);
-        const italicGlyph = page.locator("#screen > span > i.cell-glyph").filter({hasText: /^a$/}).first();
+        const italicGlyph = page.locator("#screen > .cells > span > i.cell-glyph").filter({hasText: /^a$/}).first();
         assert.equal(await italicGlyph.evaluate((glyph) => glyph.style.fontStyle), "italic");
         // A click places the caret before "a"; a typed wide glyph joins the string.
         await page.mouse.click(2 * 8 + 4, 8);
@@ -645,7 +646,7 @@ async function verifyScreenOverlay(page) {
         assert.equal(await page.evaluate(() =>
             window.lastTermiteFrame.cells.slice(72, 87).map((cell) => cell.symbol).join("")),
             "Mode    Overlay");
-        const stop = page.locator("#screen > span").filter({hasText: /^O$/}).first();
+        const stop = page.locator("#screen > .cells > span").filter({hasText: /^O$/}).first();
         assert.deepEqual(await stop.evaluate((cell) => [cell.style.left, cell.style.top]),
             ["64px", "48px"]);
         const halfBlocks = () => page.evaluate(() => {
@@ -2733,6 +2734,132 @@ async function verifyCommandFuzzy(page) {
     }
 }
 
+async function verifyAccessibilityMirror(page) {
+    const host = spawn(path.resolve(process.argv[2]), ["--accessibility"], {
+        stdio: ["ignore", "pipe", "pipe"],
+    });
+    const exited = once(host, "exit");
+    let trace = "";
+    host.stderr.on("data", (chunk) => { trace += chunk; });
+    // Wait for a trace line, running `nudge` while waiting when given.
+    const traced = async (pattern, nudge = async () => {}) => {
+        const deadline = Date.now() + 10_000;
+        while (!pattern.test(trace) && Date.now() < deadline) {
+            await nudge();
+            await new Promise((resolve) => setTimeout(resolve, 25)); // allow-sleep: poll interval inside a 10 s trace deadline
+        }
+        assert.match(trace, pattern);
+    };
+    const output = createInterface({input: host.stdout});
+    try {
+        const [url] = await once(output, "line");
+        await page.setViewportSize({width: 384, height: 224});
+        await page.goto(url);
+        const screen = page.locator("#screen");
+        const action = (key, kind) => screen.evaluate((element, detail) => element.dispatchEvent(
+            new CustomEvent("termite:accessibility-action", {detail})), {key, action: kind});
+        // Roles and names come from the semantic tree, not from the cells.
+        const application = page.getByRole("application", {name: "Settings"});
+        await application.waitFor();
+        assert.equal(await application.getAttribute("id"), "screen");
+        assert.equal(await page.locator("#screen > .cells").getAttribute("aria-hidden"), "true");
+        const checkbox = page.getByRole("checkbox", {name: "Reduce motion"});
+        assert.equal(await checkbox.getAttribute("aria-checked"), "false");
+        assert.equal(await page.getByRole("tab", {selected: true}).getAttribute("aria-label"), "General");
+        assert.equal(await page.getByRole("tab").count(), 2);
+        const combobox = page.getByRole("combobox", {name: "Theme"});
+        assert.equal(await combobox.getAttribute("aria-expanded"), "false");
+        const save = page.getByRole("button", {name: "Save"});
+        assert.equal(await save.count(), 1);
+        // Mirror elements lie over their widget's cells and let the pointer through.
+        const placement = await save.evaluate((element) => {
+            const style = getComputedStyle(element);
+            return [style.pointerEvents, style.color, element.getBoundingClientRect().height];
+        });
+        assert.deepEqual(placement, ["none", "rgba(0, 0, 0, 0)", 16]);
+        // The mirror paints nothing: the page looks the same without it.
+        const withMirror = await page.screenshot();
+        await page.evaluate(() => { document.querySelector("#screen .a11y").style.display = "none"; });
+        const withoutMirror = await page.screenshot();
+        await page.evaluate(() => { document.querySelector("#screen .a11y").style.display = ""; });
+        assert.ok(withMirror.equals(withoutMirror), "the mirror changed the painted page");
+        const snapshot = await screen.ariaSnapshot();
+        for (const line of [
+            '- application "Settings"', '- banner "Settings"', '- tablist', '- tab "General" [selected]',
+            '- checkbox "Reduce motion"', '- combobox "Theme"', '- button "Save"', "Unsaved changes",
+        ]) {
+            assert.ok(snapshot.includes(line), `${line} missing from\n${snapshot}`);
+        }
+        // Chromium's computed tree has no painted cell text: no separator rule,
+        // no single-cell glyph runs.
+        const cdp = await page.context().newCDPSession(page);
+        const {nodes} = await cdp.send("Accessibility.getFullAXTree");
+        const shown = nodes.filter((node) => !node.ignored);
+        const named = (role, name) => shown.some((node) => node.role?.value === role && node.name?.value === name);
+        assert.ok(named("application", "Settings"), "the screen is an application");
+        assert.ok(named("checkbox", "Reduce motion"), "the checkbox is in Chromium's tree");
+        assert.ok(named("button", "Save"), "the button is in Chromium's tree");
+        const texts = shown.map((node) => node.name?.value ?? "").filter(Boolean);
+        assert.ok(!texts.some((text) => /[─━│┃╭╮╰╯]/.test(text)), texts.join("|"));
+        const glyphs = shown.filter((node) => node.role?.value === "StaticText" && [...(node.name?.value ?? "")].length === 1);
+        assert.deepEqual(glyphs.map((node) => node.name.value), []);
+        await cdp.detach();
+        // Focus moves with Tab, and #screen points at the focused node.
+        const active = () => screen.getAttribute("aria-activedescendant");
+        assert.equal(await active(), "a11y-11");
+        assert.equal(await screen.evaluate((element) => document.activeElement === element), true);
+        await page.keyboard.press("Tab");
+        await page.waitForFunction(() => document.querySelector("#screen").getAttribute("aria-activedescendant") === "a11y-12");
+        assert.equal(await page.locator("#a11y-12").getAttribute("role"), "combobox");
+        // Expand the select through an accessibility action.
+        await action("12", "expand");
+        await page.waitForFunction(() => document.querySelector("#a11y-12").getAttribute("aria-expanded") === "true");
+        await action("12", "collapse");
+        await page.waitForFunction(() => document.querySelector("#a11y-12").getAttribute("aria-expanded") === "false");
+        // A reader's press on the button saves; the notification reaches the polite region.
+        await save.dispatchEvent("click");
+        await traced(/Action\(90\)/);
+        const polite = page.locator('.a11y-live[aria-live="polite"]');
+        await page.waitForFunction(() => document.querySelector('.a11y-live[aria-live="polite"]').textContent
+            === "Information: Saved. Settings stored");
+        assert.equal(await polite.getAttribute("role"), "status");
+        assert.equal(await page.getByRole("status").filter({hasText: "Settings stored"}).count(), 1);
+        // Checking the box by action switches reduced motion: the painter stops
+        // the blink although the system asks for none, and the element is kept.
+        const blink = page.locator("#screen .blink-slow").first();
+        assert.equal(await blink.evaluate((element) => getComputedStyle(element).animationName), "text-blink");
+        await checkbox.evaluate((element) => { window.mirrorCheckbox = element; });
+        await action("11", "activate");
+        await traced(/ReducedMotion\(true\)/);
+        await page.waitForFunction(() => document.querySelector("#a11y-11").getAttribute("aria-checked") === "true");
+        await page.waitForFunction(() => document.querySelector("#screen").classList.contains("reduced-motion"));
+        assert.equal(await blink.evaluate((element) => getComputedStyle(element).animationName), "none");
+        assert.equal(await checkbox.evaluate((element) => element === window.mirrorCheckbox), true);
+        await checkbox.dispatchEvent("click");
+        await traced(/ReducedMotion\(false\)/);
+        await page.waitForFunction(() => !document.querySelector("#screen").classList.contains("reduced-motion"));
+        assert.equal(await blink.evaluate((element) => getComputedStyle(element).animationName), "text-blink");
+        // A press on a tab selects it.
+        await page.getByRole("tab", {name: "About"}).dispatchEvent("click");
+        await page.waitForFunction(() => document.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("aria-label") === "About");
+        assert.ok((await screen.ariaSnapshot()).includes("Termite settings demo"));
+        // Media-query changes reach the session.
+        await page.emulateMedia({reducedMotion: "reduce", forcedColors: "active"});
+        await page.waitForFunction(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+        await screen.focus();
+        // The application reads the preferences on its next input.
+        await traced(/Preferences\(reduced_motion=true, contrast=NoPreference, forced_colors=true\)/,
+            () => page.keyboard.press("x"));
+        await page.emulateMedia({reducedMotion: "no-preference", forcedColors: "none"});
+        await page.goto("about:blank");
+        assert.deepEqual(await boundedExit(exited), [0, null]);
+        console.log("Chromium verified the accessibility mirror: roles, names and states by role, the AX tree without cell glyphs, aria-activedescendant after Tab, live regions, accessibility actions, blink following the session and preference reports");
+    } finally {
+        output.close();
+        if (host.exitCode === null) host.kill();
+    }
+}
+
 async function verifyProtocolClose() {
     const host = spawn(path.resolve(process.argv[2]), [], {stdio: ["ignore", "pipe", "pipe"]});
     const exited = once(host, "exit");
@@ -2813,7 +2940,21 @@ async function verifyChartInteractionOnly() {
     }
 }
 
-const checks = process.argv.includes("--images-only")
+async function verifyAccessibilityOnly() {
+    // node tests/verify_browser.cjs BROWSER REPLAY --chromium-single-process --accessibility-only
+    const {chromium} = require("playwright");
+    const args = process.argv[4] === "--chromium-single-process" ? ["--single-process"] : [];
+    const browser = await chromium.launch({args});
+    try {
+        await verifyAccessibilityMirror(await browser.newPage({reducedMotion: "no-preference"}));
+    } finally {
+        await browser.close();
+    }
+}
+
+const checks = process.argv.includes("--accessibility-only")
+    ? verifyAccessibilityOnly()
+    : process.argv.includes("--images-only")
     ? verifyImagesOnly()
     : process.argv.includes("--chart-interaction-only")
     ? verifyChartInteractionOnly()

@@ -170,6 +170,66 @@ impl Session {
         self.push_announcement(text, Politeness::Assertive);
     }
 
+    /// The display preferences the host last reported; the defaults until
+    /// one does.
+    pub fn host_preferences(&self) -> super::HostPreferences {
+        self.accessibility.host
+    }
+
+    /// Record the user's display preferences as the host reports them. The
+    /// browser transport calls it on connect and whenever the page's media
+    /// queries change; other hosts may call it too.
+    pub fn set_host_preferences(
+        &mut self,
+        preferences: super::HostPreferences,
+    ) -> Result<(), Error> {
+        self.ensure_open()?;
+        self.accessibility.host = preferences;
+        Ok(())
+    }
+
+    /// Start the browser mirror's consumer and return the tree of the
+    /// current frame with the announcements queued since the last call.
+    /// Other events are dropped: the mirror sends whole trees.
+    #[cfg(feature = "web")]
+    pub(crate) fn mirror_accessibility(
+        &mut self,
+    ) -> Result<(AccessibilityTree, Vec<Announcement>), Error> {
+        self.ensure_open()?;
+        if self.accessibility.consumer.is_none() {
+            self.accessibility.consumer = Some(Box::default());
+        }
+        self.inspect_frame()?;
+        let observed = self
+            .accessibility
+            .consumer
+            .as_ref()
+            .is_some_and(|consumer| consumer.latest().is_some());
+        if observed {
+            // Close live-region windows that elapsed without a new paint.
+            let now = self.scheduler.now();
+            let state = &mut self.accessibility;
+            if let Some(consumer) = state.consumer.as_mut() {
+                consumer.flush(now, &mut state.history);
+            }
+        } else {
+            self.observe_accessibility();
+        }
+        let consumer = self
+            .accessibility
+            .consumer
+            .as_mut()
+            .expect("the mirror consumer was started");
+        let tree = consumer.latest().cloned().expect("the frame was observed");
+        let mut announcements = Vec::new();
+        while let Some(event) = consumer.next() {
+            if let AccessibilityEvent::Announcement(announcement) = event {
+                announcements.push(announcement);
+            }
+        }
+        Ok((tree, announcements))
+    }
+
     /// Compare the current frame's tree with the retained one.
     pub(crate) fn observe_accessibility(&mut self) {
         let Some(frame) = self.frame.as_ref() else {
