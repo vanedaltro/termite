@@ -931,7 +931,7 @@ ABI 1.10 advertises `TERMITE_CAP_REACTIVE_STATE`. A session can define validated
 | `refresh_component` | Component `key` and `refresh` | `null` |
 | `pending_recomposition` | None | Active component identities awaiting a new view submission |
 
-Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts Unicode scalar values.
+Rules accept any JSON value by default. Use `{"kind":"boolean"}`, `{"kind":"integer","min":0,"max":100}`, or `{"kind":"text","min_length":1,"max_length":12}` to constrain inputs. Bounds are inclusive and optional. Text length counts grapheme clusters, as the field `length` validator does (before ABI 1.NEXT it counted Unicode scalar values).
 
 Expressions use `copy` with a `value` term, `sum` or `concat` with `terms`, `equals` with `left` and `right` terms, or `choose` with a boolean `condition` name and literal `when_true` and `when_false` results. A term is `{"name":"count"}` or `{"value":1}`. References resolve to earlier definitions. A failed validation or calculation rolls back the full batch.
 
@@ -1152,6 +1152,27 @@ outcome includes the selected keys in view order.
   `{"length":{"min":1,"max":5}}`. `widget_state` takes `key` and returns
   the editor value, cursor and selection as UTF-8 byte offsets, scroll offsets
   and matching suggestions. Masking applies to rendered cells.
+- ABI 1.NEXT adds cluster and column units to the editor `widget_state`:
+  `cursor_grapheme` (the number of grapheme clusters before the cursor),
+  `selection_graphemes` (the selection as `[start, end]` cluster indices)
+  and `cursor_column` (the caret's column on its source line in cells under
+  the session's width profile, with document tabs expanded, mask glyphs for
+  a masked field and the formatted display for a template field; the
+  line-number gutter and soft-wrapped rows are not counted). The byte
+  offsets are unchanged.
+- ABI 1.NEXT adds the editor option `word_movement` (default `false`). When
+  it is `true`, Ctrl or Alt (not both) with Left or Right moves the caret to
+  the previous word start or the next word end, crossing line breaks, and
+  Shift extends the selection; Ctrl or Alt with Backspace or Delete deletes
+  to the same place (or deletes the selection). Alt+B, Alt+F and Alt+D, which
+  macOS terminals send for Option+Left, Option+Right and Option+Delete, do the
+  same. Words are UAX #29 word segments with a letter, digit or symbol;
+  spaces, punctuation and invisible format characters are skipped, and
+  Chinese, Japanese and Thai text steps one cluster at a time. A masked
+  field moves and deletes to the start or end of the value, and a field
+  with a `template` keeps its group keys. Without the option these keys
+  stay unclaimed, so application bindings receive them as before. Each
+  deletion is one undo step.
   `apply_editor_suggestion` applies a current match by widget `key` and
   zero-based `index`, then scrolls the field to reveal the caret.
 - ABI 1.30 advertises `TERMITE_CAP_FIELD_VALIDATORS`. A field can specify
@@ -1392,7 +1413,8 @@ outcome includes the selected keys in view order.
   `search: true` works in both presentations. While the menu is open,
   printable keys without Control, Alt or Super extend a case-insensitive
   substring search of option labels. The cursor moves to the enabled
-  match that starts earliest in its label, then the first in menu order.
+  match that starts earliest in its label (counted in grapheme clusters),
+  then the first in menu order.
   A query with no match leaves the cursor in place. The committed value
   changes only on Enter or click. Space adds to a non-empty query and
   otherwise activates. The query resets 700 ms after its last key on the

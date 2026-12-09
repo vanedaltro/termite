@@ -174,7 +174,7 @@ logic.
 | `Pilot::new(columns, rows)` | `Pilot(columns=, rows=)` | Opens a headless session with the default theme |
 | `press(KeySymbol::Enter)` | `press("enter")` | Presses one key |
 | `press_with(key, modifiers)` | `press("tab", shift=True)` | Presses a key with modifiers |
-| `type_text("Ada")` | `type("Ada")` | Presses each character as a key |
+| `type_text("Ada")` | `type("Ada")` | Presses each character as a key; a cluster of several characters (an emoji sequence, a letter with combining marks) goes as one `text` input |
 | `paste("text")` | `paste("text")` | Sends one bracketed paste |
 | `click("#save")` | `click("#save")` | Clicks the middle of the first node matching a selector |
 | `click_key(key)`, `click_at(column, row)` | `click_key(key)`, `click_at(column, row)` | Clicks a node or a cell |

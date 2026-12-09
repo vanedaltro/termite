@@ -65,10 +65,12 @@ class Pilot(Generic[A]):
                              "modifiers": shortcut.get("modifiers", {})})
 
     async def type(self, text: str) -> None:
-        """Press each character of ``text``."""
-        for character in text:
-            await self.send({"kind": "key", "key": {"character": character}, "phase": "press",
-                             "modifiers": {}})
+        """Type ``text`` one grapheme cluster at a time: a one-character
+        cluster as its key, a longer one (an emoji sequence, a letter with
+        combining marks) as one ``text`` input."""
+        from ..testing import _typed_inputs
+        for interaction in _typed_inputs(text):
+            await self.send(interaction)
 
     async def paste(self, text: str) -> None:
         await self.send({"kind": "paste", "text": text})

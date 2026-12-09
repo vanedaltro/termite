@@ -78,11 +78,28 @@ impl Pilot {
         })
     }
 
-    /// Press each character of `text` as its own key, in order.
+    /// Type `text` one grapheme cluster at a time, in order.
+    ///
+    /// A cluster of one character is pressed as its key. A cluster of several
+    /// characters (an emoji sequence, a letter with combining marks) is sent
+    /// as one `text` input, as a terminal or input method delivers it, so it
+    /// is never split into keys. Clusters with control characters (such as
+    /// CR LF) are still pressed one key per character.
     pub fn type_text(&mut self, text: &str) -> Result<Vec<RoutedInput>, Error> {
         let mut routed = Vec::new();
-        for ch in text.chars() {
-            routed.extend(self.press(KeySymbol::Character(ch))?);
+        for (_, cluster) in crate::text::clusters(text) {
+            let mut characters = cluster.chars();
+            match (characters.next(), characters.next()) {
+                (Some(ch), None) => routed.extend(self.press(KeySymbol::Character(ch))?),
+                _ if cluster.chars().any(char::is_control) => {
+                    for ch in cluster.chars() {
+                        routed.extend(self.press(KeySymbol::Character(ch))?);
+                    }
+                }
+                _ => routed.extend(self.send(InteractionInput::Text {
+                    text: cluster.into(),
+                })?),
+            }
         }
         Ok(routed)
     }
