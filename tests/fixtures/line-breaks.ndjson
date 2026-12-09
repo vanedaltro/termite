@@ -1,0 +1,13 @@
+{"request":{"op":"inject_interaction","input":{"kind":"resize","columns":8,"rows":3}},"expect":{"accepted":true}}
+{"request":{"op":"poll_interaction","timeout_ms":0},"expect":{"input":{"columns":8,"kind":"resize","rows":3},"outcome":{"columns":8,"kind":"resized","rows":3},"target":null}}
+{"request":{"op":"submit","root":{"key":1,"kind":"label","id":"cjk","text":"中文测试，你好！"}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#cjk { text-wrap: wrap; }"},"expect":null}
+{"request":{"op":"snapshot_text"},"expect":{"text":"termite snapshot v1 8x3\n-- text\n|中文测试|\n|，你好！|\n|        |\n-- styles\n|AAAAAAAA|\n|AAAAAAAA|\n|BBBBBBBB|\n-- legend\nA fg=white bg=default\nB fg=default bg=default\n","version":1}}
+{"request":{"op":"stylesheet","css":"#cjk { text-wrap: unicode; }"},"expect":null}
+{"request":{"op":"snapshot_text"},"expect":{"text":"termite snapshot v1 8x3\n-- text\n|中文测  |\n|试，你  |\n|好！    |\n-- styles\n|AAAAAABB|\n|AAAAAABB|\n|AAAABBBB|\n-- legend\nA fg=white bg=default\nB fg=default bg=default\n","version":1}}
+{"request":{"op":"submit","root":{"key":2,"kind":"label","id":"zwsp","text":"co\u00adop\u2060era\u200bte"}},"expect":{}}
+{"request":{"op":"stylesheet","css":"#zwsp { text-wrap: wrap; }"},"expect":null}
+{"request":{"op":"snapshot_text"},"expect":{"text":"termite snapshot v1 8x3\n-- text\n|cooperat|\n|e       |\n|        |\n-- styles\n|AAAAAAAA|\n|ABBBBBBB|\n|BBBBBBBB|\n-- legend\nA fg=white bg=default\nB fg=default bg=default\n","version":1}}
+{"request":{"op":"stylesheet","css":"#zwsp { text-wrap: unicode; }"},"expect":null}
+{"request":{"op":"snapshot_text"},"expect":{"text":"termite snapshot v1 8x3\n-- text\n|coopera |\n|te      |\n|        |\n-- styles\n|AAAAAAAB|\n|AABBBBBB|\n|BBBBBBBB|\n-- legend\nA fg=white bg=default\nB fg=default bg=default\n","version":1}}
+{"request":{"op":"stylesheet","css":"#zwsp { text-wrap: uax14; }"},"expect":{"diagnostic":{"message":"invalid style declaration","offset":7}}}

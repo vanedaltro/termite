@@ -1,12 +1,12 @@
 //! The mixed-script corpus (`tests/fixtures/text-corpus`) against the shared
 //! text module: clusters, widths in both ambiguous modes, the `codepoints`
 //! base against per-code-point `wcwidth`, label painting width and wrapping
-//! at every width.
+//! at every width (space and UAX #14 line breaks).
 
 use serde_json::Value;
 use termite::{
     Node, RichText, Session, Size, TextAlign, TextFlow, TextOverflow, TextWidth, Theme,
-    text::{self, AmbiguousWidth, TAB_STOP, WidthBase, WidthProfile},
+    text::{self, AmbiguousWidth, LineBreaks, TAB_STOP, WidthBase, WidthProfile},
 };
 
 struct Entry {
@@ -218,11 +218,16 @@ fn wrapping_at_every_width_never_splits_a_cluster_or_a_wide_cell() {
             .map(|(offset, cluster, width, _)| (*offset, (cluster.as_str(), *width)))
             .collect();
         let text = RichText::plain(entry.text.clone());
-        for word_wrap in [false, true] {
+        for (word_wrap, line_breaks) in [
+            (false, LineBreaks::Spaces),
+            (true, LineBreaks::Spaces),
+            (true, LineBreaks::Unicode),
+        ] {
             let flow = TextFlow {
                 align: TextAlign::Start,
                 overflow: TextOverflow::Wrap,
                 word_wrap,
+                line_breaks,
             };
             for width in 1..=entry.width.max(1) as u16 {
                 let glyphs = text.layout_with_flow(width, 200, flow);
@@ -230,7 +235,7 @@ fn wrapping_at_every_width_never_splits_a_cluster_or_a_wide_cell() {
                 for glyph in &glyphs {
                     assert!(
                         glyph.column + glyph.width <= width,
-                        "{} width {width}: {glyph:?}",
+                        "{} width {width} {line_breaks:?}: {glyph:?}",
                         entry.id
                     );
                     let source = glyph.source.expect("wrapped text has no ellipsis");
@@ -277,7 +282,7 @@ fn wrapping_at_every_width_never_splits_a_cluster_or_a_wide_cell() {
                         .into_iter()
                         .filter(|source| !boundaries[source].0.trim().is_empty())
                         .collect();
-                    assert_eq!(kept, wanted, "{} width {width} words", entry.id);
+                    assert_eq!(kept, wanted, "{} width {width} {line_breaks:?}", entry.id);
                 }
             }
         }

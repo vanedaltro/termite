@@ -96,6 +96,24 @@ The terminal writers SHALL write every cluster outside the plain class by blanki
 - WHEN the bytes to write it are measured
 - THEN they SHALL equal the bytes written before this change
 
+### Requirement: Opt-in Unicode line breaking
+Termite SHALL offer the `text-wrap: unicode` stylesheet value, advertised as the `unicode_line_breaks` feature, that word-wraps text at the line-break opportunities of UAX #14 instead of only after spaces. Without the value, wrapping SHALL be unchanged. Scripts whose word boundaries need a dictionary (Thai, Lao, Khmer, Burmese) SHALL break only where UAX #14 finds an opportunity without one, such as spaces and U+200B.
+
+#### Scenario: Chinese punctuation stays with its ideograph
+- GIVEN the corpus line `中文测试，你好！` in a label 8 columns wide with `text-wrap: unicode`
+- WHEN it is drawn
+- THEN the rows SHALL be `中文测`, `试，你` and `好！`, so no row starts with the fullwidth comma or exclamation mark
+
+#### Scenario: Zero width space and word joiner
+- GIVEN the corpus line `co`, U+00AD, `op`, U+2060, `era`, U+200B, `te` in a label 8 columns wide with `text-wrap: unicode`
+- WHEN it is drawn
+- THEN the rows SHALL be `coopera` and `te`, breaking after U+200B and never at U+2060
+
+#### Scenario: Wrapping without the value is unchanged
+- GIVEN the same labels with `text-wrap: wrap`
+- WHEN they are drawn
+- THEN they SHALL wrap as before, after spaces and otherwise between clusters
+
 ### Requirement: Bidirectional text
 When the session reorders (an opt-in `bidi` setting), Termite SHALL lay out text with right-to-left characters by UAX #9: it SHALL wrap in logical order, reorder each display line by rules L1 to L4 with mirrored brackets, and resolve `start` and `end` alignment against the paragraph direction. Text without right-to-left characters or directional controls SHALL be laid out exactly as before.
 

@@ -263,6 +263,24 @@ operations, so clients built against an older 1.x ABI keep working.
   builds. With reordering off, every frame and terminal byte is unchanged.
 - `tests/fixtures/text-corpus/bidi-expected.json`: the expected visual order
   of the corpus lines with right-to-left text, and the `bidi-text` replay.
+- Opt-in Unicode line breaking (ABI 1.147, text task A.11): the
+  `text-wrap: unicode` stylesheet value, advertised as
+  `unicode_line_breaks`, word-wraps labels, button captions, rich text,
+  markup and Markdown views at UAX #14 line-break opportunities
+  (`unicode-linebreak` 0.1.5, alloc-only, Apache-2.0): between CJK
+  ideographs, kana and Hangul syllables, never before closing punctuation,
+  after U+200B ZERO WIDTH SPACE and U+00AD SOFT HYPHEN, never at U+2060
+  WORD JOINER or no-break spaces. Rust has `text::LineBreaks`,
+  `text::line_break_opportunities` and `TextFlow::line_breaks`. Thai, Lao,
+  Khmer and Burmese words still break only at spaces and U+200B (UAX #14
+  needs a dictionary for them). Without the value, wrapping is unchanged.
+  The `line-breaks` replay and Rust tests check the CJK and U+200B corpus
+  lines, and the corpus wrapping test runs every line under `unicode`.
+- The text handling guide covers every text feature: a settings overview,
+  line breaking, per-language notes and how to set each option from
+  Python, Go, C, C++ and Lua. `docs/terminal-compatibility.md` has a
+  pending checklist and an empty results table for measuring the
+  graphical terminals with `text_probe`.
 - Terminal screen-reader mode (Milestone 10, accessibility package B,
   ABI 1.146). `AccessibilityOptions` in `SessionOptions` and the
   `accessibility` open option (`screen_reader`, `reduced_motion`,
@@ -304,6 +322,9 @@ operations, so clients built against an older 1.x ABI keep working.
   pilots) send a cluster of several characters, such as an emoji sequence
   or a letter with combining marks, as one `text` input instead of one key
   per character. Single characters are still pressed as keys.
+- `TextFlow` has a new `line_breaks` field and implements `Default`.
+  Struct literals add `line_breaks: LineBreaks::Spaces` (the previous
+  behaviour) or `..TextFlow::default()`.
 - `SessionOptions` has a new `accessibility` field. Struct literals that
   list every field add `..SessionOptions::default()` or
   `accessibility: AccessibilityOptions::default()`; JSON open options are

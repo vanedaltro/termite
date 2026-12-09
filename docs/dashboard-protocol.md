@@ -163,6 +163,7 @@ each such name and the ABI minor that first supported it.
 | `frame_caret` | 1.144 |
 | `bidi_text` | 1.145 |
 | `screen_reader_mode` | 1.146 |
+| `unicode_line_breaks` | 1.147 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -742,6 +743,35 @@ take `options.caret_movement`: `visual` (the default) moves Left and Right
 by screen cell on lines with right-to-left text, `logical` by logical
 cluster.
 
+## Line breaking
+
+ABI 1.147, advertised as `unicode_line_breaks`, adds the `unicode` value
+of the `text-wrap` stylesheet property. It word-wraps like `wrap`, but a
+line may end only at the line-break opportunities of the Unicode Line
+Breaking Algorithm (UAX #14): between CJK ideographs and kana, after a
+space unless closing punctuation follows, after U+200B ZERO WIDTH SPACE,
+U+00AD SOFT HYPHEN and hyphens, and never at U+2060 WORD JOINER or a
+no-break space. A fullwidth comma, a closing bracket or a Japanese
+prolonged sound mark never starts a line.
+
+```json
+{"op": "stylesheet", "css": "#notes { text-wrap: unicode; }"}
+```
+
+It applies to labels, button captions, rich text, markup and Markdown
+views. A segment wider than the line is still split between clusters, and
+when no opportunity precedes the overflow, the last run of spaces is used.
+Fields and editors treat `unicode` like `wrap` (soft wrap after spaces).
+Thai, Lao, Khmer and Burmese words need a dictionary that UAX #14 does not
+have, so they break only at spaces, as with `wrap`. Nodes without the value
+wrap exactly as before. An older library reports `text-wrap: unicode` as an
+invalid style declaration, so check the feature name first. The
+[text handling guide](text-handling.md#line-breaking) has examples per
+language, and the [line-break replay](../tests/fixtures/line-breaks.ndjson)
+checks the CJK and U+200B corpus lines across the bindings. Rust exposes
+`TextFlow::line_breaks`, `text::LineBreaks` and
+`text::line_break_opportunities`.
+
 ## Responsive breakpoints
 
 ABI 1.109 adds breakpoint classes. `set_breakpoints` takes optional
@@ -881,7 +911,7 @@ ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, 
 - ABI 1.141 gives fields and editors the `preedit` part for an open [input-method composition](workspace-protocol.md#committed-text-and-composition). It layers over the default single underline of the preedit cells, which sit over the text paint; the caret inside the preedit keeps the underline unless the part replaces it.
 - Markdown viewers support `markdown-strong`, `markdown-emphasis`, `markdown-strike`, `markdown-code`, `markdown-table-header`, and `markdown-table-line`. They layer in that order over each span's rendered style, so `markdown-strike-style: not strike` removes the strike. `markdown-code` styles inline code, and `markdown-table-line` styles the ` │ ` cell separators. Wrapping, heading rows, link targets, and streamed appends use the same rendered text. ABI 1.121 gives static `markdown` text nodes the same six parts in the same order, resolved in the node's own state, so `#notes:hover { markdown-code-color: blue; }` applies while the pointer is over the node and `!important` wins over `:hover`. Wrapping, resize and stylesheet reloads repaint the parts, and a node without Markdown part declarations keeps its rendered styles.
 
-Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
+Labels, rich text, markup, and button captions support `text-align` with `start`, `left`, `center`, `end`, `right`, or `justify`. Use `text-wrap: wrap` to break between words, `unicode` to break at Unicode line-break opportunities ([ABI 1.147](#line-breaking)), and `nowrap` to skip word wrapping. Leading spaces remain part of the first line's text. `text-overflow` selects grapheme-aware `fold`, `clip`, or `ellipsis` for long lines or words. Ellipsis mode also marks overflow caused by spaces at the end of a paragraph. Soft-wrapped lines can justify, and the final line of a paragraph starts at the left. A matching alignment declaration overrides the text value's alignment, and `initial` restores it. An explicit rich-text row reservation still controls the widget height. Text targets follow their painted cells, and an ellipsis has no target.
 
 ABI 1.72 adds `trim_wrap: true` on a `rich_text` node to word-wrap a paragraph and remove leading breakable whitespace from each displayed line. This preserves authored line breaks, nonbreaking spaces, and the styles and targets on visible text. An explicit `text-wrap: nowrap` skips trimming. In Rust, use `AttributedRichText::with_wrap_trim(true)` with `Node::attributed_text`.
 
