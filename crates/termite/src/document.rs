@@ -2546,7 +2546,7 @@ enum SceneLayout {
         commands: Vec<SceneDrawingStep>,
     },
     /// A third-party widget painted by the application with drawing
-    /// commands; its inputs are queued as `custom_event` outcomes (ABI 1.NEXT).
+    /// commands; its inputs are queued as `custom_event` outcomes (ABI 1.138).
     Custom {
         widget: String,
         columns: u16,

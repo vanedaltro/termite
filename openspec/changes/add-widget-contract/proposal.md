@@ -37,7 +37,7 @@ published from those languages.
     metadata.
   - `widget_api::testing`: draw a widget in both modes and require
     identical cells, for snapshot tests.
-- Add the scene protocol's `custom` node (ABI 1.NEXT): a type name, a
+- Add the scene protocol's `custom` node (ABI 1.138): a type name, a
   natural size, drawing commands, `can_focus` and optional accessibility
   metadata. The runtime focuses and routes input to it and queues each
   input as a `custom_event` outcome for the application, which redraws by
@@ -60,7 +60,7 @@ published from those languages.
 
 Existing fixtures replay unchanged, existing snapshots and screenshots are
 unchanged, and the C ABI number is not bumped here (the integrator assigns
-ABI 1.NEXT).
+ABI 1.138).
 
 ## Capabilities
 

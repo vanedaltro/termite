@@ -402,7 +402,7 @@ reach focusable containers through this scene protocol. In Rust, use
 
 ### Custom widgets
 
-ABI 1.NEXT adds the `custom` node kind: a third-party widget that the
+ABI 1.138 adds the `custom` node kind: a third-party widget that the
 application paints with [drawing commands](#content-choice-controls-and-motion)
 and whose input it handles itself, so widgets can be published from Python,
 Go, C, C++ and Lua as well as Rust. The [writing widgets guide](writing-widgets.md)

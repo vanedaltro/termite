@@ -72,7 +72,7 @@ operations, so clients built against an older 1.x ABI keep working.
   are styled as `.<type>--<part>` children. `widget_api::testing` draws a
   widget in both modes and compares them. The module documents what
   counts as a breaking change.
-- Scene-protocol custom widgets (ABI 1.NEXT): a `custom` node with a type
+- Scene-protocol custom widgets (ABI 1.138): a `custom` node with a type
   name, a natural size, drawing commands, `can_focus` and accessibility
   metadata, whose inputs are queued as `custom_event` outcomes for the
   application to handle. Python subclasses

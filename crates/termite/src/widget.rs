@@ -585,7 +585,7 @@ pub enum WidgetOutcome {
         activated: bool,
     },
     /// An input for a scene-protocol custom widget, whose application
-    /// handles it and redraws the widget (ABI 1.NEXT).
+    /// handles it and redraws the widget (ABI 1.138).
     CustomEvent {
         event: crate::widget_api::CustomEvent,
     },
