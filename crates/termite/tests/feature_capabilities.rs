@@ -98,9 +98,8 @@ fn named_features_have_no_legacy_bit() {
     assert_eq!(document::NAMED_FEATURES[6], ("bidi_text", 145));
     // The screen-reader mode arrived in ABI 1.146.
     assert_eq!(document::NAMED_FEATURES[7], ("screen_reader_mode", 146));
-    // `text-wrap: unicode` (UAX #14 line breaking) arrives in ABI 1.NEXT.
-    assert_eq!(document::NAMED_FEATURES[8].0, "unicode_line_breaks");
-    assert!(document::NAMED_FEATURES[8].1 > 146);
+    // `text-wrap: unicode` (UAX #14 line breaking) arrived in ABI 1.147.
+    assert_eq!(document::NAMED_FEATURES[8], ("unicode_line_breaks", 147));
 }
 
 #[test]

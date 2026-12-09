@@ -4340,13 +4340,8 @@ pub const NAMED_FEATURES: [(&str, u16); 9] = [
     ("frame_caret", 144),
     ("bidi_text", 145),
     ("screen_reader_mode", 146),
-    ("unicode_line_breaks", ABI_NEXT),
+    ("unicode_line_breaks", 147),
 ];
-
-/// The ABI minor version after the current one, for features that land
-/// before their release assigns the number (ABI 1.NEXT). The release that
-/// assigns the version replaces it.
-const ABI_NEXT: u16 = 147;
 
 /// Return the sorted, stable, lowercase names of the document features the
 /// shared runtime supports.

@@ -263,7 +263,7 @@ operations, so clients built against an older 1.x ABI keep working.
   builds. With reordering off, every frame and terminal byte is unchanged.
 - `tests/fixtures/text-corpus/bidi-expected.json`: the expected visual order
   of the corpus lines with right-to-left text, and the `bidi-text` replay.
-- Opt-in Unicode line breaking (ABI 1.NEXT, text task A.11): the
+- Opt-in Unicode line breaking (ABI 1.147, text task A.11): the
   `text-wrap: unicode` stylesheet value, advertised as
   `unicode_line_breaks`, word-wraps labels, button captions, rich text,
   markup and Markdown views at UAX #14 line-break opportunities

@@ -232,7 +232,7 @@ The value applies to labels, button captions, rich text, markup and
 Markdown views. Fields and editors soft-wrap after spaces; for them
 `unicode` turns soft wrap on like `wrap`. Table cells keep space wrapping.
 The scene protocol advertises the value as `unicode_line_breaks` (ABI
-1.NEXT); an older library reports it as an invalid style declaration. In
+1.147); an older library reports it as an invalid style declaration. In
 Rust and in `no_std` builds of `termite-render`, set
 `TextFlow::line_breaks` to `LineBreaks::Unicode`; `text::line_break_opportunities`
 lists the opportunities of a string.

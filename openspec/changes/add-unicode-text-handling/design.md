@@ -692,7 +692,7 @@ What the bidi implementation settled where the design above left room:
   `TextFlow` gained the `line_breaks` field and `Default` (a struct-literal
   change recorded in the changelog), so the mode travels with the flow
   through measurement, painting and hit tests without a scoped context.
-  The feature name is `unicode_line_breaks` (ABI 1.NEXT).
+  The feature name is `unicode_line_breaks` (ABI 1.147).
 - **Where opportunities apply.** The opportunities of the whole text are
   computed once per layout (`text::line_break_opportunities`) and a break
   is allowed before a cluster whose start offset is an opportunity; one
