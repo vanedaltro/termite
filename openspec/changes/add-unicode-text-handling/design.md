@@ -484,19 +484,73 @@ The benchmarks join `crates/termite-bench/benches/frames.rs` (or a new
 
 1. Should the width probe and the fallback table be on by default in 0.6.0,
    or stay opt-in until the matrix covers the common terminals?
+   **Decision:** opt-in in 0.6.0 (a session option, the `text_width`
+   request and `TERMITE_TEXT_WIDTH`); the default output is unchanged.
 2. Should `ambiguous: wide` be chosen automatically from the locale
    (`LANG=ja_JP.*`, `zh_*`, `ko_*`), or only by explicit setting? Terminals
    differ, so automatic choice can be wrong both ways.
+   **Decision:** only by explicit setting, never from the locale.
 3. Is the `codepoints` base worth supporting, or is "unicode + overrides +
    cursor re-synchronisation" enough for legacy terminals?
+   **Decision:** keep the `codepoints` base.
 4. UAX #14 line breaking: adopt `unicode-linebreak` as an opt-in wrap mode
    now, or wait for a dictionary-capable segmenter (ICU4X) for Thai, Lao,
    Khmer and Burmese?
+   **Decision:** `unicode-linebreak` only as an opt-in wrap mode, optional
+   in the first wave (task A.11, not implemented yet).
 5. Arabic shaping with presentation forms (as some terminal apps do) or
    leave glyph shaping to the terminal and font?
+   **Decision:** no presentation-form shaping; shaping stays with the
+   terminal.
 6. Should the terminal cursor follow the caret by default (it changes the
    cursor-position bytes every frame for focused editors), or be opt-in?
+   **Decision:** opt-in through the `terminal_caret` setting.
 7. Kitty flag 16 (associated text): contribute support to crossterm or
    parse CSI u ourselves?
+   **Decision:** parse the associated text ourselves; no crossterm fork.
 8. Default caret movement in RTL lines: visual (platform convention,
    proposed) or logical (simpler, matches some terminal editors)?
+   **Decision:** visual by default.
+
+## Implementation notes (package A)
+
+What the first implementation settled where the design above left room:
+
+- **Threading the profile.** `termite-render` gains an opt-in `std`
+  feature with a per-thread active profile (`text::with_profile`,
+  `text::active_profile`); without it the active profile is always the
+  default, and explicit-profile functions (`rendered_clusters`,
+  `cluster_width`, `str_width`) remain. The `termite` crate enables it and
+  scopes the session's profile around painting, document requests, input
+  routing, stylesheet application and immediate frames, so rich text,
+  `CellBuffer::put_glyph` and `replace_cells` follow the session without
+  new parameters on their public signatures. `replace_cells` accepts a
+  glyph whose width matches the active profile or the default profile, so
+  Termite's own single-cell glyphs (borders, markers) stay one cell when
+  ambiguous characters are wide.
+- **Re-synchronisation is part of the opt-in.** It is on for every
+  setting except the default (`resync` overrides it), so the default
+  setting writes the same bytes. Cells are erased with ECH (`CSI n X`),
+  which keeps the cursor in place, instead of spaces and a second move:
+  at most 12 extra bytes per uncertain cluster.
+- **One round trip for mode 2027.** The probe sends DECRQM, `CSI ? 2027 h`
+  and DECRQM again before the per-class measurements, so the measurements
+  already run in the mode, and ends with DSR 5 as a marker. Without a
+  confirmed switch from reset to set, the session sends `CSI ? 2027 l`
+  right after the probe.
+- **`codepoints` follows `wcwidth`.** Per-scalar widths come from
+  `unicode-width`, except conjoining Hangul vowels and trailing consonants,
+  emoji tag characters and U+00AD, which count one cell as `wcwidth` gives
+  them; the corpus `wcwidth_sum` values then match.
+- **U+FFFD stays narrow.** The corpus manifest's ambiguous-wide widths for
+  control clusters are 1, and NEL, U+2028 and U+2029 are hard breaks of
+  width 0 (the generator and manifest were updated accordingly).
+- **Fallback rows.** The `tmux and screen` row is split into measured
+  `tmux` (tmux 3.8), `screen` (GNU Screen 4.00.03) and a new `xterm_js`
+  row (xterm.js 5.5.0, also matched by `TERM_PROGRAM=vscode`). The
+  graphical-terminal rows are still the design's.
+- **Legacy chart labels.** The legacy `Chart` raster stores one `char` per
+  cell, so its labels keep replacing characters that are not one cell
+  (now under the active profile) with `?`; chart presentations, cell plots,
+  pies, box plots and tooltips lay out whole clusters with their full
+  width.

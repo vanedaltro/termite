@@ -253,3 +253,30 @@ fn rich_text_wraps_and_paints_with_the_session_profile() {
     // dropped whole instead of split, and the words wrap around it.
     assert_eq!(rows(&mut session), ["ab", "cd", ""]);
 }
+
+#[test]
+fn labels_stop_at_every_line_separator_as_at_lf() {
+    let mut session = session(8);
+    for text in [
+        "ab\ncd",
+        "ab\u{85}cd",
+        "ab\u{2028}cd",
+        "ab\u{2029}cd",
+        "ab\r\ncd",
+    ] {
+        session.submit(Node::label(1, text)).unwrap();
+        let frame = session.draw().unwrap();
+        let rows: Vec<String> = (0..2)
+            .map(|row| {
+                (0..8)
+                    .filter_map(|column| frame.cell(column, row))
+                    .map(|cell| cell.symbol.clone())
+                    .collect::<String>()
+                    .trim_end()
+                    .to_owned()
+            })
+            .collect();
+        // A label paints its first line.
+        assert_eq!(rows, ["ab", ""], "{text:?}");
+    }
+}

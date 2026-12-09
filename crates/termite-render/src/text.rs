@@ -829,62 +829,96 @@ pub struct FallbackRow {
     pub mode_2027: bool,
 }
 
-const fn legacy_emoji(profile: WidthProfile) -> WidthProfile {
-    let mut overrides = profile.overrides;
-    // Indexes follow ClusterClass::index.
-    overrides[0] = 1; // emoji_vs16 drawn narrow
-    overrides[2] = CODEPOINTS_OVERRIDE; // emoji_zwj
-    overrides[3] = CODEPOINTS_OVERRIDE; // emoji_modifier
-    overrides[7] = CODEPOINTS_OVERRIDE; // emoji_tag
-    overrides[8] = CODEPOINTS_OVERRIDE; // hangul_jamo
-    WidthProfile {
-        overrides,
-        ..profile
+/// The default profile with fixed class overrides, indexed as
+/// [`ClusterClass::UNCERTAIN`] (a `const` stand-in for `with_override`).
+const fn overridden<const N: usize>(overrides: [(usize, u8); N]) -> WidthProfile {
+    let mut profile = WidthProfile::DEFAULT;
+    let mut index = 0;
+    while index < N {
+        profile.overrides[overrides[index].0] = overrides[index].1;
+        index += 1;
     }
+    profile
 }
 
-const fn vte_emoji(profile: WidthProfile) -> WidthProfile {
-    let mut overrides = profile.overrides;
-    overrides[0] = 1; // emoji_vs16 drawn narrow
-    overrides[2] = CODEPOINTS_OVERRIDE; // emoji_zwj
-    WidthProfile {
-        overrides,
-        ..profile
-    }
-}
+// Class indexes in `ClusterClass::UNCERTAIN` order.
+const AT_VS16: usize = 0;
+const AT_VS15: usize = 1;
+const AT_ZWJ_SEQUENCE: usize = 2;
+const AT_MODIFIER: usize = 3;
+const AT_KEYCAP_SEQUENCE: usize = 6;
+const AT_TAG_SEQUENCE: usize = 7;
+const AT_JAMO: usize = 8;
+const AT_SPACING: usize = 9;
+const CODEPOINTS: u8 = CODEPOINTS_OVERRIDE;
 
-/// The fallback rows, in matching order after the identity rules. Data, not
-/// API: corrections from the support-matrix runs change rows here.
+/// The fallback rows. Data, not API: rows change when a support-matrix run
+/// of the `text_probe` example measures a terminal (docs/support-matrix.md
+/// lists each row's source).
 #[doc(hidden)]
-pub const FALLBACK_TABLE: [FallbackRow; 6] = [
+pub const FALLBACK_TABLE: [FallbackRow; 8] = [
+    // Kitty, WezTerm, Ghostty, foot, Contour (design; not measured yet).
     FallbackRow {
         name: "modern",
         profile: WidthProfile::DEFAULT,
         mode_2027: true,
     },
+    // iTerm2 (design; not measured yet).
     FallbackRow {
         name: "iterm2",
         profile: WidthProfile::DEFAULT,
         mode_2027: false,
     },
+    // Windows Terminal (design; not measured yet).
     FallbackRow {
         name: "windows_terminal",
         profile: WidthProfile::DEFAULT,
         mode_2027: false,
     },
+    // GNOME Terminal, Tilix and other VTE terminals (design; not measured yet).
     FallbackRow {
         name: "vte",
-        profile: vte_emoji(WidthProfile::DEFAULT),
+        profile: overridden([(AT_VS16, 1), (AT_ZWJ_SEQUENCE, CODEPOINTS)]),
         mode_2027: false,
     },
+    // Measured with tmux 3.8.
     FallbackRow {
-        name: "multiplexer",
-        profile: legacy_emoji(WidthProfile::DEFAULT),
+        name: "tmux",
+        profile: overridden([(AT_VS15, 2), (AT_SPACING, 1)]),
         mode_2027: false,
     },
+    // Measured with GNU Screen 4.00.03.
+    FallbackRow {
+        name: "screen",
+        profile: overridden([
+            (AT_VS16, 1),
+            (AT_ZWJ_SEQUENCE, 3),
+            (AT_KEYCAP_SEQUENCE, 1),
+            (AT_TAG_SEQUENCE, 7),
+        ]),
+        mode_2027: false,
+    },
+    // Measured with xterm.js 5.5.0 (also the VS Code terminal).
+    FallbackRow {
+        name: "xterm_js",
+        profile: overridden([
+            (AT_VS16, 1),
+            (AT_ZWJ_SEQUENCE, 3),
+            (AT_KEYCAP_SEQUENCE, 1),
+            (AT_TAG_SEQUENCE, 1),
+        ]),
+        mode_2027: false,
+    },
+    // xterm, the Linux console, conhost and anything unrecognised (design).
     FallbackRow {
         name: "unknown",
-        profile: legacy_emoji(WidthProfile::DEFAULT),
+        profile: overridden([
+            (AT_VS16, 1),
+            (AT_ZWJ_SEQUENCE, CODEPOINTS),
+            (AT_MODIFIER, CODEPOINTS),
+            (AT_TAG_SEQUENCE, CODEPOINTS),
+            (AT_JAMO, CODEPOINTS),
+        ]),
         mode_2027: false,
     },
 ];
@@ -921,17 +955,17 @@ pub fn fallback_row(identity: &TerminalIdentity<'_>) -> FallbackRow {
         {
             return row("modern");
         }
-        if starts_with_ignore_case(version, "iterm2") {
-            return row("iterm2");
-        }
-        if starts_with_ignore_case(version, "tmux") || starts_with_ignore_case(version, "screen") {
-            return row("multiplexer");
-        }
-        if starts_with_ignore_case(version, "vte") {
-            return row("vte");
-        }
-        if starts_with_ignore_case(version, "xterm") {
-            return row("unknown");
+        for (prefix, name) in [
+            ("iterm2", "iterm2"),
+            ("tmux", "tmux"),
+            ("screen", "screen"),
+            ("vte", "vte"),
+            ("xterm.js", "xterm_js"),
+            ("xterm", "unknown"),
+        ] {
+            if starts_with_ignore_case(version, prefix) {
+                return row(name);
+            }
         }
     }
     if let Some(program) = identity.term_program {
@@ -945,7 +979,10 @@ pub fn fallback_row(identity: &TerminalIdentity<'_>) -> FallbackRow {
             return row("modern");
         }
         if program.eq_ignore_ascii_case("tmux") {
-            return row("multiplexer");
+            return row("tmux");
+        }
+        if program.eq_ignore_ascii_case("vscode") {
+            return row("xterm_js");
         }
     }
     if identity.windows_terminal {
@@ -961,8 +998,11 @@ pub fn fallback_row(identity: &TerminalIdentity<'_>) -> FallbackRow {
         {
             return row("modern");
         }
-        if starts_with_ignore_case(term, "tmux") || starts_with_ignore_case(term, "screen") {
-            return row("multiplexer");
+        if starts_with_ignore_case(term, "tmux") {
+            return row("tmux");
+        }
+        if starts_with_ignore_case(term, "screen") {
+            return row("screen");
         }
     }
     row("unknown")
@@ -1200,7 +1240,7 @@ mod tests {
                 xtversion: Some("tmux 3.5a"),
                 ..Default::default()
             }),
-            "multiplexer"
+            "tmux"
         );
         assert_eq!(
             name(TerminalIdentity {
@@ -1237,7 +1277,7 @@ mod tests {
                 term: Some("screen-256color"),
                 ..Default::default()
             }),
-            "multiplexer"
+            "screen"
         );
         assert_eq!(
             name(TerminalIdentity {
@@ -1262,6 +1302,60 @@ mod tests {
                 ..Default::default()
             })
             .mode_2027
+        );
+    }
+
+    #[test]
+    fn measured_rows_reproduce_their_terminal_runs() {
+        // The text_probe results the rows came from, in ClusterClass::UNCERTAIN order.
+        let runs: [(&str, TerminalIdentity<'_>, [usize; 12]); 3] = [
+            (
+                "tmux",
+                TerminalIdentity {
+                    term_program: Some("tmux"),
+                    ..Default::default()
+                },
+                [2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1],
+            ),
+            (
+                "screen",
+                TerminalIdentity {
+                    term: Some("screen"),
+                    ..Default::default()
+                },
+                [1, 1, 3, 2, 2, 1, 1, 7, 2, 2, 2, 1],
+            ),
+            (
+                "xterm_js",
+                TerminalIdentity {
+                    term_program: Some("vscode"),
+                    ..Default::default()
+                },
+                [1, 1, 3, 2, 2, 1, 1, 1, 2, 2, 2, 1],
+            ),
+        ];
+        for (name, identity, measured) in runs {
+            let row = fallback_row(&identity);
+            assert_eq!(row.name, name);
+            let widths = ClusterClass::UNCERTAIN
+                .map(|class| cluster_width(class.probe_cluster(), &row.profile));
+            assert_eq!(widths, measured, "{name}");
+        }
+        assert_eq!(
+            fallback_row(&TerminalIdentity {
+                xtversion: Some("xterm.js(5.5.0)"),
+                ..Default::default()
+            })
+            .name,
+            "xterm_js"
+        );
+        assert_eq!(
+            fallback_row(&TerminalIdentity {
+                xtversion: Some("XTerm(390)"),
+                ..Default::default()
+            })
+            .name,
+            "unknown"
         );
     }
 
