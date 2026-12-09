@@ -18,7 +18,7 @@ publish = false
 name = "termite_ratatui_compat"
 
 [dependencies]
-termite-tui = { path = "../termite", version = "0.5.0" }
+termite-tui = { path = "../termite", version = "0.6.0" }
 ratatui-core = { version = "0.1.2", default-features = false, features = ["std"] }
 
 [dev-dependencies]
