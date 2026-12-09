@@ -29,6 +29,7 @@ app state the way a real app does and then draws:
 | `editor_type_ascii` | Type one ASCII character into a focused document editor and draw, 1,000 characters per editor |
 | `editor_type_cjk` | The same with CJK characters |
 | `emoji_label_update` | Change 20 labels that mix emoji sequences, flags, CJK and ASCII, and draw |
+| `text_bidi_label` | Change 20 labels of Hebrew and Arabic with numbers, Latin runs and brackets in a session that reorders [bidirectional text](text-handling.md#bidirectional-text), and draw (reported, not gated) |
 
 Three numbers are reported per scenario:
 

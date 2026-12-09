@@ -49,6 +49,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `color_policy_state` | None | Current color policy state |
 | `text_width` | Optional `profile` of `unicode`, `grapheme`, `codepoints` or `fallback`, `ambiguous` of `narrow` or `wide`, `overrides` mapping cluster classes to cells or `"codepoints"`, `probe`, `probe_timeout_ms` and `resync` | Applied [text width](#text-width) state (ABI 1.142) |
 | `text_width_state` | None | Current text width state (ABI 1.142) |
+| `set_bidi` | `mode` of `off`, `on`, or `auto` | Applied [bidi](#bidirectional-text) state (ABI 1.145) |
+| `bidi` | None | Current bidi state (ABI 1.145) |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
 | `wall_time` |  | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` and its `zone` abbreviation |
 | `set_wall_time` | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` | `null`. Headless sessions only |
@@ -159,6 +161,7 @@ each such name and the ABI minor that first supported it.
 | `text_width_probe` | 1.142 |
 | `text_width_profiles` | 1.142 |
 | `frame_caret` | 1.144 |
+| `bidi_text` | 1.145 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -703,6 +706,38 @@ The reply, also returned by `text_width_state`:
 Rust exposes `Session::set_text_width`, `Session::text_width_state`,
 `Session::width_profile`, `TextWidth`, `TextWidthState` and the
 `termite::text` module. Live sessions also read `TERMITE_TEXT_WIDTH`.
+
+## Bidirectional text
+
+ABI 1.145, advertised as `bidi_text`, lays out right-to-left text in
+visual order when a session opts in. The [text handling
+guide](text-handling.md#bidirectional-text) describes what is reordered and
+how fields and editors behave. Values, offsets, selections, the clipboard
+and `widget_state` stay in logical order.
+
+`set_bidi` takes a `mode`: `off` (the default; logical order, unchanged
+output), `on` (reorder lines with right-to-left text and ask a live
+terminal for explicit bidi mode, `CSI 8 l`, written back as `CSI 8 h` on
+suspend and close) or `auto` (like `on`, but logical order in Konsole,
+detected by `KONSOLE_VERSION`). The reply, also returned by `bidi`:
+
+```json
+{"mode": "on", "reorders": true, "explicit_mode": false}
+```
+
+`reorders` is whether layout reorders now and `explicit_mode` whether a
+live terminal was asked for explicit mode. An unknown mode is rejected.
+Live sessions also read `TERMITE_BIDI`. Rust exposes `Session::set_bidi`,
+`Session::bidi_state`, `BidiMode`, `BidiState` and the `termite::bidi`
+module.
+
+The `direction` stylesheet property (`auto`, `ltr` or `rtl`, inherited)
+sets the paragraph direction of labels, buttons, rich text, table cells,
+fields and editors; `auto` uses the first strong character. In a
+right-to-left paragraph, `text-align: start` and `end` swap sides. Editors
+take `options.caret_movement`: `visual` (the default) moves Left and Right
+by screen cell on lines with right-to-left text, `logical` by logical
+cluster.
 
 ## Responsive breakpoints
 

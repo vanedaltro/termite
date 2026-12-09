@@ -36,6 +36,13 @@ default-ignorable format characters, tabs and control characters. One
 entry (`crlf-and-line-separators`) exists only in the manifest because it
 contains line breaks.
 
+`bidi-expected.json` gives the visual order (left to right, clusters
+whole) of the seven lines with right-to-left text, as Termite paints them
+in a label or field while the session reorders bidirectional text. The
+bidi tests (`crates/termite/tests/bidi_text.rs`) check it and that it
+covers every corpus line with right-to-left text. It is written by hand,
+not by `tools/generate.py`.
+
 ## Checking and regenerating
 
 `node tests/verify_text_corpus.cjs` checks that the files and the manifest

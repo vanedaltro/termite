@@ -201,12 +201,43 @@ fn caret(glyphs: &[SelectionGlyph], text: &str, column: i32, row: i32) -> usize 
     }
     let mut on_row = glyphs.iter().filter(|glyph| glyph.row == row).peekable();
     if let Some(first) = on_row.peek().copied() {
+        // A reordered row may start (on the left) with its logical end and
+        // end with its logical start; beside it, the pointer takes the
+        // logical edge that is painted on that side.
+        let (start, end) = glyphs.iter().filter(|glyph| glyph.row == row).fold(
+            (first, first),
+            |(start, end), glyph| {
+                (
+                    if glyph.source < start.source {
+                        glyph
+                    } else {
+                        start
+                    },
+                    if glyph.source > end.source {
+                        glyph
+                    } else {
+                        end
+                    },
+                )
+            },
+        );
         if column < first.column {
-            return first.source;
+            return if first.source == start.source {
+                first.source
+            } else {
+                grapheme_end(text, end.source)
+            };
         }
         let before = on_row
             .rfind(|glyph| glyph.column <= column)
             .unwrap_or(first);
+        let last = glyphs
+            .iter()
+            .rfind(|glyph| glyph.row == row)
+            .unwrap_or(first);
+        if column >= last.column + i32::from(last.width) && last.source != end.source {
+            return start.source;
+        }
         return grapheme_end(text, before.source);
     }
     if let Some(next) = glyphs.iter().find(|glyph| glyph.row > row) {

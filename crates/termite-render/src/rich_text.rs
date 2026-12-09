@@ -5,6 +5,7 @@ use core::num::NonZeroU16;
 
 use crate::{
     Color, Style, TextAttributeOverrides,
+    bidi::{self, Bidi, BidiText},
     text::{self, TAB_STOP, WidthProfile},
 };
 
@@ -266,9 +267,21 @@ impl AttributedRichText {
         height: u16,
         flow: Option<TextFlow>,
     ) -> Vec<(TextGlyph<'_>, TextAttributeOverrides)> {
+        self.layout_with_bidi(width, height, flow, bidi::active_bidi())
+    }
+
+    /// Lay out like [`AttributedRichText::layout`] in an explicit bidi
+    /// context instead of the active one.
+    pub fn layout_with_bidi(
+        &self,
+        width: u16,
+        height: u16,
+        flow: Option<TextFlow>,
+        bidi: Bidi,
+    ) -> Vec<(TextGlyph<'_>, TextAttributeOverrides)> {
         let flow = flow.unwrap_or_else(|| self.default_flow());
         self.text
-            .layout_mapped(width, height, flow, self.trim_wrap, |glyph, span| {
+            .layout_mapped(width, height, flow, self.trim_wrap, bidi, |glyph, span| {
                 (
                     glyph,
                     span.and_then(|index| self.attributes.get(index).copied())
@@ -323,7 +336,7 @@ impl RichText {
     fn count_rows(&self, width: u16, flow: TextFlow, trim_wrap: bool) -> u16 {
         if flow.word_wrap {
             let mut count = 0u16;
-            self.lines(usize::from(width), flow, trim_wrap, |_, _| {
+            self.lines(usize::from(width), flow, trim_wrap, Bidi::OFF, |_, _, _| {
                 count = count.saturating_add(1)
             });
             count
@@ -352,7 +365,7 @@ impl RichText {
         }
     }
 
-    fn default_flow(&self) -> TextFlow {
+    pub(crate) fn default_flow(&self) -> TextFlow {
         TextFlow {
             align: self.align,
             overflow: self.overflow,
@@ -375,7 +388,20 @@ impl RichText {
     }
 
     pub fn layout_with_flow(&self, width: u16, height: u16, flow: TextFlow) -> Vec<TextGlyph<'_>> {
-        self.layout_mapped(width, height, flow, false, |glyph, _| glyph)
+        self.layout_with_bidi(width, height, flow, bidi::active_bidi())
+    }
+
+    /// Lay out in an explicit bidi context instead of the active one: each
+    /// display line is reordered after wrapping, and `start`/`end`
+    /// alignment follows the paragraph direction (see [`crate::bidi`]).
+    pub fn layout_with_bidi(
+        &self,
+        width: u16,
+        height: u16,
+        flow: TextFlow,
+        bidi: Bidi,
+    ) -> Vec<TextGlyph<'_>> {
+        self.layout_mapped(width, height, flow, false, bidi, |glyph, _| glyph)
     }
 
     fn layout_mapped<'a, T>(
@@ -384,6 +410,7 @@ impl RichText {
         height: u16,
         flow: TextFlow,
         trim_wrap: bool,
+        bidi: Bidi,
         mut map: impl FnMut(TextGlyph<'a>, Option<usize>) -> T,
     ) -> Vec<T> {
         if width == 0 || height == 0 {
@@ -391,20 +418,27 @@ impl RichText {
         }
         let mut glyphs = Vec::new();
         let mut index = 0usize;
-        self.lines(usize::from(width), flow, trim_wrap, |line, soft_break| {
-            let row = index.checked_sub(usize::from(self.scroll_y));
-            index += 1;
-            if let Some(row) = row.filter(|row| *row < usize::from(height)) {
-                self.place_line(
-                    line,
-                    soft_break,
-                    flow,
-                    usize::from(width),
-                    row as u16,
-                    &mut |glyph, span| glyphs.push(map(glyph, span)),
-                );
-            }
-        });
+        self.lines(
+            usize::from(width),
+            flow,
+            trim_wrap,
+            bidi,
+            |line, soft_break, resolved| {
+                let row = index.checked_sub(usize::from(self.scroll_y));
+                index += 1;
+                if let Some(row) = row.filter(|row| *row < usize::from(height)) {
+                    self.place_line(
+                        line,
+                        soft_break,
+                        flow,
+                        usize::from(width),
+                        row as u16,
+                        resolved,
+                        &mut |glyph, span| glyphs.push(map(glyph, span)),
+                    );
+                }
+            },
+        );
         glyphs
     }
 
@@ -428,33 +462,39 @@ impl RichText {
         };
         let mut spans = Vec::<AttributedTextSpan>::new();
         let mut first = true;
-        self.lines(usize::from(width.get()), flow, false, |line, _| {
-            if !first {
-                spans.push(TextSpan::plain("\n").into());
-            }
-            first = false;
-            let start = spans.len();
-            for &(symbol, _, style, target, index, _) in line {
-                let attributes = attributes(index);
-                if spans.len() > start
-                    && let Some(previous) = spans.last_mut()
-                    && previous.span.style == style
-                    && previous.span.target.as_ref() == target
-                    && previous.attributes == attributes
-                {
-                    previous.span.text.push_str(symbol);
-                } else {
-                    spans.push(AttributedTextSpan {
-                        span: TextSpan {
-                            text: symbol.into(),
-                            style,
-                            target: target.cloned(),
-                        },
-                        attributes,
-                    });
+        self.lines(
+            usize::from(width.get()),
+            flow,
+            false,
+            Bidi::OFF,
+            |line, _, _| {
+                if !first {
+                    spans.push(TextSpan::plain("\n").into());
                 }
-            }
-        });
+                first = false;
+                let start = spans.len();
+                for &(symbol, _, style, target, index, _) in line {
+                    let attributes = attributes(index);
+                    if spans.len() > start
+                        && let Some(previous) = spans.last_mut()
+                        && previous.span.style == style
+                        && previous.span.target.as_ref() == target
+                        && previous.attributes == attributes
+                    {
+                        previous.span.text.push_str(symbol);
+                    } else {
+                        spans.push(AttributedTextSpan {
+                            span: TextSpan {
+                                text: symbol.into(),
+                                style,
+                                target: target.cloned(),
+                            },
+                            attributes,
+                        });
+                    }
+                }
+            },
+        );
         spans
     }
 
@@ -463,7 +503,8 @@ impl RichText {
         width: usize,
         flow: TextFlow,
         trim_wrap: bool,
-        mut emit: impl FnMut(&[StyledGlyph<'_, 'a>], bool),
+        bidi: Bidi,
+        mut emit: impl FnMut(&[StyledGlyph<'_, 'a>], bool, &BidiText<'_>),
     ) {
         let mut text = String::new();
         let mut ranges = Vec::new();
@@ -473,6 +514,8 @@ impl RichText {
                 ranges.push((text.len(), span, index));
             }
         }
+        let resolved = BidiText::new(&text, bidi);
+        let mut emit = |line: &[StyledGlyph<'_, 'a>], soft_break| emit(line, soft_break, &resolved);
 
         let mut line = Vec::new();
         let mut span_index = 0;
@@ -503,6 +546,8 @@ impl RichText {
         flow_lines(&line, width, flow, trim_wrap, &mut emit);
     }
 
+    // The line, its layout and its bidi levels come from one wrap pass.
+    #[allow(clippy::too_many_arguments)]
     fn place_line<'a>(
         &self,
         line: &[StyledGlyph<'_, 'a>],
@@ -510,14 +555,60 @@ impl RichText {
         flow: TextFlow,
         width: usize,
         row: u16,
+        resolved: &BidiText<'_>,
         emit: &mut impl FnMut(TextGlyph<'a>, Option<usize>),
     ) {
+        let rtl = line.first().is_some_and(|glyph| resolved.is_rtl(glyph.5))
+            || (line.is_empty() && resolved.is_rtl(0));
+        let visual;
+        let mut mirrored = Vec::new();
+        let line = if resolved.reorders() && !line.is_empty() {
+            let clusters: Vec<_> = line
+                .iter()
+                .map(|glyph| glyph.5..glyph.5 + glyph.0.len())
+                .collect();
+            let order = resolved.line(&clusters);
+            visual = order
+                .order()
+                .iter()
+                .map(|&index| line[index])
+                .collect::<Vec<_>>();
+            mirrored = order
+                .order()
+                .iter()
+                .map(|&index| order.is_rtl(index))
+                .collect();
+            &visual[..]
+        } else {
+            line
+        };
+        let align = match (rtl, flow.align) {
+            (true, TextAlign::Start) => TextAlign::End,
+            (true, TextAlign::End) => TextAlign::Start,
+            (true, TextAlign::Justify) if !soft_break => TextAlign::End,
+            (_, align) => align,
+        };
         let length: usize = line.iter().map(|glyph| glyph.1).sum();
-        let mut column = align_offset(flow.align, width, length);
-        let start = usize::from(self.scroll_x);
+        let mut column = align_offset(align, width, length);
+        // A clipped right-to-left line keeps its logical start, the right end.
+        let shift = if rtl && flow.overflow != TextOverflow::Wrap {
+            length.saturating_sub(width)
+        } else {
+            0
+        };
+        let start = usize::from(self.scroll_x) + shift;
         let end = start + width;
-        let ellipsis = flow.overflow == TextOverflow::Ellipsis && column + length > end;
-        let limit = end - usize::from(ellipsis);
+        let ellipsis = flow.overflow == TextOverflow::Ellipsis
+            && if rtl {
+                column < start
+            } else {
+                column + length > end
+            };
+        let (low, limit) = match (ellipsis, rtl) {
+            (true, true) => (start + 1, end),
+            (true, false) => (start, end - 1),
+            (false, _) => (start, end),
+        };
         let mut gaps = if flow.align == TextAlign::Justify && soft_break {
             line.windows(2)
                 .filter(|pair| word_gap(pair[0], pair[1]))
@@ -527,12 +618,17 @@ impl RichText {
         };
         let mut free = width.saturating_sub(length);
         for (index, &(symbol, columns, style, target, span, source)) in line.iter().enumerate() {
-            if column >= start && column + columns <= limit {
+            if column >= low && column + columns <= limit {
+                let text = mirrored
+                    .get(index)
+                    .filter(|rtl| **rtl)
+                    .and_then(|_| bidi::mirror_cluster(symbol))
+                    .unwrap_or_else(|| symbol.to_owned());
                 emit(
                     TextGlyph {
                         column: (column - start) as u16,
                         row,
-                        text: symbol.to_owned(),
+                        text,
                         width: columns as u16,
                         style,
                         target,
@@ -556,7 +652,7 @@ impl RichText {
         if ellipsis {
             emit(
                 TextGlyph {
-                    column: (limit - start) as u16,
+                    column: if rtl { 0 } else { (limit - start) as u16 },
                     row,
                     text: ellipsis_symbol(&text::active_profile()).to_owned(),
                     width: 1,

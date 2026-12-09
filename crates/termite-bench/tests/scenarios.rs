@@ -50,6 +50,7 @@ fn the_suite_covers_every_planned_workload_once() {
             "editor_type_ascii/80x24",
             "editor_type_cjk/80x24",
             "emoji_label_update/120x40",
+            "text_bidi_label/120x40",
         ]
     );
 }
@@ -168,6 +169,8 @@ fn the_text_scenarios_draw_their_text() {
         ("text_ascii_wrap/80x24", "frame1"),
         ("text_mixed_wrap/80x24", "frame1"),
         ("emoji_label_update/120x40", "🚀"),
+        // Reordered: the number that ends the logical line comes first.
+        ("text_bidi_label/120x40", "1 רמשנ README.md ץבוק 00"),
     ] {
         let mut workload = scenario(id).build().unwrap();
         let text = workload.frame().unwrap().snapshot_text();

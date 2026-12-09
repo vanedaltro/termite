@@ -97,10 +97,10 @@ The terminal writers SHALL write every cluster outside the plain class by blanki
 - THEN they SHALL equal the bytes written before this change
 
 ### Requirement: Bidirectional text
-Termite SHALL lay out text containing right-to-left characters with the Unicode bidirectional algorithm (UAX #9): it SHALL wrap in logical order, reorder each display line by rules L1 to L4 with mirrored brackets in right-to-left runs, and resolve `start` and `end` alignment against the paragraph direction. Text without right-to-left characters or explicit directional controls SHALL be laid out exactly as before.
+When the session reorders (an opt-in `bidi` setting), Termite SHALL lay out text with right-to-left characters by UAX #9: it SHALL wrap in logical order, reorder each display line by rules L1 to L4 with mirrored brackets, and resolve `start` and `end` alignment against the paragraph direction. Text without right-to-left characters or directional controls SHALL be laid out exactly as before.
 
 #### Scenario: Hebrew with numbers
-- GIVEN the corpus line `גרסה 2.5 שוחררה ב-2026` in a label with `direction: auto`
+- GIVEN the corpus line `גרסה 2.5 שוחררה ב-2026` in a label with `direction: auto` in a session with `bidi` on
 - WHEN it is painted
 - THEN the Hebrew words SHALL appear right to left, `2.5` and `2026` SHALL read left to right, and the label SHALL be aligned to the right edge
 

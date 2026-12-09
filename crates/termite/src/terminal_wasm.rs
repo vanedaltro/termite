@@ -116,6 +116,10 @@ impl LiveTerminal {
         match self.0 {}
     }
 
+    pub(crate) fn set_explicit_bidi(&mut self, _explicit: bool) -> io::Result<()> {
+        match self.0 {}
+    }
+
     pub(crate) fn restore(&mut self) -> io::Result<()> {
         match self.0 {}
     }

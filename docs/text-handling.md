@@ -8,8 +8,9 @@ terminals do not all agree on that number. This guide covers how Termite
 decides cell widths, how to adapt them to the terminal in front of the user,
 and what stays the same unless you opt in.
 
-Input methods are covered [below](#input-methods). Bidirectional text is a
-later part of the same milestone and is not available yet.
+Input methods are covered [below](#input-methods).
+[Bidirectional text](#bidirectional-text) is laid out in visual order when
+a session opts in.
 
 ## The default
 
@@ -218,6 +219,109 @@ Rust and Python test pilots type a cluster of several characters (an emoji
 sequence, a letter with combining marks) as one `text` input, as a terminal
 or input method delivers it.
 
+## Bidirectional text
+
+Hebrew, Arabic, Persian and other right-to-left scripts are stored, edited
+and copied in **logical order** (the order they are typed). Shown on a
+terminal, each line has to be put in **visual order**: right-to-left runs
+reversed, numbers and Latin runs kept left to right, brackets mirrored.
+Termite does this with the Unicode bidirectional algorithm (UAX #9, through
+[`unicode-bidi`](https://crates.io/crates/unicode-bidi)) when you opt in.
+
+### Turning it on
+
+Reordering is off by default, so frames and terminal output stay as before:
+every cell holds the clusters in logical order and any reordering is left to
+the terminal. Turn it on per session:
+
+| Setting | Effect |
+| --- | --- |
+| `off` (default) | Logical order. No control sequence is written. |
+| `on` | Reorder every line with right-to-left text. A live terminal is asked for explicit bidi mode (`CSI 8 l`, BDSM reset), so a terminal that implements the Terminal BiDi proposal does not reorder a second time; `CSI 8 h` is written back on suspend and close. |
+| `auto` | Like `on`, except in Konsole (`KONSOLE_VERSION` is set), which reorders by its own setting and ignores BDSM; there Termite paints logical order. |
+
+Rust: `Session::set_bidi(BidiMode::On)` and `Session::bidi_state()`. Scene
+protocol: `{"op":"set_bidi","mode":"on"}` and `{"op":"bidi"}` (ABI 1.145,
+feature name `bidi_text`). Live sessions also read `TERMITE_BIDI` (`off`,
+`on` or `auto`; an invalid value is ignored).
+
+### What is reordered
+
+- Labels, buttons and rich text: text is wrapped in logical order, then each
+  display line is reordered (rules L1 to L4). Clusters move whole, so
+  combining marks stay on their letter; a cluster in a right-to-left run
+  shows its mirrored glyph (`(` as `)`, `«` as `»`). Termite does not shape
+  Arabic: the terminal draws each letter in its own cell.
+- Table cells: each cell is its own paragraph, reordered and aligned on its
+  own, so columns never swap.
+- Fields and editors: each line (each display row with soft wrap) is shown
+  in visual order; see below.
+- Other widgets (lists, trees, logs, charts, Markdown) keep logical order.
+
+Text without right-to-left characters (bidi classes R, AL, AN) or explicit
+directional controls skips the algorithm and is laid out exactly as before,
+also while reordering is on.
+
+### Paragraph direction
+
+The `direction` stylesheet property sets the paragraph direction: `auto`
+(the default) takes it from the first strong character of each paragraph
+(rules P2 and P3) and falls back to left to right; `ltr` and `rtl` set it.
+Like CSS, it is inherited, so `#form { direction: rtl; }` applies to every
+label and field inside `#form`. In a right-to-left paragraph `text-align:
+start` and `end` swap sides, so a Hebrew label is aligned to the right edge,
+and a clipped line keeps its logical start (its right end) visible with the
+ellipsis on the left. An explicit `rtl` aligns this way even with reordering
+off; `auto` changes nothing until reordering is on.
+
+### Fields and editors
+
+The value, the cursor and selection offsets, undo, the clipboard and
+`widget_state` stay logical. While reordering is on:
+
+- A right-to-left line is aligned to the right edge. Its end-of-line caret
+  cell sits on the left, where the next typed letter appears; in an empty
+  field with `direction: rtl` the caret and placeholder sit at the right.
+- The caret at an offset is drawn on the cell of the cluster that starts
+  there (or on the end-of-line cell), so every offset has exactly one cell.
+- Left and Right move one cell left or right on screen on lines with
+  right-to-left text (the convention of GTK, Cocoa and Windows edit
+  controls); at the edge of a line they continue to the adjacent line. The
+  editor option `caret_movement: logical` (Rust `Editor::caret_movement =
+  CaretMovement::Logical`) keeps logical movement. Lines without
+  right-to-left text always move logically.
+- Backspace and Delete remove the logically previous and next cluster;
+  Home and End go to the logical start and end of the line.
+- A selection is one logical range; on a mixed line it is painted as
+  several segments. A click lands on the offset whose caret cell is nearest.
+- Screen text selection over labels highlights the cells of the logical
+  range and copies the logical text.
+
+Masked fields, template fields and documents with literal tabs keep
+logical order. In a soft-wrapped editor Left and Right follow the order of
+the whole line.
+
+### Terminals
+
+| Terminal | Bidi of its own | With Termite reordering |
+| --- | --- | --- |
+| GNOME Terminal and other VTE 0.58+ terminals | Implicit reordering when the user enables BiDi; honours BDSM | `on` or `auto`: explicit mode stops the terminal's own pass |
+| mlterm | Reorders; implements the Terminal BiDi proposal | `on` or `auto` |
+| Konsole | Reorders by its "Bi-Directional text rendering" setting; no control sequence | `auto` paints logical order and lets Konsole reorder; with that setting off, use `on` |
+| xterm, Kitty, WezTerm, Ghostty, foot, Alacritty, iTerm2, Windows Terminal, tmux, GNU Screen, xterm.js | None | `on` or `auto`; the BDSM sequences are ignored |
+
+The rows come from each terminal's documented behaviour and have not been
+measured on a desktop yet. `off` is right for single-line labels in a
+terminal that reorders by itself, but multi-column layouts (tables, side by
+side panes) only stay correct when Termite reorders.
+
+### No standard library
+
+`termite_render::bidi` is alloc-only. `RichText::layout_with_bidi`,
+`AttributedRichText::layout_with_bidi` and `CellBuffer::paint_with_bidi`
+take a `Bidi` context explicitly; with the `std` feature, `bidi::with_bidi`
+sets it for a scope, which the session uses.
+
 ## The corpus
 
 [`tests/fixtures/text-corpus`](../tests/fixtures/text-corpus/README.md) holds
@@ -229,6 +333,10 @@ per-code-point `wcwidth`, label painting and wrapping at every width, and the
 [`text-corpus` replay](../tests/fixtures/text-corpus.ndjson) draws every
 line in a label, and the lines without control characters in a field,
 through C, C++, Python, Go and Lua.
+[`bidi-expected.json`](../tests/fixtures/text-corpus/bidi-expected.json)
+holds the visual order of the seven lines with right-to-left text, which
+the [bidi tests](../crates/termite/tests/bidi_text.rs) check in a label, a
+field and the alloc-only renderer.
 
 ## Input methods
 

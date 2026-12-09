@@ -110,7 +110,7 @@ impl EditorWidget {
     pub(crate) fn scroll_for(&self, editor: &Editor, columns: u16, rows: u16) -> (u16, u16) {
         let (mut x, mut y) = (self.scroll_x, self.scroll_y);
         if editor.scroll_anchor == ScrollAnchor::Caret {
-            let (column, row, width) = editor.caret_cells();
+            let (column, row, width) = editor.caret_cells_in(columns);
             let first = column.saturating_sub(columns.saturating_sub(width));
             x = x.clamp(first, column);
             y = reveal_axis(row, y, rows);
@@ -244,9 +244,10 @@ impl EditorWidget {
             let (max_x, max_y) = self.editor.scroll_limits(bounds.width, rows);
             self.scroll_x = pan(column, clip.x, clip.right(), self.scroll_x, max_x);
             self.scroll_y = pan(row, clip.y, clip.bottom(), self.scroll_y, max_y);
-            self.editor.hit_unwrapped(
+            self.editor.hit_unwrapped_in(
                 y + usize::from(self.scroll_y),
                 x + usize::from(self.scroll_x),
+                bounds.width,
             )
         };
         let previous = (self.editor.cursor(), self.editor.selection());
@@ -1730,11 +1731,22 @@ impl Session {
         Ok(true)
     }
 
+    /// Route `input` to a mounted widget, in the bidi context its field or
+    /// editor last painted in.
     pub(crate) fn route_widget(
         &mut self,
         key: Key,
         input: &InteractionInput,
     ) -> Result<bool, Error> {
+        let bidi = self
+            .frame
+            .as_ref()
+            .and_then(|frame| frame.editor_bidi.get(&key).copied())
+            .unwrap_or(crate::bidi::Bidi::OFF);
+        crate::bidi::with_bidi(bidi, || self.route_widget_logical(key, input))
+    }
+
+    fn route_widget_logical(&mut self, key: Key, input: &InteractionInput) -> Result<bool, Error> {
         let Some(widget) = self.widget(key) else {
             return Ok(false);
         };

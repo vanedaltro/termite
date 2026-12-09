@@ -5,7 +5,9 @@ extern crate alloc;
 
 use termite_render::{
     BigText, BigTextFont, CellBuffer, ClockFormat, Color, Progress, Rect, RichText, Size, Style,
-    TextAlign, TextAttributeOverrides, TextSpan, TextStyle, WallTime, sparkline,
+    TextAlign, TextAttributeOverrides, TextSpan, TextStyle, WallTime,
+    bidi::{Bidi, Direction},
+    sparkline,
 };
 
 pub fn render_status(completed: u64, samples: &[i64]) -> Option<CellBuffer> {
@@ -41,6 +43,23 @@ pub fn render_clock(unix_seconds: i64, offset_seconds: i32) -> Option<CellBuffer
     let mut text = RichText::new(alloc::vec![TextSpan::plain(format.format(&time))]);
     text.align = TextAlign::Center;
     frame.paint(&text, screen, screen, Style::default());
+    Some(frame)
+}
+
+/// Render a status line that may hold right-to-left text, such as a Hebrew
+/// or Arabic sensor name: each line in visual order, aligned to the right
+/// edge when its first strong character is right to left.
+pub fn render_bidi_label(label: &str, columns: u16) -> Option<CellBuffer> {
+    let mut frame = CellBuffer::new(Size::new(columns, 1))?;
+    let screen = Rect::new(0, 0, columns, 1);
+    let bidi = Bidi::new(true, Direction::Auto);
+    frame.paint_with_bidi(
+        &RichText::plain(label),
+        screen,
+        screen,
+        Style::default(),
+        bidi,
+    );
     Some(frame)
 }
 
