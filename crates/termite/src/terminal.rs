@@ -58,6 +58,14 @@ struct RawInput {
     pending: std::collections::VecDeque<InteractionInput>,
 }
 
+/// The cursor positions one draw writes: the application cursor, shown, and
+/// the followed caret, which only moves the hidden cursor.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct DrawCursors {
+    pub(crate) cursor: Option<Cursor>,
+    pub(crate) caret: Option<Cursor>,
+}
+
 // One surface exists per live session, so boxing the panel saves nothing.
 #[allow(clippy::large_enum_variant)]
 enum Surface {
@@ -595,12 +603,12 @@ impl LiveTerminal {
         &mut self,
         frame: &Frame,
         hyperlinks: bool,
-        cursor: Option<Cursor>,
-        caret: Option<Cursor>,
+        cursors: DrawCursors,
         pointer_shape: Option<&'static str>,
         images: crate::ImageProtocol,
         resync: bool,
     ) -> Result<(), Error> {
+        let DrawCursors { cursor, caret } = cursors;
         let screen = match self.surface.as_ref().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.dimensions()?,
             Surface::Panel(_) => {

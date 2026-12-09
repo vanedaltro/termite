@@ -1803,8 +1803,10 @@ impl Session {
             && let Err(error) = terminal.draw(
                 still.as_ref().unwrap_or(&frame),
                 self.hyperlinks,
-                self.cursor,
-                caret,
+                terminal::DrawCursors {
+                    cursor: self.cursor,
+                    caret,
+                },
                 pointer,
                 self.image_protocol_override
                     .unwrap_or_else(|| terminal.image_protocol()),
