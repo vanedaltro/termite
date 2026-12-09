@@ -114,6 +114,12 @@ impl Consumer {
         self.queue(AccessibilityEvent::Announcement(announcement));
     }
 
+    /// The tree of the last observed frame.
+    #[cfg(feature = "web")]
+    pub(crate) const fn latest(&self) -> Option<&AccessibilityTree> {
+        self.previous.as_ref()
+    }
+
     pub(crate) fn next(&mut self) -> Option<AccessibilityEvent> {
         self.events.pop_front()
     }

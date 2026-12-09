@@ -2,9 +2,9 @@
 
 > **Status: in progress.** Most of this page describes work planned for
 > 0.6.0 (roadmap Milestone 10). The accessible palettes, the contrast
-> checker, the reduced-motion coverage and the semantic tree with its query
-> operations are on `main` (not yet released); the screen-reader mode and
-> the browser ARIA mirror are still planned. The [current state](#current-state)
+> checker, the reduced-motion coverage, the semantic tree with its query
+> operations and the browser ARIA mirror are on `main` (not yet released);
+> the terminal screen-reader mode is still planned. The [current state](#current-state)
 > section lists what works today. The full design is the active OpenSpec change
 > [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
 > ([design](../openspec/changes/add-accessibility/design.md),
@@ -23,8 +23,22 @@ What you can rely on in 0.4.1 and on `main`:
   `announce`). `Node::with_accessible` and the scene `accessible` field
   override the mapping. Nothing is derived until something asks. The
   [document protocol](dashboard-protocol.md#accessibility-tree) describes
-  the replies. Nothing reads the tree aloud yet: the terminal mode and the
-  browser mirror below are still planned.
+  the replies. In a terminal nothing reads the tree aloud yet: the
+  screen-reader mode below is still planned.
+- **Browser and WebAssembly ARIA mirror (on `main`, unreleased).** The
+  browser transport's painter, which the website's WebAssembly demos also
+  use, hides the painted cells from assistive technology and mirrors the
+  semantic tree as ARIA elements over the cells: `#screen` is
+  `role="application"` named after the screen title, the focused node is
+  its `aria-activedescendant`, notifications, validation failures and
+  `announce` messages reach polite and assertive live regions, and a
+  reader's press on a mirror element focuses, activates or selects the
+  widget through the application's normal input routing. The page looks
+  the same. Try it with
+  `cargo run -p termite-tui --features browser --example browser -- --accessibility`;
+  the [browser transport](browser-transport.md#accessibility) describes
+  the protocol. Chromium's accessibility tree is checked automatically; no
+  screen reader has been tried on it yet.
 - **Reduced motion.** `Session::set_reduced_motion(true)`, or the
   `reduced_motion` scene operation, makes transitions, stylesheet
   transitions, animated scrolling, table and log motion, footer and tab
@@ -37,7 +51,11 @@ What you can rely on in 0.4.1 and on `main`:
 - **Themes.** The built-in `dark` and `light` palettes and any palette you
   register. Semantic paint roles pick a contrasting foreground automatically.
 - **Browser blink.** The browser painter stops blinking text when the
-  operating system asks for reduced motion.
+  operating system asks for reduced motion and, on `main`, when the
+  session's reduced-motion flag is on. The page reports its
+  `prefers-reduced-motion`, `prefers-contrast` and `forced-colors` media
+  queries; `Session::host_preferences()` returns them, and the application
+  decides whether to follow them.
 
 New on `main` (ABI 1.139, not yet released):
 
@@ -75,12 +93,15 @@ Known gaps, which the planned work closes:
 - A screen reader in a terminal reads the cell grid as it is drawn,
   including borders and chart glyphs. Announcements are queued for
   `accessibility_events` but nothing speaks them yet.
-- In the browser and WebAssembly demos a screen reader reads one cell at a
-  time. The screen element has a label but no roles, names or focus inside
-  it.
+- The browser mirror has not been checked by hand with VoiceOver or NVDA
+  yet; the manual audit below is still open.
+- While a text field or editor is focused in the browser painter, keyboard
+  focus sits on the hidden input-method textarea rather than on the screen,
+  so `aria-activedescendant` on the screen is not what the reader follows
+  there. Exposing the focused field through that textarea is part of the
+  manual audit.
 - The reduced-motion flag is not yet exposed by the Python and Go
-  application layers, and the browser painter's blink follows only the
-  operating system's preference, not the session flag.
+  application layers.
 - In the built-in `light` palette, `accent` and `muted` text on the `panel`
   colour is about 4.4:1, just under the WCAG AA ratio of 4.5:1. This
   includes the focused button's label. The palette stays as it is so
@@ -153,8 +174,9 @@ focused item, read the whole screen and replay recent announcements.
 
 ### Browser and WebAssembly
 
-The painter hides the painted cells from assistive technology and keeps a
-hidden DOM mirror of the semantic tree, with ARIA roles, names and states,
+*Delivered on `main`; see [current state](#current-state).* The painter
+hides the painted cells from assistive technology and keeps a hidden DOM
+mirror of the semantic tree, with ARIA roles, names and states,
 positioned over the painted widgets so the reader's focus outline lands in
 the right place. The focused node is exposed with `aria-activedescendant`,
 and announcements go to polite and assertive live regions. Assistive

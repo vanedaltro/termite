@@ -43,12 +43,12 @@ D  themes, contrast, reduced motion ┴─────────────�
 
 ## C. Browser and WebAssembly ARIA mirror (depends on A)
 
-- [ ] C.1 Extend the browser frame protocol: `accessibility` and `preferences` in the connect packet, `accessibility` (with a revision, sent only on change), `announcements` and `reduced_motion` in the frame response, and the `accessibility_action` input packet; share the code between `BrowserHost` and `BrowserPage`.
-- [ ] C.2 In `app.js` and `style.css`, move painted cells into an `aria-hidden` child, add the keyed mirror with ARIA attributes positioned over cell bounds without pointer events, `role="application"` and `aria-activedescendant` on `#screen`, and polite and assertive live regions.
-- [ ] C.3 Route `accessibility_action` to focus, activation, increment and decrement, expand and collapse, and selection; ignore unknown keys.
-- [ ] C.4 Make the painter's blink follow the session's reduced-motion flag as well as the media query, and report media-query changes.
-- [ ] C.5 Add Playwright tests in `tests/verify_browser.cjs`: `getByRole` lookups, `ariaSnapshot()` and the Chromium accessibility tree through `Accessibility.getFullAXTree`, `aria-activedescendant` after Tab, live-region text after a notification, an accessibility action, no cell glyphs in the tree; and a playground check in `tests/verify_wasm.cjs`.
-- [ ] C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4.
+- [x] C.1 Extend the browser frame protocol: `accessibility` and `preferences` in the connect packet, `accessibility` (with a revision, sent only on change), `announcements` and `reduced_motion` in the frame response, and the `accessibility_action` input packet; share the code between `BrowserHost` and `BrowserPage`.
+- [x] C.2 In `app.js` and `style.css`, move painted cells into an `aria-hidden` child, add the keyed mirror with ARIA attributes positioned over cell bounds without pointer events, `role="application"` and `aria-activedescendant` on `#screen`, and polite and assertive live regions.
+- [x] C.3 Route `accessibility_action` to focus, activation, increment and decrement, expand and collapse, and selection; ignore unknown keys.
+- [x] C.4 Make the painter's blink follow the session's reduced-motion flag as well as the media query, and report media-query changes.
+- [x] C.5 Add Playwright tests in `tests/verify_browser.cjs`: `getByRole` lookups, `ariaSnapshot()` and the Chromium accessibility tree through `Accessibility.getFullAXTree`, `aria-activedescendant` after Tab, live-region text after a notification, an accessibility action, no cell glyphs in the tree; and a playground check in `tests/verify_wasm.cjs`.
+- [ ] C.6 Check the web demos and the gallery by hand with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), and record the findings for E.4. *Open: a manual check with real screen readers; not done by the package C implementation, which verified Chromium's computed accessibility tree only. Include text fields: while one is focused, keyboard focus is on the browser painter's hidden input-method textarea, not on the screen that carries aria-activedescendant.*
 
 ## D. Themes, contrast checker and reduced-motion coverage (no dependency)
 
@@ -77,6 +77,20 @@ announcements, `text.rs` linear rendering, `session.rs` methods); tests in
 is `tests/fixtures/accessibility.ndjson`; the protocol is ABI 1.140. Logs expose their newest line as the
 value rather than visible rows, and Markdown viewers map to `document`
 without heading children; both are left for E.
+
+Package C notes: the protocol lives in `crates/termite/src/browser/mod.rs`
+(shared by `BrowserHost` and `BrowserPage`), the mirror consumer in
+`Session::mirror_accessibility` (`accessibility/session.rs`), the painter in
+`browser/app.js` and `style.css`; protocol tests in
+`crates/termite/tests/browser_accessibility.rs`, Chromium checks in
+`tests/verify_browser.cjs` (`--accessibility-only` runs them alone, against
+the `browser` example's `--accessibility` screen) and the playground check
+in `tests/verify_wasm.cjs`. It changes the browser frame protocol only, so
+there is no ABI bump and no replay fixture. Host preferences are recorded
+(`Session::host_preferences`), not applied: following them belongs with the
+opt-in `AccessibilityOptions` of B.1 and the language layers of E. The
+painter also drops its own blink under the session flag (design section 1.1,
+row 12).
 
 ## Open questions for the maintainer
 
