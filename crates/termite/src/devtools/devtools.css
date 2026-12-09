@@ -15,6 +15,17 @@ main { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 12px; 
 #tree button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #tree button[aria-selected="true"] { background: var(--accent); color: #fff; }
 #tree .bounds { color: var(--muted); }
+#tree-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+#tree-tabs button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 3px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+#tree-tabs button[aria-selected="true"] { color: var(--fg); box-shadow: inset 0 -2px var(--accent); }
+#tree-tabs button:focus-visible { outline: 2px solid var(--accent); }
+#a11y-tree { list-style: none; margin: 0 0 10px; padding: 0; font-family: ui-monospace, monospace; }
+#a11y-tree button { all: unset; display: block; width: 100%; cursor: pointer; padding: 1px 4px; border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#a11y-tree button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#a11y-tree button[aria-selected="true"] { background: var(--accent); color: #fff; }
+#a11y-tree .role { color: var(--accent); }
+#a11y-tree button[aria-selected="true"] .role, #a11y-tree button[aria-selected="true"] .states { color: inherit; }
+#a11y-tree .states { color: var(--muted); }
 #tree button[aria-selected="true"] .bounds { color: inherit; }
 code, pre, textarea, .mono { font-family: ui-monospace, monospace; }
 pre { margin: 0; white-space: pre-wrap; word-break: break-word; }

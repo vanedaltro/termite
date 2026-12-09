@@ -2,10 +2,10 @@
 
 > **Status: in progress.** Most of this page describes work planned for
 > 0.6.0 (roadmap Milestone 10). The accessible palettes, the contrast
-> checker and the reduced-motion coverage are on `main` (not yet released);
-> the semantic tree, the screen-reader mode and the browser ARIA mirror are
-> still planned. The [current state](#current-state) section lists what
-> works today. The full design is the active OpenSpec change
+> checker, the reduced-motion coverage and the semantic tree with its query
+> operations are on `main` (not yet released); the screen-reader mode and
+> the browser ARIA mirror are still planned. The [current state](#current-state)
+> section lists what works today. The full design is the active OpenSpec change
 > [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
 > ([design](../openspec/changes/add-accessibility/design.md),
 > [tasks](../openspec/changes/add-accessibility/tasks.md)).
@@ -14,6 +14,17 @@
 
 What you can rely on in 0.4.1 and on `main`:
 
+- **Semantic tree (on `main`, unreleased).** `Session::accessibility_tree`
+  and the `accessibility_tree` scene operation return the active screen's
+  WAI-ARIA roles, names, values and states;
+  `accessibility_text` returns the linear screen-reader rendering, and
+  `accessibility_events` the focus, name, value and state changes and the
+  announcements (notifications, validation failures, live nodes and
+  `announce`). `Node::with_accessible` and the scene `accessible` field
+  override the mapping. Nothing is derived until something asks. The
+  [document protocol](dashboard-protocol.md#accessibility-tree) describes
+  the replies. Nothing reads the tree aloud yet: the terminal mode and the
+  browser mirror below are still planned.
 - **Reduced motion.** `Session::set_reduced_motion(true)`, or the
   `reduced_motion` scene operation, makes transitions, stylesheet
   transitions, animated scrolling, table and log motion, footer and tab
@@ -62,8 +73,8 @@ New on `main` (ABI 1.139, not yet released):
 Known gaps, which the planned work closes:
 
 - A screen reader in a terminal reads the cell grid as it is drawn,
-  including borders and chart glyphs, and nothing announces notifications or
-  changed values.
+  including borders and chart glyphs. Announcements are queued for
+  `accessibility_events` but nothing speaks them yet.
 - In the browser and WebAssembly demos a screen reader reads one cell at a
   time. The screen element has a label but no roles, names or focus inside
   it.
@@ -81,14 +92,14 @@ Known gaps, which the planned work closes:
 
 ### A semantic tree
 
-After each layout the session can derive an accessibility tree from the
+*Available on `main` (unreleased).* On request the session derives an accessibility tree from the
 component tree. Each node has a role (named as in WAI-ARIA 1.2: `button`,
 `checkbox`, `combobox`, `tab`, `treeitem`, `grid` and so on), a name, an
 optional description and value, and states such as focused, selected,
 expanded, disabled and checked. It also carries its position in a set, its
 level, its live-region setting and its relations to other nodes. Layout
-containers without a name fold away. Large tables, trees and logs expose only
-their visible rows plus the total count.
+containers without a name fold away. Large tables, trees and structured lists
+expose only their visible rows, each with its index and the total count.
 
 Every widget gets a built-in mapping. A checkbox choice becomes a
 `checkbox`, panes in tab mode become a `tablist`, a chart becomes a `figure`
@@ -97,7 +108,8 @@ value. Names come from the label or prompt, then the border title, the
 tooltip and the help text. You can override any of it:
 
 ```rust
-// Planned API
+use termite::accessibility::{Accessible, Role};
+
 Node::drawing(7, map)
     .with_accessible(Accessible::new().role(Role::Img).name("Network map"));
 ```
@@ -106,12 +118,13 @@ Node::drawing(7, map)
 {"kind": "drawing", "key": 7, "accessible": {"role": "img", "name": "Network map"}}
 ```
 
-The Python and Go application layers get matching widget options
-(`accessible_name=`, `ui.AccessibleName(...)`) and `announce` helpers.
+The Python and Go application layers will get matching widget options
+(`accessible_name=`, `ui.AccessibleName(...)`) and `announce` helpers; until
+then they can send the scene field and the operations directly.
 
 ### Announcements
 
-`announce` queues a polite or assertive message. Notifications are
+*Available on `main` (unreleased).* `announce` queues a polite or assertive message. Notifications are
 announced with their severity, validation errors are announced assertively,
 and nodes marked live announce their changes, at most once per 500 ms each.
 Charts and clocks are not live by default, so they do not flood the reader.
@@ -168,8 +181,10 @@ protocol](dashboard-protocol.md#contrast-checks) describes the replies.
 ### Tools and tests
 
 The `accessibility_tree` and `accessibility_text` operations return the tree
-and the screen-reader text as JSON. Test pilots can assert both against
-snapshots, and the live inspector gets an accessibility view.
+and the screen-reader text as JSON (on `main`), and the live inspector's
+Accessibility tab shows both. Rust tests can compare them with stored
+snapshots, as `crates/termite/tests/accessibility.rs` does for the gallery;
+pilot helpers for Python and Go are planned.
 
 ## Manual audit checklist
 

@@ -1,0 +1,49 @@
+Screen: Termite Gallery
+banner: Termite Gallery
+tablist
+tabpanel: Content
+document
+log
+toolbar: Keys
+Focus: tab Content, selected, 1 of 5
+
+Screen: Termite Gallery
+banner: Termite Gallery
+tablist
+tabpanel: Editors
+textbox Type or paste here
+textbox, fn main() { let ready = true; }
+button Read-only JSON, expanded
+region: Read-only JSON
+textbox, {"gallery": true}, read only
+toolbar: Keys
+Focus: tab Editors, selected, 2 of 5
+
+Screen: Termite Gallery
+banner: Termite Gallery
+tablist
+tabpanel: Controls
+checkbox Enable alerts, not checked
+radiogroup
+listbox, multiselectable
+tree
+grid
+toolbar: Keys
+Focus: tab Controls, selected, 3 of 5
+
+Screen: Termite Gallery
+banner: Termite Gallery
+tablist
+tabpanel: Visuals
+chart
+calendar February 2024, 2024-02-29
+toolbar: Keys
+Focus: tab Visuals, selected, 4 of 5
+
+Screen: Termite Gallery
+banner: Termite Gallery
+tablist
+tabpanel: Motion
+toolbar: Keys
+Focus: tab Motion, selected, 5 of 5
+

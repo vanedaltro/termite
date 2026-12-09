@@ -66,7 +66,7 @@ impl CustomWidget for Counter {
 | `handle_event` | no | React to a `WidgetInput`: a key press or repeat, a pointer report relative to the widget, a paste or a focus change. Return `Consumed` to repaint, `Ignored` to let the input continue. `EventContext::emit` sends messages to the application. |
 | `parts` | no | The part names `render` resolves, for documentation and tools. |
 | `classes` | no | State classes such as `-active`, matched by selectors in a retained view. |
-| `accessibility` | no | Placeholder metadata (`Role`, label and value). Termite stores and reports it; no screen-reader bridge uses it yet. |
+| `accessibility` | no | Metadata (`Role`, label and value). Termite reports it and maps it into the [accessibility tree](dashboard-protocol.md#accessibility-tree); the screen-reader mode and browser mirror that read the tree aloud are still planned. |
 
 `RenderContext` gives `render` the theme, whether the widget has focus or the
 pointer, and `part(name)`, the style patch declared for a part.
@@ -126,7 +126,8 @@ In a retained view the session:
   would without the widget (shortcuts, Enter activation, quitting);
 - queues every emitted message as a `custom_message` widget outcome, read
   with `Session::poll_widget`;
-- reports `Session::custom_accessibility(key)`.
+- reports `Session::custom_accessibility(key)` and adds the metadata to the
+  semantic tree (`Session::accessibility_tree`).
 
 Access to a handle is through `read` and `update` closures, so no lock is
 held across session calls.

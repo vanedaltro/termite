@@ -483,6 +483,25 @@ impl Choice {
         self
     }
 
+    /// The configured rows, separators included.
+    pub(crate) fn items(&self) -> &[ChoiceItem] {
+        &self.items
+    }
+
+    /// The plain text of an item's label, styled or not.
+    pub(crate) fn item_label(&self, item: &ChoiceItem) -> String {
+        self.styled_labels
+            .get(&item.key)
+            .map_or_else(|| item.label.clone(), crate::accessibility::plain_text)
+    }
+
+    /// The plain text of the select prompt.
+    pub(crate) fn prompt_text(&self) -> String {
+        self.styled_prompt
+            .as_ref()
+            .map_or_else(|| self.prompt.clone(), crate::accessibility::plain_text)
+    }
+
     pub fn kind(&self) -> ChoiceKind {
         self.kind
     }

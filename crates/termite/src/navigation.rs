@@ -128,6 +128,11 @@ impl Navigation {
         }
     }
 
+    /// The name of the active screen.
+    pub(crate) fn active_name(&self) -> &str {
+        &self.active
+    }
+
     pub(crate) fn is_modal(&self) -> bool {
         matches!(self.kind, ScreenKind::Modal { .. })
     }
@@ -340,6 +345,9 @@ impl Session {
             return Err(error);
         }
         self.navigation.titles = titles;
+        if let Some(event) = &blur {
+            self.note_field_validation(event);
+        }
         self.widget_events.extend(blur);
         previous.routing.release_pointer();
         self.palette.cancel();

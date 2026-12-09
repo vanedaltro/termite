@@ -572,6 +572,12 @@ impl KeyHint {
     pub(crate) fn visible(&self) -> bool {
         self.text.len() > self.chord_len + 1
     }
+
+    /// The chord and description, and whether the binding is available.
+    pub(crate) fn accessible(&self) -> (&str, &str, bool) {
+        let (chord, label) = self.text.split_at(self.chord_len);
+        (chord, label.trim_start(), self.available)
+    }
 }
 
 /// The foreground of footer hints whose binding is listed but unavailable.

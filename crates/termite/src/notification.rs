@@ -357,6 +357,7 @@ impl Session {
                 Ok(())
             };
         };
+        self.announce_notification(severity, title.as_deref(), &body);
         self.notifications.records.push(Record {
             id,
             title,
