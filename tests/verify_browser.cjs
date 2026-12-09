@@ -518,6 +518,27 @@ async function verifyDevtools(page) {
         await inspector.locator("#clear-selection").click();
         await waitCell(0, 1, "background", background);
 
+        // The contrast overlay lists low-contrast text and marks it in the terminal.
+        await inspector.locator("#css").fill("#save { color: #666666; background: #333333; }");
+        await inspector.locator("#apply").click();
+        await inspector.waitForFunction(() => document.querySelector("#diagnostic").textContent === "Applied");
+        await waitCell(0, 1, "background", "#333333");
+        await inspector.locator("#contrast-overlay").check();
+        const finding = inspector.locator('#contrast-findings tr[data-key="3"]');
+        await finding.waitFor();
+        assert.match(await finding.textContent(), /^3Save#666666 on #3333332\.20:1$/);
+        assert.match(await inspector.locator("#contrast-summary").textContent(), /1 text runs below AA/);
+        await page.waitForFunction(() => {
+            const cells = window.lastTermiteFrame.cells;
+            return cells.slice(30, 34).every((cell) => cell.background !== "#333333")
+                && cells[40].background === "#333333";
+        });
+        assert.equal(await page.evaluate(() => window.lastTermiteFrame.cells.slice(30, 34)
+            .map((cell) => cell.symbol).join("")), "Save", "the overlay keeps the glyphs");
+        await inspector.locator("#contrast-overlay").uncheck();
+        await waitCell(0, 1, "background", "#333333");
+        assert.equal(await inspector.locator("#contrast-findings tbody tr").count(), 0);
+
         // The API refuses requests without the token.
         assert.equal(await inspector.evaluate(async () =>
             (await fetch("/api", {method: "POST", body: '{"op":"devtools_tree"}'})).status), 403);
@@ -526,7 +547,7 @@ async function verifyDevtools(page) {
         await page.goto("about:blank");
         assert.deepEqual(await boundedExit(exited), [0, null]);
         assert.match(trace, /Action\(7\)/);
-        console.log("Chromium verified the live inspector tree, computed style, terminal outline, stylesheet edits, event log and timings");
+        console.log("Chromium verified the live inspector tree, computed style, terminal outline, stylesheet edits, contrast overlay, event log and timings");
     } finally {
         if (inspector) await inspector.close();
         output.close();

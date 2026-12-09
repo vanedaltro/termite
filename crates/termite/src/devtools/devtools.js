@@ -16,6 +16,10 @@ const statusView = $("#status");
 const timingRows = $("#timings tbody");
 const timingSummary = $("#timing-summary");
 const inspectMode = $("#inspect-mode");
+const contrastOverlay = $("#contrast-overlay");
+const contrastLevel = $("#contrast-level");
+const contrastSummary = $("#contrast-summary");
+const contrastRows = $("#contrast-findings tbody");
 
 let selected = null;
 let lastEvent = 0;
@@ -182,6 +186,57 @@ function renderTimings(frames) {
     timingSummary.classList.remove("hint");
 }
 
+// Colors use the scene protocol encoding: 0 is the terminal default, 1 and 2
+// are named white and cyan, 0x1NN is indexed NN, and 0x01RRGGBB is RGB.
+function colorName(code) {
+    if (code === 0) return "default";
+    if (code === 1) return "white";
+    if (code === 2) return "cyan";
+    if (code >= 0x100 && code <= 0x1ff) return "index " + (code & 0xff);
+    return "#" + (code & 0xffffff).toString(16).padStart(6, "0");
+}
+
+function renderContrast(audit) {
+    contrastRows.replaceChildren(...audit.findings.map((finding) => {
+        const row = element("tr");
+        row.dataset.key = finding.key ?? "";
+        const colors = element("td", undefined, "mono");
+        for (const [code, suffix] of [[finding.foreground, " on "], [finding.background, ""]]) {
+            const name = colorName(code);
+            if (name.startsWith("#")) colors.append(swatch(name));
+            colors.append(name + suffix);
+        }
+        row.append(element("td", finding.key === null ? "—" : String(finding.key), "mono"),
+            element("td", finding.text), colors,
+            element("td", finding.ratio.toFixed(2) + ":1", "mono ratio"));
+        return row;
+    }));
+    const level = audit.level.toUpperCase();
+    const unknown = audit.unknown.length
+        ? `; ${audit.unknown.length} use terminal palette colors and cannot be measured` : "";
+    contrastSummary.textContent = audit.findings.length
+        ? `${audit.findings.length} text runs below ${level}${unknown}`
+        : `No text below ${level}${unknown}`;
+    contrastSummary.classList.toggle("hint", !audit.findings.length);
+}
+
+async function refreshContrast() {
+    if (!contrastOverlay.checked) return;
+    renderContrast(await call("contrast_audit", {level: contrastLevel.value}));
+}
+
+async function setContrastOverlay() {
+    const level = contrastOverlay.checked ? contrastLevel.value : null;
+    await call("devtools_contrast_overlay", {level});
+    if (level === null) {
+        contrastRows.replaceChildren();
+        contrastSummary.textContent = "Turn on the overlay to audit the frame.";
+        contrastSummary.classList.add("hint");
+    } else {
+        await refreshContrast();
+    }
+}
+
 async function loadStylesheet() {
     css.value = (await call("devtools_stylesheet")).css;
     cssEdited = false;
@@ -193,6 +248,8 @@ async function poll() {
     try {
         const status = await call("devtools_status");
         inspectMode.checked = status.inspect_mode;
+        contrastOverlay.checked = status.contrast_overlay !== null;
+        if (status.contrast_overlay !== null) contrastLevel.value = status.contrast_overlay;
         if (status.selected !== selected && status.selected !== null) {
             // A click in terminal inspect mode selects a component here too.
             selected = status.selected;
@@ -207,6 +264,7 @@ async function poll() {
             renderEvents();
         }
         renderTimings((await call("devtools_timings")).frames);
+        await refreshContrast();
         if (selected !== null) await refreshSelection();
         statusView.textContent = "Connected";
         statusView.classList.remove("error");
@@ -239,6 +297,8 @@ $("#apply").addEventListener("click", async () => {
 $("#revert").addEventListener("click", () => void loadStylesheet());
 css.addEventListener("input", () => { cssEdited = true; });
 inspectMode.addEventListener("change", () => void call("devtools_inspect_mode", {enabled: inspectMode.checked}));
+contrastOverlay.addEventListener("change", () => void setContrastOverlay());
+contrastLevel.addEventListener("change", () => void setContrastOverlay());
 $("#clear-selection").addEventListener("click", async () => {
     selected = null;
     await call("devtools_select", {key: null});

@@ -404,7 +404,7 @@ impl Panes {
     }
 
     pub fn header(&self, focused: bool) -> AttributedRichText {
-        self.header_parts(focused, None)
+        self.header_parts(focused, None, false)
     }
 
     /// The header with stylesheet parts layered over the active tab.
@@ -412,10 +412,11 @@ impl Panes {
         &self,
         focused: bool,
         parts: Option<&WidgetParts>,
+        no_color: bool,
     ) -> AttributedRichText {
         let active = parts.and_then(|parts| parts.get(Part::TabActive));
         let spans = match self.mode {
-            PaneMode::Tabs => (self.tab_spans(focused, active), false),
+            PaneMode::Tabs => (self.tab_spans(focused, active, no_color), false),
             PaneMode::Collapsible => self
                 .items
                 .first()
@@ -463,8 +464,15 @@ impl Panes {
     }
 
     /// Tab captions, with a `tab-active` part layered over the active tab's
-    /// default paint, including its padding and any underline.
-    fn tab_spans(&self, focused: bool, part: Option<PartStyle>) -> Vec<AttributedTextSpan> {
+    /// default paint, including its padding and any underline. Without
+    /// colour, the focused strip's active tab is shown in reverse video,
+    /// since its focus background would be lost.
+    fn tab_spans(
+        &self,
+        focused: bool,
+        part: Option<PartStyle>,
+        no_color: bool,
+    ) -> Vec<AttributedTextSpan> {
         let mut spans = Vec::new();
         for (index, pane) in self.items.iter().enumerate() {
             if index != 0
@@ -512,6 +520,11 @@ impl Panes {
             if active && part.is_some() {
                 let caption = spans.split_off(start);
                 spans.extend(PartStyle::paint_over(part, caption));
+            }
+            if active && focused && no_color {
+                for span in &mut spans[start..] {
+                    span.attributes.reverse = Some(true);
+                }
             }
         }
         spans

@@ -100,6 +100,15 @@ enum Request {
         name: String,
     },
     ThemeNames,
+    ThemeContrast {
+        theme: String,
+        #[serde(default)]
+        level: crate::contrast::Level,
+    },
+    ContrastAudit {
+        #[serde(default)]
+        level: crate::contrast::Level,
+    },
     SyntaxCatalog,
     DefineSyntaxTheme {
         name: String,
@@ -539,8 +548,9 @@ enum Request {
     CancelTransition {
         id: u64,
     },
+    /// Set reduced motion, or read it when `enabled` is omitted.
     ReducedMotion {
-        enabled: bool,
+        enabled: Option<bool>,
     },
     PollMotion,
     Hyperlinks,
@@ -783,6 +793,9 @@ enum Request {
     },
     DevtoolsInspectMode {
         enabled: bool,
+    },
+    DevtoolsContrastOverlay {
+        level: Option<crate::contrast::Level>,
     },
     DevtoolsStylesheet,
     DevtoolsApplyStylesheet {
@@ -4132,7 +4145,7 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
 }
 
 /// The document operations the browser inspector may run.
-const INSPECTOR_OPERATIONS: [&str; 10] = [
+const INSPECTOR_OPERATIONS: [&str; 12] = [
     "devtools_status",
     "devtools_tree",
     "devtools_style",
@@ -4140,6 +4153,8 @@ const INSPECTOR_OPERATIONS: [&str; 10] = [
     "devtools_timings",
     "devtools_select",
     "devtools_inspect_mode",
+    "devtools_contrast_overlay",
+    "contrast_audit",
     "devtools_stylesheet",
     "devtools_apply_stylesheet",
     "widget_state",
@@ -4157,12 +4172,71 @@ pub(crate) fn execute_inspector(session: &mut Session, request: &str) -> (Value,
     };
     let mutates = matches!(
         operation.as_str(),
-        "devtools_select" | "devtools_inspect_mode" | "devtools_apply_stylesheet"
+        "devtools_select"
+            | "devtools_inspect_mode"
+            | "devtools_contrast_overlay"
+            | "devtools_apply_stylesheet"
     );
     match execute(session, request) {
         Ok(reply) => (json!({ "ok": reply }), mutates),
         Err(error) => (json!({ "error": error.to_string() }), false),
     }
+}
+
+/// `theme_contrast`'s reply: every checked pair with its ratio.
+fn contrast_report(theme: &str, report: &crate::contrast::ContrastReport) -> Value {
+    let encode = crate::render::encode_color;
+    let pairs: Vec<_> = report
+        .pairs
+        .iter()
+        .map(|pair| {
+            let mut value = json!({
+                "foreground": pair.foreground,
+                "background": pair.background,
+                "foreground_color": encode(pair.foreground_color),
+                "background_color": encode(pair.background_color),
+                "ratio": pair.ratio,
+                "pass": pair.pass,
+            });
+            if pair.exempt {
+                value["exempt"] = json!(true);
+            }
+            value
+        })
+        .collect();
+    json!({
+        "theme": theme,
+        "level": report.level,
+        "pass": report.pass,
+        "pairs": pairs,
+        "separation": report.separation.map(|separation| json!({
+            "distance": (separation.distance * 1000.0).round() / 1000.0,
+            "deficiency": separation.deficiency,
+            "pair": separation.pair,
+        })),
+    })
+}
+
+/// `contrast_audit`'s reply: low-contrast and unknown runs of text.
+fn contrast_audit(audit: &crate::contrast::ContrastAudit) -> Value {
+    let encode = crate::render::encode_color;
+    let finding = |finding: &crate::contrast::ContrastFinding| {
+        let rect = finding.rect;
+        json!({
+            "key": finding.key,
+            "rect": [rect.x, rect.y, rect.width, rect.height],
+            "foreground": encode(finding.foreground),
+            "background": encode(finding.background),
+            "ratio": finding.ratio,
+            "text": finding.text,
+        })
+    };
+    json!({
+        "level": audit.level,
+        "pass": audit.findings.is_empty(),
+        "findings": audit.findings.iter().map(finding).collect::<Vec<_>>(),
+        "unknown": audit.unknown.iter().map(finding).collect::<Vec<_>>(),
+    })
 }
 
 /// Run newline-delimited commands and emit one JSON reply per line.
@@ -4266,6 +4340,11 @@ impl Request {
                 json!(null)
             }
             Self::ThemeNames => json!({ "names": session.theme_names()? }),
+            Self::ThemeContrast { theme, level } => {
+                let report = session.theme_contrast(&theme, level)?;
+                contrast_report(&theme, &report)
+            }
+            Self::ContrastAudit { level } => contrast_audit(&session.contrast_audit(level)?),
             Self::SyntaxCatalog => {
                 let catalog = session.syntax_catalog()?;
                 let grammars: Vec<_> = catalog
@@ -4824,9 +4903,12 @@ impl Request {
             }
             Self::TransitionValue { id } => json!(session.transition_value(id)?),
             Self::CancelTransition { id } => json!({"cancelled": session.cancel_transition(id)?}),
-            Self::ReducedMotion { enabled } => {
+            Self::ReducedMotion { enabled: Some(enabled) } => {
                 session.set_reduced_motion(enabled)?;
                 Value::Null
+            }
+            Self::ReducedMotion { enabled: None } => {
+                json!({ "enabled": session.reduced_motion()? })
             }
             Self::PollMotion => json!(session.poll_motion()?),
             Self::Hyperlinks => json!({"enabled":session.hyperlinks()?}),
@@ -5221,6 +5303,10 @@ impl Request {
             Self::DevtoolsInspectMode { enabled } => {
                 session.set_inspect_mode(enabled)?;
                 json!({ "inspect_mode": enabled })
+            }
+            Self::DevtoolsContrastOverlay { level } => {
+                session.set_contrast_overlay(level)?;
+                json!({ "contrast_overlay": level })
             }
             Self::DevtoolsStylesheet => json!({ "css": session.stylesheet_source()? }),
             Self::DevtoolsApplyStylesheet { css } => {

@@ -1,9 +1,10 @@
 # Accessibility
 
-> **Status: planned.** Most of this page describes work planned for 0.6.0
-> (roadmap Milestone 10). None of the semantic tree, the screen-reader
-> mode, the browser ARIA mirror, the new palettes or the contrast checker is
-> in a release yet. The [current state](#current-state) section lists what
+> **Status: in progress.** Most of this page describes work planned for
+> 0.6.0 (roadmap Milestone 10). The accessible palettes, the contrast
+> checker and the reduced-motion coverage are on `main` (not yet released);
+> the semantic tree, the screen-reader mode and the browser ARIA mirror are
+> still planned. The [current state](#current-state) section lists what
 > works today. The full design is the active OpenSpec change
 > [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
 > ([design](../openspec/changes/add-accessibility/design.md),
@@ -27,6 +28,37 @@ What you can rely on in 0.4.1 and on `main`:
 - **Browser blink.** The browser painter stops blinking text when the
   operating system asks for reduced motion.
 
+New on `main` (ABI 1.139, not yet released):
+
+- **Accessible palettes.** `switch_theme` selects `high-contrast-dark`,
+  `high-contrast-light`, `colorblind-dark` or `colorblind-light` without
+  registering them (see [themes and contrast](#themes-and-contrast)). In
+  Rust, `session.switch_theme("high-contrast-light")`; in any language,
+  `{"op":"switch_theme","name":"high-contrast-light"}`. The default `dark`
+  and `light` palettes are unchanged, so an application that needs WCAG AA
+  in a light appearance selects `high-contrast-light`.
+- **Contrast checks.** `{"op":"theme_contrast","theme":"light"}` lists
+  every text and fill pair of a palette with its WCAG ratio, and
+  `{"op":"contrast_audit"}` lists the text runs of the current frame below
+  AA (or `"level":"aaa"`). Both measure the colours the terminal receives
+  after palette handling and colour depth, and report colours from the
+  terminal's own palette as unknown. In Rust they are
+  `Session::theme_contrast` and `Session::contrast_audit`, and
+  `termite::contrast::ratio` computes a single ratio. The live inspector's
+  Contrast panel shows the audit and marks each finding in the terminal
+  ([guide](devtools.md#the-browser-inspector)).
+- **Blink and the reduced-motion flag.** With reduced motion on, no
+  terminal backend writes SGR slow or rapid blink; the text stays and the
+  frame keeps the attribute for snapshots. Applications read the flag with
+  `Session::reduced_motion()` or `{"op":"reduced_motion"}` (without
+  `enabled`) and stop their own decorative animation, such as an
+  indeterminate progress highlight they advance.
+- **No colour keeps states visible.** Under the no-colour preference, focus,
+  selection and checked state stay visible in every built-in widget; a
+  focused tab strip and a focused calendar now mark their active tab or date
+  with reverse video. A collapsed select shows no built-in focus cue in any
+  mode; style `select:focus` (or `#id:focus`) to add one.
+
 Known gaps, which the planned work closes:
 
 - A screen reader in a terminal reads the cell grid as it is drawn,
@@ -35,13 +67,15 @@ Known gaps, which the planned work closes:
 - In the browser and WebAssembly demos a screen reader reads one cell at a
   time. The screen element has a label but no roles, names or focus inside
   it.
-- The session's reduced-motion flag does not stop SGR blink in terminal
-  output, cannot be read back, and is not exposed by the Python and Go
-  application layers.
+- The reduced-motion flag is not yet exposed by the Python and Go
+  application layers, and the browser painter's blink follows only the
+  operating system's preference, not the session flag.
 - In the built-in `light` palette, `accent` and `muted` text on the `panel`
   colour is about 4.4:1, just under the WCAG AA ratio of 4.5:1. This
-  includes the focused button's label. The `dark` palette meets AA for every
-  text token on `background`, `surface` and `panel`.
+  includes the focused button's label. The palette stays as it is so
+  existing output does not change; use `high-contrast-light` instead. The
+  `dark` palette meets AA for every text token on `background`, `surface`
+  and `panel`.
 
 ## The planned model
 
@@ -128,7 +162,8 @@ Four new built-in palettes:
 A contrast checker uses the WCAG 2.x relative-luminance formula. It checks a
 palette (`theme_contrast`) and audits a rendered frame for low-contrast text
 (`contrast_audit`), so you can test your own stylesheets. CI checks every
-built-in palette.
+built-in palette. These are delivered on `main`; the [document
+protocol](dashboard-protocol.md#contrast-checks) describes the replies.
 
 ### Tools and tests
 

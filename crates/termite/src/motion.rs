@@ -333,6 +333,14 @@ impl Session {
         Ok(())
     }
 
+    /// Whether reduced motion is on. Applications read it to slow or stop
+    /// their own decorative animation, such as an indeterminate progress
+    /// highlight or a ticker.
+    pub fn reduced_motion(&self) -> Result<bool, Error> {
+        self.ensure_open()?;
+        Ok(self.timeline.reduced_motion)
+    }
+
     pub fn poll_motion(&mut self) -> Result<Option<MotionEvent>, Error> {
         self.ensure_open()?;
         if self.timeline.settle(self.scheduler.now()) {

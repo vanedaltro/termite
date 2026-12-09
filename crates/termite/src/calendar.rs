@@ -241,6 +241,12 @@ impl Calendar {
     }
 
     pub fn display_attributed(&self, focused: bool) -> AttributedRichText {
+        self.display_with_color(focused, false)
+    }
+
+    /// The display, with reverse video on the focused date when the frame
+    /// has no colour, since the focus background would be lost.
+    pub(crate) fn display_with_color(&self, focused: bool, no_color: bool) -> AttributedRichText {
         const MONTHS: [&str; 12] = [
             "January",
             "February",
@@ -299,7 +305,11 @@ impl Calendar {
             if focused && selected {
                 style.style.background = Some(Color::Indexed(4));
             }
-            spans.push(style.span(format!("{:>2}", date.day)));
+            let mut day = style.span(format!("{:>2}", date.day));
+            if no_color && focused && selected {
+                day.attributes.reverse = Some(true);
+            }
+            spans.push(day);
             spans.push(gutter.span(" "));
         }
         AttributedRichText::new(spans)

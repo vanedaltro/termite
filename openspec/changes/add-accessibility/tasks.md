@@ -52,13 +52,13 @@ D  themes, contrast, reduced motion ┴─────────────�
 
 ## D. Themes, contrast checker and reduced-motion coverage (no dependency)
 
-- [ ] D.1 Add `termite::contrast` with the WCAG 2.x luminance and ratio functions, AA and AAA levels and the 3:1 non-text threshold; unit tests against known pairs.
-- [ ] D.2 Add the palette check and the `theme_contrast` operation, measuring after palette resolution and depth quantization and reporting native-palette colours as unknown.
-- [ ] D.3 Add the four built-in palettes from design section 5.4, reserve their names, and test that each meets its level and that the colourblind palettes pass the OKLab separation test under the three simulations.
-- [ ] D.4 Add the `contrast_audit` frame operation and the inspector overlay.
-- [ ] D.5 Suppress SGR blink under reduced motion in every terminal backend, add the `reduced_motion` getter (Rust and scene protocol), and add one test per row of the audit table in design section 1.1.
-- [ ] D.6 Add a no-colour test that focus, selection, checked state and validation failures stay visible in every built-in widget.
-- [ ] D.7 Bump the ABI minor version, extend the replay fixture and document the operations and palettes.
+- [x] D.1 Add `termite::contrast` with the WCAG 2.x luminance and ratio functions, AA and AAA levels and the 3:1 non-text threshold; unit tests against known pairs.
+- [x] D.2 Add the palette check and the `theme_contrast` operation, measuring after palette resolution and depth quantization and reporting native-palette colours as unknown.
+- [x] D.3 Add the four built-in palettes from design section 5.4, reserve their names, and test that each meets its level and that the colourblind palettes pass the OKLab separation test under the three simulations.
+- [x] D.4 Add the `contrast_audit` frame operation and the inspector overlay.
+- [x] D.5 Suppress SGR blink under reduced motion in every terminal backend, add the `reduced_motion` getter (Rust and scene protocol), and add one test per row of the audit table in design section 1.1.
+- [x] D.6 Add a no-colour test that focus, selection, checked state and validation failures stay visible in every built-in widget.
+- [x] D.7 Bump the ABI minor version, extend the replay fixture and document the operations and palettes.
 
 ## E. Bindings, documentation and audit (depends on A; docs on B, C and D)
 

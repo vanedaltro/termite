@@ -530,6 +530,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "snapshot-text")
     verify_replay(stage, sys.argv[2], "event-loop")
     verify_replay(stage, sys.argv[2], "theme-fallback-tokens")
+    verify_replay(stage, sys.argv[2], "contrast-themes")
     verify_replay(stage, sys.argv[2], "devtools", volatile={"render_us"})
     verify_terminal(stage, enhanced=True)
     verify_terminal(stage, enhanced=False)

@@ -28,6 +28,23 @@
                 <h2 id="widget-heading">Widget state</h2>
                 <pre id="widget-state" class="hint">No widget selected.</pre>
             </div>
+            <div class="panel" aria-labelledby="contrast-heading">
+                <h2 id="contrast-heading">Contrast</h2>
+                <div class="row">
+                    <label><input type="checkbox" id="contrast-overlay"> Mark low-contrast text in the terminal</label>
+                    <label>Level
+                        <select id="contrast-level">
+                            <option value="aa">AA (4.5:1)</option>
+                            <option value="aaa">AAA (7:1)</option>
+                        </select>
+                    </label>
+                </div>
+                <p id="contrast-summary" class="hint">Turn on the overlay to audit the frame.</p>
+                <table id="contrast-findings">
+                    <thead><tr><th>Key</th><th>Text</th><th>Colors</th><th>Ratio</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
             <div class="panel" aria-labelledby="stylesheet-heading">
                 <h2 id="stylesheet-heading">Stylesheet</h2>
                 <textarea id="css" spellcheck="false" rows="10" aria-label="Stylesheet source"></textarea>
