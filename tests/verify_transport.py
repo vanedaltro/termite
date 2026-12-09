@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pty
 import re
+import select
 import signal
 import struct
 import subprocess
@@ -1459,13 +1460,34 @@ def verify_suspension(command, stage, viewport, dimensions, backend="crossterm")
             send(payload)
             wait(marker)
 
-        def check_terminal_modes(phase, *, raw):
+        # Darwin can set PENDIN (kernel-owned: input waits to be retyped) when
+        # a terminal switches back to canonical processing; it is not a mode
+        # the session sets or restores.
+        pending = getattr(termios, "PENDIN", 0)
+
+        def terminal_modes():
             current = termios.tcgetattr(slave)
-            if raw:
-                normal_flags = termios.ECHO | termios.ICANON | termios.ISIG
-                matches = current != before and not (current[3] & normal_flags)
-            else:
-                matches = current == before
+            current[3] &= ~pending
+            return current
+
+        expected = list(before)
+        expected[3] &= ~pending
+
+        def check_terminal_modes(phase, *, raw):
+            def modes_match(current):
+                if raw:
+                    normal_flags = termios.ECHO | termios.ICANON | termios.ISIG
+                    return current != expected and not (current[3] & normal_flags)
+                return current == expected
+
+            # Wait for the condition rather than sampling once: the modes are
+            # applied by the session, which can finish just after its reply.
+            limit = time.monotonic() + 5
+            current = terminal_modes()
+            while not modes_match(current) and time.monotonic() < limit:
+                select.select([], [], [], 0.02)
+                current = terminal_modes()
+            matches = modes_match(current)
             assert matches, (
                 f"{command!s} {backend}/{kind} {phase}: "
                 f"initial termios {before!r}, observed {current!r}"
