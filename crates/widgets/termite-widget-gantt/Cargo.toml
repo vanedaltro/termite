@@ -1,0 +1,14 @@
+[package]
+name = "termite-widget-gantt"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "A timeline (Gantt) chart for Termite, written against the termite::widget_api contract"
+license.workspace = true
+repository.workspace = true
+# An example community widget: it lives in the repository to prove the
+# widget contract and is not published.
+publish = false
+
+[dependencies]
+termite-tui = { path = "../../termite" }

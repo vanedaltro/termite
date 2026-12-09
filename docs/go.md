@@ -160,6 +160,17 @@ returns the first match or wraps `ErrNoMatches` or `ErrWrongType`, and
 `RemoveChildren` change the tree; `AddClass`, `RemoveClass`, `ToggleClass`,
 `SetDisplay`, `SetDisabled`, `SetBorderTitle` and `Focus` change a widget.
 
+### Custom widgets
+
+`ui.NewCustomWidget(typeName, columns, rows, painter)` mounts a widget you
+draw yourself: `painter` implements `Paint(*ui.Canvas)` with `Text`,
+`Point`, `Line`, `Fill` and raw `Command` drawing calls, and
+`HandleEvent(ui.CustomEvent) bool`, which gets keys while the widget has
+focus, pointer reports relative to it, pastes and focus changes, and
+returns whether to repaint. Set `CanFocus` to put it in the Tab order.
+Every input also posts a bubbling `ui.CustomInput` message. See
+[writing widgets](writing-widgets.md).
+
 ## Styling
 
 Every node carries its widget type names as classes: your type's name,

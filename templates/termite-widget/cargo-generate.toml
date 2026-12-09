@@ -1,0 +1,10 @@
+# cargo generate --git https://github.com/vanedaltro/termite templates/termite-widget --name termite-widget-<name>
+
+[template]
+cargo_generate_version = ">=0.21.0"
+
+[placeholders.widget_name]
+type = "string"
+prompt = "Widget type name (lowercase; stylesheet type selectors match it)?"
+regex = "^[a-z][a-z0-9_-]{0,63}$"
+default = "toggle"

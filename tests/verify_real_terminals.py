@@ -34,6 +34,7 @@ import json
 import os
 import pty
 import select
+import shlex
 import shutil
 import signal
 import struct
@@ -73,7 +74,15 @@ class Tmux:
             self.run("set-option", "-g", *option)
         self.run("set-window-option", "-g", "remain-on-exit", "on")
         environment = "TERM=tmux-256color LANG=C.UTF-8 LC_ALL=C.UTF-8"
-        self.run("respawn-pane", "-k", "-t", "main", f"env {environment} {command}")
+        # The shell records the example's exit status in a file, so the check
+        # does not depend on when tmux reaps the child and fills in
+        # pane_dead_status (with tmux 3.4 on Ubuntu that sometimes never
+        # happened within the deadline although the example had exited).
+        self.directory = tempfile.TemporaryDirectory()
+        self.status_file = Path(self.directory.name) / "status"
+        script = f"{shlex.quote(str(command))}; echo $? > {shlex.quote(str(self.status_file))}"
+        self.run("respawn-pane", "-k", "-t", "main",
+                 f"env {environment} sh -c {shlex.quote(script)}")
 
     def run(self, *arguments, check=True):
         result = subprocess.run(["tmux", "-u", "-L", self.socket, *arguments],
@@ -119,21 +128,20 @@ class Tmux:
         self.run("resize-window", "-t", "main", "-x", str(columns), "-y", str(rows))
 
     def wait_exit(self):
+        def status():
+            try:
+                return self.status_file.read_text().strip() or None
+            except FileNotFoundError:
+                return None
+
+        code = wait_until(status, lambda: f"the example to exit:\n{self.text()}")
+        assert code == "0", f"exit status {code!r}:\n{self.text()}"
         wait_until(lambda: self.field("pane_dead") == "1",
-                   lambda: f"the example to exit:\n{self.text()}")
-
-        # tmux marks a pane dead when its terminal closes, which can come
-        # before the child is reaped; the status fields stay empty until then
-        # (seen with tmux 3.4 on Ubuntu). Wait for the status or the signal.
-        def outcome():
-            status, signal = self.field("pane_dead_status"), self.field("pane_dead_signal")
-            return (status, signal) if status or signal else None
-
-        status, signal = wait_until(outcome, lambda: f"the exit status:\n{self.text()}")
-        assert status == "0", f"exit status {status!r}, signal {signal!r}:\n{self.text()}"
+                   lambda: f"the tmux pane to close:\n{self.text()}")
 
     def close(self):
         self.run("kill-server", check=False)
+        self.directory.cleanup()
 
 
 def locate(screen, text):

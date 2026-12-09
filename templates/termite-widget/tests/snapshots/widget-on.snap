@@ -1,0 +1,8 @@
+termite snapshot v1 16x1
+-- text
+|[ ON  ] Wi-Fi   |
+-- styles
+|AAAAAAABBBBBBBBB|
+-- legend
+A fg=#98c379 bg=default bold reverse
+B fg=default bg=default

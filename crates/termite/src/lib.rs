@@ -93,6 +93,7 @@ mod view;
 mod viewport;
 mod wall_clock;
 mod widget;
+pub mod widget_api;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
