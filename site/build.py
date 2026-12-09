@@ -352,6 +352,8 @@ GUIDES = [
      "Verified behavior against Textual 8.2.8, and the hosts and toolchains it was checked on.", "Project"),
     ("benchmarks", "docs/benchmarks.md", "Benchmarks",
      "Frame time, allocations and terminal bytes per frame, the CI regression gate, and a reproducible comparison with Ratatui and Textual.", "Project"),
+    ("accessibility", "docs/accessibility.md", "Accessibility (planned)",
+     "What works today and the planned semantic tree, screen-reader mode, browser ARIA mirror and accessible themes.", "Project"),
     ("terminal-compatibility", "docs/terminal-compatibility.md", "Terminal compatibility",
      "Automated checks in tmux, GNU Screen and xterm.js, and the release checklist for graphical terminals.", "Project"),
     ("fuzzing", "docs/fuzzing.md", "Fuzzing",
