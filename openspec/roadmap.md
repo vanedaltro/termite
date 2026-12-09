@@ -19,6 +19,8 @@ Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists w
 
 - **Idiomatic Python and async runtimes (Milestone 8, ships in 0.4.0).** `termite_tui.app` gives Python Textual-style apps with an asyncio loop, workers and `run_test` pilots, checked with `mypy --strict`. The wakeable event loop (ABI 1.136) adds a thread-safe waker, an OS wait handle and a `tokio` feature, and Go has the `tui` layer. The stopwatch, to-do and Markdown browser proof apps and the application-layer website tutorial complete it (PRs #39–#42 and #43). [Milestone 8](#milestone-8-idiomatic-python-and-async-runtimes-040-delivered) · [Python guide](../docs/python-apps.md#example-apps)
 
+- **Text handling and accessibility (Milestone 10, delivered on `main`, not yet released).** Grapheme clusters, width profiles with a probe and fallback table, cluster-aware editing, bidirectional text, input-method composition and UAX #14 line breaking; a semantic tree, a terminal screen-reader mode, a browser and WebAssembly ARIA mirror, accessible palettes, contrast checks and full reduced-motion coverage, in all six languages (ABI 1.139 to 1.147, PRs #59–#68, #70 and the closing documentation PR). Text-width measurements in the graphical terminals and the screen-reader audit remain manual. [Milestone 10](#milestone-10-text-handling-and-accessibility-delivered-on-main-not-yet-released) · [Text guide](../docs/text-handling.md) · [Accessibility guide](../docs/accessibility.md)
+
 ## Development milestones
 
 | Milestone | Depends on | Deliverable and completion evidence | OpenSpec work |
@@ -36,7 +38,7 @@ Milestone 6 matched the features of Textual and Ratatui. The next goal is to mak
 
 - **Python:** today's binding is a thin layer over the C interface. It uses integer node keys, an explicit `poll` loop and no async support.
 - **Rust:** only the retained runtime is available, with no per-frame drawing.
-- **Text:** grapheme clusters, bidirectional text and input-method composition still need to be handled.
+- **Text:** grapheme clusters, bidirectional text and input-method composition still need to be handled (delivered on `main` by Milestone 10).
 - **Ecosystem:** there are no third-party widgets yet.
 - **Other gaps:** limited fuzzing and benchmarking, one-command installs only for Rust and Python, and no promise of API stability.
 
@@ -50,10 +52,10 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | Delivered |
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | Delivered (not yet released) |
 | H. Hardening and distribution | Every release | 7 | Continuous; starts now |
-| 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Runtime |
+| 10. Text handling and accessibility | 0.6.0 | 8 and 9 | Delivered (not yet released) |
 | 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
 
-Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's scope is delivered on the main branch and will ship in 0.5.0. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
+Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's scope is delivered on the main branch and will ship in 0.5.0. Milestone 10 is delivered on the main branch and is not yet released; its manual checks are listed in its section. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
 
 ### Milestone 7: dashboard plots, Windows and Intel macOS (0.3.0, delivered)
 
@@ -143,7 +145,25 @@ Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's sco
   - Flaky tests: fixed sleeps that waited for asynchronous work were replaced with condition waits with generous deadlines in the Python app tests, the Go `tui` tests, the WebAssembly heartbeat check and the PTY style-transition check. CONTRIBUTING.md now has a section on writing reliable tests.
 - **Exit per release:** no open fuzz crashes, no benchmark regressions, and every published artifact installs in a clean container or VM as part of the release dry run.
 
-### Milestone 10: text handling and accessibility (0.6.0)
+### Milestone 10: text handling and accessibility (delivered on main, not yet released)
+
+**Status:** delivered on `main`, targeted at 0.6.0 and not in any release yet (0.4.1 is the latest release; `main` is 0.5.0). The two OpenSpec changes are archived: [Unicode text handling](changes/add-unicode-text-handling/tasks.md) and [accessibility](changes/add-accessibility/tasks.md).
+
+- **Pull requests.**
+  - Wave 1: #59 (contrast checker, accessible palettes and reduced motion, accessibility D), #60 (semantic tree and query operations, accessibility A), #61 (text and composition input events, text D.1–D.4), #62 (segmentation and width core, text A).
+  - Wave 2: #63 (cluster-aware editing and word movement, text B), #64 (preedit widths and browser input methods, text D.5–D.6, E.4 and E.7), #65 (bidirectional text, text C), #66 (browser and WebAssembly ARIA mirror, accessibility C), #67 (terminal screen-reader mode, accessibility B).
+  - Wave 3: #68 (text-handling guide and opt-in UAX #14 line breaking, text A.11 and E.8), #70 (accessibility in the Python, Go, C++ and Lua layers, accessibility E.1–E.3), and the closing pull request "Close Milestone 10: guides, roadmap and archived specs" (accessibility guide and support-matrix rows, E.4–E.6, and the archived changes).
+- **What remains manual (pending, not done):**
+  - Accessibility B.6: the gallery in screen-reader mode with Orca in GNOME Terminal, NVDA in Windows Terminal and VoiceOver in Terminal.app.
+  - Accessibility C.6: the web demos and the gallery over the browser transport with VoiceOver (Safari, Chrome) and NVDA (Firefox, Chrome), including text fields.
+  - Both are in the [accessibility manual audit](../docs/accessibility.md#manual-audit), whose results table is empty; no recorded walkthrough exists yet.
+  - Text A.9: `text_probe` measurements in Kitty, WezTerm, Ghostty, foot, Contour, iTerm2, Windows Terminal and VTE, in the [text width measurements](../docs/terminal-compatibility.md#text-width-measurements) checklist (tmux, GNU Screen and xterm.js are measured).
+- **Defaults that need a maintainer decision later.** These shipped opt-in so that existing output stays unchanged; whether any becomes a default is open:
+  - Bidirectional reordering is off by default (`set_bidi`, `TERMITE_BIDI`).
+  - Word movement and deletion are opt-in per editor (`options.word_movement`), because an existing replay pins Ctrl+Left and Alt+Backspace as unclaimed in plain fields.
+  - The width probe and fallback table are opt-in (`text_width`, `TERMITE_TEXT_WIDTH`), as decided for 0.6.0, until the graphical-terminal measurements of A.9 exist.
+  - Also opt-in: terminal caret following (`terminal_caret`), `text-wrap: unicode`, the terminal screen-reader mode and following host preferences in every language.
+
 
 - **Text:**
   - Grapheme-cluster segmentation everywhere text is measured, wrapped, edited or selected: emoji ZWJ sequences, flags, combining marks.
@@ -159,12 +179,12 @@ Milestone 8 is delivered and will ship in 0.4.0. Every item in Milestone 9's sco
   - **Delivered (not yet released), segmentation and width core:** `termite::text` segments clusters for every measurement (labels, rich text, tables, choices, charts, stylesheet glyph checks, immediate mode, the painter) and treats NEL, U+2028 and U+2029 as hard breaks. Opt-in width profiles (`unicode`, `grapheme` or `codepoints` base, ambiguous width, per-class overrides) through `Session::set_text_width`, the `text_width` request (ABI 1.142) and `TERMITE_TEXT_WIDTH`; a fallback table by terminal identity with rows measured in tmux 3.8, GNU Screen 4.00.03 and xterm.js 5.5.0 (the graphical-terminal rows are still unmeasured); a width probe for live Crossterm sessions on Unix; cursor re-synchronisation after uncertain clusters; the `text_probe` example. The corpus replay is registered for all six language APIs (the native replay passes). The default output is unchanged. Editing by word, composition and bidirectional text are delivered in the bullets above. [Guide](../docs/text-handling.md) · [OpenSpec](changes/add-unicode-text-handling/tasks.md)
 - **Accessibility:**
   - An opt-in screen-reader mode: a linear, semantic text view of the focused screen, live-region announcements for notifications and value changes, and no decorative output. *Delivered (package B, ABI 1.146, not yet released):* `AccessibilityOptions` in `SessionOptions`, the `accessibility` open option and opt-in `TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY` sampling; a linear transcript instead of painted cells in the fullscreen, fixed and inline viewports (outline on screen changes, focus, change and announcement lines, `Alert:` for assertive ones, forced reduced motion, no alternate screen, positioning, colour or decoration); three rebindable review keys listed in the help panel; `AnnouncementSink`; `screen_reader` and `screen_reader_transcript` for headless sessions; a six-language replay and a pseudo-terminal check of the exact transcript in each viewport. Not yet checked by hand with Orca, NVDA or VoiceOver (task B.6).
-  - A semantic tree exported from the component tree (roles, names, states). *Delivered (package A, ABI 1.140):* `termite::accessibility` derives the tree on demand with a built-in mapping for every component, overrides through `Node::with_accessible` and the scene `accessible` field, the `accessibility_tree`, `accessibility_text`, `accessibility_events` and `announce` operations, notification and validation announcements with live-region coalescing, and an Accessibility tab in the browser inspector. The screen-reader mode is delivered above and the ARIA mirror below. *Language layers delivered (package E.1 to E.3, no ABI change):* Python widget keywords and properties (`accessible_name`, `role`, `live`, ...), `App.announce`, `App.reduced_motion` and `run(screen_reader=..., host_preferences=...)`; Go `ui.AccessibleName`, `ui.Role`, `ui.Live` and the other options with setters, `App.Announce`, `App.ReducedMotion` and `WithScreenReader`, `WithReducedMotion` and `WithHostPreferences`; accessibility snapshots and pilot helpers in both; C, C++ and Lua request helpers; and an `accessibility` example naming icon-only buttons in C, C++, Lua, Python and Go, run by the consumer checks. Host preferences stay opt-in (maintainer decision 4). The guide's final form, the support-matrix audit rows and the manual screen-reader audit (E.4 to E.6) remain open.
+  - A semantic tree exported from the component tree (roles, names, states). *Delivered (package A, ABI 1.140):* `termite::accessibility` derives the tree on demand with a built-in mapping for every component, overrides through `Node::with_accessible` and the scene `accessible` field, the `accessibility_tree`, `accessibility_text`, `accessibility_events` and `announce` operations, notification and validation announcements with live-region coalescing, and an Accessibility tab in the browser inspector. The screen-reader mode is delivered above and the ARIA mirror below. *Language layers delivered (package E.1 to E.3, no ABI change):* Python widget keywords and properties (`accessible_name`, `role`, `live`, ...), `App.announce`, `App.reduced_motion` and `run(screen_reader=..., host_preferences=...)`; Go `ui.AccessibleName`, `ui.Role`, `ui.Live` and the other options with setters, `App.Announce`, `App.ReducedMotion` and `WithScreenReader`, `WithReducedMotion` and `WithHostPreferences`; accessibility snapshots and pilot helpers in both; C, C++ and Lua request helpers; and an `accessibility` example naming icon-only buttons in C, C++, Lua, Python and Go, run by the consumer checks. Host preferences stay opt-in (maintainer decision 4). The guide and the support-matrix rows (E.4 and E.5) are delivered by the closing pull request; the manual screen-reader audit (B.6 and C.6) is pending.
   - High-contrast and colourblind-safe themes; the existing reduced-motion support extended to every animation.
     - Delivered on the main branch (accessibility package D, ABI 1.139): the `high-contrast-dark`, `high-contrast-light`, `colorblind-dark` and `colorblind-light` palettes with tests for their WCAG levels and OKLab severity separation; the `termite::contrast` module, `theme_contrast`, the `contrast_audit` frame audit and its inspector overlay; SGR blink kept out of terminal output under reduced motion in every backend, a `reduced_motion` getter, one test per animation in the audit, and a no-colour test for focus, selection and checked state. The default palettes are unchanged; the browser painter following the session flag came with the ARIA package.
   - In the browser and WebAssembly transports, map the semantic tree to ARIA so screen readers work in the web demos. *Delivered on the main branch (accessibility package C, browser frame protocol, no ABI change):* the connect packet's `accessibility` and `preferences`, the tree with a revision only on change, announcements and `reduced_motion` in frame responses, the `preferences` and `accessibility_action` packets, shared by `BrowserHost` and `BrowserPage`; the painter's keyed ARIA mirror over the cells with `role="application"`, `aria-activedescendant` and polite and assertive live regions; its blink following the session flag; Chromium and WebAssembly checks. The manual VoiceOver and NVDA check (C.6) remains open.
-- **Proof:** the gallery used with VoiceOver and NVDA on the browser transport and with a terminal screen reader (e.g. Orca); a recorded walkthrough and an audit checklist.
-- **Exit:** the text corpus passes in all six languages; an accessibility guide and support-matrix rows are published.
+- **Proof:** the gallery used with VoiceOver and NVDA on the browser transport and with a terminal screen reader (e.g. Orca); a recorded walkthrough and an audit checklist. *The audit checklist is published in the [accessibility guide](../docs/accessibility.md#manual-audit); the screen-reader runs and the walkthrough are pending (manual).*
+- **Exit (met on `main`):** the text corpus replays in all six languages (`text-corpus.ndjson`, registered in `tests/verify_workspace.py`); the [accessibility guide](../docs/accessibility.md) and the [support-matrix rows](../docs/support-matrix.md#assistive-technology) are published, with the manual screen-reader checks marked pending.
 
 ### Milestone 11: documentation, stability and 1.0
 

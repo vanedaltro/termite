@@ -87,114 +87,30 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite-widget-gantt` (a timeline), as unpublished crates whose
   examples draw identical frames in immediate and retained mode.
 - The [writing widgets guide](docs/writing-widgets.md).
-- Accessible palettes (Milestone 10, ABI 1.139): `high-contrast-dark` and
-  `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on
-  `background`, `surface` and `panel`, and `colorblind-dark` and
-  `colorblind-light`, which reach AA (4.5:1) and carry severity by a
-  blue / yellow / reddish-purple split that stays at least 0.09 apart in
-  OKLab under simulated protanopia, deuteranopia and tritanopia.
-  `switch_theme` selects them by name without registration and their names
-  are reserved; `theme_names` still lists only registered palettes. Rust:
-  `ThemePalette::high_contrast`, `ThemePalette::colorblind`,
-  `ThemePalette::named` and `BUILT_IN_THEMES`. The default `dark` and
-  `light` palettes are unchanged.
-- Contrast checks (ABI 1.139): the `termite::contrast` module with the
-  WCAG 2.x luminance and ratio, AA, AAA and the 3:1 non-text threshold,
-  OKLab and colour-vision simulation; the `theme_contrast` operation
-  (`Session::theme_contrast`), which checks a palette after the session's
-  palette handling and colour depth and reports terminal palette colours as
-  unknown; the `contrast_audit` operation (`Session::contrast_audit`),
-  which lists low-contrast text runs of the arranged frame; and
-  `devtools_contrast_overlay` (`Session::set_contrast_overlay`) with a
-  Contrast panel in the browser inspector that marks the findings in the
-  terminal.
-- Reduced motion (ABI 1.139): SGR slow and rapid blink is kept out of the
-  terminal output of every backend and viewport while reduced motion is on
-  (the frame keeps the attribute), and applications read the state with
-  `Session::reduced_motion` or `{"op":"reduced_motion"}` without `enabled`.
-  `termite::testing::without_blink` returns the frame a live session writes.
-- A semantic accessibility tree (Milestone 10, accessibility package A,
-  ABI 1.140). `termite::accessibility` derives WAI-ARIA 1.2 roles, names,
-  descriptions, values, states, levels, set positions, live regions,
-  relationships and cell bounds from the arranged frame of the active
-  screen, with a built-in mapping for every component, choice kind and pane
-  mode; layout containers fold away, a modal screen hides the screen
-  beneath, tables, trees and structured lists expose only their arranged
-  rows, and charts are described instead of drawn. `Node::with_accessible`
-  and the scene `accessible` field override the role, name, description,
-  value text, live politeness and relationships or hide a node; an unknown
-  role or an unmounted relationship is an invalid view. Custom widgets'
-  accessibility metadata joins the tree. New operations
-  `accessibility_tree`, `accessibility_text` (the linear screen-reader
-  rendering), `accessibility_events` (focus, name, value and state changes
-  and announcements) and `announce`, with the Rust methods
-  `Session::accessibility_tree`, `accessibility_text`,
-  `poll_accessibility_event` and `announce`. Notifications and field
-  validation failures are announced, live nodes are coalesced to one
-  announcement per 500 ms, progress bars report every tenth, and the last
-  50 announcements are kept. The tree is derived only while something asks
-  for it, so other sessions and every existing fixture are unchanged. The
-  browser inspector gains an Accessibility tab.
-- Browser and WebAssembly ARIA mirror (Milestone 10, accessibility package
-  C; browser frame protocol only, no new scene operation). The connect
-  packet takes `accessibility: true` and `preferences` (the page's
-  `prefers-reduced-motion`, `prefers-contrast` and `forced-colors`); frame
-  responses carry the semantic tree with a `revision` only when it
-  changed, new `announcements`, and `reduced_motion`; new `preferences`
-  and `accessibility_action` packets (`focus`, `activate`, `increment`,
-  `decrement`, `expand`, `collapse`, `select`) route through the
-  application's dispatch like other input. `BrowserHost` and `BrowserPage`
-  share the code, so the WebAssembly demos get it unchanged. The painter
-  sets `role="application"` and `aria-activedescendant` on `#screen`, hides
-  the painted cells from assistive technology, keeps a keyed, invisible
-  mirror of the tree over the cells (a reader's press on a mirror element
-  sends an action) and fills polite and assertive live regions. Its blink
-  now also stops when the session's reduced-motion flag is on.
-  `Session::host_preferences` and `set_host_preferences` record the
-  reported preferences without acting on them. The page looks the same.
-- Committed text and input-method composition (ABI 1.141, text package
-  D.1 to D.4 and E.2). `InteractionInput::Text` carries committed text not
-  tied to one key and `InteractionInput::Compose` a composition step
-  (`start`, `update` with a byte-offset caret, `commit`, `cancel`); both go
-  to the focused text recipient, and custom widgets receive
-  `WidgetInput::Text`. Fields and editors keep a `Preedit` outside their
-  value (`Editor::compose`, `Editor::preedit`), paint it at the caret with
-  an underline and the new `preedit` stylesheet part, commit it as one
-  undo step and one `changed` event, and drop it on Escape, focus change,
-  screen change and unmount; keys wait while it is open. Masked fields
-  show mask characters and template fields the slots it would fill. The
-  scene protocol accepts `text` and `compose` inputs in
-  `inject_interaction` and browser and WebAssembly packets, lists the
-  `text_input` and `input_composition` feature names, and replays the
-  [composition fixture](tests/fixtures/input-composition.ndjson) in all
-  six languages.
-- Opt-in terminal caret following: `Session::set_terminal_caret` with
-  `TerminalCaret::Follow` (scene `set_terminal_caret`, `terminal_caret`)
-  moves the hidden terminal cursor to the focused field or editor caret
-  after each draw, so terminal input methods draw their preedit there. The
-  default leaves terminal output unchanged.
-- Browser input methods and preedit reporting (ABI 1.144, feature name
-  `frame_caret`, text package D.5, D.6, E.4 and E.7). Field and editor
-  caret, scrolling and soft-wrap measurement use the session's width profile, so a preedit (and the text
-  around it) lines up with its painted cells under `ambiguous: wide` and
-  other profiles; the default profile measures as before. `widget_state`
-  adds `preedit` (`text`, byte-offset `caret`) while a composition is open;
-  the new `frame_state` operation and browser and WebAssembly frames report
-  the focused caret cell as `caret` (`Frame::caret` in Rust), and the
-  binary snapshot layout is unchanged. The bundled browser page (and the
-  WebAssembly demos) keeps a hidden `textarea` on that cell and gives it
-  the keyboard focus while a field or editor is focused, maps
-  `composition*` events to `compose` inputs and `beforeinput` text and
-  multi-scalar keys to `text` inputs, and leaves `isComposing`, `Process`
-  and `Dead` keys to the input method. Python `Pilot.compose`,
-  `Pilot.text` and `Input.preedit`/`TextArea.preedit`, Go `tui.Compose`,
-  `tui.Text`, `App.Preedit` and tuitest `Pilot.Compose`/`Pilot.Text`, C
-  `termite_document_compose`/`termite_document_text_input`, C++
-  `termite::authoring::compose`/`text_input` and Lua
-  `termite_authoring.compose`/`text_input` build the inputs. The
-  [preedit replay](tests/fixtures/input-preedit.ndjson) runs in all six
-  languages.
-- Unicode text core (Milestone 10, text package A): `termite::text`
+- `SessionOptions` implements `Default` (a fullscreen Crossterm session).
+
+### Changed
+
+- The Python app layer types `Widget.render` as a loosely typed callable
+  attribute, so `CustomWidget` subclasses can override it as
+  `render(self, canvas)` under `mypy --strict`. Text widgets still
+  override `render(self) -> str`, and runtime behaviour is unchanged.
+
+### Milestone 10: text handling and accessibility
+
+Unicode text handling and accessibility, delivered at C ABI 1.139 to 1.147
+(PRs #59 to #68 and #70). The new modes (width profiles, bidirectional
+text, line breaking, word movement, terminal caret following, the
+screen-reader mode, the accessible palettes and reduced motion) are
+opt-in; the changes that apply without opting in are listed under
+Changed. Every existing fixture replays byte-identically. Three manual
+checks are pending: measuring text widths in the graphical terminals, and
+hearing the terminal screen-reader mode and the browser mirror with real
+screen readers.
+
+#### Added: text handling
+
+- Unicode text core (text package A): `termite::text`
   (`termite_render::text`, alloc-only) segments grapheme clusters with an
   ASCII fast path and measures them under a `WidthProfile`: a `unicode`,
   `grapheme` or `codepoints` base, East Asian ambiguous characters narrow
@@ -224,7 +140,6 @@ operations, so clients built against an older 1.x ABI keep working.
   painting and wrapping.
 - Text benchmarks: `text_ascii_wrap` (gated), `text_mixed_wrap`,
   `editor_type_ascii`, `editor_type_cjk` and `emoji_label_update`.
-- The [text handling guide](docs/text-handling.md).
 - Opt-in word movement and deletion in fields and editors (text package
   B): with `Editor::word_movement` (scene `options.word_movement`),
   Ctrl or Alt with Left/Right moves to the previous word start or the next
@@ -242,6 +157,46 @@ operations, so clients built against an older 1.x ABI keep working.
   them and word movement in all six languages.
 - `termite_tui.testing.clusters` splits text into grapheme clusters with
   the Python standard library (it agrees with every corpus line).
+- Committed text and input-method composition (ABI 1.141, text package
+  D.1 to D.4 and E.2). `InteractionInput::Text` carries committed text not
+  tied to one key and `InteractionInput::Compose` a composition step
+  (`start`, `update` with a byte-offset caret, `commit`, `cancel`); both go
+  to the focused text recipient, and custom widgets receive
+  `WidgetInput::Text`. Fields and editors keep a `Preedit` outside their
+  value (`Editor::compose`, `Editor::preedit`), paint it at the caret with
+  an underline and the new `preedit` stylesheet part, commit it as one
+  undo step and one `changed` event, and drop it on Escape, focus change,
+  screen change and unmount; keys wait while it is open. Masked fields
+  show mask characters and template fields the slots it would fill. The
+  scene protocol accepts `text` and `compose` inputs in
+  `inject_interaction` and browser and WebAssembly packets, lists the
+  `text_input` and `input_composition` feature names, and replays the
+  [composition fixture](tests/fixtures/input-composition.ndjson) in all
+  six languages.
+- Opt-in terminal caret following: `Session::set_terminal_caret` with
+  `TerminalCaret::Follow` (scene `set_terminal_caret`, `terminal_caret`)
+  moves the hidden terminal cursor to the focused field or editor caret
+  after each draw, so terminal input methods draw their preedit there. The
+  default leaves terminal output unchanged.
+- Browser input methods and preedit reporting (ABI 1.144, feature name
+  `frame_caret`, text package D.5, D.6, E.4 and E.7). A preedit lines
+  up with its painted cells under every width profile (see Changed). `widget_state`
+  adds `preedit` (`text`, byte-offset `caret`) while a composition is open;
+  the new `frame_state` operation and browser and WebAssembly frames report
+  the focused caret cell as `caret` (`Frame::caret` in Rust), and the
+  binary snapshot layout is unchanged. The bundled browser page (and the
+  WebAssembly demos) keeps a hidden `textarea` on that cell and gives it
+  the keyboard focus while a field or editor is focused, maps
+  `composition*` events to `compose` inputs and `beforeinput` text and
+  multi-scalar keys to `text` inputs, and leaves `isComposing`, `Process`
+  and `Dead` keys to the input method. Python `Pilot.compose`,
+  `Pilot.text` and `Input.preedit`/`TextArea.preedit`, Go `tui.Compose`,
+  `tui.Text`, `App.Preedit` and tuitest `Pilot.Compose`/`Pilot.Text`, C
+  `termite_document_compose`/`termite_document_text_input`, C++
+  `termite::authoring::compose`/`text_input` and Lua
+  `termite_authoring.compose`/`text_input` build the inputs. The
+  [preedit replay](tests/fixtures/input-preedit.ndjson) runs in all six
+  languages.
 - Opt-in bidirectional text (ABI 1.145, text package C): `Session::set_bidi`
   with `BidiMode` (`off` by default, `on`, `auto`), the `bidi` and
   `set_bidi` requests, the `bidi_text` feature name and `TERMITE_BIDI` for
@@ -276,12 +231,37 @@ operations, so clients built against an older 1.x ABI keep working.
   needs a dictionary for them). Without the value, wrapping is unchanged.
   The `line-breaks` replay and Rust tests check the CJK and U+200B corpus
   lines, and the corpus wrapping test runs every line under `unicode`.
-- The text handling guide covers every text feature: a settings overview,
+- The [text handling guide](docs/text-handling.md) covers every text feature: a settings overview,
   line breaking, per-language notes and how to set each option from
   Python, Go, C, C++ and Lua. `docs/terminal-compatibility.md` has a
   pending checklist and an empty results table for measuring the
   graphical terminals with `text_probe`.
-- Terminal screen-reader mode (Milestone 10, accessibility package B,
+
+#### Added: accessibility
+
+- A semantic accessibility tree (accessibility package A,
+  ABI 1.140). `termite::accessibility` derives WAI-ARIA 1.2 roles, names,
+  descriptions, values, states, levels, set positions, live regions,
+  relationships and cell bounds from the arranged frame of the active
+  screen, with a built-in mapping for every component, choice kind and pane
+  mode; layout containers fold away, a modal screen hides the screen
+  beneath, tables, trees and structured lists expose only their arranged
+  rows, and charts are described instead of drawn. `Node::with_accessible`
+  and the scene `accessible` field override the role, name, description,
+  value text, live politeness and relationships or hide a node; an unknown
+  role or an unmounted relationship is an invalid view. Custom widgets'
+  accessibility metadata joins the tree. New operations
+  `accessibility_tree`, `accessibility_text` (the linear screen-reader
+  rendering), `accessibility_events` (focus, name, value and state changes
+  and announcements) and `announce`, with the Rust methods
+  `Session::accessibility_tree`, `accessibility_text`,
+  `poll_accessibility_event` and `announce`. Notifications and field
+  validation failures are announced, live nodes are coalesced to one
+  announcement per 500 ms, progress bars report every tenth, and the last
+  50 announcements are kept. The tree is derived only while something asks
+  for it, so other sessions and every existing fixture are unchanged. The
+  browser inspector gains an Accessibility tab.
+- Terminal screen-reader mode (accessibility package B,
   ABI 1.146). `AccessibilityOptions` in `SessionOptions` and the
   `accessibility` open option (`screen_reader`, `reduced_motion`,
   `environment`) turn it on; `AccessibilityOptions::from_environment()`
@@ -305,8 +285,50 @@ operations, so clients built against an older 1.x ABI keep working.
   outline waits until the screen has content, so an application that
   measures the screen before mounting still gets the outline of its
   mounted screen.
-- `SessionOptions` implements `Default` (a fullscreen Crossterm session).
-- Accessibility in the language layers (Milestone 10, accessibility package
+- Browser and WebAssembly ARIA mirror (accessibility package
+  C; browser frame protocol only, no new scene operation). The connect
+  packet takes `accessibility: true` and `preferences` (the page's
+  `prefers-reduced-motion`, `prefers-contrast` and `forced-colors`); frame
+  responses carry the semantic tree with a `revision` only when it
+  changed, new `announcements`, and `reduced_motion`; new `preferences`
+  and `accessibility_action` packets (`focus`, `activate`, `increment`,
+  `decrement`, `expand`, `collapse`, `select`) route through the
+  application's dispatch like other input. `BrowserHost` and `BrowserPage`
+  share the code, so the WebAssembly demos get it unchanged. The painter
+  sets `role="application"` and `aria-activedescendant` on `#screen`, hides
+  the painted cells from assistive technology, keeps a keyed, invisible
+  mirror of the tree over the cells (a reader's press on a mirror element
+  sends an action) and fills polite and assertive live regions. Its blink
+  now also stops when the session's reduced-motion flag is on.
+  `Session::host_preferences` and `set_host_preferences` record the
+  reported preferences without acting on them. The page looks the same.
+- Accessible palettes (ABI 1.139): `high-contrast-dark` and
+  `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on
+  `background`, `surface` and `panel`, and `colorblind-dark` and
+  `colorblind-light`, which reach AA (4.5:1) and carry severity by a
+  blue / yellow / reddish-purple split that stays at least 0.09 apart in
+  OKLab under simulated protanopia, deuteranopia and tritanopia.
+  `switch_theme` selects them by name without registration and their names
+  are reserved; `theme_names` still lists only registered palettes. Rust:
+  `ThemePalette::high_contrast`, `ThemePalette::colorblind`,
+  `ThemePalette::named` and `BUILT_IN_THEMES`. The default `dark` and
+  `light` palettes are unchanged.
+- Contrast checks (ABI 1.139): the `termite::contrast` module with the
+  WCAG 2.x luminance and ratio, AA, AAA and the 3:1 non-text threshold,
+  OKLab and colour-vision simulation; the `theme_contrast` operation
+  (`Session::theme_contrast`), which checks a palette after the session's
+  palette handling and colour depth and reports terminal palette colours as
+  unknown; the `contrast_audit` operation (`Session::contrast_audit`),
+  which lists low-contrast text runs of the arranged frame; and
+  `devtools_contrast_overlay` (`Session::set_contrast_overlay`) with a
+  Contrast panel in the browser inspector that marks the findings in the
+  terminal.
+- Reduced motion (ABI 1.139): SGR slow and rapid blink is kept out of the
+  terminal output of every backend and viewport while reduced motion is on
+  (the frame keeps the attribute), and applications read the state with
+  `Session::reduced_motion` or `{"op":"reduced_motion"}` without `enabled`.
+  `termite::testing::without_blink` returns the frame a live session writes.
+- Accessibility in the language layers (accessibility package
   E.1 to E.3, no ABI change). Python: widget keywords and properties
   `accessible_name`, `accessible_description`, `role`, `live` and
   `accessible_hidden` (checked by mypy --strict), `Widget.accessible` with
@@ -335,14 +357,19 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite_authoring` in Lua. An `accessibility` example in C, C++, Lua,
   Python and Go names two icon-only buttons; the consumer checks compare
   it across languages and drive it in a pseudo-terminal.
+- The [accessibility guide](docs/accessibility.md) explains how to turn on
+  each mode in every language, the role mapping, overrides, the palettes
+  and contrast tools and the reduced-motion behaviour, and holds the manual
+  screen-reader audit checklist (VoiceOver, NVDA and Orca), whose results
+  are pending. The [support matrix](docs/support-matrix.md#assistive-technology)
+  lists each reader and host as a pending manual check.
 
-### Changed
+#### Changed
 
-- Fields and editors measure with the session's width profile: caret
-  position and width, scroll limits, soft-wrap rows, pointer hits,
-  Up/Down columns and template carets now match what is painted when a
-  `text_width` setting is active. The default profile measures exactly as
-  before.
+- NEL (U+0085), LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029)
+  end a line wherever LF does, instead of being drawn as U+FFFD or as a
+  one-cell glyph. `termite_render::rendered_graphemes` reports every hard
+  break, CR LF included, as `"\n"`.
 - Text lengths and matching count grapheme clusters everywhere: the
   reactive `Text { min_length, max_length }` rule (it counted code points,
   unlike the field `length` validator), select type-ahead ranking, and
@@ -350,10 +377,23 @@ operations, so clients built against an older 1.x ABI keep working.
   matches alone; its `offsets` list every character of a matched cluster.
   Stylesheet diagnostics report cluster columns. Text without multi-
   character clusters gives the same results as before.
+- Fields and editors measure with the session's width profile: caret
+  position and width, scroll limits, soft-wrap rows, pointer hits,
+  Up/Down columns and template carets now match what is painted when a
+  `text_width` setting is active. The default profile measures exactly as
+  before.
 - The Rust `Pilot::type_text` and Python `Pilot.type` (session and app
   pilots) send a cluster of several characters, such as an emoji sequence
   or a letter with combining marks, as one `text` input instead of one key
   per character. Single characters are still pressed as keys.
+- Live sessions with key phases on Unix request Kitty progressive
+  enhancement flag 16 (report associated text) and read the terminal
+  input with Termite's own decoder instead of Crossterm's, which drops the
+  associated text. A key now reports the character its layout types
+  (Shift+a is `A`, AltGr and dead-key results arrive as typed), and keys
+  that type several scalars arrive as one `text` input. Mouse, paste,
+  focus, resize and other key reports decode as before; Windows keeps
+  Crossterm's reader, and sessions without key phases are unchanged.
 - `TextFlow` has a new `line_breaks` field and implements `Default`.
   Struct literals add `line_breaks: LineBreaks::Spaces` (the previous
   behaviour) or `..TextFlow::default()`.
@@ -365,23 +405,6 @@ operations, so clients built against an older 1.x ABI keep working.
   strip's active tab and a focused calendar's selected date are drawn in
   reverse video, because their focus background was lost without colour.
   Output with colour is unchanged.
-- Live sessions with key phases on Unix request Kitty progressive
-  enhancement flag 16 (report associated text) and read the terminal
-  input with Termite's own decoder instead of Crossterm's, which drops the
-  associated text. A key now reports the character its layout types
-  (Shift+a is `A`, AltGr and dead-key results arrive as typed), and keys
-  that type several scalars arrive as one `text` input. Mouse, paste,
-  focus, resize and other key reports decode as before; Windows keeps
-  Crossterm's reader, and sessions without key phases are unchanged.
-- NEL (U+0085), LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029)
-  end a line wherever LF does, instead of being drawn as U+FFFD or as a
-  one-cell glyph. `termite_render::rendered_graphemes` reports every hard
-  break, CR LF included, as `"\n"`.
-
-- The Python app layer types `Widget.render` as a loosely typed callable
-  attribute, so `CustomWidget` subclasses can override it as
-  `render(self, canvas)` under `mypy --strict`. Text widgets still
-  override `render(self) -> str`, and runtime behaviour is unchanged.
 
 ## [0.4.1] - 2026-12-08
 
