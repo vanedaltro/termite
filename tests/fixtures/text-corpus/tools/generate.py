@@ -197,24 +197,27 @@ e("tab-expansion", "controls.txt", "Tabs", "a\tbc\td",
   "termite_render::rendered_graphemes (TAB_STOP = 8); editor tab_width",
   disagree="Context dependent: width depends on the starting column and the tab stop. unicode-width alone counts a tab as 1.")
 e("control-escape", "controls.txt", "C0 controls", "\u001b[31mred\u0007",
-  "ESC and BEL are their own clusters (GCB=Control) and are displayed as U+FFFD (width 1) so they can never reach the terminal.",
+  "ESC and BEL are their own clusters (GCB=Control) and are displayed as U+FFFD so they can never reach the terminal. U+FFFD is East Asian ambiguous, but Termite keeps it one cell in every profile.",
   f"{UCD_GCB} (Control); termite_render::display_symbol",
   disagree="Never written raw: a terminal would interpret them.")
 e("control-c1-del", "controls.txt", "C1 controls and DEL", "x\u007fy\u0085z\u009b",
-  "DEL, NEL and CSI (C1) are General_Category Cc: shown as U+FFFD, width 1 each.",
+  "DEL and CSI (C1) are General_Category Cc: shown as U+FFFD, width 1 each in every profile. NEL (U+0085) is a hard break of width 0, like LF.",
   "UnicodeData.txt General_Category=Cc; termite_render::display_symbol")
 E.append(dict(id="crlf-and-line-separators", file=None, script="Line breaks",
               text="one\r\ntwo three four\nfive",
-              note="CR LF is one cluster (GB3) and a hard break of width 0. U+2028 and U+2029 are separate clusters (GCB=Control, General_Category Zl/Zp, not Cc), so display_symbol keeps them and unicode-width gives them width 1; the layout must treat them as hard breaks (UAX #14 class BK). Manifest-only entry because the line-oriented corpus files split on LF.",
+              note="CR LF is one cluster (GB3) and a hard break of width 0. U+2028 and U+2029 are separate clusters (GCB=Control, General_Category Zl/Zp, not Cc) and hard breaks of width 0 too (UAX #14 class BK), so they are never drawn. Manifest-only entry because the line-oriented corpus files split on LF.",
               source=f"{UCD_GCB}; LineBreak.txt (BK)",
-              disagree="Terminals print U+2028/U+2029 as a box, a space or nothing. Today Termite measures them as width-1 glyphs; package A treats them as hard breaks."))
+              disagree="Terminals print U+2028/U+2029 as a box, a space or nothing, which is why Termite breaks the line instead of writing them."))
+
+
+HARD_BREAKS = ("\n", "\r\n", "\u0085", "\u2028", "\u2029")
 
 
 def termite_widths(clusters, cjk):
-    """Per-cluster rendered widths following rendered_graphemes."""
+    """Per-cluster rendered widths following termite_render::text::rendered_clusters."""
     out, column = [], 0
     for c in clusters:
-        if c in ("\n", "\r\n"):
+        if c in HARD_BREAKS:
             column = 0
             out.append(0)
         elif c == "\t":
@@ -222,8 +225,9 @@ def termite_widths(clusters, cjk):
             column += spaces
             out.append(spaces)
         else:
-            symbol = "�" if any(unicodedata.category(ch) == "Cc" for ch in c) else c
-            w = uwidth.width(symbol, cjk)
+            # Control clusters are drawn as U+FFFD, one cell in every profile.
+            control = any(unicodedata.category(ch) == "Cc" for ch in c)
+            w = 1 if control else uwidth.width(c, cjk)
             column += w
             out.append(w)
     return out

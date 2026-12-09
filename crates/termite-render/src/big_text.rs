@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, TextAlign, TextAttributeOverrides, TextOverflow,
-    TextSpan, TextStyle, rendered_graphemes,
+    TextSpan, TextStyle,
 };
 
 /// The pixel font of a [`BigText`].
@@ -89,7 +89,12 @@ impl BigText {
     /// Text with control characters or zero-width graphemes is rejected.
     pub fn valid(&self) -> bool {
         !self.text.chars().any(char::is_control)
-            && rendered_graphemes(&self.text).all(|(_, _, width)| width > 0)
+            && crate::text::rendered_clusters(
+                &self.text,
+                crate::text::active_profile(),
+                crate::text::TAB_STOP,
+            )
+            .all(|(_, _, width)| width > 0)
     }
 
     /// The rows of the large form.
@@ -174,7 +179,11 @@ impl BigText {
         let height = usize::from(font.rows());
         let mut rows: Vec<Vec<LaidCell<'_>>> = (0..height).map(|_| Vec::new()).collect();
         let mut first = true;
-        for (_, grapheme, width) in rendered_graphemes(&self.text) {
+        for (_, grapheme, width) in crate::text::rendered_clusters(
+            &self.text,
+            crate::text::active_profile(),
+            crate::text::TAB_STOP,
+        ) {
             if width == 0 {
                 continue;
             }

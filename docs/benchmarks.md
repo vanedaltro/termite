@@ -24,6 +24,11 @@ app state the way a real app does and then draws:
 | `chart_push_1000` | Push 1,000 points into the same chart, and draw |
 | `stylesheet_500_rules` | Replace a 500-rule stylesheet (ID, descendant, class and state selectors) over 200 labels, and draw |
 | `scene_json_submit` | Submit a dashboard scene (heading, 20 labels, a 200-row table, a 120-point chart) as protocol JSON, as the C, C++, Python, Go and Lua bindings do, and draw |
+| `text_ascii_wrap` | Replace 64 KiB of ASCII prose in a word-wrapped text node and draw it at 80x24 (every cluster goes through segmentation and wrapping) |
+| `text_mixed_wrap` | The same with 64 KiB of the [mixed-script corpus](../tests/fixtures/text-corpus/README.md) lines |
+| `editor_type_ascii` | Type one ASCII character into a focused document editor and draw, 1,000 characters per editor |
+| `editor_type_cjk` | The same with CJK characters |
+| `emoji_label_update` | Change 20 labels that mix emoji sequences, flags, CJK and ASCII, and draw |
 
 Three numbers are reported per scenario:
 
@@ -105,6 +110,35 @@ cost nothing, so its full redraw writes few bytes.
 These costs matter little at 120x40, where every frame stays well under the
 16 ms of a 60 Hz display. At 300x100 with a live chart they start to show.
 
+### Text benchmarks
+
+The five text scenarios were added before the Unicode width core
+(Milestone 10, text package A) so that change could be compared with the
+code before it. The comparison below used the gate's own procedure on the
+same Apple M2 (macOS 26, Rust 1.99.1, release profile): three interleaved
+rounds of `frames --bench`, one binary built before the width core (with
+the text benchmarks) and one after, compared by
+`tests/verify_benchmarks.py`. Other builds were running on the machine, so
+single rounds moved by up to ±50%; the medians are what the gate judges.
+
+| Scenario | Before | After | Median change | Allocations/frame | Terminal bytes/frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `text_ascii_wrap` (gated) | 2.01 ms | 1.27 ms | −37% | 6,961 | 30 |
+| `text_mixed_wrap` | 1.19 ms | 1.36 ms | +16% | 3,970 | 30 |
+| `editor_type_ascii` | 140 µs | 139 µs | 0% | 2,008 | 59 |
+| `editor_type_cjk` | 176 µs | 189 µs | +7% | 2,022 | 61 |
+| `emoji_label_update` | 188 µs | 200 µs | +6% | 5,594 | 1,096 |
+
+The ASCII fast path in cluster segmentation makes plain text cheaper. Mixed
+scripts stay within the design's budget of 1.3 times the earlier cost per
+cluster (they are reported, not gated). Every gated frame benchmark stayed
+within the 15% gate; `log_scroll_100k` showed +12.6% in that run and −9% to
+−57% in three further rounds of that benchmark alone, which is runner noise.
+Allocation counts and terminal bytes did not change. With the default text
+width the terminal bytes are identical; a non-default setting adds at most
+12 bytes per emoji, flag, conjoining-jamo, Indic or ambiguous cluster for
+cursor re-synchronisation.
+
 ### The regression gate
 
 The [Performance workflow](../.github/workflows/perf.yml) runs on every
@@ -123,8 +157,9 @@ Noise on shared runners is the main problem. On a busy machine, two runs of
 the same commit differed by up to 45% in single benchmarks. The gate
 handles it in three ways. Both sides run on the same runner, interleaved,
 so slow drift affects both alike. One round that disagrees cannot fail the
-job. And only the six steadiest scenarios are gated: the 120x40 redraws, the
-label update, both 100,000-row scrolls and the scene JSON submit. The
+job. And only the seven steadiest scenarios are gated: the 120x40 redraws, the
+label update, both 100,000-row scrolls, the scene JSON submit and the
+64 KiB ASCII text wrap. The
 others are printed but never fail the job. When the gate was tried locally
 with a deliberate slowdown in `label_update`, it failed that benchmark
 (+35% to +49% in every round) and passed all the untouched ones.

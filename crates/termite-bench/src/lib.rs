@@ -21,9 +21,10 @@ use std::{
 };
 
 use termite::{
-    ChartAxis, ChartDataset, ChartDatasetKind, ChartLive, ChartPresentation, Error, Frame, LogView,
-    MarkerMode, Node, Property, Session, Size, Table, TableColumn, TableOptions, TablePosition,
-    TableRow, Theme, Update, WallTime, Widget, testing::terminal_update,
+    ChartAxis, ChartDataset, ChartDatasetKind, ChartLive, ChartPresentation, EditMode, Editor,
+    Error, Frame, InteractionInput, KeyPhase, KeySymbol, LogView, MarkerMode, Modifiers, Node,
+    Property, Session, Size, Table, TableColumn, TableOptions, TablePosition, TableRow, Theme,
+    Update, WallTime, Widget, testing::terminal_update,
 };
 
 #[allow(dead_code, unused_imports)]
@@ -151,6 +152,7 @@ impl Scenario {
 pub fn scenarios() -> Vec<Scenario> {
     let wide = Size::new(120, 40);
     let huge = Size::new(300, 100);
+    let text = Size::new(80, 24);
     let mut list = Vec::new();
     for size in [wide, huge] {
         list.push(Scenario {
@@ -220,8 +222,243 @@ pub fn scenarios() -> Vec<Scenario> {
             full_repaint: false,
             build: |size| Ok(Box::new(SceneJson::new(size)?)),
         },
+        Scenario {
+            name: "text_ascii_wrap",
+            size: text,
+            description: "Replace 64 KiB of ASCII prose in a word-wrapped text node and draw it at 80 columns",
+            full_repaint: false,
+            build: |size| Ok(Box::new(TextWrap::new(size, ascii_prose)?)),
+        },
+        Scenario {
+            name: "text_mixed_wrap",
+            size: text,
+            description: "Replace 64 KiB of the mixed-script corpus lines in a word-wrapped text node and draw it",
+            full_repaint: false,
+            build: |size| Ok(Box::new(TextWrap::new(size, mixed_prose)?)),
+        },
+        Scenario {
+            name: "editor_type_ascii",
+            size: text,
+            description: "Type one ASCII character into a focused document editor and draw (1,000 per editor)",
+            full_repaint: false,
+            build: |size| Ok(Box::new(EditorTyping::new(size, ASCII_KEYS)?)),
+        },
+        Scenario {
+            name: "editor_type_cjk",
+            size: text,
+            description: "Type one CJK character into a focused document editor and draw (1,000 per editor)",
+            full_repaint: false,
+            build: |size| Ok(Box::new(EditorTyping::new(size, CJK_KEYS)?)),
+        },
+        Scenario {
+            name: "emoji_label_update",
+            size: wide,
+            description: "Change 20 labels that mix emoji, flags, CJK and ASCII and draw",
+            full_repaint: false,
+            build: |size| Ok(Box::new(EmojiLabels::new(size)?)),
+        },
     ]);
     list
+}
+
+// ─── Text scenarios ─────────────────────────────────────────────────────────
+
+/// Bytes of text in the wrap scenarios.
+pub const TEXT_BYTES: usize = 64 * 1024;
+const TEXT_NODE: u64 = 4;
+const EDITOR: u64 = 5;
+/// Characters typed into one editor before the editor is replaced.
+pub const TYPED_PER_EDITOR: usize = 1000;
+const ASCII_KEYS: &str = "the quick brown fox jumps over the lazy dog ";
+const CJK_KEYS: &str = "混合与中文测试你好漢字ひらがなカタカナ한국어키보드";
+
+/// The mixed-script corpus lines (Latin, Vietnamese, Devanagari, Thai,
+/// Arabic, Hebrew, CJK, Korean, emoji and joiners).
+pub const CORPUS: [&str; 10] = [
+    include_str!("../../../tests/fixtures/text-corpus/latin.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/vietnamese.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/hindi.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/thai.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/arabic.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/hebrew.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/chinese.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/japanese.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/korean.txt"),
+    include_str!("../../../tests/fixtures/text-corpus/emoji.txt"),
+];
+
+/// [`TEXT_BYTES`] of ASCII prose in paragraphs; `variant` changes the first word.
+pub fn ascii_prose(variant: u64) -> String {
+    const WORDS: [&str; 16] = [
+        "terminal", "layout", "renders", "the", "widget", "tree", "into", "cells", "and", "writes",
+        "only", "changed", "rows", "to", "a", "screen",
+    ];
+    let mut text = format!("frame{variant} ");
+    let mut index = 0usize;
+    while text.len() < TEXT_BYTES {
+        text.push_str(WORDS[(index * 7 + index / 16) % WORDS.len()]);
+        index += 1;
+        text.push(if index.is_multiple_of(97) { '\n' } else { ' ' });
+    }
+    text.truncate(TEXT_BYTES);
+    text
+}
+
+/// [`TEXT_BYTES`] (rounded down to a line) of corpus lines; `variant`
+/// changes the first word.
+pub fn mixed_prose(variant: u64) -> String {
+    let lines: Vec<&str> = CORPUS.iter().flat_map(|file| file.lines()).collect();
+    let mut text = format!("frame{variant} ");
+    let mut index = 0usize;
+    loop {
+        let line = lines[index % lines.len()];
+        if text.len() + line.len() + 1 > TEXT_BYTES {
+            break;
+        }
+        text.push_str(line);
+        text.push(if index % 3 == 2 { '\n' } else { ' ' });
+        index += 1;
+    }
+    text
+}
+
+fn wrapped_text(text: String) -> Node {
+    Node::rich_text(
+        TEXT_NODE,
+        termite::RichText {
+            align: termite::TextAlign::Justify,
+            ..termite::RichText::plain(text)
+        },
+    )
+}
+
+struct TextWrap {
+    session: Session,
+    texts: [String; 2],
+    next: usize,
+}
+
+impl TextWrap {
+    fn new(size: Size, text: fn(u64) -> String) -> Result<Self, Error> {
+        let texts = [text(0), text(1)];
+        let mut session = Session::headless(size, Theme::default())?;
+        session.submit(wrapped_text(texts[0].clone()))?;
+        session.draw()?;
+        Ok(Self {
+            session,
+            texts,
+            next: 1,
+        })
+    }
+}
+
+impl Workload for TextWrap {
+    fn frame(&mut self) -> Result<Frame, Error> {
+        self.session
+            .submit(wrapped_text(self.texts[self.next].clone()))?;
+        self.next = 1 - self.next;
+        self.session.draw()
+    }
+}
+
+struct EditorTyping {
+    session: Session,
+    rows: u16,
+    keys: Vec<char>,
+    typed: usize,
+    editors: u64,
+}
+
+impl EditorTyping {
+    fn new(size: Size, keys: &str) -> Result<Self, Error> {
+        let mut workload = Self {
+            session: Session::headless(size, Theme::default())?,
+            rows: size.rows,
+            keys: keys.chars().collect(),
+            typed: 0,
+            editors: 0,
+        };
+        workload.replace_editor()?;
+        workload.session.draw()?;
+        Ok(workload)
+    }
+
+    /// Mount an empty editor (a new key each time, so it starts empty) and focus it.
+    fn replace_editor(&mut self) -> Result<(), Error> {
+        self.editors += 1;
+        let key = EDITOR + self.editors * 10;
+        self.session.submit(Node::widget(
+            key,
+            Widget::editor(Editor::new(EditMode::Document, ""), self.rows),
+        ))?;
+        self.session.focus(key)?;
+        self.typed = 0;
+        Ok(())
+    }
+}
+
+impl Workload for EditorTyping {
+    fn frame(&mut self) -> Result<Frame, Error> {
+        if self.typed == TYPED_PER_EDITOR {
+            self.replace_editor()?;
+        }
+        let character = self.keys[self.typed % self.keys.len()];
+        self.typed += 1;
+        self.session.inject_interaction(InteractionInput::Key {
+            key: KeySymbol::Character(character),
+            phase: KeyPhase::Press,
+            modifiers: Modifiers::default(),
+        })?;
+        self.session.poll_interaction(Duration::ZERO)?;
+        // Drop the editor's change events, as an app that reads them would.
+        while self.session.poll_widget()?.is_some() {}
+        self.session.draw()
+    }
+}
+
+/// Labels of the emoji scenario.
+pub const EMOJI_LABELS: u64 = 20;
+const EMOJI_SAMPLES: [&str; 8] = [
+    "Done ✅ in 3s 🚀",
+    "👨‍👩‍👧‍👦 family",
+    "flags 🇧🇷🇯🇵🇺🇦",
+    "❤️ ✈️ ⌚ ↔️",
+    "👍🏽 👋🏿 skin",
+    "中文测试，你好！",
+    "keycap 1️⃣ #️⃣",
+    "plain ascii text",
+];
+
+fn emoji_view(tick: u64) -> Node {
+    let labels = (0..EMOJI_LABELS)
+        .map(|index| {
+            let sample = EMOJI_SAMPLES[((index + tick) % EMOJI_SAMPLES.len() as u64) as usize];
+            Node::label(100 + index, format!("{index:02} {sample} {tick}"))
+        })
+        .collect();
+    Node::column(1, labels)
+}
+
+struct EmojiLabels {
+    session: Session,
+    tick: u64,
+}
+
+impl EmojiLabels {
+    fn new(size: Size) -> Result<Self, Error> {
+        let mut session = Session::headless(size, Theme::default())?;
+        session.submit(emoji_view(0))?;
+        session.draw()?;
+        Ok(Self { session, tick: 0 })
+    }
+}
+
+impl Workload for EmojiLabels {
+    fn frame(&mut self) -> Result<Frame, Error> {
+        self.tick += 1;
+        self.session.submit(emoji_view(self.tick))?;
+        self.session.draw()
+    }
 }
 
 fn monitor_session(size: Size) -> Result<(Session, system_monitor::App), Error> {

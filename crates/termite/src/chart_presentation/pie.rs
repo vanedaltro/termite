@@ -548,9 +548,7 @@ fn place(grid: &mut Grid, column: u16, row: u16, text: &AttributedRichText, pain
     let style = overlay(TextStyle::default(), paint.style);
     for span in text.clone().into_spans() {
         let mut column = i32::from(column);
-        for grapheme in
-            unicode_segmentation::UnicodeSegmentation::graphemes(span.span.text.as_str(), true)
-        {
+        for (_, grapheme) in crate::text::clusters(&span.span.text) {
             let width = super::grapheme_width(grapheme);
             if width == 0 {
                 continue;

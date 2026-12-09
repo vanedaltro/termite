@@ -1489,8 +1489,8 @@ fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
     let mut used = 0;
     let [left, right] = padding.map(usize::from);
     let mut value = " ".repeat(left);
-    for (offset, glyph, width) in termite_render::rendered_graphemes(text) {
-        if text[offset..].starts_with(['\r', '\n']) {
+    for (offset, glyph, width) in crate::text_width::rendered(text) {
+        if text[offset..].starts_with(['\r', '\n']) || (glyph == "\n" && width == 0) {
             break;
         }
         if used + width > available {

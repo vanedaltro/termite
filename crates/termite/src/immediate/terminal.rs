@@ -245,7 +245,8 @@ impl ImmediateTerminal {
     /// Build a frame with `paint` and hand it to the session without
     /// flushing it to the terminal; `draw` calls it and then flushes.
     pub fn prepare(&mut self, paint: impl FnOnce(&mut Frame<'_>)) -> Result<(), Error> {
-        self.renderer.present(&mut self.session, paint)
+        let Self { session, renderer } = self;
+        crate::text::with_profile(session.width_profile(), || renderer.present(session, paint))
     }
 
     /// Draw one frame: run `paint`, then let Termite diff the cells against
@@ -262,7 +263,10 @@ impl ImmediateTerminal {
         &mut self,
         paint: impl FnOnce(&mut Frame<'_>) -> Result<(), E>,
     ) -> Result<crate::Frame, E> {
-        self.renderer.try_present(&mut self.session, paint)?;
+        let Self { session, renderer } = self;
+        crate::text::with_profile(session.width_profile(), || {
+            renderer.try_present(session, paint)
+        })?;
         Ok(self.session.draw()?)
     }
 
@@ -347,6 +351,7 @@ mod tests {
             &mut bytes,
             Rect::new(0, 0, size.columns, size.rows),
             changed_cells(previous, next, size, false),
+            false,
         )
         .unwrap();
         bytes

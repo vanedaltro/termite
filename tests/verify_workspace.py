@@ -531,6 +531,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "tooltip-placement")
     verify_replay(stage, sys.argv[2], "clipboard-bell")
     verify_replay(stage, sys.argv[2], "feature-capabilities")
+    verify_replay(stage, sys.argv[2], "text-corpus")
     verify_replay(stage, sys.argv[2], "command-fuzzy")
     verify_replay(stage, sys.argv[2], "stylesheet-breakpoints")
     verify_replay(stage, sys.argv[2], "widget-part-styles")

@@ -617,10 +617,7 @@ fn step_candidates(half_span: f64, time: bool) -> Vec<f64> {
 /// labels, and one blank column between horizontal labels.
 fn fits(major: &[PlacedTick], cells: u16, vertical: bool) -> bool {
     let limit = f64::from(cells.saturating_sub(1));
-    let width = |tick: &PlacedTick| {
-        use unicode_width::UnicodeWidthStr;
-        tick.label.width() as f64
-    };
+    let width = |tick: &PlacedTick| f64::from(crate::cell_plot::text_width(&tick.label));
     if !vertical && major.iter().any(|tick| width(tick) > f64::from(cells)) {
         return false;
     }

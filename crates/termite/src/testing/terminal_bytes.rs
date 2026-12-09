@@ -40,6 +40,7 @@ pub fn terminal_update(previous: Option<&Frame>, frame: &Frame) -> Vec<u8> {
         &mut bytes,
         Rect::new(0, 0, size.columns, size.rows),
         changed_cells(previous, frame, size, false),
+        false,
     )
     .expect("writing to a Vec cannot fail");
     bytes

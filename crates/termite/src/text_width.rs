@@ -1,0 +1,619 @@
+//! The session text width: which [`WidthProfile`] layout and painting use,
+//! where it came from (an explicit profile, the fallback table, the width
+//! probe) and whether the terminal writer re-synchronises the cursor after
+//! clusters of uncertain width.
+//!
+//! The default setting measures exactly as Termite always has and writes
+//! the same bytes. Everything else is opt-in: [`Session::set_text_width`],
+//! the `text_width` protocol request and, for live sessions, the
+//! `TERMITE_TEXT_WIDTH` environment variable.
+
+use std::time::Duration;
+
+use crate::{
+    Error, Session,
+    text::{
+        self, AmbiguousWidth, ClassWidth, ClusterClass, TerminalIdentity, WidthBase, WidthProfile,
+    },
+};
+
+/// Rendered clusters of `text` under the active width profile, with tabs to
+/// 8-column stops (see [`text::rendered_clusters`]).
+pub(crate) fn rendered(text: &str) -> impl Iterator<Item = (usize, &str, usize)> {
+    text::rendered_clusters(text, text::active_profile(), text::TAB_STOP)
+}
+
+/// The cells of one cluster under the active width profile.
+pub(crate) fn cluster_cells(cluster: &str) -> usize {
+    text::cluster_width(cluster, &text::active_profile())
+}
+
+/// The environment variable a live session reads its text width from.
+pub const TEXT_WIDTH_ENV: &str = "TERMITE_TEXT_WIDTH";
+
+/// The default deadline for all width probe replies.
+pub const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// The base of a [`TextWidth`] setting.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextWidthBase {
+    /// `unicode-width` per cluster (the default).
+    #[default]
+    Unicode,
+    /// The first scalar's width, VS16 2 and VS15 1 (DEC mode 2027).
+    Grapheme,
+    /// The sum of per-scalar widths.
+    Codepoints,
+    /// The fallback table's row for the terminal (`TERM_PROGRAM`, `TERM`,
+    /// `VTE_VERSION`, `WT_SESSION` and, after a probe, XTVERSION).
+    Fallback,
+}
+
+impl TextWidthBase {
+    /// The protocol name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Unicode => "unicode",
+            Self::Grapheme => "grapheme",
+            Self::Codepoints => "codepoints",
+            Self::Fallback => "fallback",
+        }
+    }
+
+    /// The base with a protocol name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::Unicode,
+            Self::Grapheme,
+            Self::Codepoints,
+            Self::Fallback,
+        ]
+        .into_iter()
+        .find(|base| base.name() == name)
+    }
+}
+
+/// How a session measures text: a base, the ambiguous width, explicit
+/// class overrides, the width probe and cursor re-synchronisation.
+///
+/// The effective profile is the base (or the fallback row), then the
+/// ambiguous width, then the probe's measurements, then `overrides`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextWidth {
+    pub base: TextWidthBase,
+    pub ambiguous: AmbiguousWidth,
+    /// Widths per cluster class, applied last.
+    pub overrides: Vec<(ClusterClass, ClassWidth)>,
+    /// Measure the terminal before using the profile (live Crossterm
+    /// sessions on Unix; elsewhere the probe reports why it did not run).
+    pub probe: bool,
+    /// The one deadline for every probe reply.
+    pub probe_timeout: Duration,
+    /// Re-synchronise the cursor after clusters of uncertain width. `None`
+    /// turns it on for every setting except the default one.
+    pub resync: Option<bool>,
+}
+
+impl Default for TextWidth {
+    fn default() -> Self {
+        Self {
+            base: TextWidthBase::Unicode,
+            ambiguous: AmbiguousWidth::Narrow,
+            overrides: Vec::new(),
+            probe: false,
+            probe_timeout: DEFAULT_PROBE_TIMEOUT,
+            resync: None,
+        }
+    }
+}
+
+impl TextWidth {
+    /// The fallback table row for the terminal.
+    pub fn fallback() -> Self {
+        Self {
+            base: TextWidthBase::Fallback,
+            ..Self::default()
+        }
+    }
+
+    /// Probe the terminal, keeping the fallback row for classes the probe
+    /// could not measure.
+    pub fn probe() -> Self {
+        Self {
+            base: TextWidthBase::Fallback,
+            probe: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether this setting measures and writes exactly as the default.
+    pub fn is_default(&self) -> bool {
+        self.base == TextWidthBase::Unicode
+            && self.ambiguous == AmbiguousWidth::Narrow
+            && self.overrides.is_empty()
+            && !self.probe
+            && self.resync != Some(true)
+    }
+
+    /// Parse a `TERMITE_TEXT_WIDTH` value: comma-separated items, each a
+    /// base (`unicode`, `grapheme`, `codepoints`, `fallback`), `probe`
+    /// (probe, with the fallback row for what it cannot measure),
+    /// `default`, `ambiguous=narrow|wide`, `resync=on|off`,
+    /// `timeout=<milliseconds>` or `<class>=<cells>|codepoints`.
+    ///
+    /// ```
+    /// use termite::{TextWidth, TextWidthBase, text::{AmbiguousWidth, ClassWidth, ClusterClass}};
+    ///
+    /// let setting = TextWidth::parse("probe,ambiguous=wide,emoji_vs16=1").unwrap();
+    /// assert!(setting.probe);
+    /// assert_eq!(setting.base, TextWidthBase::Fallback);
+    /// assert_eq!(setting.ambiguous, AmbiguousWidth::Wide);
+    /// assert_eq!(setting.overrides, [(ClusterClass::EmojiVs16, ClassWidth::Cells(1))]);
+    /// assert!(TextWidth::parse("sideways").is_err());
+    /// ```
+    pub fn parse(value: &str) -> Result<Self, String> {
+        let mut setting = Self::default();
+        for item in value
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+        {
+            let (name, argument) = match item.split_once('=') {
+                Some((name, argument)) => (name.trim(), Some(argument.trim())),
+                None => (item, None),
+            };
+            match (name, argument) {
+                ("default", None) => setting = Self::default(),
+                ("probe", None) => {
+                    setting.probe = true;
+                    setting.base = TextWidthBase::Fallback;
+                }
+                (base, None) if TextWidthBase::from_name(base).is_some() => {
+                    setting.base = TextWidthBase::from_name(base).expect("checked");
+                }
+                ("ambiguous", Some("narrow")) => setting.ambiguous = AmbiguousWidth::Narrow,
+                ("ambiguous", Some("wide")) => setting.ambiguous = AmbiguousWidth::Wide,
+                ("resync", Some("on")) => setting.resync = Some(true),
+                ("resync", Some("off")) => setting.resync = Some(false),
+                ("timeout", Some(millis)) => {
+                    let millis = millis
+                        .parse::<u64>()
+                        .ok()
+                        .filter(|millis| (1..=5000).contains(millis))
+                        .ok_or_else(|| format!("timeout must be 1 to 5000 ms, not {millis:?}"))?;
+                    setting.probe_timeout = Duration::from_millis(millis);
+                }
+                (class, Some(width)) if ClusterClass::from_name(class).is_some() => {
+                    let class = ClusterClass::from_name(class).expect("checked");
+                    let width = parse_class_width(width)?;
+                    setting.set_override(class, width)?;
+                }
+                _ => return Err(format!("unknown {TEXT_WIDTH_ENV} item {item:?}")),
+            }
+        }
+        Ok(setting)
+    }
+
+    /// Set or replace one class override. [`ClusterClass::Other`] takes none.
+    pub fn set_override(&mut self, class: ClusterClass, width: ClassWidth) -> Result<(), String> {
+        if class == ClusterClass::Other {
+            return Err("the other class takes no override".into());
+        }
+        if let ClassWidth::Cells(cells) = width
+            && cells > ClassWidth::MAX_CELLS
+        {
+            return Err(format!(
+                "{class} override must be 0 to {} cells",
+                ClassWidth::MAX_CELLS
+            ));
+        }
+        self.overrides.retain(|(existing, _)| *existing != class);
+        self.overrides.push((class, width));
+        self.overrides.sort_by_key(|(class, _)| *class);
+        Ok(())
+    }
+}
+
+fn parse_class_width(width: &str) -> Result<ClassWidth, String> {
+    if width == "codepoints" {
+        return Ok(ClassWidth::Codepoints);
+    }
+    width
+        .parse::<u8>()
+        .ok()
+        .filter(|cells| *cells <= ClassWidth::MAX_CELLS)
+        .map(ClassWidth::Cells)
+        .ok_or_else(|| {
+            format!(
+                "a class width is 0 to {} or codepoints, not {width:?}",
+                ClassWidth::MAX_CELLS
+            )
+        })
+}
+
+/// What a session knows about its terminal's identity.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TerminalInfo {
+    pub term_program: Option<String>,
+    pub term: Option<String>,
+    /// `VTE_VERSION` is set.
+    pub vte: bool,
+    /// `WT_SESSION` is set.
+    pub windows_terminal: bool,
+    /// The terminal's XTVERSION reply, when the probe asked for it.
+    pub xtversion: Option<String>,
+}
+
+impl TerminalInfo {
+    /// Read `TERM_PROGRAM`, `TERM`, `VTE_VERSION` and `WT_SESSION`.
+    pub fn from_environment() -> Self {
+        let variable = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self {
+            term_program: variable("TERM_PROGRAM"),
+            term: variable("TERM"),
+            vte: variable("VTE_VERSION").is_some(),
+            windows_terminal: variable("WT_SESSION").is_some(),
+            xtversion: None,
+        }
+    }
+
+    pub(crate) fn identity(&self) -> TerminalIdentity<'_> {
+        TerminalIdentity {
+            term_program: self.term_program.as_deref(),
+            term: self.term.as_deref(),
+            vte: self.vte,
+            windows_terminal: self.windows_terminal,
+            xtversion: self.xtversion.as_deref(),
+        }
+    }
+}
+
+/// The DEC private mode 2027 (grapheme cluster widths) as DECRQM reports it.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Mode2027 {
+    /// No reply.
+    #[default]
+    Unknown,
+    NotRecognized,
+    Set,
+    Reset,
+    PermanentlySet,
+    PermanentlyReset,
+}
+
+impl Mode2027 {
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(crate) fn from_decrpm(value: u16) -> Self {
+        match value {
+            0 => Self::NotRecognized,
+            1 => Self::Set,
+            2 => Self::Reset,
+            3 => Self::PermanentlySet,
+            4 => Self::PermanentlyReset,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// The protocol name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown",
+            Self::NotRecognized => "not_recognized",
+            Self::Set => "set",
+            Self::Reset => "reset",
+            Self::PermanentlySet => "permanently_set",
+            Self::PermanentlyReset => "permanently_reset",
+        }
+    }
+
+    /// Whether the terminal measures grapheme clusters in this state.
+    pub const fn grapheme_widths(self) -> bool {
+        matches!(self, Self::Set | Self::PermanentlySet)
+    }
+}
+
+/// What the width probe measured.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ProbeReport {
+    /// Whether probe sequences were written to the terminal.
+    pub ran: bool,
+    /// Why the probe did not run.
+    pub skipped: Option<String>,
+    /// The cells the terminal advanced for each class's probe cluster.
+    pub widths: Vec<(ClusterClass, u16)>,
+    /// Classes without a well-formed reply; they keep the fallback.
+    pub missing: Vec<ClusterClass>,
+    /// Mode 2027 before the probe.
+    pub mode_2027_before: Mode2027,
+    /// Mode 2027 after the probe asked for it.
+    pub mode_2027: Mode2027,
+    /// The probe switched mode 2027 on; the session switches it off on close.
+    pub mode_2027_enabled: bool,
+    /// The deadline passed before every reply arrived.
+    pub timed_out: bool,
+}
+
+impl ProbeReport {
+    pub(crate) fn skipped(reason: impl Into<String>) -> Self {
+        Self {
+            skipped: Some(reason.into()),
+            ..Self::default()
+        }
+    }
+}
+
+/// The text width a session uses and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextWidthState {
+    /// The applied setting.
+    pub setting: TextWidth,
+    /// The effective profile.
+    pub profile: WidthProfile,
+    /// The fallback row name when the setting uses the fallback table.
+    pub fallback: Option<&'static str>,
+    /// The terminal identity (absent for headless and browser sessions).
+    pub terminal: Option<TerminalInfo>,
+    /// The probe's report, when the setting asked for a probe.
+    pub probe: Option<ProbeReport>,
+    /// Whether the terminal writer re-synchronises the cursor.
+    pub resync: bool,
+}
+
+impl Default for TextWidthState {
+    fn default() -> Self {
+        Self {
+            setting: TextWidth::default(),
+            profile: WidthProfile::DEFAULT,
+            fallback: None,
+            terminal: None,
+            probe: None,
+            resync: false,
+        }
+    }
+}
+
+/// Combine a setting, a terminal identity and probe results into a state.
+pub(crate) fn resolve(
+    setting: TextWidth,
+    terminal: Option<TerminalInfo>,
+    probe: Option<ProbeReport>,
+) -> TextWidthState {
+    let mut fallback = None;
+    let mut profile = match setting.base {
+        TextWidthBase::Unicode => WidthProfile::new(WidthBase::Unicode, setting.ambiguous),
+        TextWidthBase::Grapheme => WidthProfile::new(WidthBase::Grapheme, setting.ambiguous),
+        TextWidthBase::Codepoints => WidthProfile::new(WidthBase::Codepoints, setting.ambiguous),
+        TextWidthBase::Fallback => {
+            let identity = terminal
+                .as_ref()
+                .map(TerminalInfo::identity)
+                .unwrap_or_default();
+            let row = text::fallback_row(&identity);
+            fallback = Some(row.name);
+            let mut profile = row.profile;
+            profile.ambiguous = setting.ambiguous;
+            let grapheme = probe
+                .as_ref()
+                .is_some_and(|probe| probe.mode_2027.grapheme_widths());
+            if row.mode_2027 && grapheme {
+                profile.base = WidthBase::Grapheme;
+            }
+            profile
+        }
+    };
+    if let Some(probe) = &probe {
+        if probe.mode_2027.grapheme_widths() {
+            profile.base = WidthBase::Grapheme;
+        }
+        for &(class, cells) in &probe.widths {
+            let cells = u8::try_from(cells)
+                .unwrap_or(ClassWidth::MAX_CELLS)
+                .min(ClassWidth::MAX_CELLS);
+            profile = profile.with_override(class, Some(ClassWidth::Cells(cells)));
+        }
+    }
+    for &(class, width) in &setting.overrides {
+        profile = profile.with_override(class, Some(width));
+    }
+    let resync = setting.resync.unwrap_or(!setting.is_default());
+    TextWidthState {
+        setting,
+        profile,
+        fallback,
+        terminal,
+        probe,
+        resync,
+    }
+}
+
+impl Session {
+    /// Apply a text width setting and return the resulting state.
+    ///
+    /// A live Crossterm session on Unix runs the width probe first when the
+    /// setting asks for it: one write and one deadline
+    /// ([`TextWidth::probe_timeout`]). Call it before the first draw so the
+    /// first frame uses the measured widths. Headless and browser sessions
+    /// have no terminal: the fallback base uses the `unknown` row and the
+    /// probe reports why it did not run.
+    pub fn set_text_width(&mut self, setting: TextWidth) -> Result<TextWidthState, Error> {
+        self.ensure_open()?;
+        for &(class, width) in &setting.overrides {
+            if class == ClusterClass::Other
+                || matches!(width, ClassWidth::Cells(cells) if cells > ClassWidth::MAX_CELLS)
+            {
+                return Err(Error::UnsupportedOperation("text width override"));
+            }
+        }
+        let (terminal, probe) = self.measure_terminal(&setting)?;
+        let state = resolve(setting, terminal, probe);
+        if state.profile != self.text_width.profile {
+            self.invalidate(crate::Invalidation::Layout);
+        }
+        self.text_width = state;
+        Ok(self.text_width.clone())
+    }
+
+    /// The text width the session uses.
+    pub fn text_width_state(&self) -> Result<TextWidthState, Error> {
+        self.ensure_open()?;
+        Ok(self.text_width.clone())
+    }
+
+    /// The effective width profile.
+    pub fn width_profile(&self) -> WidthProfile {
+        self.text_width.profile
+    }
+
+    /// Run `scope` with the session's width profile active on this thread.
+    pub(crate) fn with_text_width<T>(&mut self, scope: impl FnOnce(&mut Self) -> T) -> T {
+        let profile = self.text_width.profile;
+        text::with_profile(profile, || scope(self))
+    }
+
+    /// Apply `TERMITE_TEXT_WIDTH` to a newly opened live session. An invalid
+    /// value is ignored, so a typo never stops an application from starting.
+    pub(crate) fn apply_text_width_environment(&mut self) -> Result<(), Error> {
+        let Some(value) = std::env::var(TEXT_WIDTH_ENV)
+            .ok()
+            .filter(|value| !value.trim().is_empty())
+        else {
+            return Ok(());
+        };
+        match TextWidth::parse(&value) {
+            Ok(setting) if !setting.is_default() => self.set_text_width(setting).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
+
+    fn measure_terminal(
+        &mut self,
+        setting: &TextWidth,
+    ) -> Result<(Option<TerminalInfo>, Option<ProbeReport>), Error> {
+        let crate::Mode::Live(terminal) = &mut self.mode else {
+            let probe = setting
+                .probe
+                .then(|| ProbeReport::skipped("the session has no terminal"));
+            return Ok((None, probe));
+        };
+        let mut info = TerminalInfo::from_environment();
+        if !setting.probe {
+            return Ok((Some(info), None));
+        }
+        let (report, xtversion) = terminal.probe_text_width(setting.probe_timeout)?;
+        if xtversion.is_some() {
+            info.xtversion = xtversion;
+        }
+        Ok((Some(info), Some(report)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_setting_is_the_default_profile_without_resync() {
+        let state = resolve(TextWidth::default(), None, None);
+        assert!(state.profile.is_default());
+        assert!(!state.resync);
+        assert_eq!(state.fallback, None);
+        assert_eq!(state, TextWidthState::default());
+        let forced = resolve(
+            TextWidth {
+                resync: Some(true),
+                ..TextWidth::default()
+            },
+            None,
+            None,
+        );
+        assert!(forced.profile.is_default() && forced.resync);
+    }
+
+    #[test]
+    fn layers_apply_in_order() {
+        let terminal = TerminalInfo {
+            term: Some("xterm-256color".into()),
+            ..TerminalInfo::default()
+        };
+        let mut setting = TextWidth::fallback();
+        setting.ambiguous = AmbiguousWidth::Wide;
+        setting
+            .set_override(ClusterClass::Flag, ClassWidth::Cells(1))
+            .unwrap();
+        let probe = ProbeReport {
+            ran: true,
+            widths: vec![(ClusterClass::EmojiVs16, 2), (ClusterClass::Flag, 2)],
+            ..ProbeReport::default()
+        };
+        let state = resolve(setting, Some(terminal), Some(probe));
+        assert_eq!(state.fallback, Some("unknown"));
+        assert!(state.resync);
+        let profile = state.profile;
+        assert_eq!(profile.ambiguous, AmbiguousWidth::Wide);
+        // The probe replaces the fallback row's VS16 width; the explicit
+        // override replaces the probe's flag width.
+        assert_eq!(
+            profile.override_for(ClusterClass::EmojiVs16),
+            Some(ClassWidth::Cells(2))
+        );
+        assert_eq!(
+            profile.override_for(ClusterClass::Flag),
+            Some(ClassWidth::Cells(1))
+        );
+        assert_eq!(
+            profile.override_for(ClusterClass::HangulJamo),
+            Some(ClassWidth::Codepoints)
+        );
+    }
+
+    #[test]
+    fn mode_2027_switches_to_grapheme_widths() {
+        let probe = ProbeReport {
+            ran: true,
+            mode_2027_before: Mode2027::Reset,
+            mode_2027: Mode2027::Set,
+            mode_2027_enabled: true,
+            ..ProbeReport::default()
+        };
+        let kitty = TerminalInfo {
+            xtversion: Some("kitty(0.40.0)".into()),
+            ..TerminalInfo::default()
+        };
+        let state = resolve(TextWidth::probe(), Some(kitty), Some(probe));
+        assert_eq!(state.fallback, Some("modern"));
+        assert_eq!(state.profile.base, WidthBase::Grapheme);
+    }
+
+    #[test]
+    fn environment_values_parse_or_fail_whole() {
+        assert_eq!(TextWidth::parse("").unwrap(), TextWidth::default());
+        assert_eq!(TextWidth::parse("default").unwrap(), TextWidth::default());
+        let setting = TextWidth::parse(
+            " codepoints , ambiguous=wide, resync=off, timeout=250, emoji_zwj=codepoints, flag=2",
+        )
+        .unwrap();
+        assert_eq!(setting.base, TextWidthBase::Codepoints);
+        assert_eq!(setting.ambiguous, AmbiguousWidth::Wide);
+        assert_eq!(setting.resync, Some(false));
+        assert_eq!(setting.probe_timeout, Duration::from_millis(250));
+        assert_eq!(
+            setting.overrides,
+            [
+                (ClusterClass::EmojiZwj, ClassWidth::Codepoints),
+                (ClusterClass::Flag, ClassWidth::Cells(2)),
+            ]
+        );
+        for bad in [
+            "wide",
+            "ambiguous=huge",
+            "timeout=0",
+            "timeout=x",
+            "flag=9",
+            "other=1",
+            "emoji_vs16",
+            "probe=1",
+        ] {
+            assert!(TextWidth::parse(bad).is_err(), "{bad}");
+        }
+    }
+}

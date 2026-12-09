@@ -11,8 +11,9 @@ inside a line). `manifest.json` describes every line:
 - `width`: terminal cells per cluster in Termite's default profile, exactly
   what `termite_render::rendered_graphemes` yields: `unicode-width` 0.2.3
   (the version in `Cargo.lock`) applied to each cluster, control clusters
-  shown as U+FFFD, tabs expanded to 8-column stops from the start of the
-  line.
+  shown as U+FFFD (one cell in every profile), tabs expanded to 8-column
+  stops from the start of the line, and LF, CR LF, NEL, U+2028 and U+2029
+  as hard breaks of width 0.
 - `width_ambiguous_wide`: the same with East Asian ambiguous characters as
   wide (`width_cjk`), the proposed `ambiguous_width: wide` option.
 - `whole_string_width`: present when `unicode-width` gives the whole line a
@@ -41,7 +42,8 @@ contains line breaks.
 agree, that the byte ranges tile each line, that the widths add up, and
 that the clusters equal those of the running ICU (`Intl.Segmenter`). CI
 runs it in the OpenSpec job. Widths are checked by the Rust corpus tests
-that work package A of the change adds.
+(`crates/termite/tests/text_corpus.rs`), and `tools/replay_fixture.py`
+writes the `text-corpus` replay fixture that every language replays.
 
 `tools/generate.py` rebuilds the files and the manifest from its entry
 list. It segments with ICU (Node) and the Python `regex` module and fails

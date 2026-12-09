@@ -3051,8 +3051,7 @@
             0,
             1
           ],
-          "width": 1,
-          "width_ambiguous_wide": 2
+          "width": 1
         },
         {
           "text": "[",
@@ -3116,16 +3115,15 @@
             8,
             9
           ],
-          "width": 1,
-          "width_ambiguous_wide": 2
+          "width": 1
         }
       ],
       "width": 9,
-      "width_ambiguous_wide": 11,
+      "width_ambiguous_wide": 9,
       "wcwidth_sum": null,
       "terminals_disagree": true,
       "terminal_notes": "Never written raw: a terminal would interpret them.",
-      "note": "ESC and BEL are their own clusters (GCB=Control) and are displayed as U+FFFD (width 1) so they can never reach the terminal.",
+      "note": "ESC and BEL are their own clusters (GCB=Control) and are displayed as U+FFFD so they can never reach the terminal. U+FFFD is East Asian ambiguous, but Termite keeps it one cell in every profile.",
       "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13) (Control); termite_render::display_symbol"
     },
     {
@@ -3150,8 +3148,7 @@
             1,
             2
           ],
-          "width": 1,
-          "width_ambiguous_wide": 2
+          "width": 1
         },
         {
           "text": "y",
@@ -3167,8 +3164,7 @@
             3,
             5
           ],
-          "width": 1,
-          "width_ambiguous_wide": 2
+          "width": 0
         },
         {
           "text": "z",
@@ -3184,15 +3180,14 @@
             6,
             8
           ],
-          "width": 1,
-          "width_ambiguous_wide": 2
+          "width": 1
         }
       ],
-      "width": 6,
-      "width_ambiguous_wide": 9,
+      "width": 5,
+      "width_ambiguous_wide": 5,
       "wcwidth_sum": null,
       "terminals_disagree": false,
-      "note": "DEL, NEL and CSI (C1) are General_Category Cc: shown as U+FFFD, width 1 each.",
+      "note": "DEL and CSI (C1) are General_Category Cc: shown as U+FFFD, width 1 each in every profile. NEL (U+0085) is a hard break of width 0, like LF.",
       "source": "UnicodeData.txt General_Category=Cc; termite_render::display_symbol"
     },
     {
@@ -3263,7 +3258,7 @@
             8,
             11
           ],
-          "width": 1
+          "width": 0
         },
         {
           "text": "t",
@@ -3311,7 +3306,7 @@
             16,
             19
           ],
-          "width": 1
+          "width": 0
         },
         {
           "text": "f",
@@ -3386,12 +3381,12 @@
           "width": 1
         }
       ],
-      "width": 21,
-      "width_ambiguous_wide": 21,
+      "width": 19,
+      "width_ambiguous_wide": 19,
       "wcwidth_sum": null,
       "terminals_disagree": true,
-      "terminal_notes": "Terminals print U+2028/U+2029 as a box, a space or nothing. Today Termite measures them as width-1 glyphs; package A treats them as hard breaks.",
-      "note": "CR LF is one cluster (GB3) and a hard break of width 0. U+2028 and U+2029 are separate clusters (GCB=Control, General_Category Zl/Zp, not Cc), so display_symbol keeps them and unicode-width gives them width 1; the layout must treat them as hard breaks (UAX #14 class BK). Manifest-only entry because the line-oriented corpus files split on LF.",
+      "terminal_notes": "Terminals print U+2028/U+2029 as a box, a space or nothing, which is why Termite breaks the line instead of writing them.",
+      "note": "CR LF is one cluster (GB3) and a hard break of width 0. U+2028 and U+2029 are separate clusters (GCB=Control, General_Category Zl/Zp, not Cc) and hard breaks of width 0 too (UAX #14 class BK), so they are never drawn. Manifest-only entry because the line-oriented corpus files split on LF.",
       "source": "GraphemeBreakProperty.txt and emoji-data.txt (UAX #29 rules GB9, GB9a, GB11, GB12/13); LineBreak.txt (BK)"
     }
   ]

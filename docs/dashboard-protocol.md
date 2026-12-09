@@ -47,6 +47,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `color_depth` | `depth` of `true_color`, `indexed`, or `monochrome` | `null` |
 | `color_policy` | Optional `palette` of `native` or `rgb`, `no_color` of `true`, `false`, or `"environment"`, and `ansi_palette` | Applied [color policy](#terminal-color-policies) state |
 | `color_policy_state` | None | Current color policy state |
+| `text_width` | Optional `profile` of `unicode`, `grapheme`, `codepoints` or `fallback`, `ambiguous` of `narrow` or `wide`, `overrides` mapping cluster classes to cells or `"codepoints"`, `probe`, `probe_timeout_ms` and `resync` | Applied [text width](#text-width) state (ABI 1.142) |
+| `text_width_state` | None | Current text width state (ABI 1.142) |
 | `advance_clock` | `millis` | `null`. Headless sessions only |
 | `wall_time` |  | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` and its `zone` abbreviation |
 | `set_wall_time` | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` | `null`. Headless sessions only |
@@ -153,6 +155,8 @@ each such name and the ABI minor that first supported it.
 | `radio_modes` | 1.93 |
 | `text_input` | 1.141 |
 | `input_composition` | 1.141 |
+| `text_width_probe` | 1.142 |
+| `text_width_profiles` | 1.142 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -639,6 +643,62 @@ draws report the converted colors. Rust exposes `Session::set_color_policy`,
 process has a nonempty `NO_COLOR`, and other backends can apply their own
 `NO_COLOR` handling. That backend behavior is separate from the logical
 frame, which always reflects the session policy.
+
+## Text width
+
+ABI 1.142 adds session width profiles: how many cells each grapheme
+cluster occupies when text is measured, wrapped and painted, and whether
+the terminal writer re-synchronises the cursor after clusters terminals
+draw differently. The [text handling guide](text-handling.md) explains the
+profiles, the fallback table and the probe. The default setting draws and
+writes exactly as earlier versions. Check the `text_width_profiles` and
+`text_width_probe` feature names before sending these requests to an
+older library.
+
+`text_width` replaces the whole setting. Every field is optional:
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `profile` | `unicode`, `grapheme`, `codepoints`, or `fallback` (the fallback table row for the terminal) | `unicode` |
+| `ambiguous` | `narrow` or `wide` (East Asian ambiguous characters) | `narrow` |
+| `overrides` | Object from a cluster class (`emoji_vs16`, `emoji_vs15`, `emoji_zwj`, `emoji_modifier`, `flag`, `lone_regional`, `keycap`, `emoji_tag`, `hangul_jamo`, `indic_spacing`, `indic_conjunct`, `ambiguous`) to 0 to 8 cells or `"codepoints"` | `{}` |
+| `probe` | Measure the terminal first (live Crossterm sessions on Unix) | `false` |
+| `probe_timeout_ms` | The one deadline for every probe reply, 1 to 5000 | `100` |
+| `resync` | `true`, `false`, or `null` (on for every setting except the default) | `null` |
+
+An unknown field, class or value, a width above 8 or a timeout outside the
+range is rejected and leaves the setting unchanged. The effective profile is
+the base or the fallback row, then `ambiguous`, then the probe's
+measurements, then `overrides`.
+
+The reply, also returned by `text_width_state`:
+
+```json
+{"base": "unicode", "ambiguous": "narrow", "overrides": {}, "default": true,
+ "resync": false, "fallback": null, "terminal": null, "probe": null,
+ "setting": {"profile": "unicode", "ambiguous": "narrow", "overrides": {},
+             "probe": false, "probe_timeout_ms": 100, "resync": null}}
+```
+
+- `base`, `ambiguous` and `overrides` are the effective profile; `default`
+  is true when it measures exactly as the default.
+- `fallback` names the fallback row when the setting uses the table
+  (`modern`, `iterm2`, `windows_terminal`, `vte`, `tmux`, `screen`,
+  `xterm_js` or `unknown`); headless and browser sessions use `unknown`.
+- `terminal` is `null` without a terminal, otherwise `term_program`,
+  `term`, `vte`, `windows_terminal` and `xtversion` (the XTVERSION reply,
+  after a probe).
+- `probe` is `null` unless the setting asked for one. It has `ran`,
+  `skipped` (why it did not run), `widths` per measured class, `missing`
+  classes, `mode_2027_before` and `mode_2027` (`unknown`, `not_recognized`,
+  `set`, `reset`, `permanently_set` or `permanently_reset`),
+  `mode_2027_enabled` (the session switches it off on close) and
+  `timed_out`.
+- `setting` echoes the applied request.
+
+Rust exposes `Session::set_text_width`, `Session::text_width_state`,
+`Session::width_profile`, `TextWidth`, `TextWidthState` and the
+`termite::text` module. Live sessions also read `TERMITE_TEXT_WIDTH`.
 
 ## Responsive breakpoints
 

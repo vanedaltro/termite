@@ -171,7 +171,7 @@ impl DigitsLayout {
 pub(crate) fn digits_layout(source: &str, heavy_strokes: bool) -> DigitsLayout {
     let mut rows: [Vec<(String, Option<usize>)>; 3] = Default::default();
     let mut first = true;
-    for (offset, grapheme, width) in termite_render::rendered_graphemes(source) {
+    for (offset, grapheme, width) in crate::text_width::rendered(source) {
         if width == 0 {
             continue;
         }
@@ -222,7 +222,7 @@ pub(crate) fn valid_digits_text(text: &str) -> bool {
     use unicode_segmentation::UnicodeSegmentation;
     text.graphemes(true).all(|grapheme| {
         !grapheme.chars().any(char::is_control)
-            && termite_render::rendered_graphemes(grapheme).all(|(_, _, width)| width > 0)
+            && crate::text_width::rendered(grapheme).all(|(_, _, width)| width > 0)
     })
 }
 

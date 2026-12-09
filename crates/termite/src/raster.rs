@@ -3,7 +3,6 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{Color, RichText, TextOverflow, TextSpan, TextStyle};
 
@@ -93,7 +92,7 @@ impl MarkerMode {
 
     pub(crate) fn valid(self) -> bool {
         match self {
-            Self::Custom(glyph) => !glyph.is_control() && glyph.width() == Some(1),
+            Self::Custom(glyph) => crate::cell_plot::marker_glyph(glyph),
             _ => true,
         }
     }

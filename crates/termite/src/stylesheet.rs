@@ -8,8 +8,6 @@ use std::{
 mod transition;
 
 pub(crate) use transition::StyleMotion;
-use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
 
 use crate::{
     Color, ComponentKind, Edge, Invalidation, Key, Node, ScrollbarVisibility, Scrollbars, Style,
@@ -4603,10 +4601,7 @@ fn parse_shadow(value: &str) -> Option<Value> {
     let (glyph, color) = if tail.starts_with(['\'', '"']) {
         let end = quoted_end(tail, 0)?;
         let glyph = &tail[1..end - 1];
-        if glyph.graphemes(true).count() != 1
-            || glyph.width() != 1
-            || glyph.chars().any(char::is_control)
-        {
+        if !narrow_glyph(glyph) {
             return None;
         }
         (Some(glyph.to_owned()), tail[end..].trim_start())
@@ -4686,11 +4681,7 @@ fn parse_hatch(value: &str) -> Option<Value> {
             });
         }
         let color = &value[end..];
-        if !color.starts_with(char::is_whitespace)
-            || glyph.graphemes(true).count() != 1
-            || glyph.width() != 1
-            || glyph.chars().any(char::is_control)
-        {
+        if !color.starts_with(char::is_whitespace) || !narrow_glyph(&glyph) {
             return None;
         }
         (glyph, color)
@@ -4882,4 +4873,10 @@ fn parse_ansi_color(name: &str) -> Option<Color> {
     ANSI.iter()
         .position(|candidate| *candidate == name)
         .map(|index| Color::Indexed(index as u8))
+}
+
+/// Whether a fill or hatch glyph is one printable cluster of one cell under
+/// the active width profile (checked when the stylesheet is applied).
+fn narrow_glyph(glyph: &str) -> bool {
+    crate::text::is_narrow_symbol(glyph, &crate::text::active_profile())
 }

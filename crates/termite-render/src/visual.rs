@@ -7,7 +7,6 @@ use alloc::{
 };
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, RichText, TextAlign, TextAttributeOverrides,
@@ -96,7 +95,8 @@ pub struct LineGaugeSegment {
 
 impl LineGaugeSegment {
     fn valid(self) -> bool {
-        !self.symbol.is_control() && self.symbol.width() == Some(1)
+        // Gauge symbols are single-cell in every width profile.
+        crate::text::is_narrow_char(self.symbol, &crate::text::WidthProfile::DEFAULT)
     }
 
     fn span(self, columns: u16) -> AttributedTextSpan {

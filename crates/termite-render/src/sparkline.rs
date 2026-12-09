@@ -4,7 +4,6 @@ use alloc::{string::ToString, vec::Vec};
 use core::ops::Range;
 
 use serde::Deserialize;
-use unicode_width::UnicodeWidthChar;
 
 use crate::{
     AttributedRichText, AttributedTextSpan, TextAlign, TextAttributeOverrides, TextOverflow,
@@ -100,7 +99,10 @@ impl Sparkline {
                 .iter()
                 .copied()
                 .chain([self.absent_symbol])
-                .all(|symbol| !symbol.is_control() && symbol.width() == Some(1))
+                // Bar symbols are single-cell in every width profile.
+                .all(|symbol| {
+                    crate::text::is_narrow_char(symbol, &crate::text::WidthProfile::DEFAULT)
+                })
     }
 
     /// Append samples to a rolling buffer that keeps the newest `capacity`

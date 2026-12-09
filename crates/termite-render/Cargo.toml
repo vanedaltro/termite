@@ -11,6 +11,11 @@ readme = "README.md"
 keywords = ["tui", "terminal", "rendering", "no-std", "cells"]
 categories = ["command-line-interface", "rendering", "no-std"]
 
+[features]
+# A per-thread active width profile (`text::with_profile`). Without it every
+# measurement uses the default profile unless a profile is passed explicitly.
+std = []
+
 [dependencies]
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 unicode-segmentation = "1.12"

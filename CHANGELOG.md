@@ -156,6 +156,37 @@ operations, so clients built against an older 1.x ABI keep working.
   moves the hidden terminal cursor to the focused field or editor caret
   after each draw, so terminal input methods draw their preedit there. The
   default leaves terminal output unchanged.
+- Unicode text core (Milestone 10, text package A): `termite::text`
+  (`termite_render::text`, alloc-only) segments grapheme clusters with an
+  ASCII fast path and measures them under a `WidthProfile`: a `unicode`,
+  `grapheme` or `codepoints` base, East Asian ambiguous characters narrow
+  or wide, and width overrides for twelve cluster classes (VS16 and VS15
+  sequences, ZWJ sequences, skin tones, flags, keycaps, tag sequences,
+  conjoining jamo, Indic clusters, ambiguous characters). Rich text,
+  `CellBuffer`, `replace_cells`, the retained painter, tables, choices,
+  charts (no more two-cell clamp), stylesheet `hatch` and fill glyph checks
+  and immediate mode all measure through it.
+- Opt-in session text width (ABI 1.142): `Session::set_text_width` with
+  `TextWidth`, the `text_width` and `text_width_state` requests, the
+  `text_width_profiles` and `text_width_probe` feature names, and the
+  `TERMITE_TEXT_WIDTH` environment variable for live sessions. A fallback
+  table picks a row by terminal identity (XTVERSION, `TERM_PROGRAM`,
+  `WT_SESSION`, `VTE_VERSION`, `TERM`), with rows measured in tmux 3.8,
+  GNU Screen 4.00.03 and xterm.js 5.5.0. The width probe (live Crossterm
+  sessions on Unix) measures every class in one write with one deadline,
+  queries and enables DEC mode 2027 and restores it on close. With any
+  setting other than the default, the terminal writers re-synchronise the
+  cursor after clusters of uncertain width (ECH, the cluster, CHA). The
+  default setting draws and writes exactly as before.
+- The `text_probe` example prints a terminal's measured widths next to its
+  fallback row, and `just text-probe` drives it in a pseudo-terminal.
+- The `text-corpus` replay draws every line of the mixed-script corpus in
+  a label (and the lines without control characters in a field) through
+  all six languages, and Rust tests check the corpus's clusters, widths,
+  painting and wrapping.
+- Text benchmarks: `text_ascii_wrap` (gated), `text_mixed_wrap`,
+  `editor_type_ascii`, `editor_type_cjk` and `emoji_label_update`.
+- The [text handling guide](docs/text-handling.md).
 
 ### Changed
 
@@ -171,6 +202,10 @@ operations, so clients built against an older 1.x ABI keep working.
   that type several scalars arrive as one `text` input. Mouse, paste,
   focus, resize and other key reports decode as before; Windows keeps
   Crossterm's reader, and sessions without key phases are unchanged.
+- NEL (U+0085), LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029)
+  end a line wherever LF does, instead of being drawn as U+FFFD or as a
+  one-cell glyph. `termite_render::rendered_graphemes` reports every hard
+  break, CR LF included, as `"\n"`.
 
 - The Python app layer types `Widget.render` as a loosely typed callable
   attribute, so `CustomWidget` subclasses can override it as

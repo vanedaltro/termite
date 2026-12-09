@@ -96,7 +96,15 @@ impl LiveTerminal {
         _caret: Option<Cursor>,
         _pointer_shape: Option<&'static str>,
         _images: crate::ImageProtocol,
+        _resync: bool,
     ) -> Result<(), Error> {
+        match self.0 {}
+    }
+
+    pub(crate) fn probe_text_width(
+        &mut self,
+        _timeout: Duration,
+    ) -> Result<(crate::ProbeReport, Option<String>), Error> {
         match self.0 {}
     }
 
