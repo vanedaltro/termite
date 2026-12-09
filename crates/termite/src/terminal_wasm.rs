@@ -10,7 +10,9 @@ use crate::{Backend, Cursor, Error, Frame, InputModes, Rect, SessionOptions, Siz
 
 pub(crate) struct LiveTerminal(Infallible);
 
-/// The cursor positions one draw writes (see the native terminal).
+/// The cursor positions one draw writes (see the native terminal). The
+/// stand-in never draws, so the fields are only written.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Default)]
 pub(crate) struct DrawCursors {
     pub(crate) cursor: Option<Cursor>,
