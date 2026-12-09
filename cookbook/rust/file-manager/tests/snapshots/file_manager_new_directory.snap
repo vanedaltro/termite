@@ -1,0 +1,50 @@
+termite snapshot v1 70x18
+-- text
+|╭ . ──────────────────────────────╮╭ ./docs ─────────────────────────╮|
+|│› docs/                          ││› guide.md                   21 B│|
+|│  src/                           ││  todo.txt                   14 B│|
+|│  data.bin                    8 B││                                 │|
+|│  notes.txt                  37 B││                                 │|
+|│                                 ││                                 │|
+|│         ╭ New directory ─────────────────────────────────╮         │|
+|│         │ Name: drafts                                   │         │|
+|│         │                                                │         │|
+|╰─────────│ Enter create   Esc cancel                      │─────────╯|
+|╭ guide.md╰────────────────────────────────────────────────╯─────────╮|
+|│ # Guide                                                            │|
+|│                                                                    │|
+|│ Start here.                                                        │|
+|│                                                                    │|
+|│                                                                    │|
+|╰────────────────────────────────────────────────────────────────────╯|
+|Tab pane  ⏎ open  ⌫ up  c copy  n new dir  d delete  . hidden  q quit |
+-- styles
+|ABBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AEEFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEACGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHC|
+|AIIJJJJIIIIIIIIIIIIIIIIIIIIIIIIIIIACIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAAAC|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAAACIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIC|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIAAAAACIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIC|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIACIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIC|
+|AIIIIIIIIICDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCIIIIIIIIIC|
+|AIIIIIIIIICIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIICIIIIIIIIIC|
+|AIIIIIIIIICIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIICIIIIIIIIIC|
+|AAAAAAAAAACIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIICCCCCCCCCCC|
+|AAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAA|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIA|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIA|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIA|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIA|
+|AIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI|
+-- legend
+A fg=#8298b8 bg=default
+B fg=#8298b8 bg=default bold
+C fg=#81b8ff bg=default
+D fg=#81b8ff bg=default bold
+E fg=default bg=default bold
+F fg=#67e8c0 bg=default bold
+G fg=default bg=default reverse
+H fg=#8298b8 bg=default reverse
+I fg=default bg=default
+J fg=#67e8c0 bg=default

@@ -1,0 +1,4 @@
+# cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/log-viewer --name my-log-viewer
+
+[template]
+cargo_generate_version = ">=0.21.0"

@@ -1,0 +1,4 @@
+# cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/monitoring-dashboard --name my-monitoring-dashboard
+
+[template]
+cargo_generate_version = ">=0.21.0"

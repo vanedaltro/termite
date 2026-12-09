@@ -8,6 +8,19 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- Cookbook starters in Rust (Milestone 11): six `cargo generate` templates
+  in `cookbook/rust` for a log viewer, a form wizard, a file manager, a
+  chat client with a loopback echo server, a monitoring dashboard and a
+  read-only git client. Each is a small immediate-mode app on
+  `termite-tui` 0.5 with a README, headless snapshot tests that drive it
+  with scripted input, and a CI workflow for Linux, macOS and Windows. The
+  [cookbook guide](docs/cookbook.md) describes them and is on the website;
+  `just cookbook` and a new `cookbook` CI job instantiate every starter out
+  of tree and run its format, lint and snapshot tests
+  (`tests/verify_cookbook.py`).
+
 ## [0.5.0] - 2026-12-09
 
 Adds Rust immediate mode, a stable contract for third-party widgets,

@@ -1,0 +1,55 @@
+termite snapshot v1 100x20
+-- text
+| 1 Status │ 2 Log                                                                              main |
+|╭ Commits (3) ───────────────────────╮╭ Commit ────────────────────────────────────────────────────╮|
+|│  18953b4 2026-03-01 Start a changel││ commit 0a5e1c0baec37c89f3553ef6270d242dfb514fb4            │|
+|│› 0a5e1c0 2026-03-01 Add subtraction││ Author: Ada Lovelace                                       │|
+|│  3ec3372 2026-03-01 Initial commit ││ Date:   2026-03-01                                         │|
+|│                                    ││                                                            │|
+|│                                    ││     Add subtraction                                        │|
+|│                                    ││                                                            │|
+|│                                    ││ ---                                                        │|
+|│                                    ││  src/lib.rs | 4 ++++                                       │|
+|│                                    ││  1 file changed, 4 insertions(+)                           │|
+|│                                    ││                                                            │|
+|│                                    ││ diff --git a/src/lib.rs b/src/lib.rs                       │|
+|│                                    ││ index b4a2a9e..d21f2eb 100644                              │|
+|│                                    ││ --- a/src/lib.rs                                           │|
+|│                                    ││ +++ b/src/lib.rs                                           │|
+|│                                    ││ @@ -1,3 +1,7 @@                                            │|
+|│                                    ││  pub fn add(a: i32, b: i32) -> i32 {                       │|
+|╰────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯|
+| Tab view  ↑↓ select  PgUp/PgDn scroll diff  r refresh  q quit                                      |
+-- styles
+|AAAAAAAAAAABBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDDDDDC|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ECCFFFFFFFCCCCCCCCCCCCCCCCCCCCCCCCCCCEACGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCA|
+|EHHIIIIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCFFFFFFFCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACJJJCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACJJJJJJJJJJJJJJJJCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACJJJJJJJJJJJJJJJJCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACKKKKKKKKKKKKKKKCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=#8298b8 bg=default
+B fg=#81b8ff bg=default bold
+C fg=default bg=default
+D fg=#67e8c0 bg=default bold
+E fg=#81b8ff bg=default
+F fg=#ffc978 bg=default
+G fg=#ffc978 bg=default bold
+H fg=default bg=default reverse
+I fg=#ffc978 bg=default reverse
+J fg=default bg=default bold
+K fg=#c792ea bg=default

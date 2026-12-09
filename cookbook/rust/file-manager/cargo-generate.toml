@@ -1,0 +1,4 @@
+# cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/file-manager --name my-file-manager
+
+[template]
+cargo_generate_version = ">=0.21.0"

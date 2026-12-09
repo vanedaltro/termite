@@ -1,0 +1,18 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A read-only git client built with Termite"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# The application logic lives in a library so the tests drive the same code
+# the binary runs. The library keeps a fixed name, so the sources need no
+# template placeholders.
+[lib]
+name = "git_client"
+path = "src/lib.rs"
+
+[dependencies]
+termite-tui = "0.5"

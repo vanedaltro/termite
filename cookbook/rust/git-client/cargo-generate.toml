@@ -1,0 +1,4 @@
+# cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/git-client --name my-git-client
+
+[template]
+cargo_generate_version = ">=0.21.0"

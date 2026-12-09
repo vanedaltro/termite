@@ -1,0 +1,48 @@
+termite snapshot v1 70x18
+-- text
+|╭ ./src ──────────────────────────╮╭ ./docs ─────────────────────────╮|
+|│› main.rs                    34 B││› guide.md                   21 B│|
+|│                                 ││  todo.txt                   14 B│|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|╰─────────────────────────────────╯╰─────────────────────────────────╯|
+|╭ main.rs ───────────────────────────────────────────────────────────╮|
+|│ fn main() {                                                        │|
+|│     println!("hello");                                             │|
+|│ }                                                                  │|
+|│                                                                    │|
+|│                                                                    │|
+|╰────────────────────────────────────────────────────────────────────╯|
+|Tab pane  ⏎ open  ⌫ up  c copy  n new dir  d delete  . hidden  q quit |
+-- styles
+|ABBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAACDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFACGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHCCCCC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHACHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|CHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|CHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|CHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|CHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCH|
+-- legend
+A fg=#81b8ff bg=default
+B fg=#81b8ff bg=default bold
+C fg=#8298b8 bg=default
+D fg=#8298b8 bg=default bold
+E fg=default bg=default reverse
+F fg=#8298b8 bg=default reverse
+G fg=default bg=default bold
+H fg=default bg=default

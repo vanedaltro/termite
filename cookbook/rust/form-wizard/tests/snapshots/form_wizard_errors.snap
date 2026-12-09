@@ -1,0 +1,42 @@
+termite snapshot v1 64x16
+-- text
+|╭ Create an account ───────────────────────────────────────────╮|
+|│ ● Account ─ ○ Plan ─ ○ Details ─ ○ Summary                   │|
+|│                                                              │|
+|│ Full name                                                    │|
+|│                                                              │|
+|│ ✗ Enter your name                                            │|
+|│                                                              │|
+|│ Email                                                        │|
+|│  ada@example                                                 │|
+|│ ✗ Enter an address like ada@example.com                      │|
+|│                                                              │|
+|│                                                              │|
+|│                                                              │|
+|│ [ Next ]                                                     │|
+|│ Tab next field  Enter continue  Esc back  Ctrl+C quit        │|
+|╰──────────────────────────────────────────────────────────────╯|
+-- styles
+|ABBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ACBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCA|
+|ACEEEEEEEEEEEEEEEEECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCA|
+|ACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEECCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACFFFFFFFFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=#8298b8 bg=default
+B fg=#81b8ff bg=default bold
+C fg=default bg=default
+D fg=default bg=#202c42
+E fg=#f07178 bg=default
+F fg=#81b8ff bg=default

@@ -794,6 +794,19 @@ just immediate-demo   # tabs, gauges, a sparkline, a list and a chart, redrawn e
 [Immediate-mode guide](docs/immediate-mode.md) ·
 [Porting from Ratatui](docs/porting-from-ratatui.md)
 
+## Cookbook starters
+
+Six starter apps to copy with `cargo generate`, each a small, commented
+immediate-mode program with snapshot tests and CI: a log viewer, a form
+wizard, a file manager, a chat client, a monitoring dashboard and a
+read-only git client.
+
+```sh
+cargo generate --git https://github.com/vanedaltro/termite cookbook/rust/file-manager --name my-files
+```
+
+[Cookbook guide](docs/cookbook.md)
+
 ## Benchmarks
 
 `criterion` benchmarks in [`crates/termite-bench`](crates/termite-bench) measure

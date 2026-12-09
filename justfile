@@ -266,6 +266,11 @@ widgets:
     python3 tests/verify_widget_template.py
     cargo test --locked -p termite-widget-knob -p termite-widget-gantt
 
+# Instantiate the Rust cookbook starters out of tree and run their format, lint and snapshot tests.
+[group('test')]
+cookbook *args:
+    python3 tests/verify_cookbook.py {{ args }}
+
 # The Cargo target directory (honours CARGO_TARGET_DIR).
 [private]
 _target:

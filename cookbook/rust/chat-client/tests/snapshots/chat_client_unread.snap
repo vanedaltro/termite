@@ -1,0 +1,36 @@
+termite snapshot v1 64x12
+-- text
+| Rooms           #general  0 messages · connected               |
+|                                                                |
+|▌#general                                                       |
+| #random (2)                                                    |
+| #ops (1)                                                       |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                                                                |
+|                 Enter send · Tab room · Esc quit · /join /nick |
+|                 ›                                              |
+-- styles
+|ABBBBBAAAAAAAAAACDDDDDDDDCCEEEEEEEEEEEEEEEEEEEEEECCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FGGGGGGGGAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FAAAAAAAAHHHAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|FAAAAAHHHAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AAAAAAAAAAAAAAAACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AAAAAAAAAAAAAAAACDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=default bg=#202c42
+B fg=#8298b8 bg=#202c42 bold
+C fg=default bg=default
+D fg=#81b8ff bg=default bold
+E fg=#8298b8 bg=default
+F fg=#81b8ff bg=#202c42
+G fg=#81b8ff bg=#202c42 bold
+H fg=#ffc978 bg=#202c42 bold

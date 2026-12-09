@@ -1,0 +1,53 @@
+termite snapshot v1 100x20
+-- text
+| 1 Status │ 2 Log                                                                              main |
+|╭ Changes (3) ───────────────────────╮╭ Diff ──────────────────────────────────────────────────────╮|
+|│   M README.md                      ││ untracked: todo.txt                                        │|
+|│  A  notes.txt                      ││                                                            │|
+|│› ?? todo.txt                       ││ +- multiply                                                │|
+|│                                    ││ +- divide                                                  │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|│                                    ││                                                            │|
+|╰────────────────────────────────────╯╰────────────────────────────────────────────────────────────╯|
+| Tab view  ↑↓ select  PgUp/PgDn scroll diff  r refresh  q quit                                      |
+-- styles
+|AAAAAAAAAABBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCDDDDDC|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|ECCFFCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCDDCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|EGGHHGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGEBCIIIIIIIIIIICCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCIIIIIIIIICCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|ECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCEBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCB|
+|EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB|
+|CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+-- legend
+A fg=#81b8ff bg=default bold
+B fg=#8298b8 bg=default
+C fg=default bg=default
+D fg=#67e8c0 bg=default bold
+E fg=#81b8ff bg=default
+F fg=#ffc978 bg=default bold
+G fg=default bg=default reverse
+H fg=#8298b8 bg=default bold reverse
+I fg=#67e8c0 bg=default

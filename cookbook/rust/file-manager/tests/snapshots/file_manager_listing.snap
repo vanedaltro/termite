@@ -1,0 +1,49 @@
+termite snapshot v1 70x18
+-- text
+|╭ . ──────────────────────────────╮╭ ./docs ─────────────────────────╮|
+|│  docs/                          ││› guide.md                   21 B│|
+|│  src/                           ││  todo.txt                   14 B│|
+|│  data.bin                    8 B││                                 │|
+|│› notes.txt                  37 B││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|│                                 ││                                 │|
+|╰─────────────────────────────────╯╰─────────────────────────────────╯|
+|╭ notes.txt ─────────────────────────────────────────────────────────╮|
+|│ Buy milk.                                                          │|
+|│ Call Ada about the engine.                                         │|
+|│                                                                    │|
+|│                                                                    │|
+|│                                                                    │|
+|╰────────────────────────────────────────────────────────────────────╯|
+|Tab pane  ⏎ open  ⌫ up  c copy  n new dir  d delete  . hidden  q quit |
+-- styles
+|ABBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|AEEFFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEACGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDC|
+|AEEFFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEACEEEEEEEEEEEEEEEEEEEEEEEEEEEEECCCCC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEECCCACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEACEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|CEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|CEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|CEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|CEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC|
+|CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCE|
+-- legend
+A fg=#81b8ff bg=default
+B fg=#81b8ff bg=default bold
+C fg=#8298b8 bg=default
+D fg=#8298b8 bg=default bold
+E fg=default bg=default
+F fg=#67e8c0 bg=default
+G fg=default bg=default bold
+H fg=default bg=default reverse
+I fg=#8298b8 bg=default reverse

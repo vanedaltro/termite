@@ -1,0 +1,44 @@
+termite snapshot v1 64x16
+-- text
+|╭ Create an account ───────────────────────────────────────────╮|
+|│ ✓ Account ─ ● Plan ─ ○ Details ─ ○ Summary                   │|
+|│                                                              │|
+|│ Plan                                                         │|
+|│ (•) Free  ( ) Team  ( ) Enterprise                           │|
+|│                                                              │|
+|│                                                              │|
+|│ Seats                                                        │|
+|│  5                                                           │|
+|│ ✗ The Free plan has one seat                                 │|
+|│                                                              │|
+|│                                                              │|
+|│                                                              │|
+|│ [ Back ]  [ Next ]                                           │|
+|│ Tab next field  Enter continue  Esc back  Ctrl+C quit        │|
+|╰──────────────────────────────────────────────────────────────╯|
+-- styles
+|ABBBBBBBBBBBBBBBBBBBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+|ACDDDDDDDDDAAABBBBBBAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACEEEEEEEECCAAAAAAAACCAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACBBBBBCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFCCCCCCCCCCCCCCCCCCCCCA|
+|ACGGGGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACHHHHHHHHCCHHHHHHHHCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA|
+|ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACCCCCCCCA|
+|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|
+-- legend
+A fg=#8298b8 bg=default
+B fg=#81b8ff bg=default bold
+C fg=default bg=default
+D fg=#67e8c0 bg=default
+E fg=default bg=default bold
+F fg=default bg=#202c42
+G fg=#f07178 bg=default
+H fg=#81b8ff bg=default
