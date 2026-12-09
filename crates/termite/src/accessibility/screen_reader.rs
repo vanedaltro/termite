@@ -404,6 +404,14 @@ impl ScreenReader {
         now: Duration,
         history: &mut History,
     ) {
+        if self.screen.is_none() && tree.nodes.len() <= 1 {
+            // Nothing is submitted yet (an application measured the screen
+            // before mounting): the first outline waits for content, or it
+            // would describe an empty screen and the real one would only
+            // ever reach the reader as focus lines.
+            self.tree = Some(tree);
+            return;
+        }
         if self.screen != Some(screen) {
             self.screen = Some(screen);
             self.pending.extend(outline(&tree));

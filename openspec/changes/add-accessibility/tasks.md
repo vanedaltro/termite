@@ -78,9 +78,9 @@ Windows desktops, so no screen reader has heard the transcript yet.
 
 ## E. Bindings, documentation and audit (depends on A; docs on B, C and D)
 
-- [ ] E.1 Python application layer: `accessible_name`, `accessible_description`, `role`, `live` and hidden options and properties on `Widget`, `App.announce`, `run(screen_reader=...)`, a reduced-motion property, host-preference sampling in `run`, and pilot helpers that assert accessibility snapshots.
-- [ ] E.2 Go application layer: `ui.AccessibleName`, `ui.AccessibleDescription`, `ui.Role`, `ui.Live` and `ui.AccessibleHidden` options and setters, `App.Announce`, `tui.WithScreenReader()`, a reduced-motion accessor, and `tuitest` snapshot helpers.
-- [ ] E.3 C++ and Lua helper wrappers for `announce` and the queries; C, C++ and Lua examples that name an icon-only button.
+- [x] E.1 Python application layer: `accessible_name`, `accessible_description`, `role`, `live` and hidden options and properties on `Widget`, `App.announce`, `run(screen_reader=...)`, a reduced-motion property, host-preference sampling in `run`, and pilot helpers that assert accessibility snapshots.
+- [x] E.2 Go application layer: `ui.AccessibleName`, `ui.AccessibleDescription`, `ui.Role`, `ui.Live` and `ui.AccessibleHidden` options and setters, `App.Announce`, `tui.WithScreenReader()`, a reduced-motion accessor, and `tuitest` snapshot helpers.
+- [x] E.3 C++ and Lua helper wrappers for `announce` and the queries; C, C++ and Lua examples that name an icon-only button.
 - [ ] E.4 Turn `docs/accessibility.md` from a plan into a guide: how to enable each mode, the role mapping, overrides in each language, the palettes and contrast tools, and the dated manual audit checklist results from B.6 and C.6 with versions; link a recorded walkthrough.
 - [ ] E.5 Add support-matrix rows (screen-reader mode per reader and platform, browser mirror per reader and browser, palettes, reduced motion), and update the protocol documents, README, changelog, roadmap and website.
 - [ ] E.6 Run `openspec validate --all --strict`, the six-language suite and the browser suite; archive this change.
@@ -107,6 +107,33 @@ there is no ABI bump and no replay fixture. Host preferences are recorded
 opt-in `AccessibilityOptions` of B.1 and the language layers of E. The
 painter also drops its own blink under the session flag (design section 1.1,
 row 12).
+
+Package E notes (E.1 to E.3): the Python layer is in
+`bindings/python/termite_tui/app/_accessibility.py` (`Accessible`, the role
+list and the typed widget keywords) with the properties on `Widget`
+(`_widget.py`), `App.announce`, `App.reduced_motion`, `App.screen_reader` and
+the `screen_reader` and `host_preferences` arguments of `run`, `run_async`
+and `run_sync` (`_app.py`); the pilot helpers and
+`assert_accessibility_snapshot` are in `termite_tui.testing` and on both app
+pilots; tests in `tests/python/test_app_accessibility.py` (under mypy
+--strict). The Go layer is `bindings/go/tui/accessibility.go` (node
+overrides, typed queries, `WithScreenReader`, `WithReducedMotion`,
+`WithHostPreferences`), `bindings/go/tui/ui/accessibility.go` (widget
+options, setters, `App.Announce`, run options) and
+`bindings/go/termitetest/accessibility.go` (`CheckAccessibility`), with
+tests next to each. The C helpers are in `bindings/c/termite_authoring.h`,
+wrapped by `bindings/cpp/termite_authoring.hpp` and
+`bindings/lua/termite_authoring.lua`; tests in `tests/c/accessibility.c`,
+`tests/c/accessibility.cpp` and `tests/lua/accessibility.lua`. The
+`accessibility` example exists in C, C++, Lua, Python and Go, and
+`tests/verify_accessibility.py` (a consumer suite) compares them headless
+and drives them live. No protocol was added, so there is no ABI bump and no
+new replay fixture; the six languages already replay
+`accessibility.ndjson` and `screen-reader.ndjson`. Host preferences are
+opt-in in both layers (decision 4). The layers measure the screen before
+mounting, which painted an empty first frame and used up the screen-reader
+outline, so the first outline now waits until the tree has content
+(`crates/termite/src/accessibility/screen_reader.rs`).
 
 ## Open questions for the maintainer
 

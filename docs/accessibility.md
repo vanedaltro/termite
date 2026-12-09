@@ -3,8 +3,9 @@
 > **Status: in progress.** Most of this page describes work planned for
 > 0.6.0 (roadmap Milestone 10). The accessible palettes, the contrast
 > checker, the reduced-motion coverage, the semantic tree with its query
-> operations, the browser ARIA mirror and the terminal screen-reader mode are
-> on `main` (not yet released). The [current state](#current-state)
+> operations, the browser ARIA mirror, the terminal screen-reader mode and
+> the Python, Go, C, C++ and Lua accessibility APIs are on `main` (not yet
+> released). The [current state](#current-state)
 > section lists what works today. The full design is the active OpenSpec change
 > [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
 > ([design](../openspec/changes/add-accessibility/design.md),
@@ -88,6 +89,15 @@ New on `main` (ABI 1.139, not yet released):
   with reverse video. A collapsed select shows no built-in focus cue in any
   mode; style `select:focus` (or `#id:focus`) to add one.
 
+New on `main` (no ABI change, not yet released):
+
+- **Accessibility in every language.** The Python and Go application
+  layers name widgets for screen readers, announce messages, read and set
+  reduced motion, run in the screen-reader mode and assert accessibility
+  snapshots in tests; C, C++ and Lua have request helpers. Host preferences
+  stay opt-in in every layer
+  ([overrides in each language](#overrides-in-each-language)).
+
 New on `main` (ABI 1.146, not yet released):
 
 - **Terminal screen-reader mode.** Opt in with
@@ -110,8 +120,6 @@ Known gaps, which the planned work closes:
   so `aria-activedescendant` on the screen is not what the reader follows
   there. Exposing the focused field through that textarea is part of the
   manual audit.
-- The reduced-motion flag is not yet exposed by the Python and Go
-  application layers.
 - In the built-in `light` palette, `accent` and `muted` text on the `panel`
   colour is about 4.4:1, just under the WCAG AA ratio of 4.5:1. This
   includes the focused button's label. The palette stays as it is so
@@ -149,9 +157,72 @@ Node::drawing(7, map)
 {"kind": "drawing", "key": 7, "accessible": {"role": "img", "name": "Network map"}}
 ```
 
-The Python and Go application layers will get matching widget options
-(`accessible_name=`, `ui.AccessibleName(...)`) and `announce` helpers; until
-then they can send the scene field and the operations directly.
+### Overrides in each language
+
+*Available on `main` (unreleased).* An icon-only button draws a glyph that
+means nothing to a screen reader, so give it a name. Nothing else about the
+widget or its rendering changes.
+
+```python
+from termite_tui.widgets import Button, Static
+
+Button("▶", id="play", accessible_name="Play",
+       accessible_description="Starts the current track")
+Static("Ready", id="status", live="polite")        # announce its changes
+Static("────", accessible_hidden=True)             # decorative
+app.query_one("#play").accessible_name = "Pause"   # properties update the tree
+app.announce("Saved")                              # or assertive=True
+app.reduced_motion = True
+```
+
+The keywords are `accessible_name`, `accessible_description`, `role`, `live`
+and `accessible_hidden`; `Widget.accessible` takes the whole
+`termite_tui.app.Accessible` override, including `value_text`,
+`role_description` and the `labelled_by`, `described_by` and `controls`
+relationships to other widgets. mypy --strict checks the keywords, and an
+unknown role or live value raises `ValueError`.
+
+```go
+ui.NewButton("▶", ui.ID("play"), ui.AccessibleName("Play"),
+	ui.AccessibleDescription("Starts the current track"))
+ui.NewStatic("Ready", ui.Live(tui.Polite))
+ui.NewRule(ui.AccessibleHidden())
+ui.MustQueryOne[*ui.Button](app, "#play").SetAccessibleName("Pause")
+app.Announce("Saved")                     // ui.Assertive() interrupts
+app.SetReducedMotion(true)
+```
+
+Go also has `ui.Role`, `ui.Accessible(tui.Accessibility{...})` and the
+matching setters, and the declarative `tui` layer takes
+`tui.Button("▶").AccessibleName("Play")` or `.Accessible(...)`, with
+relationships by id.
+
+C, C++ and Lua write the scene field and the requests with the authoring
+helpers:
+
+```c
+const TermiteAccessible play = {.name = "Play"};
+termite_document_button(&document, 2, "â¶", 1, &play);
+termite_document_announce(&document, "Saved", 0);
+```
+
+```cpp
+const auto play = termite::authoring::Accessible().with_name("Play");
+session.runtime(submit(button(2, "▶", 1, &play)));
+session.runtime(announce("Saved"));
+```
+
+```lua
+authoring.button(2, "▶", 1, {name = "Play"})
+session:runtime(authoring.announce("Saved"))
+```
+
+They also write `accessibility_tree`, `accessibility_text`,
+`accessibility_events`, `reduced_motion`, `screen_reader` and
+`screen_reader_transcript` requests. The `accessibility` example in
+`examples/c`, `examples/cpp`, `examples/lua`, `examples/python` and
+`bindings/go/examples` names two icon buttons and announces each press;
+run it with `TERMITE_SCREEN_READER=1` to get the transcript.
 
 ### Announcements
 
@@ -168,12 +239,17 @@ sessions. Turn it on in one of these ways:
 
 - Rust: `SessionOptions { accessibility: AccessibilityOptions::new().with_screen_reader(true), ..SessionOptions::default() }`.
 - Any language: the open option `"accessibility": {"screen_reader": true}`.
+- Python: `app.run(screen_reader=True)`; tests use
+  `app.run_test(screen_reader=True)` or `app.headless(screen_reader=True)`.
+- Go: `ui.Run(ctx, app, ui.WithScreenReader())` or
+  `tui.Open(tui.WithScreenReader())`.
 - The environment: `TERMITE_SCREEN_READER=1`, or `screen-reader` in the
   comma-separated `TERMITE_ACCESSIBILITY` list (which also reads
   `reduced-motion`), only when the application opts in with
-  `AccessibilityOptions::from_environment()` or
-  `"accessibility": {"environment": true}`. Nothing reads these variables
-  otherwise, and the Python and Go layers stay opt-in too.
+  `AccessibilityOptions::from_environment()`,
+  `"accessibility": {"environment": true}`, Python's
+  `run(host_preferences=True)` or Go's `WithHostPreferences()`. Nothing
+  reads these variables otherwise.
 
 In this mode the session stops painting the grid and appends plain lines to
 the normal screen buffer, leaving the cursor after the last one. Try it with
@@ -257,8 +333,13 @@ protocol](dashboard-protocol.md#contrast-checks) describes the replies.
 The `accessibility_tree` and `accessibility_text` operations return the tree
 and the screen-reader text as JSON (on `main`), and the live inspector's
 Accessibility tab shows both. Rust tests can compare them with stored
-snapshots, as `crates/termite/tests/accessibility.rs` does for the gallery;
-pilot helpers for Python and Go are planned. `crates/termite/tests/screen_reader.rs`
+snapshots, as `crates/termite/tests/accessibility.rs` does for the gallery.
+Python and Go pilots have `accessibility_tree`, `accessibility_text`,
+`accessibility_events`, `accessible` (one widget's node) and
+`screen_reader_transcript`, and `assert_accessibility_snapshot` (Go:
+`AssertAccessibilitySnapshot`) stores the text as `NAME.a11y.txt` and the
+tree without bounds as `NAME.a11y.json`
+([testing guide](testing.md#accessibility-snapshots)). `crates/termite/tests/screen_reader.rs`
 checks the transcript of a headless session, and
 `tests/verify_screen_reader.py` (`just screen-reader`) checks the terminal
 bytes of the mode in a pseudo-terminal in each viewport.

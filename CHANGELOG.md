@@ -301,8 +301,40 @@ operations, so clients built against an older 1.x ABI keep working.
   headless sessions, with the `screen_reader_mode` feature name and the
   [screen-reader replay](tests/fixtures/screen-reader.ndjson). The
   `screen_reader` example and `gallery -- --screen-reader` show it, and
-  `just screen-reader` checks the bytes in a pseudo-terminal.
+  `just screen-reader` checks the bytes in a pseudo-terminal. The first
+  outline waits until the screen has content, so an application that
+  measures the screen before mounting still gets the outline of its
+  mounted screen.
 - `SessionOptions` implements `Default` (a fullscreen Crossterm session).
+- Accessibility in the language layers (Milestone 10, accessibility package
+  E.1 to E.3, no ABI change). Python: widget keywords and properties
+  `accessible_name`, `accessible_description`, `role`, `live` and
+  `accessible_hidden` (checked by mypy --strict), `Widget.accessible` with
+  `termite_tui.app.Accessible` (value text, role description and
+  relationships to other widgets), `App.announce`, the `App.reduced_motion`
+  property, `App.screen_reader`, and `run(screen_reader=...,
+  host_preferences=...)` (also on `run_async`, `run_sync`, and
+  `screen_reader` on `run_test` and `headless`); the low-level `Session`
+  gains `announce`, `accessibility_tree`, `accessibility_text`,
+  `accessibility_events`, `reduced_motion`, `screen_reader` and
+  `screen_reader_transcript`. Go: `ui.AccessibleName`,
+  `ui.AccessibleDescription`, `ui.Role`, `ui.Live`, `ui.AccessibleHidden`
+  and `ui.Accessible` with setters, `App.Announce` (`ui.Assertive()`),
+  `App.ReducedMotion`, `SetReducedMotion` and `ScreenReader`, and
+  `WithScreenReader`, `WithReducedMotion` and `WithHostPreferences` in
+  both `ui` and `tui`; `tui.Node.Accessible` and `AccessibleName` and
+  typed `tui.App` queries. Host preferences stay opt-in in both layers.
+  Python and Go pilots get `accessibility_tree`, `accessibility_text`,
+  `accessibility_events`, `accessible`, `screen_reader_transcript` and
+  accessibility snapshots (`NAME.a11y.txt` and `NAME.a11y.json`, through
+  `termite_tui.testing` and `termitetest.CheckAccessibility`). C:
+  `TermiteAccessible`, `termite_document_accessible`,
+  `termite_document_button` and request writers for `announce`, the
+  accessibility queries, `reduced_motion` and the screen-reader
+  operations, wrapped by `termite::authoring` in C++ and
+  `termite_authoring` in Lua. An `accessibility` example in C, C++, Lua,
+  Python and Go names two icon-only buttons; the consumer checks compare
+  it across languages and drive it in a pseudo-terminal.
 
 ### Changed
 

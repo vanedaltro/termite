@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Dict, List, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Union
 
 from ..app._message import Message
 from ..app._widget import Widget
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
+    from ..app._accessibility import AccessibleOptions
 
 
 class Container(Widget):
@@ -81,8 +86,9 @@ class Split(Widget):
     def __init__(self, *children: Widget, orientation: str = "horizontal",
                  sizes: Optional[Sequence[Union[int, float, None]]] = None,
                  collapsible: bool = False, step: int = 1, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(*children, name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(*children, name=name, id=id, classes=classes, **accessibility)
         if orientation not in ("horizontal", "vertical"):
             raise ValueError("orientation must be 'horizontal' or 'vertical'")
         self.orientation = orientation
@@ -117,8 +123,10 @@ class TabPane(Container):
 
     def __init__(self, title: str, *children: Widget, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
-        super().__init__(*children, name=name, id=id, classes=classes, disabled=disabled)
+                 disabled: bool = False,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(*children, name=name, id=id, classes=classes, disabled=disabled,
+                         **accessibility)
         self.title = title
 
 
@@ -142,8 +150,9 @@ class TabbedContent(Widget):
 
     def __init__(self, *titles: str, initial: Optional[str] = None,
                  name: Optional[str] = None, id: Optional[str] = None,
-                 classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self._titles = list(titles)
         self._active = initial
 
@@ -217,8 +226,9 @@ class Tabs(Widget):
             self.label = label
 
     def __init__(self, *labels: str, active: int = 0, name: Optional[str] = None,
-                 id: Optional[str] = None, classes: Optional[str] = None) -> None:
-        super().__init__(name=name, id=id, classes=classes)
+                 id: Optional[str] = None, classes: Optional[str] = None,
+                 **accessibility: Unpack[AccessibleOptions]) -> None:
+        super().__init__(name=name, id=id, classes=classes, **accessibility)
         self.labels = list(labels)
         self.active = active
         self._page_keys: List[int] = []

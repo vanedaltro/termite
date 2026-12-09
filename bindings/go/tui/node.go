@@ -401,6 +401,9 @@ func (allocator *keyAllocator) resolve(root Node) (encoded, map[uint64]mounted, 
 		return out, nil
 	}
 	tree, err := walk(root, "root:"+root.kind)
+	if err == nil {
+		resolveAccessible(tree, ids)
+	}
 	return tree, nodes, ids, err
 }
 

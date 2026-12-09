@@ -10,11 +10,14 @@ from typing import (
     Tuple, Type, TypeVar, Union, overload,
 )
 
+from ._accessibility import Accessible, AccessibleOptions, accessible_from, check_live, check_role
 from ._binding import BindingType
 from ._message import Message, call_with_optional, decorated_handlers, positional_arity
 from ._reactive import reactive, reactives
 
 if TYPE_CHECKING:
+    from typing_extensions import Unpack
+
     from ._app import App, Timer
     from ._worker import Worker, WorkType
 
@@ -390,7 +393,7 @@ class Widget(DOMNode):
 
     def __init__(self, *children: "Widget", name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
-                 disabled: bool = False) -> None:
+                 disabled: bool = False, **accessibility: Unpack[AccessibleOptions]) -> None:
         super().__init__()
         self._id = None if id is None else _check_identifier(id, "id")
         self._classes: List[str] = []
@@ -410,6 +413,7 @@ class Widget(DOMNode):
         self._border_title: Optional[str] = None
         self._border_subtitle: Optional[str] = None
         self._tooltip: Optional[str] = None
+        self._accessible = accessible_from(accessibility)
         for child in children:
             self._add_child(child)
 
@@ -625,6 +629,66 @@ class Widget(DOMNode):
         self._tooltip = value
         self.refresh()
 
+    # Accessibility ----------------------------------------------------------
+
+    @property
+    def accessible(self) -> Accessible:
+        """The widget's accessibility overrides (see :class:`~termite_tui.app.Accessible`)."""
+        return self._accessible
+
+    @accessible.setter
+    def accessible(self, value: Accessible) -> None:
+        if not isinstance(value, Accessible):
+            raise TypeError("accessible must be an Accessible")
+        if value != self._accessible:
+            self._accessible = value
+            self.refresh()
+
+    @property
+    def accessible_name(self) -> Optional[str]:
+        """The name a screen reader announces, replacing the label (an icon's meaning)."""
+        return self._accessible.name
+
+    @accessible_name.setter
+    def accessible_name(self, value: Optional[str]) -> None:
+        self.accessible = self._accessible.with_changes(name=value)
+
+    @property
+    def accessible_description(self) -> Optional[str]:
+        """Extra text a screen reader reads after the name."""
+        return self._accessible.description
+
+    @accessible_description.setter
+    def accessible_description(self, value: Optional[str]) -> None:
+        self.accessible = self._accessible.with_changes(description=value)
+
+    @property
+    def role(self) -> Optional[str]:
+        """A WAI-ARIA role replacing the built-in one (``"img"``, ``"status"``), or None."""
+        return self._accessible.role
+
+    @role.setter
+    def role(self, value: Optional[str]) -> None:
+        self.accessible = self._accessible.with_changes(role=check_role(value))
+
+    @property
+    def live(self) -> Optional[str]:
+        """``"polite"`` or ``"assertive"`` announces changes of the widget's text or value."""
+        return self._accessible.live
+
+    @live.setter
+    def live(self, value: Optional[str]) -> None:
+        self.accessible = self._accessible.with_changes(live=check_live(value))
+
+    @property
+    def accessible_hidden(self) -> bool:
+        """``True`` leaves a decorative widget and its children out of the accessibility tree."""
+        return self._accessible.hidden
+
+    @accessible_hidden.setter
+    def accessible_hidden(self, value: bool) -> None:
+        self.accessible = self._accessible.with_changes(hidden=bool(value))
+
     # Rendering --------------------------------------------------------------
 
     #: Text for a widget without children: override ``render(self) -> str``
@@ -661,6 +725,9 @@ class Widget(DOMNode):
         if self._tooltip is not None:
             node["tooltip"] = self._tooltip
         node.update(self._node_fields())
+        accessible = self._accessible.node_field(self)
+        if accessible is not None:
+            node["accessible"] = accessible
         return node
 
     def _build(self) -> Dict[str, Any]:

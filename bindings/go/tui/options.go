@@ -25,6 +25,8 @@ type config struct {
 	bindings      []binding
 	eventBuffer   int
 	realTimeClock bool
+	// accessibility holds the open options' accessibility object.
+	accessibility map[string]any
 }
 
 func defaultConfig() config {
@@ -144,6 +146,35 @@ func WithEventBuffer(size int) Option {
 		c.eventBuffer = size
 		return nil
 	}
+}
+
+// WithScreenReader opens the session in the terminal screen-reader mode
+// (ABI 1.146): instead of painting cells it writes a plain transcript that
+// screen readers follow, with the screen outline, one line per focus move
+// or change and one per announcement, and keeps reduced motion on. A
+// headless session records the same lines for App.ScreenReaderTranscript.
+func WithScreenReader() Option {
+	return func(c *config) error { c.setAccessibility("screen_reader"); return nil }
+}
+
+// WithReducedMotion starts with reduced motion on: transitions, animated
+// scrolling and blinking jump to their end state.
+func WithReducedMotion() Option {
+	return func(c *config) error { c.setAccessibility("reduced_motion"); return nil }
+}
+
+// WithHostPreferences also follows the user's TERMITE_SCREEN_READER and
+// TERMITE_ACCESSIBILITY settings ("screen-reader", "reduced-motion") when
+// the session opens. Without it the environment is never read.
+func WithHostPreferences() Option {
+	return func(c *config) error { c.setAccessibility("environment"); return nil }
+}
+
+func (c *config) setAccessibility(name string) {
+	if c.accessibility == nil {
+		c.accessibility = map[string]any{}
+	}
+	c.accessibility[name] = true
 }
 
 // WithManualClock keeps a headless session's clock still while Run waits;

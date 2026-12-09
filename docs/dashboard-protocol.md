@@ -3446,7 +3446,9 @@ ends with CR LF. The viewport only sizes the layout. The transcript holds:
 
 - the outline when the first screen appears, a screen is pushed or popped,
   a mode switches or a modal opens, and after the terminal resumes: the
-  `accessibility_text` lines without wrapping;
+  `accessibility_text` lines without wrapping. The first outline waits
+  until the screen has content, so a frame painted before the first
+  `submit` (an `inspect` to measure the screen) does not use it up;
 - one line per focus move, the focus line without its `Focus:` prefix
   (`button Save, 2 of 2 controls`);
 - one line per value or state change of the focused item with only what

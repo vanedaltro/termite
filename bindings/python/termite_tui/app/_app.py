@@ -53,6 +53,8 @@ BASE_CSS = f".{HIDDEN_CLASS} {{ display: none; }}\n"
 _UPDATABLE = frozenset({"text", "border_title", "border_subtitle", "tooltip"})
 _ACTION = re.compile(r"\s*(?:(\w+)\.)?(\w+)\s*(?:\((.*)\))?\s*\Z", re.S)
 _ACTION_BASE = 1 << 40
+#: Every optional input report, as headless sessions without options enable them.
+_ALL_INPUT = {"mouse": True, "paste": True, "focus": True, "key_phases": True}
 
 #: True inside an ``async def`` handler that the app's message pump awaits;
 #: :meth:`App.push_screen_wait` refuses to run there, as it would deadlock.
@@ -320,6 +322,7 @@ class App(DOMNode, Generic[R]):
         self._idle_waiters: List["asyncio.Future[None]"] = []
         self._error: Optional[BaseException] = None
         self._handle_watched = False
+        self._reduced_motion: Optional[bool] = None
 
     # Public state -------------------------------------------------------------------
 
@@ -420,8 +423,8 @@ class App(DOMNode, Generic[R]):
 
     # Running --------------------------------------------------------------------------
 
-    def run(self, *, headless: bool = False,
-            size: Optional[Tuple[int, int]] = None) -> Optional[R]:
+    def run(self, *, headless: bool = False, size: Optional[Tuple[int, int]] = None,
+            screen_reader: bool = False, host_preferences: bool = False) -> Optional[R]:
         """Run the app until :meth:`exit` and return its result.
 
         This is ``asyncio.run(self.run_async(...))``: handlers may be
@@ -431,33 +434,42 @@ class App(DOMNode, Generic[R]):
         following real time, which suits scripted runs. An exception that a
         handler or worker raised ends the app and is re-raised here once the
         terminal is restored.
-        """
-        return asyncio.run(self.run_async(headless=headless, size=size))
 
-    def _make_driver(self, headless: bool, size: Optional[Tuple[int, int]]) -> EventDriver:
-        from .. import Session
-        if headless:
-            columns, rows = size or (80, 24)
-            return HeadlessDriver(Session(headless=True, columns=columns, rows=rows))
-        return TerminalDriver(Session(options={
-            "backend": "crossterm", "viewport": {"kind": "fullscreen"},
-            "input": {"mouse": True, "paste": True}}))
+        ``screen_reader=True`` writes a plain transcript for screen readers
+        instead of painting the screen (ABI 1.146): the screen outline, one
+        line per focus move or change and one per announcement, with
+        reduced motion on. ``host_preferences=True`` also follows the
+        user's ``TERMITE_SCREEN_READER`` and ``TERMITE_ACCESSIBILITY``
+        settings (``screen-reader``, ``reduced-motion``); the environment is
+        never read otherwise.
+        """
+        return asyncio.run(self.run_async(headless=headless, size=size,
+                                          screen_reader=screen_reader,
+                                          host_preferences=host_preferences))
+
+    def _make_driver(self, headless: bool, size: Optional[Tuple[int, int]],
+                     screen_reader: bool = False,
+                     host_preferences: bool = False) -> EventDriver:
+        session = _open_session(headless, size, screen_reader, host_preferences)
+        return HeadlessDriver(session) if headless else TerminalDriver(session)
 
     async def run_async(self, *, headless: bool = False,
-                        size: Optional[Tuple[int, int]] = None) -> Optional[R]:
+                        size: Optional[Tuple[int, int]] = None, screen_reader: bool = False,
+                        host_preferences: bool = False) -> Optional[R]:
         """Run the app on the running asyncio loop until :meth:`exit`.
 
         The loop waits on the session's OS wait handle (``add_reader`` on
         Unix, a helper thread on Windows) and sleeps until the session's
         next deadline, so it never polls in slices and other tasks keep
-        running.
+        running. The arguments are those of :meth:`run`.
         """
-        return await self._run_async_with(self._make_driver(headless, size))
+        return await self._run_async_with(
+            self._make_driver(headless, size, screen_reader, host_preferences))
 
-    def run_sync(self, *, headless: bool = False,
-                 size: Optional[Tuple[int, int]] = None) -> Optional[R]:
+    def run_sync(self, *, headless: bool = False, size: Optional[Tuple[int, int]] = None,
+                 screen_reader: bool = False, host_preferences: bool = False) -> Optional[R]:
         """Run the app with the synchronous loop (no asyncio, so no async handlers or workers)."""
-        return self._run_with(self._make_driver(headless, size))
+        return self._run_with(self._make_driver(headless, size, screen_reader, host_preferences))
 
     def _run_with(self, driver: EventDriver) -> Optional[R]:
         try:
@@ -777,7 +789,8 @@ class App(DOMNode, Generic[R]):
 
     @asynccontextmanager
     async def run_test(self: AppT, *, size: Tuple[int, int] = (80, 24),
-                       thread_waiter: Optional[bool] = None) -> AsyncIterator["Pilot[AppT]"]:
+                       thread_waiter: Optional[bool] = None,
+                       screen_reader: bool = False) -> AsyncIterator["Pilot[AppT]"]:
         """Run the app headless on the current asyncio loop and yield a :class:`Pilot`.
 
         ``async with app.run_test(size=(80, 24)) as pilot:`` then ``await
@@ -787,11 +800,12 @@ class App(DOMNode, Generic[R]):
         so timers are deterministic. Leaving the block exits the app and
         re-raises any exception a handler or worker raised.
         ``thread_waiter=True`` waits on the session handle in a helper
-        thread, as Windows does, on any platform.
+        thread, as Windows does, on any platform. ``screen_reader=True``
+        runs the app in the screen-reader mode, so
+        ``pilot.screen_reader_transcript()`` returns what a reader hears.
         """
-        from .. import Session
         from ._pilot import Pilot
-        session = Session(headless=True, columns=size[0], rows=size[1])
+        session = _open_session(True, size, screen_reader, False)
         driver = ManualDriver(session)
         started: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
         self._idle_waiters.append(started)
@@ -831,14 +845,15 @@ class App(DOMNode, Generic[R]):
         return await future
 
     @contextmanager
-    def headless(self, size: Tuple[int, int] = (80, 24)) -> Iterator["AppPilot"]:
+    def headless(self, size: Tuple[int, int] = (80, 24), *,
+                 screen_reader: bool = False) -> Iterator["AppPilot"]:
         """Mount the app headless and yield a :class:`AppPilot` to drive it from tests.
 
         The session clock moves only through ``pilot.advance(ms)``, so timers
-        are deterministic.
+        are deterministic. ``screen_reader=True`` runs it in the
+        screen-reader mode.
         """
-        from .. import Session
-        session = Session(headless=True, columns=size[0], rows=size[1])
+        session = _open_session(True, size, screen_reader, False)
         driver = ManualDriver(session)
         try:
             self._start(driver)
@@ -865,6 +880,8 @@ class App(DOMNode, Generic[R]):
         self._exit = False
         inspected = self._call("inspect")
         self._size = Size(int(inspected["columns"]), int(inspected["rows"]))
+        if self._reduced_motion is not None:
+            self._call("reduced_motion", enabled=self._reduced_motion)
         if self.THEME is not None:
             self._call("switch_theme", name=self.THEME)
         else:
@@ -1739,6 +1756,71 @@ class App(DOMNode, Generic[R]):
     def bell(self) -> None:
         self._call("bell")
 
+    # Accessibility ----------------------------------------------------------------------
+
+    def announce(self, text: str, *, assertive: bool = False) -> None:
+        """Queue ``text`` for screen readers without showing anything (ABI 1.140).
+
+        Polite announcements wait until the reader is idle; ``assertive=True``
+        interrupts it, for errors. The screen-reader mode writes them as
+        lines (``Alert:`` before an assertive one) and the browser mirror
+        sends them to its live regions.
+        """
+        if not text:
+            raise ValueError("an announcement needs text")
+        self._call("announce", text=text,
+                   politeness="assertive" if assertive else "polite")
+
+    @property
+    def reduced_motion(self) -> bool:
+        """Whether transitions, animated scrolling and blinking are turned off.
+
+        Set it to turn reduced motion on or off (also before :meth:`run`).
+        The screen-reader mode keeps it on. Read it to stop decorative
+        animations of your own. ``run(host_preferences=True)`` turns it on
+        when ``TERMITE_ACCESSIBILITY`` lists ``reduced-motion``.
+        """
+        if self._driver is None:
+            return bool(self._reduced_motion)
+        return bool(self._call("reduced_motion")["enabled"])
+
+    @reduced_motion.setter
+    def reduced_motion(self, value: bool) -> None:
+        self._reduced_motion = bool(value)
+        if self._driver is not None:
+            self._call("reduced_motion", enabled=self._reduced_motion)
+            self._kick()
+
+    @property
+    def screen_reader(self) -> bool:
+        """Whether the app runs in the terminal screen-reader mode (see :meth:`run`)."""
+        if self._driver is None:
+            return False
+        return bool(self._call("screen_reader")["enabled"])
+
+
+def _open_session(headless: bool, size: Optional[Tuple[int, int]], screen_reader: bool,
+                  host_preferences: bool) -> Any:
+    """Open the app's session, with accessibility options only when asked for."""
+    from .. import Session
+    accessibility: Dict[str, Any] = {}
+    if screen_reader:
+        accessibility["screen_reader"] = True
+    if host_preferences:
+        accessibility["environment"] = True
+    if headless:
+        columns, rows = size or (80, 24)
+        if not accessibility:
+            return Session(headless=True, columns=columns, rows=rows)
+        return Session(options={
+            "backend": "memory", "viewport": {"kind": "headless", "columns": columns, "rows": rows},
+            "input": _ALL_INPUT, "accessibility": accessibility})
+    options: Dict[str, Any] = {"backend": "crossterm", "viewport": {"kind": "fullscreen"},
+                               "input": {"mouse": True, "paste": True}}
+    if accessibility:
+        options["accessibility"] = accessibility
+    return Session(options=options)
+
 
 class AppPilot:
     """Drive a headless app from a test: each input runs the app's handlers."""
@@ -1822,3 +1904,40 @@ class AppPilot:
                         update: Optional[str] = None) -> None:
         from ..testing import check_snapshot
         check_snapshot(self._pilot, name, directory=directory, update=update, _depth=2)
+
+    # Accessibility ------------------------------------------------------------------
+
+    def accessibility_tree(self, *, bounds: bool = False) -> Dict[str, Any]:
+        """The accessibility tree of the active screen (see ``termite_tui.testing``)."""
+        return self._pilot.accessibility_tree(bounds=bounds)
+
+    def accessibility_text(self, *, width: Optional[int] = None) -> str:
+        """The linear rendering a screen reader hears."""
+        return self._pilot.accessibility_text(width=width)
+
+    def accessibility_events(self) -> Dict[str, Any]:
+        """Tree changes and announcements since the previous call (the first starts them)."""
+        return self._pilot.accessibility_events()
+
+    def accessible(self, selector: Union[str, Widget]) -> Dict[str, Any]:
+        """The accessibility node of a widget (app selector or instance)."""
+        return self._pilot.accessible(_mounted_key(self.app, selector))
+
+    def screen_reader_transcript(self) -> List[Dict[str, str]]:
+        """The screen-reader lines since the previous call (``headless(screen_reader=True)``)."""
+        return self._pilot.screen_reader_transcript()
+
+    def assert_accessibility_snapshot(self, name: str, *,
+                                      directory: Optional[Union[str, Path]] = None,
+                                      tree: bool = True, update: Optional[str] = None) -> None:
+        """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
+        from ..testing import check_accessibility_snapshot
+        check_accessibility_snapshot(self._pilot, name, directory=directory, tree=tree,
+                                     update=update, _depth=2)
+
+
+def _mounted_key(app: App[Any], selector: Union[str, Widget]) -> int:
+    widget = selector if isinstance(selector, Widget) else app.query_one(selector)
+    if widget._key is None or not widget.is_mounted:
+        raise LookupError(f"{widget!r} is not mounted")
+    return widget._key
