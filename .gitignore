@@ -14,3 +14,8 @@ __pycache__/
 *.diff.html
 # Benchmark comparison projects built by hand (run.py builds into /target).
 /benchmarks/compare/*/target/
+# Fuzzing output (cargo fuzz): generated corpora, crashes and coverage.
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+/fuzz/target/

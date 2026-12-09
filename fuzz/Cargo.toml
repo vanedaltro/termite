@@ -1,0 +1,90 @@
+# Fuzz targets for `cargo fuzz` (nightly). This crate is its own workspace:
+# it is not a member of the root workspace, so `cargo build`, `cargo test`,
+# `cargo deny` and the release profiles never see it or its dependencies.
+#
+#   just fuzz-seed                  # build fuzz/corpus/<target> from tests/fixtures
+#   just fuzz scene_document 120    # run one target for 120 seconds
+#
+# See docs/fuzzing.md.
+[package]
+name = "termite-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+arbitrary = { version = "1.4", features = ["derive"] }
+libfuzzer-sys = "0.4"
+serde_json = "1"
+termite-tui = { path = "../crates/termite", features = ["syntax"] }
+termite-tui-ffi = { path = "../crates/termite-ffi", default-features = false, features = ["syntax"] }
+
+[lib]
+name = "termite_fuzz"
+path = "src/lib.rs"
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "scene_document"
+path = "fuzz_targets/scene_document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "chart_values"
+path = "fuzz_targets/chart_values.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stylesheet"
+path = "fuzz_targets/stylesheet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "input_decode"
+path = "fuzz_targets/input_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdown"
+path = "fuzz_targets/markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "syntax"
+path = "fuzz_targets/syntax.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_decode"
+path = "fuzz_targets/image_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_ops"
+path = "fuzz_targets/ffi_ops.rs"
+test = false
+doc = false
+bench = false

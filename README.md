@@ -823,6 +823,14 @@ On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's
 `bin` directory, `LUA_PKG_CONFIG=lua`, and `PKG_CONFIG_PATH` to its
 `lib/pkgconfig` directory.
 
+The examples also run in real terminal software on every push: tmux, GNU
+Screen and xterm.js in Chromium (`just real-terminals`). Graphical terminals
+follow a [manual release checklist](docs/terminal-compatibility.md). Eight
+[fuzz targets](docs/fuzzing.md) cover the scene protocol, stylesheets,
+terminal input, Markdown, syntax highlighting, images, chart values and the
+C ABI, and `just preflight` runs locally the checks that used to fail only in
+CI.
+
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 
 Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text. Cargo metadata records dependency licenses.
