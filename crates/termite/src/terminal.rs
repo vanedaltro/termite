@@ -44,6 +44,8 @@ pub(crate) struct LiveTerminal {
     /// The width probe switched DEC mode 2027 on; it is switched off on
     /// close and suspend and on again on resume.
     grapheme_mode: bool,
+    /// The screen-reader mode writes a transcript instead of cells.
+    transcript: bool,
     /// Direct terminal reads while Kitty key phases are on.
     #[cfg(unix)]
     raw_input: RawInput,
@@ -71,6 +73,9 @@ pub(crate) struct DrawCursors {
 enum Surface {
     Fullscreen(Box<Fullscreen>),
     Panel(Panel),
+    /// The screen-reader mode: plain lines appended in the normal screen
+    /// buffer, never cells. The area only sizes the layout.
+    Transcript,
 }
 
 #[derive(Default)]
@@ -97,7 +102,9 @@ impl LiveTerminal {
             viewport,
             input: requested,
             scrolling_regions,
+            accessibility,
         } = options;
+        let transcript = accessibility.screen_reader;
         if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
             return Err(Error::NoTerminal);
         }
@@ -122,6 +129,7 @@ impl LiveTerminal {
             linked_cells: Vec::new(),
             pointer_shape: None,
             scrolling_regions: scrolling_regions
+                && !transcript
                 && cfg!(unix)
                 && backend == Backend::Crossterm
                 && viewport == Viewport::Fullscreen,
@@ -131,6 +139,7 @@ impl LiveTerminal {
             #[cfg(unix)]
             raw_input: RawInput::default(),
             grapheme_mode: false,
+            transcript,
         };
         live.acquire(requested, after_raw)?;
         Ok(live)
@@ -149,6 +158,15 @@ impl LiveTerminal {
             terminal::enable_raw_mode()?;
         }
         after_raw()?;
+        if self.transcript {
+            // No alternate screen, no hidden cursor and no cell output: the
+            // transcript is appended where the shell left the cursor.
+            self.modes.acquire_input(requested)?;
+            self.surface = Some(Surface::Transcript);
+            self.area = self.transcript_area(screen);
+            self.needs_clear = false;
+            return Ok(());
+        }
         let (surface, area) = if self.viewport == Viewport::Fullscreen {
             self.modes.acquire_input(requested)?;
             self.modes.alternate = true;
@@ -178,6 +196,34 @@ impl LiveTerminal {
         Ok(())
     }
 
+    /// The layout area of the screen-reader mode: the viewport's size at the
+    /// origin, since nothing is painted.
+    fn transcript_area(&self, screen: Size) -> Rect {
+        match self.viewport {
+            Viewport::Fixed { .. } => {
+                let area = self.viewport.fixed_area(screen);
+                Rect::new(0, 0, area.width, area.height)
+            }
+            Viewport::Inline { rows } => Rect::new(0, 0, screen.columns, rows.min(screen.rows)),
+            _ => Rect::new(0, 0, screen.columns, screen.rows),
+        }
+    }
+
+    /// Append transcript lines in the normal screen buffer, each ending with
+    /// a carriage return and line feed so the cursor rests after the last.
+    pub(crate) fn write_transcript(
+        &mut self,
+        lines: &[crate::accessibility::TranscriptLine],
+    ) -> io::Result<()> {
+        let mut output = Vec::new();
+        for line in lines {
+            output.extend_from_slice(line.text.as_bytes());
+            output.extend_from_slice(b"\r\n");
+        }
+        let mut stdout = io::stdout().lock();
+        stdout.write_all(&output).and_then(|()| stdout.flush())
+    }
+
     /// Run the width probe on the first row of the session's area. Only the
     /// Crossterm backend on Unix reads the replies (before its own event
     /// reader); other backends and platforms report why the probe did not run.
@@ -185,6 +231,12 @@ impl LiveTerminal {
         &mut self,
         timeout: Duration,
     ) -> Result<(crate::ProbeReport, Option<String>), Error> {
+        if self.transcript {
+            return Ok((
+                crate::ProbeReport::skipped("the screen-reader mode writes no cells to measure"),
+                None,
+            ));
+        }
         if self.backend != Backend::Crossterm || !cfg!(unix) {
             return Ok((
                 crate::ProbeReport::skipped(
@@ -242,6 +294,7 @@ impl LiveTerminal {
         match self.surface.as_ref().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.dimensions(),
             Surface::Panel(panel) => Ok(Size::new(panel.area().width, panel.area().height)),
+            Surface::Transcript => Ok(Size::new(self.area.width, self.area.height)),
         }
     }
 
@@ -273,6 +326,9 @@ impl LiveTerminal {
                 self.linked_cells.clear();
                 self.area = panel.area();
             }
+            Ok(Size::new(self.area.width, self.area.height))
+        } else if matches!(self.surface, Some(Surface::Transcript)) {
+            self.area = self.transcript_area(screen);
             Ok(Size::new(self.area.width, self.area.height))
         } else {
             self.area = Rect::new(0, 0, screen.columns, screen.rows);
@@ -328,12 +384,23 @@ impl LiveTerminal {
         match self.surface.as_mut().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.erase(),
             Surface::Panel(panel) => panel.clear(),
+            Surface::Transcript => Ok(()),
         }
     }
 
     pub(crate) fn insert_before(&mut self, text: &str) -> Result<(), Error> {
         if !matches!(self.viewport, Viewport::Inline { .. }) {
             return Err(Error::UnsupportedOperation("inline scrollback"));
+        }
+        if matches!(self.surface, Some(Surface::Transcript)) {
+            let lines: Vec<_> = text
+                .split_terminator('\n')
+                .map(|line| crate::accessibility::TranscriptLine {
+                    kind: crate::accessibility::TranscriptKind::Output,
+                    text: crate::accessibility::plain_line(line),
+                })
+                .collect();
+            return Ok(self.write_transcript(&lines)?);
         }
         self.refresh_panel()?;
         let Some(Surface::Panel(panel)) = &mut self.surface else {
@@ -350,6 +417,10 @@ impl LiveTerminal {
         match self.surface.as_mut().expect("terminal is open") {
             Surface::Fullscreen(renderer) => renderer.write_control(command),
             Surface::Panel(panel) => panel.write_control(command),
+            Surface::Transcript => {
+                let mut stdout = io::stdout().lock();
+                stdout.write_all(command).and_then(|()| stdout.flush())
+            }
         }
     }
 
@@ -610,6 +681,8 @@ impl LiveTerminal {
     ) -> Result<(), Error> {
         let DrawCursors { cursor, caret } = cursors;
         let screen = match self.surface.as_ref().expect("terminal is open") {
+            // The screen-reader mode writes its transcript, never cells.
+            Surface::Transcript => return Ok(()),
             Surface::Fullscreen(renderer) => renderer.dimensions()?,
             Surface::Panel(_) => {
                 let (columns, rows) = terminal::size()?;
@@ -638,6 +711,7 @@ impl LiveTerminal {
         match self.surface.as_mut().expect("terminal is open") {
             Surface::Fullscreen(renderer) => self.area = renderer.paint(frame, resync)?,
             Surface::Panel(panel) => panel.draw(frame, resync)?,
+            Surface::Transcript => {}
         }
         let shown = self.images.show(plan);
         if !shown.is_empty() {
@@ -655,6 +729,7 @@ impl LiveTerminal {
             match self.surface.as_mut().expect("terminal is open") {
                 Surface::Panel(panel) => panel.set_cursor(point)?,
                 Surface::Fullscreen(_) => execute!(io::stdout(), MoveTo(point.column, point.row))?,
+                Surface::Transcript => {}
             }
         }
         self.modes.set_hidden(visible_cursor.is_none())?;
@@ -1115,6 +1190,7 @@ mod tests {
                 viewport: Viewport::Fullscreen,
                 input: InputModes::default(),
                 scrolling_regions: false,
+                accessibility: Default::default(),
             },
             || {
                 assert!(terminal::is_raw_mode_enabled().unwrap());

@@ -73,6 +73,7 @@ fn named_features_have_no_legacy_bit() {
             "input_composition",
             "text_width_probe",
             "text_width_profiles",
+            "screen_reader_mode",
         ]
     );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
@@ -84,10 +85,12 @@ fn named_features_have_no_legacy_bit() {
     );
     // Text width profiles and the width probe arrived in ABI 1.142.
     assert!(
-        document::NAMED_FEATURES[3..]
+        document::NAMED_FEATURES[3..5]
             .iter()
             .all(|(_, minor)| *minor == 142)
     );
+    // The screen-reader mode arrives in the ABI after 1.142.
+    assert_eq!(document::NAMED_FEATURES[5], ("screen_reader_mode", 143));
 }
 
 #[test]

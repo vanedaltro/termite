@@ -135,6 +135,7 @@ pub use chart_presentation::{
     ChartLegendPosition, ChartPresentation,
 };
 // Candlestick, box plot and pie charts (ABI 1.135).
+pub use accessibility::AccessibilityOptions;
 pub use chart_presentation::{
     BoxStats, Candle, CandleDirection, ChartBox, ChartBoxData, ChartOrientation, PieChart, PieFill,
     PieLegendPosition, PieShare, PieSlice,
@@ -479,6 +480,8 @@ pub struct Session {
     devtools: Option<Box<devtools::Devtools>>,
     /// Announcement history, and the semantic tree while a consumer polls events.
     accessibility: accessibility::SessionAccessibility,
+    /// The transcript state while the screen-reader mode is active.
+    screen_reader: Option<Box<accessibility::ScreenReader>>,
     /// A graphics protocol forced for every image that does not force one.
     image_protocol_override: Option<ImageProtocol>,
     /// The directory scene image paths may read, when file access is enabled.
@@ -529,6 +532,7 @@ impl Session {
                 viewport: Viewport::Fullscreen,
                 input: modes,
                 scrolling_regions: false,
+                accessibility: AccessibilityOptions::default(),
             },
             theme,
         )
@@ -557,6 +561,7 @@ impl Session {
             stylesheet_source: String::new(),
             devtools: None,
             accessibility: accessibility::SessionAccessibility::default(),
+            screen_reader: None,
             image_protocol_override: None,
             image_file_root: None,
             browser_images: false,
@@ -1489,6 +1494,9 @@ impl Session {
         if painted && self.accessibility.consumer.is_some() {
             self.observe_accessibility();
         }
+        if painted && self.screen_reader.is_some() {
+            self.observe_screen_reader();
+        }
         Ok(self.frame.as_ref().expect("frame refreshed"))
     }
 
@@ -1800,6 +1808,7 @@ impl Session {
                 row: caret.row,
             });
         if let Mode::Live(terminal) = &mut self.mode
+            && self.screen_reader.is_none()
             && let Err(error) = terminal.draw(
                 still.as_ref().unwrap_or(&frame),
                 self.hyperlinks,
@@ -1816,6 +1825,8 @@ impl Session {
             let _ = self.close();
             return Err(error);
         }
+        // The screen-reader mode writes its transcript instead of cells.
+        self.write_screen_reader()?;
         if let Some(rendered) = rendered {
             let flush = flushing
                 .filter(|_| matches!(&self.mode, Mode::Live(_)))

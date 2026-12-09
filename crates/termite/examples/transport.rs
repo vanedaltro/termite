@@ -33,6 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mouse: true,
                 ..InputModes::default()
             },
+            ..SessionOptions::default()
         },
         Theme::default(),
     )?;

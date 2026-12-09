@@ -1,13 +1,14 @@
 use std::{collections::BTreeMap, time::Duration};
 
 use termite::{
-    BindingScope, Calendar, CalendarDate, Chart, ChartPoint, ChartRange, ChartSeries, Choice,
-    ChoiceItem, ChoiceKind, Chrome, Drawing, DrawingCommand, DrawingShape, Easing, EditEvent,
-    EditMode, Editor, EditorSyntax, Error, Event, InputModes, Key, KeyBinding, KeySymbol, LogView,
-    MarkdownDocument, MarkdownView, Modifiers, Motion, MotionProperty, MotionTiming, MotionValue,
-    Node, Pane, PaneMode, Point, Progress, Property, RichText, SeriesKind, Session, Shortcut,
-    Table, TableColumn, TableOptions, TableRow, Theme, Tree, TreeChildren, TreeEntry, Update,
-    Validation, Widget, WidgetOutcome, sparkline,
+    AccessibilityOptions, BindingScope, Calendar, CalendarDate, Chart, ChartPoint, ChartRange,
+    ChartSeries, Choice, ChoiceItem, ChoiceKind, Chrome, Drawing, DrawingCommand, DrawingShape,
+    Easing, EditEvent, EditMode, Editor, EditorSyntax, Error, Event, InputModes, Key, KeyBinding,
+    KeySymbol, LogView, MarkdownDocument, MarkdownView, Modifiers, Motion, MotionProperty,
+    MotionTiming, MotionValue, Node, Pane, PaneMode, Point, Progress, Property, RichText,
+    SeriesKind, Session, SessionOptions, Shortcut, Table, TableColumn, TableOptions, TableRow,
+    Theme, Tree, TreeChildren, TreeEntry, Update, Validation, Viewport, Widget, WidgetOutcome,
+    sparkline,
 };
 
 const TABS: Key = 2;
@@ -357,15 +358,38 @@ fn handle_widgets(session: &mut Session) -> Result<(), Error> {
     Ok(())
 }
 
+/// `--screen-reader` writes the linear screen-reader transcript instead of
+/// painting cells (so does `TERMITE_SCREEN_READER=1`), and `--inline` or
+/// `--fixed` select another viewport.
 fn main() -> Result<(), Error> {
-    let mut session = Session::live_with_input(
-        Theme::default(),
-        InputModes {
-            mouse: true,
-            paste: true,
-            focus: true,
-            key_phases: false,
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let flag = |name: &str| arguments.iter().any(|argument| argument == name);
+    let accessibility = AccessibilityOptions::from_environment();
+    let mut session = Session::open(
+        SessionOptions {
+            viewport: if flag("--inline") {
+                Viewport::Inline { rows: 14 }
+            } else if flag("--fixed") {
+                Viewport::Fixed {
+                    x: 2,
+                    y: 1,
+                    columns: 56,
+                    rows: 14,
+                }
+            } else {
+                Viewport::Fullscreen
+            },
+            input: InputModes {
+                mouse: true,
+                paste: true,
+                focus: true,
+                key_phases: false,
+            },
+            accessibility: accessibility
+                .with_screen_reader(accessibility.screen_reader || flag("--screen-reader")),
+            ..SessionOptions::default()
         },
+        Theme::default(),
     )?;
     session.set_title("Termite Gallery")?;
     session.set_hyperlinks(std::env::args().any(|argument| argument == "--hyperlinks"))?;

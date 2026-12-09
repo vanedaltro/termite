@@ -101,6 +101,9 @@ impl Session {
             time_ms: events::millis(self.scheduler.now()),
         };
         self.accessibility.history.push(announcement.clone());
+        if let Some(reader) = self.screen_reader.as_deref_mut() {
+            reader.announce(announcement.clone());
+        }
         if let Some(consumer) = self.accessibility.consumer.as_mut() {
             consumer.announce(announcement);
         }

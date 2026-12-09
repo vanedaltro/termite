@@ -74,6 +74,13 @@ impl LiveTerminal {
         match self.0 {}
     }
 
+    pub(crate) fn write_transcript(
+        &mut self,
+        _lines: &[crate::accessibility::TranscriptLine],
+    ) -> io::Result<()> {
+        match self.0 {}
+    }
+
     pub(crate) fn write_effect(&mut self, _command: &[u8]) -> io::Result<()> {
         match self.0 {}
     }

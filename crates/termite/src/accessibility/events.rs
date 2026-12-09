@@ -114,6 +114,13 @@ impl Consumer {
         self.queue(AccessibilityEvent::Announcement(announcement));
     }
 
+    /// Keep `tree` as the base of the next comparison without comparing it,
+    /// and drop the live windows of the previous screen.
+    pub(crate) fn reset(&mut self, tree: AccessibilityTree) {
+        self.previous = Some(tree);
+        self.live.clear();
+    }
+
     pub(crate) fn next(&mut self) -> Option<AccessibilityEvent> {
         self.events.pop_front()
     }

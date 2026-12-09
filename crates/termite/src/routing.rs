@@ -660,7 +660,11 @@ impl Session {
         {
             Event::Updated
         } else if let Some(action) = self.shortcut_action(&input) {
-            Event::Action(action)
+            if self.screen_reader_action(action) {
+                Event::Updated
+            } else {
+                Event::Action(action)
+            }
         } else if let Some(activation) = self.container_activation(target, &input) {
             activation
         } else {
