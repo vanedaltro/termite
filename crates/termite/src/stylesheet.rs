@@ -19,11 +19,15 @@ use crate::{
     scroll::ScrollSettings,
 };
 
+/// How many colors the session paints with.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ColorDepth {
+    /// 24-bit RGB colors.
     #[default]
     TrueColor,
+    /// The 256-color palette: RGB colors map to the nearest entry.
     Indexed,
+    /// No color: every color paints as the terminal default.
     Monochrome,
 }
 
@@ -56,9 +60,12 @@ impl ColorDepth {
     }
 }
 
+/// A stylesheet that could not be parsed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StyleError {
+    /// The byte offset of the error in the stylesheet.
     pub offset: usize,
+    /// What went wrong.
     pub message: &'static str,
 }
 

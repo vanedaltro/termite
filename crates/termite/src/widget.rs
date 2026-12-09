@@ -38,15 +38,21 @@ impl ScrollMovement {
     }
 }
 
+/// A multi-line [`Editor`] with its visible height and scroll offsets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EditorWidget {
+    /// The edited text, caret and selection.
     pub editor: Editor,
+    /// The visible height in rows; at least 1.
     pub rows: u16,
+    /// The horizontal scroll offset in cells.
     pub scroll_x: u16,
+    /// The vertical scroll offset in rows.
     pub scroll_y: u16,
 }
 
 impl EditorWidget {
+    /// Wrap `editor` in a widget `rows` tall (at least 1), scrolled so the caret is visible.
     pub fn new(editor: Editor, rows: u16) -> Self {
         let rows = rows.max(1);
         let (_, row, _) = editor.caret_cells();
@@ -270,45 +276,120 @@ fn reveal_axis(caret: u16, offset: u16, extent: u16) -> u16 {
         .max(caret.saturating_sub(extent.saturating_sub(1)))
 }
 
+/// A stateful built-in widget that a [`Node`](crate::Node) can mount.
+///
+/// The runtime keeps a mounted widget's state across views, handles its input
+/// and reports changes as [`WidgetEvent`]s from [`Session::poll_widget`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Widget {
+    /// A multi-line text editor.
     Editor(Box<EditorWidget>),
+    /// A list, options list, radio group, check list or select.
     Choice(Choice),
+    /// A tree of expandable items.
     Tree(Box<Tree>),
+    /// A table with a cursor and selection.
     Table(Box<Table>),
+    /// A month calendar.
     Calendar(Calendar),
+    /// A line or scatter chart.
     Chart(Box<Chart>),
     /// An opt-in interactive chart presentation (ABI 1.133).
     InteractiveChart(Box<crate::InteractiveChart>),
+    /// A scrollable Markdown document.
     Markdown(Box<MarkdownView>),
+    /// A scrollable, append-only log.
     Log {
+        /// The log's entries and scroll state.
         view: Box<LogView>,
+        /// The visible height in rows; at least 1.
         rows: u16,
     },
 }
 
 impl Widget {
+    /// A multi-line editor `rows` tall. See [`EditorWidget::new`].
+    ///
+    /// ```
+    /// use termite::{EditMode, Editor, Node, Widget};
+    ///
+    /// let node = Node::widget(1, Widget::editor(Editor::new(EditMode::Document, "fn main() {}\n"), 5));
+    /// # let _ = node;
+    /// ```
     pub fn editor(editor: Editor, rows: u16) -> Self {
         Self::Editor(Box::new(EditorWidget::new(editor, rows)))
     }
 
+    /// A tree widget.
+    ///
+    /// ```
+    /// use termite::{Node, Tree, TreeChildren, TreeEntry, Widget};
+    ///
+    /// let entry = TreeEntry { key: 2, label: "README.md".into(), children: TreeChildren::Leaf };
+    /// let node = Node::widget(1, Widget::tree(Tree::new(vec![entry], 4)));
+    /// # let _ = node;
+    /// ```
     pub fn tree(tree: Tree) -> Self {
         Self::Tree(Box::new(tree))
     }
 
+    /// A table widget.
+    ///
+    /// ```
+    /// use termite::{Node, Table, TableColumn, TableOptions, TableRow, Widget};
+    ///
+    /// let columns = vec![TableColumn { key: 1, header: "Name".into(), width: 8, footer: None }];
+    /// let rows = vec![TableRow::new(1, [(1, "Ada".to_string())])];
+    /// let node = Node::widget(1, Widget::table(Table::new(columns, rows, TableOptions::default())));
+    /// # let _ = node;
+    /// ```
     pub fn table(table: Table) -> Self {
         Self::Table(Box::new(table))
     }
 
+    /// A Markdown document widget.
+    ///
+    /// ```
+    /// use termite::{MarkdownDocument, MarkdownView, Node, Widget};
+    ///
+    /// let document = MarkdownDocument::parse("# Notes\n\nSome *text*.");
+    /// let node = Node::widget(1, Widget::markdown(MarkdownView::new(document, 6)));
+    /// # let _ = node;
+    /// ```
     pub fn markdown(view: MarkdownView) -> Self {
         Self::Markdown(Box::new(view))
     }
 
+    /// A line or scatter chart widget.
+    ///
+    /// ```
+    /// use termite::{Chart, ChartRange, Node, Widget};
+    ///
+    /// let chart = Chart {
+    ///     x: ChartRange { min: 0, max: 10 },
+    ///     y: ChartRange { min: 0, max: 10 },
+    ///     rows: 6,
+    ///     legend: false,
+    ///     x_label: None,
+    ///     y_label: None,
+    ///     series: Vec::new(),
+    /// };
+    /// let node = Node::widget(1, Widget::chart(chart));
+    /// # let _ = node;
+    /// ```
     pub fn chart(chart: Chart) -> Self {
         Self::Chart(Box::new(chart))
     }
 
     /// A chart presentation with a crosshair, tooltip, zoom and pan.
+    ///
+    /// ```
+    /// use termite::{ChartAxis, ChartInteraction, ChartPresentation, Node, Widget};
+    ///
+    /// let chart = ChartPresentation::new(8, ChartAxis::new(0.0, 10.0), ChartAxis::new(0.0, 1.0));
+    /// let node = Node::widget(1, Widget::interactive_chart(chart, ChartInteraction::new()));
+    /// # let _ = node;
+    /// ```
     pub fn interactive_chart(
         chart: crate::ChartPresentation,
         interaction: crate::ChartInteraction,
@@ -316,6 +397,16 @@ impl Widget {
         Self::InteractiveChart(Box::new(crate::InteractiveChart::new(chart, interaction)))
     }
 
+    /// A log widget `rows` tall (at least 1).
+    ///
+    /// ```
+    /// use termite::{LogView, Node, Widget};
+    ///
+    /// let mut log = LogView::new(1000, true);
+    /// log.append_plain("listening on :8080");
+    /// let node = Node::widget(1, Widget::log(log, 10));
+    /// # let _ = node;
+    /// ```
     pub fn log(view: LogView, rows: u16) -> Self {
         Self::Log {
             view: Box::new(view),
@@ -545,110 +636,172 @@ impl Widget {
     }
 }
 
+/// What a mounted widget reported after an input or an API call.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WidgetOutcome {
+    /// An editor or field changed its text, caret or selection.
     Edit {
+        /// What the edit did.
         event: EditEvent,
     },
+    /// A field ran its validation.
     FieldValidation {
+        /// What started the validation.
         trigger: crate::ValidationTrigger,
+        /// Whether every rule passed.
         valid: bool,
+        /// The rules that failed.
         failures: Vec<crate::ValidationFailure>,
     },
+    /// The widget scrolled.
     Scrolled {
+        /// The new horizontal offset in cells.
         x: u16,
+        /// The new vertical offset in rows.
         y: u16,
     },
+    /// A deferred log write failed.
     LogWriteFailed {
+        /// The error message.
         message: String,
     },
+    /// A choice's cursor moved.
     Cursor {
+        /// The item under the cursor, or `None` when the choice has no enabled items.
         item: Option<Key>,
     },
+    /// A choice changed its selection.
     Chosen {
+        /// The item that was chosen or toggled.
         item: Key,
+        /// Every selected item after the change.
         selected: Vec<Key>,
     },
     /// A clearable select committed its clear row and now has no value.
     SelectCleared {},
+    /// An item was activated, by Enter or a click on a list, options list or tree.
     Activated {
+        /// The activated item.
         item: Key,
     },
+    /// Keyboard focus moved to a link or other text target in a Markdown view.
     TextFocused {
+        /// The focused target.
         target: TextTarget,
     },
+    /// A Markdown view jumped to a heading.
     MarkdownHeading {
+        /// The heading's index in the document.
         heading: usize,
+        /// The resulting vertical scroll offset in rows.
         scroll: u16,
     },
+    /// A link or other text target was activated.
     TextActivated {
+        /// The activated target.
         target: TextTarget,
     },
+    /// A pane container switched its active pane.
     PaneChanged {
+        /// The active pane's key, or `None` when no pane is active.
         pane: Option<Key>,
     },
     /// A split's panes were resized, collapsed or expanded. `sizes` are the
     /// pane sizes in cells along the split axis.
     SplitResized {
+        /// The size of each pane in cells along the split axis.
         sizes: Vec<u16>,
+        /// Whether each pane is collapsed.
         collapsed: Vec<bool>,
     },
+    /// A calendar moved its selected date.
     DateSelected {
+        /// The selected date.
         date: CalendarDate,
+        /// `true` when Enter confirmed the date.
         activated: bool,
     },
     /// An input for a scene-protocol custom widget, whose application
     /// handles it and redraws the widget (ABI 1.138).
     CustomEvent {
+        /// The input event for the application to handle.
         event: crate::widget_api::CustomEvent,
     },
     /// A message a Rust custom widget emitted while handling an input.
     CustomMessage {
+        /// The message the widget emitted.
         message: String,
     },
     /// An interactive chart's crosshair moved to a data point, or was
     /// cleared with `null` (ABI 1.133).
     ChartCursor {
+        /// The point under the crosshair, or `None` when cleared.
         cursor: Option<crate::ChartCursor>,
     },
     /// An interactive chart's view changed by zoom or pan (ABI 1.133).
     ChartView {
+        /// The visible data ranges.
         view: crate::ChartView,
+        /// Whether the view is zoomed in from the full data range.
         zoomed: bool,
     },
+    /// A table moved its cursor or selection.
     TableSelected {
+        /// The selected cell or row.
         position: TablePosition,
+        /// `true` when Enter, or a click on the cell already under the cursor when the table activates on such clicks, activated the selection.
         activated: bool,
     },
+    /// A table's row label was clicked.
     TableRowLabelSelected {
+        /// The row's key.
         row: Key,
     },
+    /// A table's column header was clicked.
     TableHeaderSelected {
+        /// The column's key.
         column: Key,
+        /// The column's index among the table's columns.
         index: usize,
+        /// The column's header text.
         label: String,
     },
+    /// A tree item was expanded or collapsed.
     TreeExpanded {
+        /// The item.
         item: Key,
+        /// Whether the item is now expanded.
         expanded: bool,
     },
+    /// A tree expanded a directory item whose children have not been read.
+    ///
+    /// The application reads `path` and answers with the same `ticket`.
     DirectoryRequested {
+        /// The directory item.
         item: Key,
+        /// The directory to read.
         path: String,
+        /// The ticket that identifies this request.
         ticket: u64,
     },
     /// A captured write delivered to an output subscriber.
     Output {
+        /// Which stream was written.
         stream: crate::OutputStream,
+        /// The captured text.
         text: String,
     },
 }
 
+/// An outcome from a mounted widget, delivered by [`Session::poll_widget`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WidgetEvent {
+    /// The widget's component key.
     pub key: Key,
+    /// The mount generation of the component that reported it, so an event from an earlier mount of the same key can be told apart.
     pub generation: u64,
+    /// What happened.
     pub outcome: WidgetOutcome,
 }
 
@@ -737,12 +890,16 @@ impl Session {
         }
     }
 
+    /// Read the next widget event, oldest first, or `None` when there is none.
     pub fn poll_widget(&mut self) -> Result<Option<WidgetEvent>, Error> {
         self.ensure_open()?;
         self.deliver_output_events();
         Ok(self.widget_events.pop_front())
     }
 
+    /// The editor of the mounted editor or field `key`.
+    ///
+    /// Fails with [`Error::InvalidView`] when `key` is not an editor or field.
     pub fn widget_value(&self, key: Key) -> Result<&Editor, Error> {
         match self.widget(key) {
             Some(Widget::Editor(widget)) => Ok(&widget.editor),
@@ -750,17 +907,22 @@ impl Session {
         }
     }
 
+    /// Set the session clipboard that cut, copy and paste use; `None` clears it.
     pub fn set_clipboard(&mut self, value: Option<String>) -> Result<(), Error> {
         self.ensure_open()?;
         self.clipboard = value;
         Ok(())
     }
 
+    /// The session clipboard's text, if it holds any.
     pub fn clipboard(&self) -> Result<Option<&str>, Error> {
         self.ensure_open()?;
         Ok(self.clipboard.as_deref())
     }
 
+    /// Scroll the Markdown view `key` to heading `heading` and return its new vertical scroll offset.
+    ///
+    /// Queues a [`WidgetOutcome::MarkdownHeading`].
     pub fn jump_markdown(&mut self, key: Key, heading: usize) -> Result<u16, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();
@@ -865,6 +1027,7 @@ impl Session {
         Ok(accepted)
     }
 
+    /// Append one styled entry to the log `key`.
     pub fn append_log(&mut self, key: Key, spans: Vec<TextSpan>) -> Result<(), Error> {
         self.append_log_entries(key, [spans], None)
     }
@@ -1461,6 +1624,7 @@ impl Session {
         });
     }
 
+    /// Scroll the log `key` to column `x` and row `y`. The row is clamped so the last page stays full.
     pub fn scroll_log(&mut self, key: Key, x: u16, y: usize) -> Result<(), Error> {
         self.ensure_open()?;
         let rows = self.log_viewport_rows(key)?;
@@ -1469,6 +1633,7 @@ impl Session {
         Ok(())
     }
 
+    /// Apply the editor `key`'s suggestion at `index` as one edit.
     pub fn apply_editor_suggestion(&mut self, key: Key, index: usize) -> Result<EditEvent, Error> {
         self.ensure_open()?;
         let geometry = self.refresh_frame()?.widget_geometry(key);

@@ -7,30 +7,54 @@ use std::{
 
 use crate::{Error, Session};
 
+/// Identifies a transition within its session.
 pub type TransitionId = u64;
 
+/// A value a transition moves through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MotionValue {
+    /// A number, such as an offset or a size in cells.
     Number(i32),
-    Position { x: i32, y: i32 },
-    Rgb { red: u8, green: u8, blue: u8 },
+    /// An offset in cells.
+    Position {
+        /// Columns to the right.
+        x: i32,
+        /// Rows down.
+        y: i32,
+    },
+    /// An RGB color.
+    Rgb {
+        /// The red channel.
+        red: u8,
+        /// The green channel.
+        green: u8,
+        /// The blue channel.
+        blue: u8,
+    },
 }
 
+/// How long a transition takes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MotionTiming {
+    /// A fixed duration.
     Duration(Duration),
     /// Units per second, using the largest component change.
     Speed(f64),
 }
 
+/// How a transition's progress follows time.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Easing {
+    /// Constant speed.
     #[default]
     Linear,
+    /// Slow start.
     EaseIn,
+    /// Slow end.
     EaseOut,
+    /// Slow start and end.
     EaseInOut,
 }
 
@@ -45,24 +69,56 @@ impl Easing {
     }
 }
 
+/// A transition from one value to another of the same kind.
+///
+/// ```
+/// use std::time::Duration;
+/// use termite::{Easing, Motion, MotionTiming, MotionValue, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut session = Session::headless(Size::new(10, 2), Theme::default())?;
+/// let motion = Motion {
+///     from: MotionValue::Number(0),
+///     to: MotionValue::Number(8),
+///     timing: MotionTiming::Duration(Duration::from_millis(200)),
+///     delay: Duration::ZERO,
+///     easing: Easing::Linear,
+/// };
+/// session.start_transition(1, motion)?;
+/// assert_eq!(session.transition_value(1)?, Some(MotionValue::Number(0)));
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Motion {
+    /// The starting value.
     pub from: MotionValue,
+    /// The final value.
     pub to: MotionValue,
+    /// The duration or speed.
     pub timing: MotionTiming,
+    /// The wait before the transition starts.
     pub delay: Duration,
+    /// The easing curve.
     pub easing: Easing,
 }
 
+/// A transition finished or was cancelled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MotionEvent {
+    /// The transition reached its final value.
     Completed {
+        /// The transition.
         id: TransitionId,
+        /// Its final value.
         value: MotionValue,
     },
+    /// The transition was cancelled before it finished.
     Cancelled {
+        /// The transition.
         id: TransitionId,
+        /// Its value when it stopped.
         value: MotionValue,
     },
 }
@@ -71,12 +127,19 @@ pub enum MotionEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MotionProperty {
+    /// Offset the child's position by a [`MotionValue::Position`].
     Position,
+    /// Offset the child's column by a [`MotionValue::Number`].
     X,
+    /// Offset the child's row by a [`MotionValue::Number`].
     Y,
+    /// Set the child's width from a [`MotionValue::Number`].
     Width,
+    /// Set the child's height from a [`MotionValue::Number`].
     Height,
+    /// Set the child's foreground from a [`MotionValue::Rgb`].
     Foreground,
+    /// Set the child's background from a [`MotionValue::Rgb`].
     Background,
 }
 
@@ -289,6 +352,7 @@ impl Session {
         Ok(())
     }
 
+    /// The transition's current value, or its last value after it finished. `None` for an unknown id.
     pub fn transition_value(&mut self, id: TransitionId) -> Result<Option<MotionValue>, Error> {
         self.ensure_open()?;
         let now = self.scheduler.now();
@@ -298,6 +362,7 @@ impl Session {
         Ok(self.timeline.value(id, now))
     }
 
+    /// Cancel a running transition, keeping its current value. Returns whether one was running.
     pub fn cancel_transition(&mut self, id: TransitionId) -> Result<bool, Error> {
         self.ensure_open()?;
         let now = self.scheduler.now();
@@ -350,6 +415,7 @@ impl Session {
         Ok(self.timeline.reduced_motion)
     }
 
+    /// Read the next finished or cancelled transition, if any.
     pub fn poll_motion(&mut self) -> Result<Option<MotionEvent>, Error> {
         self.ensure_open()?;
         if self.timeline.settle(self.scheduler.now()) {

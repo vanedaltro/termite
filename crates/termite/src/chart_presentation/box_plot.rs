@@ -33,17 +33,22 @@ use crate::{
 pub struct BoxStats {
     /// The lower whisker end.
     pub min: f64,
+    /// The first quartile: the box's lower edge.
     pub q1: f64,
+    /// The median line.
     pub median: f64,
+    /// The third quartile: the box's upper edge.
     pub q3: f64,
     /// The upper whisker end.
     pub max: f64,
+    /// Values drawn as separate points beyond the whiskers.
     pub outliers: Vec<f64>,
 }
 
 impl Eq for BoxStats {}
 
 impl BoxStats {
+    /// A summary with no outliers.
     pub fn new(min: f64, q1: f64, median: f64, q3: f64, max: f64) -> Self {
         Self {
             min,
@@ -55,6 +60,7 @@ impl BoxStats {
         }
     }
 
+    /// Set the outliers.
     pub fn with_outliers(mut self, outliers: impl IntoIterator<Item = f64>) -> Self {
         self.outliers = outliers.into_iter().collect();
         self
@@ -110,6 +116,7 @@ impl BoxStats {
 /// Precomputed statistics or raw samples for a box.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChartBoxData {
+    /// A precomputed summary.
     Stats(BoxStats),
     /// Summarized with [`BoxStats::from_samples`] when drawn.
     Samples(Vec<f64>),
@@ -124,12 +131,14 @@ pub struct ChartBox {
     pub position: f64,
     /// A category label drawn beside the category axis when it has no ticks.
     pub label: Option<String>,
+    /// The box's statistics or samples.
     pub data: ChartBoxData,
 }
 
 impl Eq for ChartBox {}
 
 impl ChartBox {
+    /// A box at `position` from a precomputed summary.
     pub fn new(position: f64, stats: BoxStats) -> Self {
         Self {
             position,
@@ -138,6 +147,7 @@ impl ChartBox {
         }
     }
 
+    /// A box at `position` summarized from raw samples when drawn.
     pub fn from_samples(position: f64, samples: impl IntoIterator<Item = f64>) -> Self {
         Self {
             position,
@@ -146,6 +156,7 @@ impl ChartBox {
         }
     }
 
+    /// Set the category label.
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
@@ -188,6 +199,7 @@ impl ChartDataset {
         dataset
     }
 
+    /// Set the value axis direction of a box plot.
     pub fn with_orientation(mut self, orientation: ChartOrientation) -> Self {
         self.orientation = orientation;
         self

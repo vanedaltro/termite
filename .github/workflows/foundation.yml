@@ -112,6 +112,22 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p termite-tui -p termite-web --features termite-tui/web --lib --target wasm32-unknown-unknown -- -D warnings
 
+  rustdoc:
+    # The API reference: every public item is documented (the crates deny
+    # missing_docs), every intra-doc link resolves with and without the
+    # optional features, and every example in the documentation runs.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the API documentation with warnings as errors
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo doc --locked --workspace --no-deps --all-features
+          cargo doc --locked -p termite-tui -p termite-render --no-deps
+      - name: Run the documentation examples
+        run: cargo test --locked --doc --workspace --all-features
+
   ratatui-compat:
     # The optional Ratatui adapter is a workspace of its own, outside every
     # release profile and Termite's lockfile, so it is tested and audited

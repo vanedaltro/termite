@@ -107,6 +107,7 @@ impl SplitLength {
 /// One pane of a split: its node and its sizing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SplitPane {
+    /// The pane's content.
     pub node: Node,
     /// The initial length. Panes without one share the remaining space equally.
     pub size: Option<SplitLength>,
@@ -121,6 +122,7 @@ pub struct SplitPane {
 }
 
 impl SplitPane {
+    /// A pane of `node` that shares the remaining space, with no limits, not collapsible.
     pub fn new(node: Node) -> Self {
         Self {
             node,
@@ -132,16 +134,19 @@ impl SplitPane {
         }
     }
 
+    /// Set the initial length.
     pub fn with_size(mut self, size: SplitLength) -> Self {
         self.size = Some(size);
         self
     }
 
+    /// Set the smallest length.
     pub fn with_min(mut self, min: SplitLength) -> Self {
         self.min = Some(min);
         self
     }
 
+    /// Set the largest length.
     pub fn with_max(mut self, max: SplitLength) -> Self {
         self.max = Some(max);
         self
@@ -214,10 +219,24 @@ impl Split {
         }
     }
 
+    /// Panes side by side from left to right.
+    ///
+    /// ```
+    /// use termite::{Node, Split, SplitPane};
+    ///
+    /// let split = Split::horizontal(vec![
+    ///     SplitPane::new(Node::label(2, "left")),
+    ///     SplitPane::new(Node::label(3, "right")),
+    /// ]);
+    /// assert_eq!(split.panes().len(), 2);
+    /// let node = Node::split(1, split);
+    /// # let _ = node;
+    /// ```
     pub fn horizontal(panes: Vec<SplitPane>) -> Self {
         Self::new(SplitOrientation::Horizontal, panes)
     }
 
+    /// Panes stacked from top to bottom.
     pub fn vertical(panes: Vec<SplitPane>) -> Self {
         Self::new(SplitOrientation::Vertical, panes)
     }
@@ -234,10 +253,12 @@ impl Split {
         self
     }
 
+    /// Whether panes are side by side or stacked.
     pub fn orientation(&self) -> SplitOrientation {
         self.orientation
     }
 
+    /// The panes.
     pub fn panes(&self) -> &[SplitPane] {
         &self.panes
     }
@@ -677,6 +698,7 @@ impl SplitPointer {
 /// The current sizes and pointer state of a mounted split.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SplitSnapshot {
+    /// Whether panes are side by side or stacked.
     pub orientation: SplitOrientation,
     /// Pane sizes along the split axis, in cells.
     pub sizes: Vec<u16>,
@@ -773,6 +795,19 @@ impl crate::routing::Routing {
 
 impl Node {
     /// A resizable split container. See [`Split`].
+    ///
+    /// ```
+    /// use termite::{Node, Split, SplitPane};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let split = Split::vertical(vec![SplitPane::new(Node::label(2, "top")), SplitPane::new(Node::label(3, "bottom"))]);
+    /// let node = Node::split(1, split);
+    /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
+    /// # session.submit(node)?;
+    /// # session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn split(key: Key, split: Split) -> Self {
         Self::new(key, Kind::Split(Box::new(split)))
     }

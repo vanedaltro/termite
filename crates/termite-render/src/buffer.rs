@@ -9,6 +9,17 @@ use crate::{
 };
 
 /// A row-major logical buffer suitable for caller-provided output adapters.
+///
+/// ```
+/// use termite_render::{CellBuffer, Rect, RichText, Size, Style};
+///
+/// let mut buffer = CellBuffer::new(Size::new(4, 1)).expect("a small buffer");
+/// let area = Rect::new(0, 0, 4, 1);
+/// buffer.paint(&RichText::plain("界a"), area, area, Style::default());
+/// // A wide glyph fills two cells; the second is its continuation.
+/// assert_eq!((buffer.cell(0, 0).unwrap().width, buffer.cell(1, 0).unwrap().width), (2, 0));
+/// assert_eq!(buffer.cell(2, 0).unwrap().symbol, "a");
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellBuffer {
     size: Size,
@@ -17,6 +28,7 @@ pub struct CellBuffer {
 }
 
 impl CellBuffer {
+    /// A blank buffer of `size`, or `None` when the size has too many cells.
     pub fn new(size: Size) -> Option<Self> {
         Some(Self {
             size,
@@ -25,14 +37,17 @@ impl CellBuffer {
         })
     }
 
+    /// The buffer's size.
     pub const fn size(&self) -> Size {
         self.size
     }
 
+    /// Every cell, row by row.
     pub fn cells(&self) -> &[Cell] {
         &self.cells
     }
 
+    /// The cell at `column` and `row`, or `None` outside the buffer.
     pub fn cell(&self, column: u16, row: u16) -> Option<&Cell> {
         if column >= self.size.columns || row >= self.size.rows {
             return None;
@@ -40,6 +55,7 @@ impl CellBuffer {
         self.cells.get(self.index(column, row))
     }
 
+    /// Paint `text` into `bounds`, clipped to `clip`, over the `base` style.
     pub fn paint(&mut self, text: &RichText, bounds: Rect, clip: Rect, base: Style) {
         self.paint_attributed(text, bounds, clip, base.into());
     }

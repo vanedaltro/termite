@@ -134,10 +134,12 @@ impl WallTime {
         Self::new(local - offset, offset as i32)
     }
 
+    /// Seconds since the Unix epoch.
     pub fn unix_seconds(&self) -> i64 {
         self.unix_seconds
     }
 
+    /// The UTC offset in seconds east of UTC.
     pub fn offset_seconds(&self) -> i32 {
         self.offset_seconds
     }
@@ -190,11 +192,19 @@ impl WallTime {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClockFormatError {
     /// The directive after `%` at this byte index is not supported.
-    Unsupported { index: usize, directive: char },
+    Unsupported {
+        /// The byte index of the directive.
+        index: usize,
+        /// The unsupported directive.
+        directive: char,
+    },
     /// The format ends with a lone `%`.
     Incomplete,
     /// The format contains a control character, which a one-line clock cannot display.
-    ControlCharacter { index: usize },
+    ControlCharacter {
+        /// The byte index of the control character.
+        index: usize,
+    },
 }
 
 impl core::fmt::Display for ClockFormatError {
@@ -278,6 +288,7 @@ impl Default for ClockFormat {
 }
 
 impl ClockFormat {
+    /// Validate a format such as `%H:%M`.
     pub fn parse(source: &str) -> Result<Self, ClockFormatError> {
         let mut items = Vec::new();
         let mut literal = String::new();

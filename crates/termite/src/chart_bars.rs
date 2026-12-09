@@ -77,6 +77,7 @@ pub struct BarSeries {
 impl Eq for BarSeries {}
 
 impl BarSeries {
+    /// A series of `values`, one per category, unnamed and with the palette's color.
     pub fn new(values: impl IntoIterator<Item = f64>) -> Self {
         Self {
             name: None,
@@ -86,16 +87,19 @@ impl BarSeries {
         }
     }
 
+    /// Name the series in the legend.
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
+    /// Replace the palette color.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = Some(style);
         self
     }
 
+    /// Set a single-width fill glyph.
     pub fn with_fill(mut self, fill: char) -> Self {
         self.fill = Some(fill);
         self
@@ -117,12 +121,16 @@ const LEFT: [char; 8] = ['▏', '▎', '▍', '▌', '▋', '▊', '▉', '█']
 /// A categorical bar chart.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BarChart {
+    /// The height in rows.
     pub rows: u16,
     /// Category labels in order. The chart has as many categories as the
     /// longer of this list and the longest series.
     pub categories: Vec<String>,
+    /// The series, drawn side by side or stacked per category.
     pub series: Vec<BarSeries>,
+    /// How series share each category.
     pub layout: BarLayout,
+    /// Whether bars grow up or to the right.
     pub orientation: BarOrientation,
     /// The value axis range. Without one it spans zero and every bar end.
     pub range: Option<(f64, f64)>,
@@ -141,6 +149,22 @@ pub struct BarChart {
 impl Eq for BarChart {}
 
 impl BarChart {
+    /// A grouped, vertical chart `rows` tall with an axis and a legend.
+    ///
+    /// ```
+    /// use termite::{BarChart, BarSeries, Node, Session, Size, Theme};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let chart = BarChart::new(6)
+    ///     .with_categories(["Mon", "Tue", "Wed"])
+    ///     .with_series(BarSeries::new([3.0, 5.0, 2.0]).with_name("Visits"));
+    /// assert!(chart.valid());
+    /// let mut session = Session::headless(Size::new(30, 8), Theme::default())?;
+    /// session.submit(Node::bar_chart(1, chart))?;
+    /// session.draw()?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(rows: u16) -> Self {
         Self {
             rows,
@@ -157,6 +181,7 @@ impl BarChart {
         }
     }
 
+    /// Set the category labels.
     pub fn with_categories<T: Into<String>>(
         mut self,
         categories: impl IntoIterator<Item = T>,
@@ -165,51 +190,61 @@ impl BarChart {
         self
     }
 
+    /// Add a series.
     pub fn with_series(mut self, series: BarSeries) -> Self {
         self.series.push(series);
         self
     }
 
+    /// Set how series share each category.
     pub fn with_layout(mut self, layout: BarLayout) -> Self {
         self.layout = layout;
         self
     }
 
+    /// Draw vertical or horizontal bars.
     pub fn with_orientation(mut self, orientation: BarOrientation) -> Self {
         self.orientation = orientation;
         self
     }
 
+    /// Set the value axis range.
     pub fn with_range(mut self, min: f64, max: f64) -> Self {
         self.range = Some((min, max));
         self
     }
 
+    /// Set the cells across each bar.
     pub fn with_bar_width(mut self, cells: u16) -> Self {
         self.bar_width = Some(cells);
         self
     }
 
+    /// Set the cells between the bars of one group.
     pub fn with_bar_gap(mut self, cells: u16) -> Self {
         self.bar_gap = cells;
         self
     }
 
+    /// Set the cells between categories.
     pub fn with_group_gap(mut self, cells: u16) -> Self {
         self.group_gap = cells;
         self
     }
 
+    /// Draw or hide the value axis.
     pub fn with_axis(mut self, axis: bool) -> Self {
         self.axis = axis;
         self
     }
 
+    /// Draw or hide the legend row.
     pub fn with_legend(mut self, legend: bool) -> Self {
         self.legend = legend;
         self
     }
 
+    /// Whether the chart is valid: rows, a valid range, nonzero bar width, printable labels and finite values.
     pub fn valid(&self) -> bool {
         self.rows > 0
             && self.range.is_none_or(valid_range)
@@ -820,28 +855,45 @@ pub struct HistogramBinning {
 /// A histogram that bins raw samples and draws them as adjacent bars.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Histogram {
+    /// The height in rows.
     pub rows: u16,
     /// Raw samples. Non-finite samples are skipped and reported.
     pub samples: Vec<f64>,
+    /// How samples are binned.
     pub bins: HistogramBins,
     /// The binned range. Without one it spans the finite samples.
     pub range: Option<(f64, f64)>,
     /// Show running totals instead of per-bin counts.
     pub cumulative: bool,
+    /// Whether bars grow up or to the right.
     pub orientation: BarOrientation,
     /// Shown in a legend row when present.
     pub name: Option<String>,
+    /// Replaces the palette color when present.
     pub style: Option<TextStyle>,
+    /// A single-width fill glyph.
     pub fill: Option<char>,
+    /// Cells across each bar. Without one, bars share the plot evenly.
     pub bar_width: Option<u16>,
     /// Cells between bins. Adjacent by default.
     pub gap: u16,
+    /// Draw the value axis.
     pub axis: bool,
 }
 
 impl Eq for Histogram {}
 
 impl Histogram {
+    /// A vertical histogram `rows` tall of `samples` with automatic bins.
+    ///
+    /// ```
+    /// use termite::{Histogram, HistogramBins, Node};
+    ///
+    /// let histogram = Histogram::new(6, [1.0, 2.0, 2.5, 3.0, 7.5]).with_bins(HistogramBins::Count(3));
+    /// assert!(histogram.valid());
+    /// let node = Node::histogram(1, histogram);
+    /// # let _ = node;
+    /// ```
     pub fn new(rows: u16, samples: impl IntoIterator<Item = f64>) -> Self {
         Self {
             rows,
@@ -859,56 +911,67 @@ impl Histogram {
         }
     }
 
+    /// Set how samples are binned.
     pub fn with_bins(mut self, bins: HistogramBins) -> Self {
         self.bins = bins;
         self
     }
 
+    /// Set the binned range.
     pub fn with_range(mut self, min: f64, max: f64) -> Self {
         self.range = Some((min, max));
         self
     }
 
+    /// Show running totals instead of per-bin counts.
     pub fn with_cumulative(mut self, cumulative: bool) -> Self {
         self.cumulative = cumulative;
         self
     }
 
+    /// Draw vertical or horizontal bars.
     pub fn with_orientation(mut self, orientation: BarOrientation) -> Self {
         self.orientation = orientation;
         self
     }
 
+    /// Name the histogram in a legend row.
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
+    /// Replace the palette color.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = Some(style);
         self
     }
 
+    /// Set a single-width fill glyph.
     pub fn with_fill(mut self, fill: char) -> Self {
         self.fill = Some(fill);
         self
     }
 
+    /// Set the cells across each bar.
     pub fn with_bar_width(mut self, cells: u16) -> Self {
         self.bar_width = Some(cells);
         self
     }
 
+    /// Set the cells between bins.
     pub fn with_gap(mut self, cells: u16) -> Self {
         self.gap = cells;
         self
     }
 
+    /// Draw or hide the value axis.
     pub fn with_axis(mut self, axis: bool) -> Self {
         self.axis = axis;
         self
     }
 
+    /// Whether the histogram is valid: rows, a valid range and bar width, a valid glyph and name, and a usable bin count.
     pub fn valid(&self) -> bool {
         self.rows > 0
             && self.range.is_none_or(valid_range)

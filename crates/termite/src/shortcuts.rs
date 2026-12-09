@@ -7,10 +7,13 @@ use crate::{
     Modifiers, RichText, Session, component::Components,
 };
 
+/// A key chord: a key and the modifiers held with it. It displays as text such as `Ctrl+S`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Shortcut {
+    /// The key.
     pub key: KeySymbol,
+    /// The modifiers that must be held.
     #[serde(default)]
     pub modifiers: Modifiers,
 }
@@ -45,19 +48,43 @@ impl std::fmt::Display for Shortcut {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BindingScope {
+    /// Applies on every screen.
     Global,
+    /// Applies on the current screen.
     Screen,
+    /// Applies while this component or a descendant has focus.
     Component(Key),
 }
 
+/// A shortcut that reports an action.
+///
+/// ```
+/// use termite::{BindingScope, KeyBinding, KeySymbol, Modifiers, Session, Shortcut, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let save = Shortcut {
+///     key: KeySymbol::Character('s'),
+///     modifiers: Modifiers { control: true, ..Modifiers::default() },
+/// };
+/// assert_eq!(save.to_string(), "Ctrl+S");
+/// let mut session = Session::headless(Size::new(20, 2), Theme::default())?;
+/// session.bind_key(BindingScope::Global, KeyBinding::new(save, 7, "Save"))?;
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct KeyBinding {
+    /// The chord.
     pub shortcut: Shortcut,
+    /// The action the chord reports.
     pub action: ActionId,
+    /// The description in the footer and binding tables.
     pub label: String,
+    /// Among registrations for the same chord, the highest priority wins.
     #[serde(default)]
     pub priority: i32,
+    /// Also report the action on key repeats, not only on presses.
     #[serde(default)]
     pub repeat: bool,
     /// A stable identifier that a [`Keymap`] entry can remap to other chords.
@@ -66,6 +93,7 @@ pub struct KeyBinding {
 }
 
 impl KeyBinding {
+    /// A binding of `shortcut` to `action` with the description `label`.
     pub fn new(shortcut: Shortcut, action: ActionId, label: impl Into<String>) -> Self {
         Self {
             shortcut,
@@ -77,11 +105,13 @@ impl KeyBinding {
         }
     }
 
+    /// Set the priority among registrations for the same chord.
     pub fn with_priority(mut self, priority: i32) -> Self {
         self.priority = priority;
         self
     }
 
+    /// Also report the action on key repeats.
     pub fn with_repeat(mut self, repeat: bool) -> Self {
         self.repeat = repeat;
         self
@@ -102,6 +132,7 @@ impl KeyBinding {
 pub struct Keymap(BTreeMap<String, Vec<Shortcut>>);
 
 impl Keymap {
+    /// An empty keymap.
     pub fn new() -> Self {
         Self::default()
     }
@@ -116,20 +147,24 @@ impl Keymap {
         self
     }
 
+    /// The replacement chords for `id`, if any.
     pub fn get(&self, id: &str) -> Option<&[Shortcut]> {
         self.0.get(id).map(Vec::as_slice)
     }
 
+    /// Every identifier and its chords.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &[Shortcut])> {
         self.0
             .iter()
             .map(|(id, chords)| (id.as_str(), chords.as_slice()))
     }
 
+    /// The number of identifiers.
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
+    /// Whether the keymap has no entries.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -161,15 +196,19 @@ fn validate_id(id: &str) -> Result<(), Error> {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BindingAvailability {
+    /// The binding dispatches and is listed.
     #[default]
     Enabled,
+    /// The binding is listed but does not dispatch.
     Listed,
+    /// The binding neither dispatches nor is listed.
     Hidden,
 }
 
 /// A key binding with optional binding-table presentation metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BindingRegistration {
+    /// The key binding.
     pub binding: KeyBinding,
     /// Chord text shown instead of the formatted shortcut.
     pub display: Option<String>,
@@ -179,10 +218,12 @@ pub struct BindingRegistration {
     pub tooltip: Option<String>,
     /// System bindings dispatch normally but are omitted from binding tables.
     pub system: bool,
+    /// Whether the binding dispatches and whether tables list it.
     pub availability: BindingAvailability,
 }
 
 impl BindingRegistration {
+    /// A registration of `binding` with no presentation overrides.
     pub fn new(binding: KeyBinding) -> Self {
         Self {
             binding,
@@ -194,26 +235,31 @@ impl BindingRegistration {
         }
     }
 
+    /// Show this chord text instead of the formatted shortcut.
     pub fn display(mut self, display: impl Into<String>) -> Self {
         self.display = Some(display.into());
         self
     }
 
+    /// Set an attributed description in place of the binding label.
     pub fn description(mut self, description: impl Into<AttributedRichText>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// Show plain text dim after the description.
     pub fn tooltip(mut self, tooltip: impl Into<String>) -> Self {
         self.tooltip = Some(tooltip.into());
         self
     }
 
+    /// Omit the binding from binding tables while it still dispatches.
     pub fn system(mut self, system: bool) -> Self {
         self.system = system;
         self
     }
 
+    /// Set whether the binding dispatches and whether tables list it.
     pub fn availability(mut self, availability: BindingAvailability) -> Self {
         self.availability = availability;
         self
@@ -238,10 +284,13 @@ impl BindingRegistration {
 /// One row of a binding table: the aliases of one action in one namespace.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BindingTableRow {
+    /// The action.
     pub action: ActionId,
     /// Distinct chord labels in winner order.
     pub keys: Vec<String>,
+    /// The description.
     pub description: AttributedRichText,
+    /// Plain text shown dim after the description.
     pub tooltip: Option<String>,
     /// False when the row's first alias is listed but unavailable.
     pub available: bool,
@@ -250,7 +299,9 @@ pub struct BindingTableRow {
 /// A consecutive run of winning bindings from one namespace.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BindingTableSection {
+    /// The namespace heading, if any.
     pub heading: Option<String>,
+    /// The rows.
     pub rows: Vec<BindingTableRow>,
 }
 
@@ -568,6 +619,7 @@ impl Session {
         );
     }
 
+    /// Register `binding` in `scope`.
     pub fn bind_key(&mut self, scope: BindingScope, binding: KeyBinding) -> Result<(), Error> {
         self.register_binding(scope, BindingRegistration::new(binding))
     }
@@ -656,6 +708,7 @@ impl Session {
         self.set_keymap(merged)
     }
 
+    /// The keymap in use.
     pub fn keymap(&self) -> Result<Keymap, Error> {
         self.ensure_open()?;
         Ok(self.shortcuts.keymap.clone())

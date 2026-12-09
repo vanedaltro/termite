@@ -16,7 +16,9 @@ use crate::{
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeaderOptions {
+    /// Start three rows tall instead of one.
     pub tall: bool,
+    /// Let a click on the header toggle its height.
     pub expand_on_click: bool,
 }
 
@@ -24,7 +26,9 @@ pub struct HeaderOptions {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeaderAction {
+    /// The visible label.
     pub label: String,
+    /// The action a click or Enter reports.
     pub action: ActionId,
 }
 
@@ -39,11 +43,14 @@ impl HeaderAction {
 /// Unset fields keep the run's default presentation.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChromeTextStyle {
+    /// Colors and weight laid over the run.
     pub style: TextStyle,
+    /// Inline attributes laid over the run.
     pub attributes: TextAttributeOverrides,
 }
 
 impl ChromeTextStyle {
+    /// Lay `style` over the run with no attribute overrides.
     pub fn new(style: TextStyle) -> Self {
         Self {
             style,
@@ -51,6 +58,7 @@ impl ChromeTextStyle {
         }
     }
 
+    /// Set the inline attribute overrides.
     pub fn with_attributes(mut self, attributes: TextAttributeOverrides) -> Self {
         self.attributes = attributes;
         self
@@ -71,7 +79,9 @@ impl ChromeTextStyle {
 /// front of the subtitle takes the subtitle colors but not its inline attributes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct HeaderTitleStyles {
+    /// The title's style.
     pub title: ChromeTextStyle,
+    /// The subtitle's style.
     pub subtitle: ChromeTextStyle,
 }
 
@@ -80,12 +90,16 @@ pub struct HeaderTitleStyles {
 /// Padding cells take the run's colors and pointer target but not its inline attributes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FooterRunStyle {
+    /// The run's text style.
     pub text: ChromeTextStyle,
+    /// Cells of padding before the run.
     pub padding_left: u16,
+    /// Cells of padding after the run.
     pub padding_right: u16,
 }
 
 impl FooterRunStyle {
+    /// A run style with no padding.
     pub fn new(text: ChromeTextStyle) -> Self {
         Self {
             text,
@@ -93,6 +107,7 @@ impl FooterRunStyle {
         }
     }
 
+    /// Set the padding before and after the run.
     pub fn with_padding(mut self, left: u16, right: u16) -> Self {
         self.padding_left = left;
         self.padding_right = right;
@@ -132,7 +147,9 @@ impl FooterRunStyle {
 /// Opt-in, independent presentation for footer shortcuts and their descriptions.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FooterHintStyles {
+    /// The style of each shortcut.
     pub key: FooterRunStyle,
+    /// The style of each description.
     pub description: FooterRunStyle,
 }
 
@@ -142,8 +159,11 @@ pub struct FooterHintStyles {
 /// slot leaves the title and leading action with the same bounds as a clock.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeaderClock {
+    /// How the wall time is formatted.
     pub format: ClockFormat,
+    /// The slot's width in cells.
     pub width: NonZeroU16,
+    /// Whether the slot shows the time; a hidden slot stays blank but keeps its width.
     pub show: bool,
 }
 
@@ -159,6 +179,7 @@ impl Default for HeaderClock {
 }
 
 impl HeaderClock {
+    /// The default slot width: 10 cells.
     pub const DEFAULT_WIDTH: NonZeroU16 = NonZeroU16::new(10).expect("nonzero");
 
     /// A displayed clock with the given format in the default slot width.
@@ -177,16 +198,19 @@ impl HeaderClock {
         }
     }
 
+    /// Set the time format.
     pub fn with_format(mut self, format: ClockFormat) -> Self {
         self.format = format;
         self
     }
 
+    /// Set the slot's width.
     pub fn with_width(mut self, width: NonZeroU16) -> Self {
         self.width = width;
         self
     }
 
+    /// Show or blank the time.
     pub fn shown(mut self, show: bool) -> Self {
         self.show = show;
         self
@@ -202,13 +226,16 @@ impl HeaderClock {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FooterOptions {
+    /// Animate wheel scrolling over the footer, unless motion is reduced.
     pub animated_scroll: bool,
 }
 
 /// Density and alias options for footer hints.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FooterPresentation {
+    /// Use single spaces between hints and their parts.
     pub compact: bool,
+    /// Show each action once even when several bindings report it.
     pub deduplicate_actions: bool,
 }
 
@@ -216,8 +243,11 @@ pub struct FooterPresentation {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FooterGroup {
+    /// The shared description.
     pub label: String,
+    /// The actions in the group.
     pub actions: Vec<ActionId>,
+    /// Use single spaces between the group's shortcuts.
     #[serde(default)]
     pub compact: bool,
 }
@@ -226,8 +256,11 @@ pub struct FooterGroup {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FooterPalette {
+    /// The shortcut that opens the palette; it must be a bound shortcut to appear.
     pub shortcut: Shortcut,
+    /// The label after the shortcut; the binding's description when absent.
     pub label: Option<String>,
+    /// Text shown in place of the shortcut's chord.
     pub key_display: Option<String>,
 }
 
@@ -588,25 +621,39 @@ const UNAVAILABLE_HINT: crate::Color = crate::Color::Indexed(8);
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Chrome {
+    /// The application header.
     Header,
+    /// The application footer.
     Footer,
+    /// A panel of the active key bindings.
     KeyPanel {
+        /// The panel's height in rows.
         rows: u16,
     },
+    /// The help panel for the focused context.
     HelpPanel {
+        /// The panel's height in rows.
         rows: u16,
     },
     /// A key panel, or a help panel when `help` is set, that groups the active
     /// bindings into a scrollable table with namespace headings.
     BindingTable {
+        /// The panel's height in rows.
         rows: u16,
+        /// Whether to show the help panel instead of the key panel.
         help: bool,
     },
+    /// A horizontal line across the width.
     Separator,
+    /// Dimmed placeholder text.
     Placeholder(String),
+    /// A number in three-row large digits.
     Digits(i64),
+    /// A two-row welcome message.
     Welcome {
+        /// The first row.
         title: String,
+        /// The second row.
         subtitle: String,
     },
     /// An oriented line with a configurable stroke.

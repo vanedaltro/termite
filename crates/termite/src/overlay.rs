@@ -2,11 +2,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ComponentId, Error, Frame, Invalidation, Key, Rect, Session, Style};
 
+/// What an [`Overlay`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OverlayKind {
+    /// A surface anchored to its owner; it can take pointer input.
     Popover,
+    /// A tooltip; input passes through it.
     Tooltip,
+    /// A notification; input passes through it.
     Notification,
 }
 
@@ -14,11 +18,17 @@ pub enum OverlayKind {
 /// Tooltips and notifications are input-transparent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Overlay {
+    /// The overlay's id; showing another overlay with the same id replaces it.
     pub id: u64,
+    /// What the overlay is.
     pub kind: OverlayKind,
+    /// Where it is drawn, in screen cells.
     pub bounds: Rect,
+    /// Its text.
     pub text: String,
+    /// Its style.
     pub style: Style,
+    /// The component that owns it; the overlay closes when the owner unmounts.
     pub owner: Option<Key>,
 }
 
@@ -77,6 +87,7 @@ impl Session {
         Ok(())
     }
 
+    /// Close the overlay `id`. Returns whether it was shown.
     pub fn dismiss_overlay(&mut self, id: u64) -> Result<bool, Error> {
         self.ensure_open()?;
         let previous = self.overlays.0.len();
@@ -88,6 +99,7 @@ impl Session {
         Ok(removed)
     }
 
+    /// The overlays shown on the active screen, bottom first.
     pub fn overlays(&self) -> Result<impl Iterator<Item = &Overlay>, Error> {
         self.ensure_open()?;
         Ok(self.overlays.0.iter().map(|entry| &entry.overlay))

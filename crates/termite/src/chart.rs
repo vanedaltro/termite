@@ -7,10 +7,13 @@ use crate::{
     raster::{MarkerRaster, Raster, line_points},
 };
 
+/// An integer axis range of a [`Chart`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChartRange {
+    /// The value at the start of the axis.
     pub min: i64,
+    /// The value at the end of the axis; must exceed `min`.
     pub max: i64,
 }
 
@@ -119,40 +122,80 @@ impl LineParameter {
     }
 }
 
+/// An integer data point of a [`Chart`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChartPoint {
+    /// The X value.
     pub x: i64,
+    /// The Y value.
     pub y: i64,
 }
 
+/// How a [`ChartSeries`] is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SeriesKind {
+    /// Points joined by lines.
     Line,
+    /// Separate points.
     Scatter,
+    /// Vertical bars.
     Bar,
 }
 
+/// One series of a [`Chart`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChartSeries {
+    /// The name in the legend.
     pub name: String,
+    /// How the series is drawn.
     pub kind: SeriesKind,
+    /// The points.
     pub points: Vec<ChartPoint>,
+    /// A marker glyph that replaces the kind's default.
     pub marker: Option<char>,
 }
 
+/// A line, scatter or bar chart of integer series, mounted with [`Widget::chart`](crate::Widget::chart). [`ChartPresentation`](crate::ChartPresentation) adds tick labels and fractional data.
+///
+/// ```
+/// use termite::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
+///
+/// let chart = Chart {
+///     x: ChartRange { min: 0, max: 10 },
+///     y: ChartRange { min: 0, max: 5 },
+///     rows: 6,
+///     legend: false,
+///     x_label: None,
+///     y_label: None,
+///     series: vec![ChartSeries {
+///         name: "load".into(),
+///         kind: SeriesKind::Line,
+///         points: vec![ChartPoint { x: 0, y: 1 }, ChartPoint { x: 10, y: 4 }],
+///         marker: None,
+///     }],
+/// };
+/// assert!(!chart.display(20, 6).spans.is_empty());
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chart {
+    /// The X range.
     pub x: ChartRange,
+    /// The Y range.
     pub y: ChartRange,
+    /// The height in rows.
     pub rows: u16,
+    /// Show a legend row when the chart has room for it.
     #[serde(default)]
     pub legend: bool,
+    /// The X axis label, shown when the chart is at least five rows tall.
     pub x_label: Option<String>,
+    /// The Y axis label, shown when the chart is at least five rows tall.
     pub y_label: Option<String>,
+    /// The series, drawn in order.
     pub series: Vec<ChartSeries>,
 }
 
@@ -167,6 +210,7 @@ impl Chart {
                 .all(|s| s.marker.is_none_or(crate::cell_plot::marker_glyph))
     }
 
+    /// Draw the chart into `columns` by `height` cells, limited to `rows`.
     pub fn display(&self, columns: u16, height: u16) -> RichText {
         self.display_with_markers(columns, height, &[])
     }

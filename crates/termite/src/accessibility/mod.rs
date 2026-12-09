@@ -49,55 +49,105 @@ pub use screen_reader::{
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum Role {
+    /// The whole application (the screen root).
     Application,
+    /// A dialog over the rest of the screen.
     Dialog,
+    /// A dialog that reports an alert, such as a confirmation.
     Alertdialog,
+    /// A named region of the screen.
     Region,
+    /// A group of related nodes.
     Group,
+    /// The application's header.
     Banner,
+    /// The application's footer.
     Contentinfo,
+    /// A heading, with its level in [`AccessibleNode::level`].
     Heading,
+    /// Static text.
     Text,
+    /// A paragraph of text.
     Paragraph,
+    /// A button.
     Button,
+    /// A check box.
     Checkbox,
+    /// An on/off switch.
     Switch,
+    /// A radio button.
     Radio,
+    /// A group of radio buttons.
     Radiogroup,
+    /// A combo box: a select or a field with a suggestion menu.
     Combobox,
+    /// A list box of selectable options.
     Listbox,
+    /// One option in a list box or combo box.
     Option,
+    /// A list.
     List,
+    /// One item in a list.
     Listitem,
+    /// A tree.
     Tree,
+    /// One item in a tree.
     Treeitem,
+    /// A table.
     Table,
+    /// An interactive grid, such as a calendar or an item grid.
     Grid,
+    /// A row in a table or grid.
     Row,
+    /// A column header.
     Columnheader,
+    /// A row header.
     Rowheader,
+    /// A cell in a table.
     Cell,
+    /// A cell in an interactive grid.
     Gridcell,
+    /// A list of tabs.
     Tablist,
+    /// One tab.
     Tab,
+    /// The panel a tab shows.
     Tabpanel,
+    /// A text field or editor.
     Textbox,
+    /// A search field.
     Searchbox,
+    /// A document, such as a Markdown view.
     Document,
+    /// A log whose new entries are announced.
     Log,
+    /// A status message.
     Status,
+    /// An alert.
     Alert,
+    /// A timer or clock.
     Timer,
+    /// A progress bar.
     Progressbar,
+    /// A meter: a value within a known range.
     Meter,
+    /// A slider.
     Slider,
+    /// An image.
     Img,
+    /// A figure, such as a chart.
     Figure,
+    /// A separator.
     Separator,
+    /// A scroll bar.
     Scrollbar,
+    /// A toolbar.
     Toolbar,
+    /// A menu.
     Menu,
+    /// One item in a menu.
     Menuitem,
+    /// A tooltip.
     Tooltip,
     /// Presentational: the node is folded into its parent.
     None,
@@ -242,9 +292,12 @@ impl Role {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Live {
+    /// Changes are not announced.
     #[default]
     Off,
+    /// Changes are announced when the user is idle.
     Polite,
+    /// Changes are announced at once, interrupting other speech.
     Assertive,
 }
 
@@ -277,8 +330,11 @@ pub enum Politeness {
 /// A checked state that can also be mixed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Checked {
+    /// Not checked.
     False,
+    /// Checked.
     True,
+    /// Partly checked, as for a parent of checked and unchecked children.
     Mixed,
 }
 
@@ -296,19 +352,25 @@ impl Serialize for Checked {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Orientation {
+    /// Left to right.
     Horizontal,
+    /// Top to bottom.
     Vertical,
 }
 
 /// A node's value: a text, and a numeric value within a range.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct AccessibleValue {
+    /// The value as text.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// The current numeric value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub now: Option<f64>,
+    /// The smallest numeric value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
+    /// The largest numeric value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max: Option<f64>,
 }
@@ -329,32 +391,46 @@ fn is_false(value: &bool) -> bool {
 /// The states of a semantic node. Absent optional states do not apply.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct AccessibleStates {
+    /// The node has keyboard focus.
     #[serde(skip_serializing_if = "is_false")]
     pub focused: bool,
+    /// The node can take keyboard focus.
     #[serde(skip_serializing_if = "is_false")]
     pub focusable: bool,
+    /// The node is disabled.
     #[serde(skip_serializing_if = "is_false")]
     pub disabled: bool,
+    /// Whether the node is selected, when it can be selected.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected: Option<bool>,
+    /// Whether the node is expanded, when it can expand.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expanded: Option<bool>,
+    /// The checked state, when the node can be checked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked: Option<Checked>,
+    /// Whether a toggle button is pressed, when it is one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pressed: Option<bool>,
+    /// The node's value cannot be edited.
     #[serde(skip_serializing_if = "is_false")]
     pub read_only: bool,
+    /// The node needs a value.
     #[serde(skip_serializing_if = "is_false")]
     pub required: bool,
+    /// The node's value failed validation.
     #[serde(skip_serializing_if = "is_false")]
     pub invalid: bool,
+    /// The node is loading or updating.
     #[serde(skip_serializing_if = "is_false")]
     pub busy: bool,
+    /// The node is a modal dialog.
     #[serde(skip_serializing_if = "is_false")]
     pub modal: bool,
+    /// A text node accepts more than one line.
     #[serde(skip_serializing_if = "is_false")]
     pub multiline: bool,
+    /// More than one item can be selected.
     #[serde(skip_serializing_if = "is_false")]
     pub multiselectable: bool,
 }
@@ -368,12 +444,16 @@ impl AccessibleStates {
 /// Relationships to other semantic nodes, by node id.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Relations {
+    /// Ids of the nodes that name this node.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub labelled_by: Vec<String>,
+    /// Ids of the nodes that describe this node.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub described_by: Vec<String>,
+    /// Ids of the nodes this node controls.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub controls: Vec<String>,
+    /// The id of the focused descendant of a composite node, such as the cursor row of a list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_descendant: Option<String>,
 }
@@ -391,6 +471,7 @@ impl Relations {
 /// tree item, a tab or a table cell (`"7:3"`), and `"screen"` for the root.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AccessibleNode {
+    /// The node's unique id in the tree.
     pub id: String,
     /// The component that owns the node; `None` for the screen root.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -398,15 +479,21 @@ pub struct AccessibleNode {
     /// The item key of a synthetic child, such as a tree entry or a table row.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<Key>,
+    /// The node's role.
     pub role: Role,
+    /// A spoken name for the role that replaces the built-in one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role_description: Option<String>,
+    /// The accessible name.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// The accessible description.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The node's value, when it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<AccessibleValue>,
+    /// The node's states.
     #[serde(skip_serializing_if = "AccessibleStates::is_empty")]
     pub states: AccessibleStates,
     /// The heading or tree level, from 1.
@@ -415,10 +502,13 @@ pub struct AccessibleNode {
     /// The position in the set, from 1, and the set size.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub position: Option<[u64; 2]>,
+    /// The node's orientation, when it has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub orientation: Option<Orientation>,
+    /// Whether the node announces its own changes.
     #[serde(skip_serializing_if = "Live::is_off")]
     pub live: Live,
+    /// Relationships to other nodes.
     #[serde(skip_serializing_if = "Relations::is_empty")]
     pub relations: Relations,
     /// The arranged cell bounds as `[x, y, width, height]`.
@@ -426,6 +516,7 @@ pub struct AccessibleNode {
     pub bounds: Option<[i64; 4]>,
     /// The parent node's id; `None` for the root.
     pub parent: Option<String>,
+    /// The node's depth in the tree; the root is 0.
     pub depth: usize,
 }
 
@@ -608,9 +699,12 @@ impl HostPreferences {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContrastPreference {
+    /// The user stated no preference.
     #[default]
     NoPreference,
+    /// The user asked for more contrast.
     More,
+    /// The user asked for less contrast.
     Less,
 }
 
@@ -623,69 +717,89 @@ pub enum ContrastPreference {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Accessible {
+    /// Replace the built-in role.
     pub role: Option<Role>,
+    /// Replace the accessible name.
     pub name: Option<String>,
+    /// Replace the accessible description.
     pub description: Option<String>,
+    /// Replace the value text.
     pub value_text: Option<String>,
+    /// Replace whether the node announces its own changes.
     pub live: Option<Live>,
+    /// Replace the spoken role name.
     pub role_description: Option<String>,
+    /// The mounted component whose text names this node.
     pub labelled_by: Option<Key>,
+    /// The mounted component whose text describes this node.
     pub described_by: Option<Key>,
+    /// The mounted component this node controls.
     pub controls: Option<Key>,
     /// Remove a decorative node and its subtree from the tree.
     pub hidden: bool,
 }
 
 impl Accessible {
+    /// An override that keeps every built-in value.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Replace the built-in role.
     pub fn role(mut self, role: Role) -> Self {
         self.role = Some(role);
         self
     }
 
+    /// Set the accessible name.
     pub fn name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
     }
 
+    /// Set the accessible description.
     pub fn description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
+    /// Set the value text, such as `"3 of 10"`.
     pub fn value_text(mut self, text: impl Into<String>) -> Self {
         self.value_text = Some(text.into());
         self
     }
 
+    /// Set whether the node announces its own changes.
     pub fn live(mut self, live: Live) -> Self {
         self.live = Some(live);
         self
     }
 
+    /// Set a spoken role name that replaces the built-in one.
     pub fn role_description(mut self, description: impl Into<String>) -> Self {
         self.role_description = Some(description.into());
         self
     }
 
+    /// Name this node by the text of the mounted component `key`.
     pub fn labelled_by(mut self, key: Key) -> Self {
         self.labelled_by = Some(key);
         self
     }
 
+    /// Describe this node by the text of the mounted component `key`.
     pub fn described_by(mut self, key: Key) -> Self {
         self.described_by = Some(key);
         self
     }
 
+    /// Mark this node as controlling the mounted component `key`.
     pub fn controls(mut self, key: Key) -> Self {
         self.controls = Some(key);
         self
     }
 
+    /// Remove a decorative node and its subtree from the tree.
     pub fn hidden(mut self, hidden: bool) -> Self {
         self.hidden = hidden;
         self

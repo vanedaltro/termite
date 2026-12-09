@@ -83,7 +83,7 @@ pub struct ImmediateTerminal {
 ///
 /// [`ImmediateTerminal`] uses one internally. Use it directly when another
 /// owner drives the session, such as a
-/// [`BrowserPage`](crate::browser::BrowserPage) for WebAssembly or a
+/// `browser::BrowserPage` (feature `web`) for WebAssembly or a
 /// browser host: call [`ImmediateRenderer::present`] from the transport's
 /// dispatch callback and the transport paints the frame.
 pub struct ImmediateRenderer {
@@ -204,6 +204,7 @@ impl ImmediateTerminal {
         }
     }
 
+    /// The underlying session.
     pub fn session(&self) -> &Session {
         &self.session
     }
@@ -214,6 +215,7 @@ impl ImmediateTerminal {
         &mut self.session
     }
 
+    /// The underlying session, consuming the terminal.
     pub fn into_session(self) -> Session {
         self.session
     }

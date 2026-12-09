@@ -54,11 +54,14 @@ pub enum Direction {
 /// Empty space kept inside an area's edges.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Margin {
+    /// Cells kept inside the left and right edges.
     pub horizontal: u16,
+    /// Rows kept inside the top and bottom edges.
     pub vertical: u16,
 }
 
 impl Margin {
+    /// A margin of `horizontal` cells on the left and right and `vertical` rows on the top and bottom.
     pub const fn new(horizontal: u16, vertical: u16) -> Self {
         Self {
             horizontal,
@@ -108,6 +111,7 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// A layout along `direction` with `constraints`, no margin, no spacing and the default flex.
     pub fn new(direction: Direction, constraints: impl IntoIterator<Item = Constraint>) -> Self {
         Self {
             direction,
@@ -126,11 +130,13 @@ impl Layout {
         Self::new(Direction::Horizontal, constraints)
     }
 
+    /// Set the direction.
     pub fn direction(mut self, direction: Direction) -> Self {
         self.direction = direction;
         self
     }
 
+    /// Replace the constraints.
     pub fn constraints(mut self, constraints: impl IntoIterator<Item = Constraint>) -> Self {
         self.constraints = constraints.into_iter().collect();
         self
@@ -142,11 +148,13 @@ impl Layout {
         self
     }
 
+    /// Cells kept inside the left and right edges.
     pub fn horizontal_margin(mut self, margin: u16) -> Self {
         self.margin.horizontal = margin;
         self
     }
 
+    /// Rows kept inside the top and bottom edges.
     pub fn vertical_margin(mut self, margin: u16) -> Self {
         self.margin.vertical = margin;
         self
@@ -158,6 +166,7 @@ impl Layout {
         self
     }
 
+    /// Set where leftover space goes.
     pub fn flex(mut self, flex: Flex) -> Self {
         self.flex = flex;
         self

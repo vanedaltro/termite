@@ -14,15 +14,23 @@ use crate::{
     widget::ScrollMovement,
 };
 
+/// How a [`Choice`] presents and selects its items.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChoiceKind {
+    /// Check boxes that toggle independently.
     Checkbox,
+    /// On/off switches that toggle independently.
     Switch,
+    /// Radio buttons: one item selected.
     Radio,
+    /// A drop-down select: one committed item.
     Select,
+    /// A list of options: one selected item, activated by Enter or a click.
     Options,
+    /// A list where any number of items can be selected.
     MultiSelect,
+    /// A plain list whose items are activated by Enter or a click.
     List,
 }
 
@@ -87,12 +95,16 @@ enum Slot {
     Item(Key),
 }
 
+/// One item of a [`Choice`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChoiceItem {
+    /// The item's key, unique in the choice.
     pub key: Key,
+    /// The label.
     #[serde(default)]
     pub label: String,
+    /// The item cannot be chosen; navigation skips it.
     #[serde(default)]
     pub disabled: bool,
     /// A keyed row that paints a horizontal rule. Option and multi-select
@@ -124,6 +136,23 @@ impl ChoiceItem {
     }
 }
 
+/// A list, options list, radio group, check list, switch list or select.
+///
+/// Mount it with [`Node::widget`](crate::Node::widget) and [`Widget::Choice`](crate::Widget::Choice); changes arrive as [`WidgetOutcome::Chosen`](crate::WidgetOutcome::Chosen) and related events.
+///
+/// ```
+/// use termite::{Choice, ChoiceItem, ChoiceKind, Node, Session, Size, Theme, Widget};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let items = vec![ChoiceItem::new(1, "Red"), ChoiceItem::new(2, "Green")];
+/// let choice = Choice::new(ChoiceKind::Radio, items, 2);
+/// assert_eq!(choice.cursor(), Some(1));
+/// let mut session = Session::headless(Size::new(12, 2), Theme::default())?;
+/// session.submit(Node::widget(7, Widget::Choice(choice)))?;
+/// session.draw()?;
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     kind: ChoiceKind,
@@ -150,6 +179,7 @@ pub struct Choice {
 }
 
 impl Choice {
+    /// A choice of `kind` over `items`, `rows` tall, with the cursor on the first enabled item.
     pub fn new(kind: ChoiceKind, mut items: Vec<ChoiceItem>, rows: u16) -> Self {
         // Separators share the disabled row's navigation, search and hit rules.
         for item in items.iter_mut().filter(|item| item.separator) {
@@ -204,6 +234,7 @@ impl Choice {
         self
     }
 
+    /// How a radio group treats its selection.
     pub fn radio_mode(&self) -> RadioMode {
         self.radio_mode
     }
@@ -312,18 +343,22 @@ impl Choice {
         self
     }
 
+    /// Where an open select menu is drawn.
     pub fn presentation(&self) -> SelectPresentation {
         self.presentation
     }
 
+    /// The frame of a floating select.
     pub fn appearance(&self) -> SelectAppearance {
         self.appearance
     }
 
+    /// Whether a select may hold no committed value.
     pub fn value_policy(&self) -> SelectValuePolicy {
         self.value_policy
     }
 
+    /// Whether typing searches the items.
     pub fn search_enabled(&self) -> bool {
         self.search
     }
@@ -502,6 +537,7 @@ impl Choice {
             .map_or_else(|| self.prompt.clone(), crate::accessibility::plain_text)
     }
 
+    /// How the choice presents and selects its items.
     pub fn kind(&self) -> ChoiceKind {
         self.kind
     }
@@ -512,6 +548,7 @@ impl Choice {
         self
     }
 
+    /// The selected items, in item order.
     pub fn selected(&self) -> impl Iterator<Item = Key> + '_ {
         self.items
             .iter()
@@ -519,10 +556,12 @@ impl Choice {
             .map(|item| item.key)
     }
 
+    /// The item under the cursor, if any.
     pub fn cursor(&self) -> Option<Key> {
         self.cursor
     }
 
+    /// Whether a select's menu is open.
     pub fn expanded(&self) -> bool {
         self.expanded
     }

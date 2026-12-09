@@ -36,9 +36,12 @@ pub enum ChartCrosshair {
 pub enum ChartZoom {
     /// The view stays at the authored range.
     None,
+    /// Only the X axis zooms and pans.
     #[default]
     X,
+    /// Only the Y axis zooms and pans.
     Y,
+    /// Both axes zoom and pan.
     Both,
 }
 
@@ -56,6 +59,7 @@ impl ChartZoom {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartDrag {
+    /// A drag does nothing.
     None,
     /// Move the view with the pointer.
     #[default]
@@ -67,10 +71,13 @@ pub enum ChartDrag {
 /// Interaction options for a chart presentation.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChartInteraction {
+    /// Which guide lines follow the cursor.
     pub crosshair: ChartCrosshair,
     /// Show a tooltip with the cursor X and each dataset's nearest value.
     pub tooltip: bool,
+    /// Which axes zoom and pan.
     pub zoom: ChartZoom,
+    /// What a left-button drag does.
     pub drag: ChartDrag,
     /// The largest magnification. The view never spans less than the
     /// authored range divided by this factor. At least 1.
@@ -92,30 +99,36 @@ impl Default for ChartInteraction {
 }
 
 impl ChartInteraction {
+    /// The default interaction: a vertical crosshair, a tooltip, X zoom and drag to pan.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Set which guide lines follow the cursor.
     pub fn with_crosshair(mut self, crosshair: ChartCrosshair) -> Self {
         self.crosshair = crosshair;
         self
     }
 
+    /// Show or hide the tooltip.
     pub fn with_tooltip(mut self, tooltip: bool) -> Self {
         self.tooltip = tooltip;
         self
     }
 
+    /// Set which axes zoom and pan.
     pub fn with_zoom(mut self, zoom: ChartZoom) -> Self {
         self.zoom = zoom;
         self
     }
 
+    /// Set what a left-button drag does.
     pub fn with_drag(mut self, drag: ChartDrag) -> Self {
         self.drag = drag;
         self
     }
 
+    /// Set the largest magnification; at least 1.
     pub fn with_max_zoom(mut self, max_zoom: f64) -> Self {
         self.max_zoom = max_zoom;
         self
@@ -143,15 +156,20 @@ const PAN_FRACTION: f64 = 0.25;
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChartView {
+    /// The smallest visible X value.
     pub x_min: f64,
+    /// The largest visible X value.
     pub x_max: f64,
+    /// The smallest visible Y value.
     pub y_min: f64,
+    /// The largest visible Y value.
     pub y_max: f64,
 }
 
 impl Eq for ChartView {}
 
 impl ChartView {
+    /// A view of `x_min..x_max` by `y_min..y_max`.
     pub fn new(x_min: f64, x_max: f64, y_min: f64, y_max: f64) -> Self {
         Self {
             x_min,
@@ -181,7 +199,9 @@ pub struct ChartCursor {
     pub series: usize,
     /// The point index within the dataset.
     pub index: usize,
+    /// The point's X value.
     pub x: f64,
+    /// The point's Y value.
     pub y: f64,
 }
 
@@ -190,11 +210,13 @@ impl Eq for ChartCursor {}
 /// The interaction state an interactive chart reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct ChartInteractionState {
+    /// The visible range.
     pub view: ChartView,
     /// The authored range the view zooms within.
     pub home: ChartView,
     /// Whether the view differs from the authored range.
     pub zoomed: bool,
+    /// The data point under the crosshair, if any.
     pub cursor: Option<ChartCursor>,
     /// Whether a pan or selection drag is in progress.
     pub dragging: bool,
@@ -213,7 +235,9 @@ struct Drag {
 /// A chart presentation with a crosshair, tooltip, zoom and pan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InteractiveChart {
+    /// The chart.
     pub chart: ChartPresentation,
+    /// The interaction options.
     pub interaction: ChartInteraction,
     view: ChartView,
     cursor: Option<(usize, usize)>,
@@ -235,6 +259,17 @@ pub(crate) struct ChartResponse {
 }
 
 impl InteractiveChart {
+    /// An interactive chart that starts at the chart's authored range.
+    ///
+    /// ```
+    /// use termite::{ChartAxis, ChartDataset, ChartDatasetKind, ChartInteraction, ChartPresentation, InteractiveChart};
+    ///
+    /// let chart = ChartPresentation::new(8, ChartAxis::new(0.0, 10.0), ChartAxis::new(0.0, 5.0))
+    ///     .with_dataset(ChartDataset::new(ChartDatasetKind::Line, [(0.0, 1.0), (10.0, 4.0)]));
+    /// let chart = InteractiveChart::new(chart, ChartInteraction::new());
+    /// assert!(!chart.zoomed());
+    /// assert_eq!(chart.view().x_max, 10.0);
+    /// ```
     pub fn new(chart: ChartPresentation, interaction: ChartInteraction) -> Self {
         let view = ChartView::of(&chart);
         Self {
@@ -267,10 +302,12 @@ impl InteractiveChart {
         self.view
     }
 
+    /// Whether the view differs from the authored range.
     pub fn zoomed(&self) -> bool {
         self.view != self.home()
     }
 
+    /// The data point under the crosshair, if any.
     pub fn cursor(&self) -> Option<ChartCursor> {
         let (series, index) = self.cursor?;
         let &(x, y) = self.chart.datasets.get(series)?.points.get(index)?;
@@ -282,6 +319,7 @@ impl InteractiveChart {
         })
     }
 
+    /// The view, cursor and drag state.
     pub fn state(&self) -> ChartInteractionState {
         ChartInteractionState {
             view: self.view,

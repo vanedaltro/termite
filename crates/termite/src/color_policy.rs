@@ -15,8 +15,10 @@ pub enum PaletteHandling {
 /// Where the no-color preference comes from.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum NoColorPreference {
+    /// No no-color preference.
     #[default]
     Disabled,
+    /// The no-color preference is on.
     Enabled,
     /// Sample `NO_COLOR` from the host environment when the policy is applied.
     /// A present variable enables the preference, even with an empty value.
@@ -27,7 +29,9 @@ pub enum NoColorPreference {
 /// no-color preference, which matches sessions that never set a policy.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct ColorPolicy {
+    /// How palette colors are written.
     pub palette: PaletteHandling,
+    /// Whether the no-color preference applies.
     pub no_color: NoColorPreference,
     /// RGB replacements for indexed slots 0 through 15 in RGB palette handling.
     /// Named white and cyan use slots 15 and 14.
@@ -35,20 +39,24 @@ pub struct ColorPolicy {
 }
 
 impl ColorPolicy {
+    /// The default policy.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Set how palette colors are written.
     pub fn with_palette(mut self, palette: PaletteHandling) -> Self {
         self.palette = palette;
         self
     }
 
+    /// Set the no-color preference.
     pub fn with_no_color(mut self, no_color: NoColorPreference) -> Self {
         self.no_color = no_color;
         self
     }
 
+    /// Replace the RGB values of indexed slots 0 through 15.
     pub fn with_ansi_palette(mut self, palette: [[u8; 3]; 16]) -> Self {
         self.ansi_palette = Some(palette);
         self
@@ -71,6 +79,7 @@ impl ColorPolicy {
 /// The applied policy together with the selector states it produces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ColorPolicyState {
+    /// The applied policy.
     pub policy: ColorPolicy,
     /// The explicit preference, or the value sampled by the last policy update.
     pub no_color_preference: bool,
@@ -97,6 +106,7 @@ impl Session {
         self.color_policy()
     }
 
+    /// The applied color policy and the selector states it produces.
     pub fn color_policy(&self) -> Result<ColorPolicyState, Error> {
         self.ensure_open()?;
         Ok(ColorPolicyState {
@@ -107,6 +117,7 @@ impl Session {
         })
     }
 
+    /// Set the color depth the session paints with.
     pub fn set_color_depth(&mut self, depth: ColorDepth) -> Result<(), Error> {
         self.ensure_open()?;
         let states = self.color_states();

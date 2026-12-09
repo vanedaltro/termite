@@ -20,6 +20,7 @@ use crate::{
 /// One slice of a [`PieChart`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct PieSlice {
+    /// The label in the legend.
     pub label: String,
     /// A finite, positive value. Zero and negative values are rejected.
     pub value: f64,
@@ -30,6 +31,7 @@ pub struct PieSlice {
 impl Eq for PieSlice {}
 
 impl PieSlice {
+    /// A slice with `label` and `value` in the palette's color.
     pub fn new(label: impl Into<String>, value: f64) -> Self {
         Self {
             label: label.into(),
@@ -38,6 +40,7 @@ impl PieSlice {
         }
     }
 
+    /// Replace the palette color.
     pub fn with_style(mut self, style: TextStyle) -> Self {
         self.style = Some(style);
         self
@@ -52,6 +55,7 @@ pub enum PieFill {
     /// or monochrome depth).
     #[default]
     Auto,
+    /// Solid color.
     Solid,
     /// A distinct dot pattern per slice, cycling after six slices.
     Pattern,
@@ -64,7 +68,9 @@ pub enum PieLegendPosition {
     /// Beside the pie, or below it when the side has no room.
     #[default]
     Right,
+    /// Below the pie.
     Bottom,
+    /// No legend.
     #[serde(rename = "none")]
     Hidden,
 }
@@ -72,7 +78,9 @@ pub enum PieLegendPosition {
 /// A pie chart, or a donut chart with a nonzero hole.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PieChart {
+    /// The height in rows.
     pub rows: u16,
+    /// The slices, clockwise.
     pub slices: Vec<PieSlice>,
     /// The hole radius as a fraction of the outer radius, from zero (a pie)
     /// to less than one.
@@ -81,7 +89,9 @@ pub struct PieChart {
     pub start_angle: f64,
     /// `braille`, `octant`, `sextant`, `quadrant`, `half_block` or `block`.
     pub marker: MarkerMode,
+    /// Whether slices are solid or patterned.
     pub fill: PieFill,
+    /// Where the legend sits.
     pub legend: PieLegendPosition,
     /// Text centered in a donut's hole, such as the total. It is omitted when
     /// the hole is too small for it.
@@ -89,6 +99,7 @@ pub struct PieChart {
     /// Slices whose share is below this fraction merge into one "Other"
     /// slice when at least two qualify. Zero disables merging.
     pub other_threshold: f64,
+    /// The label of the merged slice; `"Other"` by default.
     pub other_label: String,
     /// The height of a cell in cell widths.
     pub cell_aspect: f64,
@@ -99,7 +110,9 @@ impl Eq for PieChart {}
 /// A drawn slice after merging small slices.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PieShare {
+    /// The label.
     pub label: String,
+    /// The value, or the sum of the merged slices.
     pub value: f64,
     /// The share of the total, from zero to one.
     pub fraction: f64,
@@ -109,6 +122,16 @@ pub struct PieShare {
 }
 
 impl PieChart {
+    /// A pie `rows` tall of `slices`, drawn with Braille markers from twelve o'clock, with the legend on the right.
+    ///
+    /// ```
+    /// use termite::{Node, PieChart, PieSlice};
+    ///
+    /// let chart = PieChart::new(8, [PieSlice::new("Rust", 3.0), PieSlice::new("Go", 1.0)]).with_hole(0.5);
+    /// assert!(chart.valid());
+    /// let node = Node::pie_chart(1, chart);
+    /// # let _ = node;
+    /// ```
     pub fn new(rows: u16, slices: impl IntoIterator<Item = PieSlice>) -> Self {
         Self {
             rows,
@@ -131,42 +154,50 @@ impl PieChart {
         self
     }
 
+    /// Start the first slice this many degrees clockwise from twelve o'clock.
     pub fn with_start_angle(mut self, degrees: f64) -> Self {
         self.start_angle = degrees;
         self
     }
 
+    /// Draw with a marker mode: `braille`, `octant`, `sextant`, `quadrant`, `half_block` or `block`.
     pub fn with_marker(mut self, marker: MarkerMode) -> Self {
         self.marker = marker;
         self
     }
 
+    /// Set whether slices are solid or patterned.
     pub fn with_fill(mut self, fill: PieFill) -> Self {
         self.fill = fill;
         self
     }
 
+    /// Set where the legend sits.
     pub fn with_legend(mut self, legend: PieLegendPosition) -> Self {
         self.legend = legend;
         self
     }
 
+    /// Show text in the donut's hole.
     pub fn with_center_label(mut self, label: impl Into<String>) -> Self {
         self.center_label = Some(label.into());
         self
     }
 
+    /// Merge slices below `threshold` of the total into one slice named `label`.
     pub fn with_other(mut self, threshold: f64, label: impl Into<String>) -> Self {
         self.other_threshold = threshold;
         self.other_label = label.into();
         self
     }
 
+    /// Set the height of a cell in cell widths; 2 by default.
     pub fn with_cell_aspect(mut self, aspect: f64) -> Self {
         self.cell_aspect = aspect;
         self
     }
 
+    /// Whether the chart is valid: rows, positive finite values, printable labels and fractions in range.
     pub fn valid(&self) -> bool {
         let text = |text: &str| !text.chars().any(char::is_control);
         self.rows > 0

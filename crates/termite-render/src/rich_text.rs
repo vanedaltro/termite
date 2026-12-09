@@ -12,12 +12,16 @@ use crate::{
 /// Optional overrides applied over the surrounding widget style.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TextStyle {
+    /// The text color; `None` keeps the surrounding one.
     pub foreground: Option<Color>,
+    /// The background; `None` keeps the surrounding one.
     pub background: Option<Color>,
+    /// Bold or not; `None` keeps the surrounding weight.
     pub bold: Option<bool>,
 }
 
 impl TextStyle {
+    /// Lay the overrides over `base`.
     pub fn apply(self, base: Style) -> Style {
         Style {
             foreground: self.foreground.unwrap_or(base.foreground),
@@ -27,21 +31,41 @@ impl TextStyle {
     }
 }
 
+/// What activating a span does.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextTarget {
+    /// Open this URL.
     Link(String),
+    /// Report this application action.
     Action(u64),
 }
 
+/// A run of text with one style and an optional target.
+///
+/// ```
+/// use termite_render::{Color, RichText, TextSpan, TextStyle, TextTarget};
+///
+/// let bold = TextStyle { bold: Some(true), ..TextStyle::default() };
+/// let text = RichText::new(vec![
+///     TextSpan::plain("Read the "),
+///     TextSpan::plain("guide").styled(bold).targeted(TextTarget::Link("https://example.com".into())),
+/// ]);
+/// assert_eq!(text.spans.len(), 2);
+/// # let _ = Color::Default;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextSpan {
+    /// The text.
     pub text: String,
+    /// Its style overrides.
     pub style: TextStyle,
+    /// What activating it does, if anything.
     pub target: Option<TextTarget>,
 }
 
 impl TextSpan {
+    /// Unstyled text with no target.
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
@@ -50,33 +74,44 @@ impl TextSpan {
         }
     }
 
+    /// Set the style overrides.
     pub fn styled(mut self, style: TextStyle) -> Self {
         self.style = style;
         self
     }
 
+    /// Set what activating the span does.
     pub fn targeted(mut self, target: TextTarget) -> Self {
         self.target = Some(target);
         self
     }
 }
 
+/// How lines are aligned.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextAlign {
+    /// At the start of the line.
     #[default]
     Start,
+    /// Centered.
     Center,
+    /// At the end of the line.
     End,
+    /// Stretched to the full width; wrapping text then breaks at words.
     Justify,
 }
 
+/// What happens to text wider than the width.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextOverflow {
+    /// Continue on the next row.
     #[default]
     Wrap,
+    /// Cut at the edge.
     Clip,
+    /// Cut at the edge with a trailing `…`.
     Ellipsis,
 }
 
@@ -86,8 +121,11 @@ pub enum TextOverflow {
 /// struct literal.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TextFlow {
+    /// How lines are aligned.
     pub align: TextAlign,
+    /// What happens to text wider than the width.
     pub overflow: TextOverflow,
+    /// Wrap at word boundaries instead of at any grapheme.
     pub word_wrap: bool,
     /// Where `word_wrap` may end a line: after spaces (the default) or at
     /// UAX #14 opportunities ([`LineBreaks::Unicode`]).
@@ -103,12 +141,18 @@ type StyledGlyph<'text, 'target> = (
     usize,
 );
 
+/// Styled text: spans with alignment, overflow and a scroll viewport.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct RichText {
+    /// The spans, in order.
     pub spans: Vec<TextSpan>,
+    /// How lines are aligned.
     pub align: TextAlign,
+    /// What happens to text wider than the width.
     pub overflow: TextOverflow,
+    /// Columns scrolled past on the left.
     pub scroll_x: u16,
+    /// Rows scrolled past at the top.
     pub scroll_y: u16,
     /// Optional height reservation when this text is a child of a column.
     pub rows: Option<u16>,
@@ -117,7 +161,9 @@ pub struct RichText {
 /// A rich text run with optional overrides for terminal text attributes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttributedTextSpan {
+    /// The text run.
     pub span: TextSpan,
+    /// Inline attribute overrides for the run.
     pub attributes: TextAttributeOverrides,
 }
 
@@ -148,6 +194,7 @@ impl From<RichText> for AttributedRichText {
 }
 
 impl AttributedRichText {
+    /// Attributed text from `spans`.
     pub fn new(spans: Vec<AttributedTextSpan>) -> Self {
         if spans
             .iter()
@@ -166,12 +213,14 @@ impl AttributedRichText {
         }
     }
 
+    /// Set the alignment and overflow.
     pub fn with_flow(mut self, align: TextAlign, overflow: TextOverflow) -> Self {
         self.text.align = align;
         self.text.overflow = overflow;
         self
     }
 
+    /// Set the scroll offsets and an optional height reservation.
     pub fn with_viewport(mut self, scroll_x: u16, scroll_y: u16, rows: Option<u16>) -> Self {
         self.text.scroll_x = scroll_x;
         self.text.scroll_y = scroll_y;
@@ -185,6 +234,7 @@ impl AttributedRichText {
         self
     }
 
+    /// Whether word-wrapped rows drop their leading breakable spaces.
     pub fn wrap_trim(&self) -> bool {
         self.trim_wrap
     }
@@ -195,11 +245,13 @@ impl AttributedRichText {
         flow
     }
 
+    /// Count the laid-out rows before viewport scrolling or height reservation.
     pub fn total_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
         let flow = flow.unwrap_or_else(|| self.default_flow());
         self.text.count_rows(width, flow, self.trim_wrap)
     }
 
+    /// The rows the text wants at `width`: its height reservation, or its rows after scrolling, at least 1.
     pub fn desired_rows(&self, width: u16, flow: Option<TextFlow>) -> u16 {
         self.text.rows.unwrap_or_else(|| {
             self.total_rows(width, flow)
@@ -208,10 +260,12 @@ impl AttributedRichText {
         })
     }
 
+    /// The text without its attributes.
     pub fn as_text(&self) -> &RichText {
         &self.text
     }
 
+    /// Scroll to the row `scroll_y`.
     pub fn set_scroll_y(&mut self, scroll_y: u16) {
         self.text.scroll_y = scroll_y;
     }
@@ -242,10 +296,12 @@ impl AttributedRichText {
         }
     }
 
+    /// The text, dropping its attributes.
     pub fn into_text(self) -> RichText {
         self.text
     }
 
+    /// The spans with their attributes.
     pub fn into_spans(self) -> Vec<AttributedTextSpan> {
         self.text
             .spans
@@ -258,16 +314,19 @@ impl AttributedRichText {
             .collect()
     }
 
+    /// The spans broken into word-wrapped rows of at most `width` columns.
     pub fn word_wrapped_spans(&self, width: NonZeroU16) -> Vec<AttributedTextSpan> {
         self.text.wrap_spans(width, |index| {
             self.attributes.get(index).copied().unwrap_or_default()
         })
     }
 
+    /// Whether any span carries attribute overrides.
     pub fn has_attributes(&self) -> bool {
         !self.attributes.is_empty()
     }
 
+    /// Lay the text out in `width` by `height` cells, returning each glyph with its attributes.
     pub fn layout(
         &self,
         width: u16,
@@ -298,13 +357,20 @@ impl AttributedRichText {
     }
 }
 
+/// One laid-out grapheme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextGlyph<'a> {
+    /// The column, from zero.
     pub column: u16,
+    /// The row, from zero.
     pub row: u16,
+    /// The grapheme.
     pub text: String,
+    /// Its width in columns.
     pub width: u16,
+    /// Its style overrides.
     pub style: TextStyle,
+    /// Its span's target, if any.
     pub target: Option<&'a TextTarget>,
     /// Byte offset of the source grapheme in the concatenated span text.
     /// Synthetic glyphs such as an overflow ellipsis have no source.
@@ -312,6 +378,7 @@ pub struct TextGlyph<'a> {
 }
 
 impl RichText {
+    /// One unstyled span of `text`.
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             spans: vec![TextSpan::plain(text)],
@@ -319,6 +386,7 @@ impl RichText {
         }
     }
 
+    /// Text from `spans` with the default flow.
     pub fn new(spans: Vec<TextSpan>) -> Self {
         Self {
             spans,
@@ -326,6 +394,7 @@ impl RichText {
         }
     }
 
+    /// The rows the text wants at `width`: its height reservation, or its rows after scrolling, at least 1.
     pub fn desired_rows(&self, width: u16) -> u16 {
         self.rows.unwrap_or_else(|| {
             self.total_rows(width, None)
@@ -387,6 +456,7 @@ impl RichText {
         self.layout_with_flow(width, height, self.default_flow())
     }
 
+    /// The rows the text wants at `width` with `flow`.
     pub fn desired_rows_with_flow(&self, width: u16, flow: TextFlow) -> u16 {
         self.rows.unwrap_or_else(|| {
             self.total_rows(width, Some(flow))
@@ -395,6 +465,7 @@ impl RichText {
         })
     }
 
+    /// Lay the text out in `width` by `height` cells with `flow`.
     pub fn layout_with_flow(&self, width: u16, height: u16, flow: TextFlow) -> Vec<TextGlyph<'_>> {
         self.layout_with_bidi(width, height, flow, bidi::active_bidi())
     }

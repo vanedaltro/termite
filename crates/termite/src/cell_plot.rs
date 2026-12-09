@@ -22,10 +22,12 @@ pub struct PlotContext {
 }
 
 impl PlotContext {
+    /// A context that paints with color.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Paint without color.
     pub fn with_no_color(mut self, no_color: bool) -> Self {
         self.no_color = no_color;
         self
