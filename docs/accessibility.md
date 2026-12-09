@@ -28,7 +28,7 @@ What you can rely on in 0.4.1 and on `main`:
 - **Browser blink.** The browser painter stops blinking text when the
   operating system asks for reduced motion.
 
-New on `main` (ABI 1.NEXT, not yet released):
+New on `main` (ABI 1.139, not yet released):
 
 - **Accessible palettes.** `switch_theme` selects `high-contrast-dark`,
   `high-contrast-light`, `colorblind-dark` or `colorblind-light` without

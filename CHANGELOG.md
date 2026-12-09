@@ -87,7 +87,7 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite-widget-gantt` (a timeline), as unpublished crates whose
   examples draw identical frames in immediate and retained mode.
 - The [writing widgets guide](docs/writing-widgets.md).
-- Accessible palettes (Milestone 10, ABI 1.NEXT): `high-contrast-dark` and
+- Accessible palettes (Milestone 10, ABI 1.139): `high-contrast-dark` and
   `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on
   `background`, `surface` and `panel`, and `colorblind-dark` and
   `colorblind-light`, which reach AA (4.5:1) and carry severity by a
@@ -98,7 +98,7 @@ operations, so clients built against an older 1.x ABI keep working.
   `ThemePalette::high_contrast`, `ThemePalette::colorblind`,
   `ThemePalette::named` and `BUILT_IN_THEMES`. The default `dark` and
   `light` palettes are unchanged.
-- Contrast checks (ABI 1.NEXT): the `termite::contrast` module with the
+- Contrast checks (ABI 1.139): the `termite::contrast` module with the
   WCAG 2.x luminance and ratio, AA, AAA and the 3:1 non-text threshold,
   OKLab and colour-vision simulation; the `theme_contrast` operation
   (`Session::theme_contrast`), which checks a palette after the session's
@@ -108,7 +108,7 @@ operations, so clients built against an older 1.x ABI keep working.
   `devtools_contrast_overlay` (`Session::set_contrast_overlay`) with a
   Contrast panel in the browser inspector that marks the findings in the
   terminal.
-- Reduced motion (ABI 1.NEXT): SGR slow and rapid blink is kept out of the
+- Reduced motion (ABI 1.139): SGR slow and rapid blink is kept out of the
   terminal output of every backend and viewport while reduced motion is on
   (the frame keeps the attribute), and applications read the state with
   `Session::reduced_motion` or `{"op":"reduced_motion"}` without `enabled`.

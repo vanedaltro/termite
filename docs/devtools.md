@@ -82,7 +82,7 @@ panels:
   value of each property and the selector it came from. The painted cell
   shows the actual colors of the component's first visible cell.
 - **Widget state** shows the `widget_state` reply for a selected widget.
-- **Contrast** (ABI 1.NEXT) audits the frame with
+- **Contrast** (ABI 1.139) audits the frame with
   [`contrast_audit`](dashboard-protocol.md#contrast-checks) while **Mark
   low-contrast text in the terminal** is checked. It lists each run of text
   below the chosen level (AA, 4.5:1, or AAA, 7:1) with its component key,
@@ -143,14 +143,14 @@ operations return an error until `devtools_start` runs.
 | --- | --- | --- |
 | `devtools_start` | Optional `server` (default `true`), optional `event_limit` (1 to 4096, default 256) | The status |
 | `devtools_stop` | | `{"stopped": bool}` |
-| `devtools_status` | | `active`, `server`, `url` (or null), `inspect_mode`, `selected`, `contrast_overlay` (ABI 1.NEXT, the overlay level or null), `event_limit`, `events` retained, `dropped`, and `servers`, the number of inspector server threads in the process |
+| `devtools_status` | | `active`, `server`, `url` (or null), `inspect_mode`, `selected`, `contrast_overlay` (ABI 1.139, the overlay level or null), `event_limit`, `events` retained, `dropped`, and `servers`, the number of inspector server threads in the process |
 | `devtools_tree` | | `nodes`: each has `key`, `generation`, `kind`, `id`, `classes`, `parent`, `depth` and `bounds` (`[x, y, width, height]` or null), plus `focus` and `selected` |
 | `devtools_style` | `key` | `key`, `kind`, `id`, `classes`, `inline`, `rules` (lowest priority first, each with `index`, `selector`, `specificity` and `declarations` of `property`, `value`, `important` and `applied`), `values` (the winning `property`, `value`, `important`, `selector` and `rule`), and `cell` (the first visible cell's `column`, `row`, `symbol`, encoded and CSS `foreground` and `background`, and `bold`) |
 | `devtools_events` | Optional `since` sequence number and `kinds` list | `events` (each with `sequence`, `time_ms`, `kind`, `key` and `detail`), `retained` and `dropped` |
 | `devtools_timings` | | `frames`: the last 32 drawn frames, each with `sequence`, `pass`, `render_us` and `flush_us` |
 | `devtools_select` | `key` or null | `{"selected": key}`. The terminal outlines the component with indexed color 5 |
 | `devtools_inspect_mode` | `enabled` | `{"inspect_mode": bool}` |
-| `devtools_contrast_overlay` | `level` (`aa` or `aaa`) or null | `{"contrast_overlay": level}`. ABI 1.NEXT. The terminal marks each run `contrast_audit` reports at that level with indexed color 11 |
+| `devtools_contrast_overlay` | `level` (`aa` or `aaa`) or null | `{"contrast_overlay": level}`. ABI 1.139. The terminal marks each run `contrast_audit` reports at that level with indexed color 11 |
 | `devtools_stylesheet` | | `{"css": source}` |
 | `devtools_apply_stylesheet` | `css` | `applied`, and a `diagnostic` with `message`, `line` and `column` when the edit was rejected |
 

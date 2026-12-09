@@ -37,8 +37,8 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `switch_theme` | `name` of a built-in or registered palette | `null` |
 | `theme_names` |  | `names` of the registered palettes (`dark`, `light` and custom ones) in sorted order |
 | `theme_state` |  | Current `name`, `appearance`, `styles`, and effective `tokens` |
-| `theme_contrast` | `theme` name of a built-in or registered palette, optional `level` (`aa` default, or `aaa`) | ABI 1.NEXT. `theme`, `level`, `pass`, every checked pair and the severity `separation` ([contrast checks](#contrast-checks)) |
-| `contrast_audit` | optional `level` (`aa` default, or `aaa`) | ABI 1.NEXT. `level`, `pass`, low-contrast `findings` and `unknown` runs of the arranged frame ([contrast checks](#contrast-checks)) |
+| `theme_contrast` | `theme` name of a built-in or registered palette, optional `level` (`aa` default, or `aaa`) | ABI 1.139. `theme`, `level`, `pass`, every checked pair and the severity `separation` ([contrast checks](#contrast-checks)) |
+| `contrast_audit` | optional `level` (`aa` default, or `aaa`) | ABI 1.139. `level`, `pass`, low-contrast `findings` and `unknown` runs of the arranged frame ([contrast checks](#contrast-checks)) |
 | `syntax_catalog` |  | ABI 1.119. `available`, installed `grammars` with `name`, `abi`, `packaged` and `packaged_query`, and sorted `themes` and `profiles`. See [editor syntax profiles](#editor-syntax-profiles) |
 | `define_syntax_theme` | `name`, `styles` mapping capture names to style fields | `null` |
 | `define_syntax_profile` | `name`, `grammar`, `theme`, optional `query` source | `null` |
@@ -668,11 +668,11 @@ Custom names and token names use ASCII letters, digits, underscores, or hyphens.
 
 ABI 1.137 adds `"fallback": true` to the `token` operation. A fallback token resolves like an override while no palette defines its name, but it sits below the selected palette: `switch_theme` replaces it with the palette's value, and switching back to a palette without the name shows it again. Explicit overrides still take precedence over both. Application layers that start without a theme register their default colors this way, so a later switch to `light` or `dark` changes every token instead of keeping the defaults (the Python app layer's `DEFAULT_TOKENS` and Go's `tui.DefaultTokens` do). Without the field, `token` behaves exactly as before. Rust exposes `Session::set_fallback_color_token`. The [fallback token replay](../tests/fixtures/theme-fallback-tokens.ndjson) switches between palettes with fallback and explicit tokens. The `theme` operation still replaces the four widget styles and preserves the selected palette's name, appearance, and tokens. Registering a custom palette again replaces it and refreshes the active frame if selected. The built-in names are reserved.
 
-ABI 1.NEXT adds four accessible built-in palettes with the same twelve base tokens as `dark` and `light`, so every stylesheet works unchanged: `high-contrast-dark` and `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on `background`, `surface` and `panel`, and `colorblind-dark` and `colorblind-light`, where every text token reaches AA (4.5:1) and `success`, `warning` and `error` are blue, yellow and reddish purple so they stay apart under protanopia, deuteranopia and tritanopia. `switch_theme` selects them without registration, and their names are reserved like `dark` and `light`. `theme_names` keeps listing the registered palettes only, so its reply is unchanged. The default `dark` and `light` palettes are unchanged; `light` misses AA for `accent` (4.44:1) and `muted` (4.46:1) on `panel`, so applications that need AA in a light appearance select `high-contrast-light`. Rust exposes `ThemePalette::high_contrast`, `ThemePalette::colorblind`, `ThemePalette::named` and `BUILT_IN_THEMES`.
+ABI 1.139 adds four accessible built-in palettes with the same twelve base tokens as `dark` and `light`, so every stylesheet works unchanged: `high-contrast-dark` and `high-contrast-light`, where every text token reaches WCAG AAA (7:1) on `background`, `surface` and `panel`, and `colorblind-dark` and `colorblind-light`, where every text token reaches AA (4.5:1) and `success`, `warning` and `error` are blue, yellow and reddish purple so they stay apart under protanopia, deuteranopia and tritanopia. `switch_theme` selects them without registration, and their names are reserved like `dark` and `light`. `theme_names` keeps listing the registered palettes only, so its reply is unchanged. The default `dark` and `light` palettes are unchanged; `light` misses AA for `accent` (4.44:1) and `muted` (4.46:1) on `panel`, so applications that need AA in a light appearance select `high-contrast-light`. Rust exposes `ThemePalette::high_contrast`, `ThemePalette::colorblind`, `ThemePalette::named` and `BUILT_IN_THEMES`.
 
 ### Contrast checks
 
-ABI 1.NEXT adds two read-only checks. Ratios follow WCAG 2.x: sRGB channels are linearized with the 0.04045 threshold and the 2.4 exponent, weighted 0.2126, 0.7152 and 0.0722 into a relative luminance, and the ratio is `(lighter + 0.05) / (darker + 0.05)`, rounded to two decimals in replies. Text needs 4.5:1 for `aa` and 7:1 for `aaa`; terminal cells are never large text. Colours are measured after the session's palette handling and colour depth, so an `indexed` session measures the xterm cube colours the terminal receives. Colours that come from the terminal's own palette (the default colour, named colours and indexed 0 to 15 with native palette handling) are unknown: their `ratio` and `pass` are `null` and they never pass. Colours use the usual encoding.
+ABI 1.139 adds two read-only checks. Ratios follow WCAG 2.x: sRGB channels are linearized with the 0.04045 threshold and the 2.4 exponent, weighted 0.2126, 0.7152 and 0.0722 into a relative luminance, and the ratio is `(lighter + 0.05) / (darker + 0.05)`, rounded to two decimals in replies. Text needs 4.5:1 for `aa` and 7:1 for `aaa`; terminal cells are never large text. Colours are measured after the session's palette handling and colour depth, so an `indexed` session measures the xterm cube colours the terminal receives. Colours that come from the terminal's own palette (the default colour, named colours and indexed 0 to 15 with native palette handling) are unknown: their `ratio` and `pass` are `null` and they never pass. Colours use the usual encoding.
 
 `theme_contrast` checks a palette: every text token (`foreground`, `primary`, `secondary`, `accent`, `success`, `warning`, `error`, `muted`) on each fill token (`background`, `surface`, `panel`), `foreground` on `boost`, and the palette's widget styles, named `text.foreground` on `text.background` and so on for `button`, `focused_button` and `disabled_button`. Each pair has `foreground`, `background`, `foreground_color`, `background_color`, `ratio` and `pass`; the disabled button is reported with `"exempt": true` and never fails the palette. `pass` is true when every pair that is not exempt is known and meets the level. `separation` gives the closest pair of severity colours under the three colour-vision deficiencies, simulated with the Machado, Oliveira and Fernandes (2009) matrices at full severity, as its OKLab `distance`, `deficiency` and `pair`; the colourblind palettes keep it at 0.09 or more.
 
@@ -1463,13 +1463,13 @@ unselectable. Rust exposes `Node::with_styled_label` for buttons,
 | `start_transition` | `id`, `from`, `to`, `timing`, optional `delay_ms` and `easing` | `null` |
 | `transition_value` | `id` | Current value or `null` |
 | `cancel_transition` | `id` | `cancelled` |
-| `reduced_motion` | optional `enabled` | `null` when `enabled` is set; without it (ABI 1.NEXT), `enabled` with the current state |
+| `reduced_motion` | optional `enabled` | `null` when `enabled` is set; without it (ABI 1.139), `enabled` with the current state |
 | `poll_motion` | None | Event with `kind` (`completed` or `cancelled`), `id`, and `value`, or `null` |
 
 Reduced motion settles every runtime animation at once: programmatic and
 stylesheet transitions, animated scrolling, table cursor reveals, log
 appends, footer key strips, tab tracks, loading dots and the editor caret
-blink. In ABI 1.NEXT it also keeps SGR slow and rapid blink out of the
+blink. In ABI 1.139 it also keeps SGR slow and rapid blink out of the
 terminal output of every backend and viewport; the frame, its snapshots and
 `inspect_cell` keep the attribute. `{"op":"reduced_motion"}` without
 `enabled` reads the state (Rust `Session::reduced_motion`), so applications
@@ -3127,7 +3127,7 @@ identity and bounds. `devtools_style` lists the stylesheet rules that match
 a component, with their specificity and the winning declarations.
 `devtools_events`, `devtools_timings`, `devtools_select`,
 `devtools_inspect_mode`, `devtools_stylesheet`, `devtools_apply_stylesheet`
-and `devtools_stop` complete the set. ABI 1.NEXT adds
+and `devtools_stop` complete the set. ABI 1.139 adds
 `devtools_contrast_overlay` with a `level` (`aa` or `aaa`, or `null` to
 clear): the presented frame marks each run that
 [`contrast_audit`](#contrast-checks) reports at that level on a highlighted
