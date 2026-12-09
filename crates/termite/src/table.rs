@@ -1474,6 +1474,10 @@ fn append_styled_cell(
         while let Some((glyph, attributes)) =
             glyphs.next_if(|(glyph, _)| glyph.row == first + offset as u16)
         {
+            // A right-to-left cell is aligned to its right edge.
+            if glyph.column > used {
+                line.push(padding(usize::from(glyph.column - used)));
+            }
             line.push(style.span(glyph.text, glyph.style, attributes));
             used = glyph.column + glyph.width;
         }
@@ -1485,6 +1489,9 @@ fn append_styled_cell(
 }
 
 fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
+    if termite_render::bidi::active_bidi().affects(text) {
+        return pad_bidi(text, width, padding);
+    }
     let available = usize::from(width);
     let mut used = 0;
     let [left, right] = padding.map(usize::from);
@@ -1500,5 +1507,25 @@ fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
         value.push_str(glyph);
     }
     value.push_str(&" ".repeat(available - used + right));
+    value
+}
+
+/// [`pad`] for a cell in the active bidi context: its first line in visual
+/// order, aligned against its own paragraph direction.
+fn pad_bidi(text: &str, width: u16, padding: [u16; 2]) -> String {
+    let [left, right] = padding.map(usize::from);
+    let line = RichText {
+        overflow: TextOverflow::Clip,
+        ..RichText::plain(text)
+    };
+    let mut value = " ".repeat(left);
+    let mut used = 0;
+    for glyph in line.layout(width, 1) {
+        let column = usize::from(glyph.column);
+        value.push_str(&" ".repeat(column.saturating_sub(used)));
+        value.push_str(&glyph.text);
+        used = column + usize::from(glyph.width);
+    }
+    value.push_str(&" ".repeat(usize::from(width).saturating_sub(used) + right));
     value
 }

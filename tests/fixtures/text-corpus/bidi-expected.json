@@ -1,0 +1,61 @@
+{
+  "description": "Expected visual order of the corpus lines with right-to-left text (UAX #9 rules L1 to L4), as Termite paints them in a label or field while the session reorders (bidi on). Each line is a right-to-left paragraph (direction auto: the first strong character is right to left), so it is aligned to the right edge. `visual` lists the clusters from left to right; combining marks stay on their base. Checked by crates/termite/tests/bidi_text.rs.",
+  "entries": [
+    {
+      "id": "arabic-greeting",
+      "text": "السلام عليكم",
+      "direction": "rtl",
+      "width": 12,
+      "visual": "مكيلع مالسلا",
+      "note": "Two Arabic words: the word order and the letters of each word are reversed. Termite does not shape: each letter keeps its own cell."
+    },
+    {
+      "id": "arabic-harakat",
+      "text": "مَرْحَبًا",
+      "direction": "rtl",
+      "width": 5,
+      "visual": "ابًحَرْمَ",
+      "note": "The harakat stay on their letters while the five clusters are reversed."
+    },
+    {
+      "id": "arabic-digits",
+      "text": "العدد ٤٢ من ١٠٠",
+      "direction": "rtl",
+      "width": 15,
+      "visual": "١٠٠ نم ٤٢ ددعلا",
+      "note": "Arabic-Indic digits (bidi class AN) keep their left-to-right order inside the right-to-left paragraph."
+    },
+    {
+      "id": "hebrew-numbers",
+      "text": "גרסה 2.5 שוחררה ב-2026",
+      "direction": "rtl",
+      "width": 22,
+      "visual": "2026-ב הררחוש 2.5 הסרג",
+      "note": "European numbers with their separators (2.5, 2026) read left to right; the hyphen joins ב and 2026."
+    },
+    {
+      "id": "hebrew-niqqud",
+      "text": "שָׁלוֹם",
+      "direction": "rtl",
+      "width": 4,
+      "visual": "םוֹלשָׁ",
+      "note": "The points stay on their letters while the four clusters are reversed."
+    },
+    {
+      "id": "hebrew-mixed-latin",
+      "text": "קובץ README.md נשמר",
+      "direction": "rtl",
+      "width": 19,
+      "visual": "רמשנ README.md ץבוק",
+      "note": "The Latin run keeps its order between the reversed Hebrew words."
+    },
+    {
+      "id": "zwnj-persian",
+      "text": "می‌خواهم",
+      "direction": "rtl",
+      "width": 7,
+      "visual": "مهاوخی‌م",
+      "note": "The ZWNJ stays in the cluster of the letter before it, which moves whole."
+    }
+  ]
+}

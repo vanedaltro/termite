@@ -257,6 +257,13 @@ pub fn scenarios() -> Vec<Scenario> {
             full_repaint: false,
             build: |size| Ok(Box::new(EmojiLabels::new(size)?)),
         },
+        Scenario {
+            name: "text_bidi_label",
+            size: wide,
+            description: "Change 20 labels of Hebrew and Arabic with numbers and Latin, reordered by the bidi algorithm, and draw",
+            full_repaint: false,
+            build: |size| Ok(Box::new(BidiLabels::new(size)?)),
+        },
     ]);
     list
 }
@@ -437,6 +444,49 @@ fn emoji_view(tick: u64) -> Node {
         })
         .collect();
     Node::column(1, labels)
+}
+
+/// Right-to-left corpus lines with numbers, Latin runs and brackets.
+const BIDI_SAMPLES: [&str; 5] = [
+    "גרסה 2.5 שוחררה ב-2026",
+    "קובץ README.md נשמר",
+    "السلام عليكم (مرحبا)",
+    "العدد ٤٢ من ١٠٠",
+    "שָׁלוֹם [עולם]",
+];
+
+fn bidi_view(tick: u64) -> Node {
+    let labels = (0..EMOJI_LABELS)
+        .map(|index| {
+            let sample = BIDI_SAMPLES[((index + tick) % BIDI_SAMPLES.len() as u64) as usize];
+            Node::label(100 + index, format!("{index:02} {sample} {tick}"))
+        })
+        .collect();
+    Node::column(1, labels)
+}
+
+/// Labels with right-to-left text in a session that reorders them.
+struct BidiLabels {
+    session: Session,
+    tick: u64,
+}
+
+impl BidiLabels {
+    fn new(size: Size) -> Result<Self, Error> {
+        let mut session = Session::headless(size, Theme::default())?;
+        session.set_bidi(termite::BidiMode::On)?;
+        session.submit(bidi_view(0))?;
+        session.draw()?;
+        Ok(Self { session, tick: 0 })
+    }
+}
+
+impl Workload for BidiLabels {
+    fn frame(&mut self) -> Result<Frame, Error> {
+        self.tick += 1;
+        self.session.submit(bidi_view(self.tick))?;
+        self.session.draw()
+    }
 }
 
 struct EmojiLabels {

@@ -225,6 +225,27 @@ operations, so clients built against an older 1.x ABI keep working.
   them and word movement in all six languages.
 - `termite_tui.testing.clusters` splits text into grapheme clusters with
   the Python standard library (it agrees with every corpus line).
+- Opt-in bidirectional text (ABI 1.145, text package C): `Session::set_bidi`
+  with `BidiMode` (`off` by default, `on`, `auto`), the `bidi` and
+  `set_bidi` requests, the `bidi_text` feature name and `TERMITE_BIDI` for
+  live sessions. Labels, buttons, rich text and table cells are wrapped in
+  logical order and each display line is reordered with the Unicode
+  bidirectional algorithm (`unicode-bidi`, alloc-only, in the new
+  `termite_render::bidi` module with a mirroring table and a prefilter that
+  skips text without right-to-left characters); `start` and `end`
+  alignment follow the paragraph direction from the new inherited
+  `direction` stylesheet property (`auto`, `ltr`, `rtl`). Fields and
+  editors show each line in visual order, move Left and Right by screen
+  cell on lines with right-to-left text (the `caret_movement` editor option,
+  `Editor::caret_movement`, selects logical movement), paint selections as
+  several segments and map pointer hits to logical offsets; screen
+  selection copies logical text. While reordering, a live terminal is asked
+  for explicit bidi mode (`CSI 8 l`), restored on suspend and close.
+  `RichText::layout_with_bidi`, `AttributedRichText::layout_with_bidi` and
+  `CellBuffer::paint_with_bidi` take the context explicitly in `no_std`
+  builds. With reordering off, every frame and terminal byte is unchanged.
+- `tests/fixtures/text-corpus/bidi-expected.json`: the expected visual order
+  of the corpus lines with right-to-left text, and the `bidi-text` replay.
 
 ### Changed
 

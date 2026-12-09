@@ -465,9 +465,13 @@ impl Session {
     }
 
     /// Run `scope` with the session's width profile active on this thread.
+    /// The session's bidi reordering is scoped with it.
     pub(crate) fn with_text_width<T>(&mut self, scope: impl FnOnce(&mut Self) -> T) -> T {
         let profile = self.text_width.profile;
-        text::with_profile(profile, || scope(self))
+        let reorders = self.bidi_reorders();
+        text::with_profile(profile, || {
+            crate::text_bidi::with_session_reorders(reorders, || scope(self))
+        })
     }
 
     /// Apply `TERMITE_TEXT_WIDTH` to a newly opened live session. An invalid

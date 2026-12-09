@@ -113,6 +113,7 @@ pub(crate) struct Styles {
     pub(crate) uses_action_link_hover: bool,
     uses_pointer_shapes: bool,
     uses_text_flow: bool,
+    uses_direction: bool,
     /// Properties named by any transition declaration, tracked on every node.
     transition_properties: Vec<Property>,
     pub(crate) motion: StyleMotion,
@@ -657,6 +658,7 @@ enum Property {
     ScrollbarActiveTrack,
     ScrollbarActiveThumb,
     ScrollbarCorner,
+    Direction,
     Transition,
 }
 
@@ -1544,6 +1546,7 @@ enum Value {
     Pointer(&'static str),
     Align(TextAlign),
     Overflow(TextOverflow),
+    Direction(crate::Direction),
     ScrollOverflow(ScrollbarVisibility),
     WordWrap(bool),
     Layer(String),
@@ -2053,6 +2056,10 @@ impl Styles {
             .iter()
             .flat_map(|rule| &rule.declarations)
             .any(|declaration| declaration.property == Property::Pointer);
+        self.uses_direction = rules
+            .iter()
+            .flat_map(|rule| &rule.declarations)
+            .any(|declaration| declaration.property == Property::Direction);
         self.uses_text_flow = rules
             .iter()
             .flat_map(|rule| &rule.declarations)
@@ -2649,6 +2656,24 @@ impl Styles {
                     Some(_) => false,
                 },
             },
+        })
+    }
+
+    /// The paragraph direction of the last node in `path`: the `direction`
+    /// declared on it or, as in CSS, inherited from its nearest ancestor.
+    pub(crate) fn direction(
+        &self,
+        path: &[&Node],
+        context: SelectorContext<'_>,
+    ) -> Option<crate::Direction> {
+        if !self.uses_direction {
+            return None;
+        }
+        (1..=path.len()).rev().find_map(|end| {
+            match self.winners(&path[..end], context)[Property::Direction as usize] {
+                Some((_, Value::Direction(direction))) => Some(*direction),
+                _ => None,
+            }
         })
     }
 
@@ -4100,6 +4125,7 @@ fn longhand(name: &str) -> Option<Property> {
         "text-align" => Property::TextAlign,
         "text-wrap" => Property::TextWrap,
         "text-overflow" => Property::TextOverflow,
+        "direction" => Property::Direction,
         "line-pad" => Property::LinePad,
         "hatch" => Property::Hatch,
         "keyline" => Property::Keyline,
@@ -4484,6 +4510,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             }),
             Property::LinePad => Value::Cells(value.parse::<std::num::NonZeroU16>().ok()?.get()),
             Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
+            Property::Direction => Value::Direction(crate::Direction::from_name(value)?),
             Property::TextOverflow => Value::Overflow(match value {
                 "fold" => TextOverflow::Wrap,
                 "clip" => TextOverflow::Clip,

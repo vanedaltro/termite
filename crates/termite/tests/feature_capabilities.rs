@@ -74,6 +74,7 @@ fn named_features_have_no_legacy_bit() {
             "text_width_probe",
             "text_width_profiles",
             "frame_caret",
+            "bidi_text",
         ]
     );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
@@ -91,6 +92,8 @@ fn named_features_have_no_legacy_bit() {
     );
     // The frame caret, `frame_state` and the editor preedit arrived in ABI 1.144.
     assert_eq!(document::NAMED_FEATURES[5], ("frame_caret", 144));
+    // Bidirectional text arrived in ABI 1.145.
+    assert_eq!(document::NAMED_FEATURES[6], ("bidi_text", 145));
 }
 
 #[test]

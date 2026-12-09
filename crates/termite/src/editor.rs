@@ -14,6 +14,8 @@ use crate::{
     syntax_profile::SyntaxPaint,
 };
 
+mod bidi;
+
 const HISTORY_LIMIT: usize = 64;
 /// Subdued text for the suffix of a provider completion.
 const COMPLETION_PREVIEW: TextStyle = TextStyle {
@@ -153,6 +155,9 @@ pub struct Editor {
     preedit: Option<Preedit>,
     /// The preedit cells of a paint copy made by [`Editor::with_preedit`].
     preedit_paint: Option<Range<usize>>,
+    /// How Left and Right move on lines with right-to-left text while the
+    /// session reorders bidirectional text (ABI 1.145).
+    pub caret_movement: crate::CaretMovement,
 }
 
 /// Uncommitted input-method composition text of a field or editor.
@@ -233,6 +238,7 @@ impl Editor {
             preferred_column: None,
             preedit: None,
             preedit_paint: None,
+            caret_movement: crate::CaretMovement::Visual,
         }
     }
 
@@ -961,6 +967,7 @@ impl Editor {
             preferred_column: None,
             preedit: None,
             preedit_paint: None,
+            caret_movement: self.caret_movement,
         };
         // The copy is measured like the editor itself, under the active
         // width profile (B.3), so the preedit cells follow the profile too.
@@ -1276,6 +1283,13 @@ impl Editor {
     }
 
     fn move_cursor(&mut self, key: &KeySymbol, extend: bool) -> EditEvent {
+        if matches!(key, KeySymbol::Left | KeySymbol::Right)
+            && (extend || self.selection().is_empty())
+            && let Some(position) = bidi::visual_step(self, key)
+        {
+            self.move_to(position, extend);
+            return EditEvent::Selection;
+        }
         let cursor = self.cursor();
         let selection = self.selection();
         let text = self.value();
@@ -1328,6 +1342,9 @@ impl Editor {
     }
 
     pub(crate) fn caret_cells(&self) -> (u16, u16, u16) {
+        if let Some(cells) = bidi::caret_cells(self, 0) {
+            return cells;
+        }
         if let Some(template) = self.template.as_ref().filter(|_| self.mask.is_none()) {
             let display = self.template_display(template);
             let offset = self.template_caret(template, &display);
@@ -1570,6 +1587,11 @@ impl Editor {
         let focused = caret_state.focused;
         if self.mode == EditMode::Document && self.mask.is_none() && self.value().contains('\t') {
             return self.display_tabbed(viewport, paint, caret_state, layout, syntax);
+        }
+        if let Some(text) =
+            bidi::display(self, paint, viewport, caret_state, layout, syntax.clone())
+        {
+            return text;
         }
         let EditorViewport {
             rows,
@@ -2243,6 +2265,9 @@ impl EditorLayout {
 
     /// The caret's display column (after the gutter), row and cell width.
     pub(crate) fn caret_cell(&self, editor: &Editor) -> (u16, u16, u16) {
+        if let Some(cell) = bidi::wrapped_caret_cell(self, editor) {
+            return cell;
+        }
         let cursor = editor.cursor();
         let index = self.row_at(cursor);
         let Some(row) = self.rows.get(index) else {
@@ -2274,6 +2299,9 @@ impl EditorLayout {
     }
 
     pub(crate) fn hit(&self, editor: &Editor, row: usize, column: usize) -> Option<usize> {
+        if let Some(hit) = bidi::wrapped_hit(self, editor, row, column) {
+            return hit;
+        }
         let index = row;
         let row = self.rows.get(index)?;
         let column = column.saturating_sub(self.gutter);

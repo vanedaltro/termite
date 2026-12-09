@@ -635,3 +635,50 @@ What the first implementation settled where the design above left room:
 - **Bindings.** Python takes the caret as a character index (converted to
   bytes); Go, C, C++ and Lua take the protocol's byte offset. The Python
   `Input.preedit` and `TextArea.preedit` properties read `widget_state`.
+
+## Implementation notes (package C)
+
+What the bidi implementation settled where the design above left room:
+
+- **Opt-in, like the width probe.** The session `bidi` setting defaults to
+  `off`, so every frame, fixture reply and terminal byte is unchanged (the
+  corpus replay draws Hebrew and Arabic lines in logical order). `on`
+  reorders and requests BDSM explicit mode from a live terminal; `auto` does
+  the same except in Konsole (`KONSOLE_VERSION`), which reorders by its own
+  setting and ignores BDSM. This follows maintainer decisions 1 and 6
+  (opt-in for output changes in 0.6.0); the design's `auto` default can be
+  revisited when the terminal rows are measured.
+- **Levels once per text, order per line.** `BidiText` resolves the levels
+  of the whole text (paragraphs split at B separators) once; each display
+  line takes its clusters' levels, applies rule L1 on cluster classes and
+  reorders with `reorder_visual`, so wrapping a long paragraph stays linear.
+  Mirroring uses the Unicode 15.0 `Bidi_Mirroring_Glyph` pairs (428).
+- **Where it applies.** Labels, buttons and rich text reorder through the
+  rich text layout in their node's context (`with_bidi`); table cells are
+  laid out one paragraph per cell so columns never swap; fields and editors
+  build their rows in visual order themselves. Other widgets keep logical
+  order, and masked fields, template fields and documents with literal tabs
+  too. An explicit `direction: rtl` aligns to the right even with
+  reordering off; `auto` changes nothing until reordering is on.
+- **One cell per caret offset (decision 8 applied).** Left and Right move
+  visually by default and `caret_movement: logical` keeps logical movement.
+  A terminal caret is a cell, so the caret at an offset is drawn on the cell
+  of the cluster that starts there, or on the end-of-row cell, which sits
+  after the clusters of a left-to-right row and before (left of) those of a
+  right-to-left row. Every offset then has exactly one cell and visual
+  movement walks the cells left to right; at a direction boundary the caret
+  is therefore drawn on the cell of the following cluster rather than in
+  the run matching the paragraph direction, and the spec scenario was
+  worded accordingly. At the edge of a row Left and Right step logically to
+  the adjacent line. A soft-wrapped editor paints, hit-tests and places the
+  caret per display row but moves Left and Right in the order of the whole
+  line.
+- **Right-to-left rows are right aligned.** Unwrapped rows span the widest
+  line plus its caret cell, or the field width when wider; a right-to-left
+  row is padded on the left so its clusters end at the right edge. A
+  clipped right-to-left line keeps its logical start visible, with an
+  ellipsis on the left.
+- **No standard library.** `RichText::layout_with_bidi`,
+  `AttributedRichText::layout_with_bidi` and `CellBuffer::paint_with_bidi`
+  take the context explicitly; `bidi::with_bidi` (feature `std`) sets it
+  for a scope.

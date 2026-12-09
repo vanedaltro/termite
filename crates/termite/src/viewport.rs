@@ -154,6 +154,7 @@ impl Session {
                 session.requested_input = options.input;
                 session.start_devtools_from_environment();
                 session.apply_text_width_environment()?;
+                session.apply_bidi_environment()?;
                 Ok(session)
             }
         }

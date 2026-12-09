@@ -54,13 +54,13 @@ Depends on: A.2 (A.4 for paint). Blocks: E.5.
 
 Depends on: A.2, A.4. Blocks: E.6.
 
-- [ ] C.1 Add `unicode-bidi` (`default-features = false, features = ["hardcoded-data"]`) to `termite-render`, the mirroring table, and the RTL prefilter; check `cargo deny` and the alloc-only build.
-- [ ] C.2 Reorder display lines after wrapping in `RichText` layout and the retained painter; resolve `start`/`end` alignment against the paragraph direction; keep LTR output byte-identical.
-- [ ] C.3 Add the `direction` style property (`ltr`, `rtl`, `auto`) for labels, rich text, buttons, table cells, fields and editors.
-- [ ] C.4 Editor and field caret rules: visual Left/Right on RTL lines, `caret_movement: logical`, caret placement at direction boundaries, multi-segment selection paint, visual-to-logical pointer hits, Home/End.
-- [ ] C.5 Text selection over bidi lines: visual highlight, logical copy.
-- [ ] C.6 BDSM explicit mode while reordering, the `bidi` session setting and `TERMITE_BIDI`; restore on close.
-- [ ] C.7 Bidi expectations next to the corpus (`bidi-expected.json`) and tests for the Arabic and Hebrew entries; matrix rows for VTE, Konsole, mlterm and the default terminals.
+- [x] C.1 Add `unicode-bidi` (`default-features = false, features = ["hardcoded-data"]`) to `termite-render`, the mirroring table, and the RTL prefilter; check `cargo deny` and the alloc-only build. `termite_render::bidi` ([module](../../../crates/termite-render/src/bidi.rs)) with the Unicode 15.0 `Bidi_Mirroring_Glyph` pairs; the embedded example paints a right-to-left label.
+- [x] C.2 Reorder display lines after wrapping in `RichText` layout and the retained painter; resolve `start`/`end` alignment against the paragraph direction; keep LTR output byte-identical. Opt-in through the session `bidi` setting (off by default, see the implementation notes); every left-to-right corpus line paints identical frames with it on.
+- [x] C.3 Add the `direction` style property (`ltr`, `rtl`, `auto`) for labels, rich text, buttons, table cells, fields and editors. Inherited, as in CSS.
+- [x] C.4 Editor and field caret rules: visual Left/Right on RTL lines, `caret_movement: logical`, caret placement at direction boundaries, multi-segment selection paint, visual-to-logical pointer hits, Home/End. [Tests](../../../crates/termite/tests/bidi_text.rs)
+- [x] C.5 Text selection over bidi lines: visual highlight, logical copy.
+- [x] C.6 BDSM explicit mode while reordering, the `bidi` session setting and `TERMITE_BIDI`; restore on close. [PTY check](../../../tests/verify_transport.py) (`--bidi`)
+- [x] C.7 Bidi expectations next to the corpus (`bidi-expected.json`) and tests for the Arabic and Hebrew entries; matrix rows for VTE, Konsole, mlterm and the default terminals. [Expectations](../../../tests/fixtures/text-corpus/bidi-expected.json) (the seven corpus lines with right-to-left text, Persian included); the terminal rows are in the [text handling guide](../../../docs/text-handling.md#bidirectional-text) and the support matrix, from documented behaviour (not measured on a desktop yet).
 
 ## D. Input-method composition
 
@@ -82,6 +82,6 @@ E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 - [x] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [x] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged. `frame_state` is a new operation (`columns`, `rows`, `cursor`, `caret`); Rust has `Frame::caret`. ABI 1.144, feature name `frame_caret`. [Fixture](../../../tests/fixtures/input-preedit.ndjson)
 - [x] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B). ABI 1.143 (no new feature name: the fields are additive); [fixture](../../../tests/fixtures/text-editing.ndjson).
-- [ ] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C).
+- [x] E.6 `direction` property, `bidi` setting and `caret_movement` option in the protocol (after C). `bidi` and `set_bidi` requests, `options.caret_movement`, the `direction` stylesheet property, feature name `bidi_text` (ABI 1.145); [replay fixture](../../../tests/fixtures/bidi-text.ndjson).
 - [x] E.7 `preedit` in `widget_state` and the `preedit` part (after D); Python (`Pilot.compose`, `Input`/`TextArea` docs), Go (`tui.Text`, `tui.Compose`), C++ helpers, Lua wrappers, typed stubs. Python `Pilot.compose`/`Pilot.text` on the session, `run_test` and `headless` pilots and the typed `Input.preedit`/`TextArea.preedit` (mypy --strict); Go `tui.Compose`, `tui.Text`, `App.Preedit` and tuitest `Pilot.Compose`/`Pilot.Text`; C `termite_document_compose`/`termite_document_text_input`, C++ `termite::authoring::compose`/`text_input`, Lua `termite_authoring.compose`/`text_input`. ABI 1.144.
 - [ ] E.8 Documentation: a text-handling guide (profiles, probe, fallback table, bidi, IME per transport), registered in `site/build.py`; support-matrix rows; protocol pages; changelog and roadmap when delivered.
