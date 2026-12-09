@@ -66,10 +66,10 @@ Depends on: A.2, A.4. Blocks: E.6.
 
 D.1 to D.4 depend on nothing; D.5 and later depend on A.2. Blocks: E.7.
 
-- [ ] D.1 Add `InteractionInput::Text` and `InteractionInput::Compose` (start, update with text and caret, commit, cancel) with serde shapes; route them to the focused widget.
-- [ ] D.2 Editor preedit state: paint at the caret with the underline attribute and the `preedit` part, caret inside the preedit, commit as one undo step and one `changed`, cancel on Escape, blur and unmount; masked fields and templates.
-- [ ] D.3 Terminal caret following: after each frame, move the hidden terminal cursor to the focused editor's caret unless the application set a cursor; `terminal_caret` setting; pseudo-terminal test.
-- [ ] D.4 Kitty associated text: request flag 16 with key phases and map associated text to `Text` (crossterm change or CSI-u pre-parser, open question 7); tests with recorded byte streams.
+- [x] D.1 Add `InteractionInput::Text` and `InteractionInput::Compose` (start, update with text and caret, commit, cancel) with serde shapes; route them to the focused widget. [Tests](../../../crates/termite/tests/input_composition.rs)
+- [x] D.2 Editor preedit state: paint at the caret with the underline attribute and the `preedit` part, caret inside the preedit, commit as one undo step and one `changed`, cancel on Escape, blur and unmount; masked fields and templates. Paint, scroll and the terminal caret read `Editor::with_preedit`, a paint copy measured with the existing width functions, so D.5 changes the measurement in one place.
+- [x] D.3 Terminal caret following: after each frame, move the hidden terminal cursor to the focused editor's caret unless the application set a cursor; `terminal_caret` setting; pseudo-terminal test. Opt-in (`follow`; the default `off` keeps output unchanged, open question 6). [PTY check](../../../tests/verify_transport.py)
+- [x] D.4 Kitty associated text: request flag 16 with key phases and map associated text to `Text` (crossterm change or CSI-u pre-parser, open question 7); tests with recorded byte streams. Termite's own decoder, [`kitty_input.rs`](../../../crates/termite/src/kitty_input.rs), reads the terminal on Unix while key phases are on.
 - [ ] D.5 Preedit widths with the width profile, scrolling to keep the preedit caret visible, soft-wrapped preedit in documents.
 - [ ] D.6 Browser and WebAssembly: hidden `textarea` at the frame `caret`, `composition*` and `beforeinput` mapping, ignoring `isComposing`/`Process`/`Dead` keys, multi-scalar keys as `text`; Playwright tests with synthetic composition events in `tests/verify_browser.cjs` and the WebAssembly demo.
 
@@ -78,7 +78,7 @@ D.1 to D.4 depend on nothing; D.5 and later depend on A.2. Blocks: E.7.
 E.1 to E.3 start with A; E.4 to E.7 follow the package they expose.
 
 - [ ] E.1 Protocol: `text_width` setting and `text_width_state` reply; feature names `text_width_profiles` and `text_width_probe`; bump the ABI minor version (`termite_abi_version`, `tests/verify_capabilities.py` minimum) and document it in `docs/dashboard-protocol.md`.
-- [ ] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture.
+- [x] E.2 Protocol: `text` and `compose` interaction inputs in `InjectInteraction`, workspace input and the browser/WebAssembly packets; feature names `text_input` and `input_composition`; replay fixture. ABI 1.141; [fixture](../../../tests/fixtures/input-composition.ndjson). The `preedit` part also landed here because D.2 paints with it; E.7 keeps `preedit` in `widget_state` and the binding helpers.
 - [ ] E.3 Corpus replay fixture: every corpus line in a label and a field, checking cells and `widget_state`; register it in `tests/verify_workspace.py` so C, C++, Python, Go and Lua replay it (the roadmap exit criterion).
 - [ ] E.4 Frame `caret` field in browser/WebAssembly frames and `frame_state`; binary snapshot layout unchanged.
 - [ ] E.5 Editor `widget_state`: `cursor_grapheme`, `selection_graphemes`, `cursor_column` (after B).

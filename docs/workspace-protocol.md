@@ -41,6 +41,58 @@ For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"p
 
 Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"move"`, `{"down":"left"}`, `{"up":"right"}`, `{"drag":"middle"}`, or `{"wheel":{"x":1,"y":0}}`. Coordinates are zero-based. Other inputs include `{"kind":"paste","text":"a\\nb"}`, `{"kind":"terminal_focus","focused":true}`, and `{"kind":"resize","columns":40,"rows":10}`.
 
+### Committed text and composition
+
+ABI 1.141 adds two inputs, advertised by the `text_input` and
+`input_composition` feature names (see
+[document features](dashboard-protocol.md#discover-document-features)); an older library
+rejects them as unknown input kinds.
+
+- `{"kind":"text","text":"👋🏽"}` is committed text that is not tied to one
+  key: an input-method commit, a key that types more than one scalar,
+  dictation or an emoji picker. It goes to the focused text recipient like
+  a paste, inserts like typing (a field folds newlines into spaces) and
+  produces one `changed` event. Custom widgets receive it as a `text`
+  event.
+- `{"kind":"compose","phase":"update","text":"かん","caret":3}` is one step
+  of an input-method composition for the focused field or editor. `phase`
+  is `start`, `update`, `commit` or `cancel`; `text` defaults to empty and
+  `caret` is a UTF-8 byte offset into `text` (the end when omitted, and an
+  offset inside a grapheme cluster moves back to its start). `start` and
+  `update` set the preedit, which the field shows at its caret in place of
+  the selection, underlined and styled by the `preedit` part, with the
+  caret inside it. The value, undo history, validation and widget events
+  do not see the preedit. `commit` drops it and inserts `text` as one
+  edit: one undo step and one `changed` event (an empty commit only ends
+  the composition, and a template field rejects a commit that does not fit
+  its slots). `cancel` drops it. Escape also cancels, and so do a focus
+  change, a screen change and unmounting the editor. While a composition
+  is open, every key is consumed without reaching the editor, bindings or
+  focus traversal, so an input method that also forwards keys cannot
+  trigger them. Masked fields show the preedit as mask characters, and a
+  template field shows the slots it would fill. Read-only editors ignore
+  composition, and other widgets are never its target.
+
+Live terminals deliver committed text themselves: the emulator runs the
+input method, draws its preedit and sends the committed text. On Unix,
+when key phases are enabled, Termite requests Kitty progressive
+enhancement flag 16 (report associated text) next to flags 1, 2 and 8 and
+reads the terminal input itself, because Crossterm does not parse that
+field. A key report whose associated text is one scalar arrives as that
+character (Shift, AltGr and dead keys type what the layout shows), longer
+associated text arrives as one `text` input, and plain UTF-8 between
+reports arrives as one key per scalar as before. Mouse, paste, focus,
+resize and the other key reports decode as they did through Crossterm.
+Windows consoles keep Crossterm's reader.
+
+`set_terminal_caret` with `{"mode":"follow"}` makes every draw of a live
+terminal move the hidden terminal cursor to the caret cell of the focused
+field or editor, including inside a preedit, so terminal input methods put
+their preedit and candidate window there. `{"mode":"off"}`, the default,
+leaves terminal output unchanged, and a cursor set by the application
+keeps priority. `terminal_caret` replies with the current `mode`. Rust
+uses `Session::set_terminal_caret` with `TerminalCaret::Follow`.
+
 ABI 1.5 advertises `TERMITE_CAP_POINTER_BOUNDARIES` for the extended poll. Rust applications can use `Session::poll_interaction_with_pointer_boundaries`. An uncaptured move between hit regions returns a `leave` for the previous component followed by an `enter` for the new one. Each event contains a `component` with its `key` and mount `generation`. Repeated moves within one component and captured moves produce an empty array. Removing a hovered component, disabling mouse reports, or losing terminal focus clears the corresponding hover state.
 
 ABI 1.6 advertises `TERMITE_CAP_FOCUS_EVENTS`. Rust applications can use `Session::poll_focus_events`. Each transition reports `blur` on the previous component and `descendant_blur` up its ancestor chain, followed by `focus` on the new component and `descendant_focus` up its chain. Events carry the receiving `component` with its key and mount generation. Ancestor events also carry the focused or blurred `descendant`. Moving a retained focused component between parents notifies ancestors that lost or gained it. Editing a suspended screen produces no active focus events. The session retains the latest 64 complete transitions.

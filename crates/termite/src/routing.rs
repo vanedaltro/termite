@@ -654,7 +654,10 @@ impl Session {
             self.clear_table_hover();
         }
         self.close_field_menu_outside(target, &input);
-        let outcome = if self.route_field_menu_key(&input)? || self.escape_restores(&input)? {
+        let outcome = if self.route_preedit_key(&input)
+            || self.route_field_menu_key(&input)?
+            || self.escape_restores(&input)?
+        {
             Event::Updated
         } else if let Some(action) = self.shortcut_action(&input) {
             Event::Action(action)
@@ -887,7 +890,9 @@ impl Session {
                     None
                 }
             }
-            InteractionInput::Paste { .. } => self.focused_key().filter(|key| {
+            InteractionInput::Paste { .. }
+            | InteractionInput::Text { .. }
+            | InteractionInput::Compose { .. } => self.focused_key().filter(|key| {
                 self.custom_focusable(*key).is_some()
                     || self.widget(*key).is_some_and(crate::Widget::accepts_text)
                     || self
@@ -1026,10 +1031,42 @@ impl Session {
         self.set_focus(key);
     }
 
+    /// Drop the open input-method composition of the editor at `key`.
+    pub(crate) fn cancel_preedit(&mut self, key: Key) {
+        if let Some(crate::Widget::Editor(widget)) = self.widget_mut(key)
+            && widget.editor.cancel_preedit()
+        {
+            self.invalidate(Invalidation::Paint);
+        }
+    }
+
+    /// While the focused editor composes, keys belong to the input method:
+    /// Escape cancels the composition and every key is consumed, so no
+    /// binding, focus move or legacy input acts on it.
+    fn route_preedit_key(&mut self, input: &InteractionInput) -> bool {
+        let InteractionInput::Key { key, phase, .. } = input else {
+            return false;
+        };
+        let Some(focus) = self.focus else {
+            return false;
+        };
+        let Some(crate::Widget::Editor(widget)) = self.widget_mut(focus) else {
+            return false;
+        };
+        if widget.editor.preedit().is_none() {
+            return false;
+        }
+        if *key == KeySymbol::Escape && *phase != KeyPhase::Release {
+            self.cancel_preedit(focus);
+        }
+        true
+    }
+
     pub(crate) fn set_focus(&mut self, key: Option<Key>) {
         if key != self.focus {
             if let Some(previous) = self.focus {
                 self.dismiss_select(previous);
+                self.cancel_preedit(previous);
                 self.queue_field_validation(previous, crate::ValidationTrigger::Blur);
             }
             if self

@@ -251,6 +251,10 @@ pub enum CustomEvent {
     Paste {
         text: String,
     },
+    /// Committed text not tied to one key (ABI 1.141).
+    Text {
+        text: String,
+    },
     Focus {
         focused: bool,
     },
@@ -280,6 +284,7 @@ impl From<WidgetInput> for CustomEvent {
                 modifiers,
             },
             WidgetInput::Paste { text } => Self::Paste { text },
+            WidgetInput::Text { text } => Self::Text { text },
             WidgetInput::Focus { focused } => Self::Focus { focused },
         }
     }

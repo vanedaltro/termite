@@ -93,6 +93,7 @@ impl LiveTerminal {
         _frame: &Frame,
         _hyperlinks: bool,
         _cursor: Option<Cursor>,
+        _caret: Option<Cursor>,
         _pointer_shape: Option<&'static str>,
         _images: crate::ImageProtocol,
     ) -> Result<(), Error> {

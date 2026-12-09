@@ -362,7 +362,8 @@ so a cluster with a mark renders correctly.
   `changed` event; `cancel` (also Escape, focus loss, or the widget being
   unmounted) drops the preedit. Key events other than Escape that arrive
   while a preedit exists are ignored by the editor (browsers deliver
-  `keydown` with `isComposing` during composition).
+  `keydown` with `isComposing` during composition). The session consumes
+  them, so key bindings and focus traversal do not act on them either.
 - Masked fields show the preedit as mask characters; templates accept only
   a commit that fits the slot (as typed text today).
 - `widget_state` adds `preedit` (`text`, `caret`) when present.
@@ -374,16 +375,25 @@ so a cluster with a mark renders correctly.
   (`caret_cells`), keeping it hidden unless the application asked for the
   hardware caret (`set_cursor` keeps priority). This makes Kitty, WezTerm,
   iTerm2, VTE, Windows Terminal and others draw their preedit and candidate
-  window at the caret. Setting: `terminal_caret: follow | off` (default
-  `follow` once verified in the matrix, open question 6).
+  window at the caret. Setting: `terminal_caret: follow | off`, default
+  `off` (decided, open question 6). The paint records the focused caret
+  cell in the frame (inside the clip, after the alignment offset and the
+  scroll), and the live draw moves the cursor there after the hyperlinks.
 - Committed text: crossterm delivers it as one `KeyCode::Char` per scalar,
   which the editor already merges into clusters (`editor.rs:710`). When key
   phases are on, Termite also requests Kitty flag 16 (report associated
   text) and maps the associated text of a press to `text`, so AltGr and
   dead-key results are right with `REPORT_ALL_KEYS_AS_ESCAPE_CODES`.
-  crossterm 0.29 does not expose flag 16 or parse its field; this needs
-  either an upstream change or a small CSI-u pre-parser in `terminal.rs`
-  (open question 7).
+  crossterm 0.29 does not expose flag 16 or parse its field, so Termite
+  parses CSI u itself (decided, open question 7): on Unix, while key phases
+  are on, the live terminal reads the input bytes itself (`kitty_input.rs`)
+  and waits on the input, the resize pipe and the wake notifier as the
+  Crossterm path does. Associated text of one scalar becomes that
+  character key (so bindings still match), longer text one `text` input;
+  plain UTF-8 between reports stays one key per scalar, as Crossterm
+  reported it. The other reports (SGR mouse, bracketed paste, focus,
+  functional keys) decode with Crossterm's mappings. Windows consoles do
+  not use the Kitty protocol and keep Crossterm's reader.
 
 ### Browser transport
 
@@ -496,7 +506,10 @@ The benchmarks join `crates/termite-bench/benches/frames.rs` (or a new
    leave glyph shaping to the terminal and font?
 6. Should the terminal cursor follow the caret by default (it changes the
    cursor-position bytes every frame for focused editors), or be opt-in?
+   **Decided:** opt-in. `terminal_caret` defaults to `off`, which keeps
+   terminal output unchanged; `follow` turns it on.
 7. Kitty flag 16 (associated text): contribute support to crossterm or
    parse CSI u ourselves?
+   **Decided:** parse CSI u ourselves, with no crossterm fork.
 8. Default caret movement in RTL lines: visual (platform convention,
    proposed) or logical (simpler, matches some terminal editors)?

@@ -256,6 +256,10 @@ pub enum WidgetInput {
     },
     /// Pasted text while the widget has focus.
     Paste { text: String },
+    /// Committed text not tied to one key while the widget has focus: an
+    /// input-method commit, a multi-scalar key or dictation (ABI 1.141).
+    /// Composition steps themselves are not delivered to custom widgets.
+    Text { text: String },
     /// The widget gained (`true`) or lost (`false`) keyboard focus.
     Focus { focused: bool },
 }
@@ -263,7 +267,7 @@ pub enum WidgetInput {
 impl WidgetInput {
     /// The widget input for a terminal input, for a widget drawn at `area`.
     ///
-    /// Key presses and repeats (except Tab and Shift+Tab) and pastes always
+    /// Key presses and repeats (except Tab and Shift+Tab) pastes and committed text always
     /// convert; the caller decides whether the widget has focus. Pointer
     /// reports convert only inside `area`, made relative to it. Key
     /// releases, resizes and terminal focus reports give `None`.
@@ -293,6 +297,7 @@ impl WidgetInput {
                 })
             }
             InteractionInput::Paste { text } => Some(Self::Paste { text: text.clone() }),
+            InteractionInput::Text { text } => Some(Self::Text { text: text.clone() }),
             _ => None,
         }
     }

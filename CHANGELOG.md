@@ -135,6 +135,27 @@ operations, so clients built against an older 1.x ABI keep working.
   50 announcements are kept. The tree is derived only while something asks
   for it, so other sessions and every existing fixture are unchanged. The
   browser inspector gains an Accessibility tab.
+- Committed text and input-method composition (ABI 1.141, text package
+  D.1 to D.4 and E.2). `InteractionInput::Text` carries committed text not
+  tied to one key and `InteractionInput::Compose` a composition step
+  (`start`, `update` with a byte-offset caret, `commit`, `cancel`); both go
+  to the focused text recipient, and custom widgets receive
+  `WidgetInput::Text`. Fields and editors keep a `Preedit` outside their
+  value (`Editor::compose`, `Editor::preedit`), paint it at the caret with
+  an underline and the new `preedit` stylesheet part, commit it as one
+  undo step and one `changed` event, and drop it on Escape, focus change,
+  screen change and unmount; keys wait while it is open. Masked fields
+  show mask characters and template fields the slots it would fill. The
+  scene protocol accepts `text` and `compose` inputs in
+  `inject_interaction` and browser and WebAssembly packets, lists the
+  `text_input` and `input_composition` feature names, and replays the
+  [composition fixture](tests/fixtures/input-composition.ndjson) in all
+  six languages.
+- Opt-in terminal caret following: `Session::set_terminal_caret` with
+  `TerminalCaret::Follow` (scene `set_terminal_caret`, `terminal_caret`)
+  moves the hidden terminal cursor to the focused field or editor caret
+  after each draw, so terminal input methods draw their preedit there. The
+  default leaves terminal output unchanged.
 
 ### Changed
 
@@ -142,6 +163,14 @@ operations, so clients built against an older 1.x ABI keep working.
   strip's active tab and a focused calendar's selected date are drawn in
   reverse video, because their focus background was lost without colour.
   Output with colour is unchanged.
+- Live sessions with key phases on Unix request Kitty progressive
+  enhancement flag 16 (report associated text) and read the terminal
+  input with Termite's own decoder instead of Crossterm's, which drops the
+  associated text. A key now reports the character its layout types
+  (Shift+a is `A`, AltGr and dead-key results arrive as typed), and keys
+  that type several scalars arrive as one `text` input. Mouse, paste,
+  focus, resize and other key reports decode as before; Windows keeps
+  Crossterm's reader, and sessions without key phases are unchanged.
 
 - The Python app layer types `Widget.render` as a loosely typed callable
   attribute, so `CustomWidget` subclasses can override it as

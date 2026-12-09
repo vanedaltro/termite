@@ -161,10 +161,12 @@ pub(crate) enum Part {
     PieCenter,
     PieLegend,
     PieOther,
+    /// Uncommitted input-method text in a field or editor (ABI 1.141).
+    Preedit,
 }
 
 impl Part {
-    pub(crate) const COUNT: usize = Self::PieOther as usize + 1;
+    pub(crate) const COUNT: usize = Self::Preedit as usize + 1;
     pub(crate) const ALL: [Self; Self::COUNT] = [
         Self::Caret,
         Self::Selection,
@@ -233,6 +235,7 @@ impl Part {
         Self::PieCenter,
         Self::PieLegend,
         Self::PieOther,
+        Self::Preedit,
     ];
 
     /// The stylesheet property prefix, followed by `-color`, `-background` or `-style`.
@@ -305,6 +308,7 @@ impl Part {
             Self::PieCenter => "pie-center",
             Self::PieLegend => "pie-legend",
             Self::PieOther => "pie-other",
+            Self::Preedit => "preedit",
         }
     }
 }

@@ -41,6 +41,18 @@ pub(crate) struct LiveTerminal {
     images: crate::image::ProtocolImages,
     /// The graphics protocol detected for this terminal.
     image_protocol: crate::ImageProtocol,
+    /// Direct terminal reads while Kitty key phases are on.
+    #[cfg(unix)]
+    raw_input: RawInput,
+}
+
+/// Terminal input decoded by Termite instead of Crossterm.
+#[cfg(unix)]
+#[derive(Default)]
+struct RawInput {
+    active: bool,
+    decoder: crate::kitty_input::Decoder,
+    pending: std::collections::VecDeque<InteractionInput>,
 }
 
 // One surface exists per live session, so boxing the panel saves nothing.
@@ -103,6 +115,8 @@ impl LiveTerminal {
             needs_clear: false,
             images: Default::default(),
             image_protocol: crate::ImageProtocol::detect(),
+            #[cfg(unix)]
+            raw_input: RawInput::default(),
         };
         live.acquire(requested, after_raw)?;
         Ok(live)
@@ -367,14 +381,112 @@ impl LiveTerminal {
 
     #[cfg(not(windows))]
     fn next_input(
-        &self,
+        &mut self,
         timeout: Duration,
         wake: Option<&crate::event_loop::Shared>,
     ) -> io::Result<Option<InteractionInput>> {
+        #[cfg(unix)]
+        if self.modes.input.key_phases || !self.raw_input.pending.is_empty() {
+            return self.next_raw_input(timeout, wake);
+        }
         if !Self::wait_event(timeout, wake)? {
             return Ok(None);
         }
         Ok(Some(normalize(event::read()?)))
+    }
+
+    /// Read the terminal bytes directly while Kitty key phases are on, so
+    /// the associated text Crossterm drops reaches the session. Waits on the
+    /// terminal input, the wake notifier and the resize pipe like
+    /// [`Self::wait_event`].
+    #[cfg(unix)]
+    fn next_raw_input(
+        &mut self,
+        timeout: Duration,
+        wake: Option<&crate::event_loop::Shared>,
+    ) -> io::Result<Option<InteractionInput>> {
+        use crate::event_loop::os;
+
+        let raw = &mut self.raw_input;
+        if self.modes.input.key_phases && !raw.active {
+            // Take over from Crossterm: keep the events it already parsed.
+            raw.active = true;
+            while event::poll(Duration::ZERO)? {
+                raw.pending.push_back(normalize(event::read()?));
+            }
+        } else if !self.modes.input.key_phases {
+            // Key phases were turned off: hand back to Crossterm after the
+            // inputs already decoded.
+            raw.active = false;
+            return Ok(raw.pending.pop_front());
+        }
+        let deadline = std::time::Instant::now().checked_add(timeout);
+        let input = os::terminal_input();
+        loop {
+            if let Some(next) = raw.pending.pop_front() {
+                return Ok(Some(next));
+            }
+            let remaining = deadline.map_or(timeout, |deadline| {
+                deadline.saturating_duration_since(std::time::Instant::now())
+            });
+            let interrupt = wake
+                .map(crate::event_loop::Shared::interrupt_notifier)
+                .transpose()?;
+            if let (Some(wake), Some(interrupt)) = (wake, &interrupt) {
+                // Drain before checking, so a wake after the check still ends the wait.
+                interrupt.drain();
+                if wake.interrupt_pending() {
+                    return Ok(None);
+                }
+            }
+            let resize = os::resize_notifier();
+            let mut handles = vec![input];
+            handles.extend(resize.map(os::Notifier::raw));
+            handles.extend(interrupt.as_ref().map(|interrupt| interrupt.raw()));
+            match os::wait(&handles, Some(remaining))? {
+                os::Wait::Ready(0) => {
+                    let mut bytes = [0_u8; 4096];
+                    // SAFETY: the buffer is writable for its length.
+                    let read = unsafe { libc::read(input, bytes.as_mut_ptr().cast(), bytes.len()) };
+                    if read < 0 {
+                        let error = io::Error::last_os_error();
+                        if !matches!(
+                            error.kind(),
+                            io::ErrorKind::Interrupted | io::ErrorKind::WouldBlock
+                        ) {
+                            return Err(error);
+                        }
+                    } else if read == 0 {
+                        return Err(io::ErrorKind::UnexpectedEof.into());
+                    } else {
+                        let length = usize::try_from(read).unwrap_or(0);
+                        raw.decoder.feed(&bytes[..length], &mut raw.pending);
+                        // A lone Escape byte with nothing after it is the key.
+                        if raw.decoder.pending_escape()
+                            && matches!(
+                                os::wait(&[input], Some(Duration::ZERO))?,
+                                os::Wait::Timeout
+                            )
+                        {
+                            raw.decoder.flush_escape(&mut raw.pending);
+                        }
+                    }
+                }
+                os::Wait::Ready(1) if resize.is_some() => {
+                    if let Some(resize) = resize {
+                        resize.drain();
+                    }
+                    let (columns, rows) = terminal::size()?;
+                    raw.pending
+                        .push_back(InteractionInput::Resize { columns, rows });
+                }
+                os::Wait::Timeout => return Ok(raw.pending.pop_front()),
+                os::Wait::Ready(_) | os::Wait::Interrupted => {}
+            }
+            if remaining.is_zero() && raw.pending.is_empty() {
+                return Ok(None);
+            }
+        }
     }
 
     /// The Windows console reports every key release, while other terminals
@@ -416,6 +528,7 @@ impl LiveTerminal {
         frame: &Frame,
         hyperlinks: bool,
         cursor: Option<Cursor>,
+        caret: Option<Cursor>,
         pointer_shape: Option<&'static str>,
         images: crate::ImageProtocol,
     ) -> Result<(), Error> {
@@ -453,12 +566,15 @@ impl LiveTerminal {
         if !shown.is_empty() {
             self.write_effect(&shown)?;
         }
-        let visible_cursor =
-            cursor.filter(|point| point.column < self.area.width && point.row < self.area.height);
+        let area = self.area;
+        let inside = |point: &Cursor| point.column < area.width && point.row < area.height;
+        let visible_cursor = cursor.filter(inside);
         if hyperlinks || !self.linked_cells.is_empty() {
             self.draw_hyperlinks(frame, self.area, hyperlinks)?;
         }
-        if let Some(point) = visible_cursor {
+        // A followed caret moves the hidden cursor, so a terminal input method
+        // draws its preedit there; an application cursor keeps priority.
+        if let Some(point) = visible_cursor.or(caret.filter(inside)) {
             match self.surface.as_mut().expect("terminal is open") {
                 Surface::Panel(panel) => panel.set_cursor(point)?,
                 Surface::Fullscreen(_) => execute!(io::stdout(), MoveTo(point.column, point.row))?,
@@ -609,11 +725,7 @@ impl TerminalModes {
             self.input.key_phases = true;
             execute!(
                 io::stdout(),
-                PushKeyboardEnhancementFlags(
-                    KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
-                        | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
-                        | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
-                )
+                PushKeyboardEnhancementFlags(key_phase_flags())
             )?;
         }
         if !requested.mouse && self.input.mouse {
@@ -682,11 +794,28 @@ fn disable_paste() -> io::Result<()> {
 fn disable_mouse() -> io::Result<()> {
     execute!(io::stdout(), DisableMouseCapture)
 }
+/// The Kitty progressive enhancements a key-phase session requests. On
+/// Unix, Termite reads the input itself ([`crate::kitty_input`]) and adds
+/// flag 16, report associated text, which Crossterm does not name.
+fn key_phase_flags() -> KeyboardEnhancementFlags {
+    let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+        | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+        | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES;
+    if cfg!(unix) {
+        flags | KeyboardEnhancementFlags::from_bits_retain(REPORT_ASSOCIATED_TEXT)
+    } else {
+        flags
+    }
+}
+
+/// Kitty progressive enhancement flag 16.
+const REPORT_ASSOCIATED_TEXT: u8 = 0b1_0000;
+
 fn disable_key_phases() -> io::Result<()> {
     execute!(io::stdout(), PopKeyboardEnhancementFlags)
 }
 
-fn normalize(input: Event) -> InteractionInput {
+pub(crate) fn normalize(input: Event) -> InteractionInput {
     match input {
         Event::Resize(columns, rows) => InteractionInput::Resize { columns, rows },
         Event::FocusGained => InteractionInput::TerminalFocus { focused: true },
