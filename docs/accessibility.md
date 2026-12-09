@@ -3,8 +3,8 @@
 > **Status: in progress.** Most of this page describes work planned for
 > 0.6.0 (roadmap Milestone 10). The accessible palettes, the contrast
 > checker, the reduced-motion coverage and the semantic tree with its query
-> operations are on `main` (not yet released); the screen-reader mode and
-> the browser ARIA mirror are still planned. The [current state](#current-state)
+> operations and the terminal screen-reader mode are on `main` (not yet
+> released); the browser ARIA mirror is still planned. The [current state](#current-state)
 > section lists what works today. The full design is the active OpenSpec change
 > [`add-accessibility`](../openspec/changes/add-accessibility/proposal.md)
 > ([design](../openspec/changes/add-accessibility/design.md),
@@ -23,8 +23,8 @@ What you can rely on in 0.4.1 and on `main`:
   `announce`). `Node::with_accessible` and the scene `accessible` field
   override the mapping. Nothing is derived until something asks. The
   [document protocol](dashboard-protocol.md#accessibility-tree) describes
-  the replies. Nothing reads the tree aloud yet: the terminal mode and the
-  browser mirror below are still planned.
+  the replies. The [terminal screen-reader mode](#terminal-screen-reader-mode)
+  writes it as plain lines; the browser mirror is still planned.
 - **Reduced motion.** `Session::set_reduced_motion(true)`, or the
   `reduced_motion` scene operation, makes transitions, stylesheet
   transitions, animated scrolling, table and log motion, footer and tab
@@ -70,11 +70,21 @@ New on `main` (ABI 1.139, not yet released):
   with reverse video. A collapsed select shows no built-in focus cue in any
   mode; style `select:focus` (or `#id:focus`) to add one.
 
+New on `main` (ABI 1.NEXT, not yet released):
+
+- **Terminal screen-reader mode.** Opt in with
+  `SessionOptions { accessibility: AccessibilityOptions::new().with_screen_reader(true), .. }`,
+  the open option `"accessibility": {"screen_reader": true}`, or
+  `AccessibilityOptions::from_environment()` and `TERMITE_SCREEN_READER=1`.
+  The session then writes a plain transcript instead of painting cells
+  ([details below](#terminal-screen-reader-mode)).
+
 Known gaps, which the planned work closes:
 
-- A screen reader in a terminal reads the cell grid as it is drawn,
-  including borders and chart glyphs. Announcements are queued for
-  `accessibility_events` but nothing speaks them yet.
+- Without the screen-reader mode, a screen reader in a terminal reads the
+  cell grid as it is drawn, including borders and chart glyphs. The mode
+  has not yet been checked by hand with Orca, NVDA or VoiceOver (see the
+  [checklist](#manual-audit-checklist)).
 - In the browser and WebAssembly demos a screen reader reads one cell at a
   time. The screen element has a label but no roles, names or focus inside
   it.
@@ -131,25 +141,67 @@ Charts and clocks are not live by default, so they do not flood the reader.
 
 ### Terminal screen-reader mode
 
-An opt-in mode, enabled through session options, the open option
-`"accessibility": {"screen_reader": true}`, or `TERMITE_SCREEN_READER=1`
-for apps that sample the environment. In this mode the session stops painting
-the grid and writes plain lines instead:
+*Available on `main` (unreleased).* An opt-in mode for live terminal
+sessions with the fullscreen, fixed or inline viewport, and for headless
+sessions. Turn it on in one of these ways:
+
+- Rust: `SessionOptions { accessibility: AccessibilityOptions::new().with_screen_reader(true), ..SessionOptions::default() }`.
+- Any language: the open option `"accessibility": {"screen_reader": true}`.
+- The environment: `TERMITE_SCREEN_READER=1`, or `screen-reader` in the
+  comma-separated `TERMITE_ACCESSIBILITY` list (which also reads
+  `reduced-motion`), only when the application opts in with
+  `AccessibilityOptions::from_environment()` or
+  `"accessibility": {"environment": true}`. Nothing reads these variables
+  otherwise, and the Python and Go layers stay opt-in too.
+
+In this mode the session stops painting the grid and appends plain lines to
+the normal screen buffer, leaving the cursor after the last one. Try it with
+`cargo run -p termite-tui --example screen_reader` or
+`cargo run -p termite-tui --example gallery -- --screen-reader`:
 
 ```text
 Screen: Settings
-heading level 2: Appearance
-combobox Theme, dark, collapsed
 checkbox Reduce motion, not checked
+combobox Theme, dark, collapsed
 button Save
-Focus: combobox Theme, dark, collapsed, 1 of 3 controls
+Focus: checkbox Reduce motion, not checked, 1 of 3 controls
+combobox Theme, dark, collapsed, 2 of 3 controls
+button Save, 3 of 3 controls
+Information: Settings. Saved
+Alert: Error: Disk full
 ```
 
 Screen readers that read terminals (Orca, NVDA and JAWS, VoiceOver, Speakup
 and BRLTTY) all handle appended lines with the cursor at the end well, and
-full-screen redraws badly. The mode writes no borders, block or braille
-glyphs, colour or blink, and forces reduced motion. Review keys reread the
-focused item, read the whole screen and replay recent announcements.
+full-screen redraws badly. The transcript has the screen outline when a
+screen opens, is pushed or popped, a mode switches or a modal opens; one
+line per focus move; one line with only what changed when the focused
+item's value or state changes (`checked`, `Theme: light`); and one line per
+announcement, with `Alert:` before assertive ones. Typed text is not
+echoed, because the reader echoes keys itself. The mode writes no alternate
+screen, cursor positioning, colour, blink, borders, block or braille glyphs,
+and keeps reduced motion on while it is active.
+
+Three review keys are listed in the help panel:
+
+| Key | Reads |
+| --- | --- |
+| Ctrl+Alt+R | The focused item with its description |
+| Ctrl+Alt+S | The whole screen outline |
+| Ctrl+Alt+N | The last ten announcements |
+
+Move them with a keymap (identifiers `screen-reader.reread-focus`,
+`screen-reader.read-screen` and `screen-reader.replay-announcements`), or
+bind another chord in any scope to `REVIEW_FOCUS_ACTION`,
+`REVIEW_SCREEN_ACTION` or `REVIEW_ANNOUNCEMENTS_ACTION`. Some desktops and
+terminals take Ctrl+Alt chords for themselves; rebind the keys there.
+
+Lines go to the terminal by default. `Session::set_announcement_sink`
+sends them to your own `AnnouncementSink` instead, for example a speech
+server; there is no built-in speech-server sink. Headless sessions read
+the same lines with `take_screen_reader_lines` or the
+`screen_reader_transcript` operation. The [document
+protocol](dashboard-protocol.md#screen-reader-mode) has the details.
 
 ### Browser and WebAssembly
 
@@ -184,7 +236,10 @@ The `accessibility_tree` and `accessibility_text` operations return the tree
 and the screen-reader text as JSON (on `main`), and the live inspector's
 Accessibility tab shows both. Rust tests can compare them with stored
 snapshots, as `crates/termite/tests/accessibility.rs` does for the gallery;
-pilot helpers for Python and Go are planned.
+pilot helpers for Python and Go are planned. `crates/termite/tests/screen_reader.rs`
+checks the transcript of a headless session, and
+`tests/verify_screen_reader.py` (`just screen-reader`) checks the terminal
+bytes of the mode in a pseudo-terminal in each viewport.
 
 ## Manual audit checklist
 

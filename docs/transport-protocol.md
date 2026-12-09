@@ -32,6 +32,13 @@ An uncaptured outside report has no hit target. Coordinates are
 relative to the viewport, with positions above or to its left clamped
 to zero. A resize reports the visible dimensions.
 
+From ABI 1.NEXT the options also take `accessibility`:
+`{"screen_reader": true}` writes a linear screen-reader transcript instead
+of painting cells, in every terminal viewport, `{"reduced_motion": true}`
+starts with reduced motion on, and `{"environment": true}` also applies
+`TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY`. The [document
+protocol](dashboard-protocol.md#screen-reader-mode) describes the mode.
+
 Use `transport_capabilities` to inspect the backend, configured viewport,
 physical area, requested and effective input modes, and available
 operations. Requests for unavailable backend and viewport combinations

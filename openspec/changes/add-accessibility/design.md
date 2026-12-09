@@ -717,3 +717,40 @@ reverse, bold, underline or a marker).
 - Validation failures are not painted by any built-in widget; they reach
   users through the validation events and their messages, so no state is
   carried by colour alone.
+
+### Package B (terminal screen-reader mode)
+
+- `AccessibilityOptions` (`screen_reader`, `reduced_motion`, `environment`)
+  is a serde-default field of `SessionOptions`, which now implements
+  `Default`. `from_environment()` samples the variables when called;
+  `"environment": true` makes `Session::open` sample them, which is how a
+  scene-protocol client opts in. Per decision 4 the Python and Go layers
+  will pass it only when the application asks.
+- A live session in the mode opens a `Surface::Transcript` instead of the
+  fullscreen renderer or the panel: no alternate screen, no hidden cursor,
+  no cell, cursor, hyperlink, image or pointer-shape output, and the width
+  probe reports itself skipped. The viewport only sizes the layout (the
+  fixed size, the inline rows with the terminal's columns, or the whole
+  screen). Lines end with CR LF in raw mode, so the cursor rests at the
+  start of the line after the last one. `insert_before` writes its lines
+  as plain transcript lines. No SGR is written at all; the optional bold
+  for the focused item was not needed.
+- The mode keeps its own `Consumer` (the package A diff), so an
+  application polling `accessibility_events` and the transcript never take
+  each other's events; live-region announcements go to the history once.
+  A screen change is a new navigation revision (push, pop, mode switch),
+  which writes the outline and resets the diff; resuming the terminal
+  writes it again. Pane and tab switches are focus moves, not screens.
+- Lines of one draw are ordered: assertive announcements, then focus and
+  change lines, then polite announcements. Change lines are dropped when
+  the focus moved in the same diff, since the focus line carries the new
+  value and states. Value changes of `textbox` and `searchbox` nodes are
+  not written. Control characters become spaces and box-drawing, block
+  and braille characters are removed from every line.
+- The review bindings are global registrations with keymap identifiers and
+  reserved actions (the three largest action ids), handled in routing
+  before the action reaches the application, and removed when a headless
+  session leaves the mode. Replay reads the last ten announcements.
+- Reduced motion is forced: `set_reduced_motion` records the request and
+  keeps the flag on until the mode ends.
+
