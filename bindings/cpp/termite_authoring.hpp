@@ -3,6 +3,7 @@
 
 #include "termite_authoring.h"
 #include <functional>
+#include <optional>
 #include <span>
 #include <streambuf>
 #include <stdexcept>
@@ -71,6 +72,91 @@ inline std::string compose(const std::string &phase, const std::string &text = "
     return detail::write([&](auto writer) {
         termite_document_compose(writer, phase.c_str(), text.c_str(), caret);
     });
+}
+
+/// ABI 1.140. How assistive technology sees a node, on top of the built-in
+/// mapping: empty strings and zero keys keep the derived values. `role` is a
+/// WAI-ARIA 1.2 role name such as "img"; `live` is "off", "polite" or
+/// "assertive"; the relationships name other mounted nodes by key.
+struct Accessible {
+    std::string name;
+    std::string description;
+    std::string role;
+    std::string live;
+    std::string value_text;
+    std::string role_description;
+    uint64_t labelled_by = 0;
+    uint64_t described_by = 0;
+    uint64_t controls = 0;
+    bool hidden = false;
+};
+
+namespace detail {
+inline TermiteAccessible native(const Accessible &accessible) {
+    const auto text = [](const std::string &value) { return value.empty() ? nullptr : value.c_str(); };
+    return TermiteAccessible{text(accessible.name), text(accessible.description), text(accessible.role),
+                             text(accessible.live), text(accessible.value_text),
+                             text(accessible.role_description), accessible.labelled_by,
+                             accessible.described_by, accessible.controls, accessible.hidden ? 1 : 0};
+}
+}
+
+/// The value of a node's "accessible" field, for nodes written by hand.
+inline std::string accessible(const Accessible &accessible) {
+    const TermiteAccessible native = detail::native(accessible);
+    return detail::write([&](auto writer) { termite_document_accessible(writer, &native); });
+}
+
+/// A button node; `accessible` names an icon-only button for screen readers
+/// without changing what is drawn.
+inline std::string button(uint64_t key, const std::string &text, uint64_t action,
+                          const Accessible *accessible = nullptr) {
+    const TermiteAccessible native = accessible ? detail::native(*accessible) : TermiteAccessible{};
+    return detail::write([&](auto writer) {
+        termite_document_button(writer, key, text.c_str(), action, accessible ? &native : nullptr);
+    });
+}
+
+/// ABI 1.140. An `announce` request: a message for screen readers that
+/// interrupts them when `assertive`.
+inline std::string announce(const std::string &text, bool assertive = false) {
+    return detail::write([&](auto writer) { termite_document_announce(writer, text.c_str(), assertive); });
+}
+
+/// ABI 1.140. An `accessibility_tree` request for the active screen, or for
+/// the component `root` when it is not zero.
+inline std::string accessibility_tree(uint64_t root = 0, bool bounds = true) {
+    return detail::write([&](auto writer) { termite_document_accessibility_tree(writer, root, bounds); });
+}
+
+/// ABI 1.140. An `accessibility_text` request, wrapped at `width` when not zero.
+inline std::string accessibility_text(uint16_t width = 0) {
+    return detail::write([&](auto writer) { termite_document_accessibility_text(writer, width); });
+}
+
+/// ABI 1.140. An `accessibility_events` request.
+inline std::string accessibility_events() {
+    return detail::write([](auto writer) { termite_document_accessibility_events(writer); });
+}
+
+/// A `reduced_motion` request that reads the flag (no argument) or sets it.
+inline std::string reduced_motion(std::optional<bool> enabled = std::nullopt) {
+    return detail::write([&](auto writer) {
+        termite_document_reduced_motion(writer, enabled ? (*enabled ? 1 : 0) : -1);
+    });
+}
+
+/// ABI 1.146. A `screen_reader` request that reads the mode (no argument) or
+/// switches it in a headless session.
+inline std::string screen_reader(std::optional<bool> enabled = std::nullopt) {
+    return detail::write([&](auto writer) {
+        termite_document_screen_reader(writer, enabled ? (*enabled ? 1 : 0) : -1);
+    });
+}
+
+/// ABI 1.146. A `screen_reader_transcript` request.
+inline std::string screen_reader_transcript() {
+    return detail::write([](auto writer) { termite_document_screen_reader_transcript(writer); });
 }
 
 /// A stream buffer that turns each flush of an attached std::ostream into one

@@ -72,6 +72,93 @@ function authoring.compose(phase, text, caret)
     return request .. '}}'
 end
 
+-- ABI 1.140: the value of a node's "accessible" field. The table takes
+-- name, description, role (a WAI-ARIA 1.2 role such as "img"), live ("off",
+-- "polite" or "assertive"), value_text, role_description, the keys
+-- labelled_by, described_by and controls, and hidden; absent fields keep
+-- the built-in mapping.
+function authoring.accessible(fields)
+    local parts = {}
+    for _, name in ipairs({"name", "description", "role", "live", "value_text", "role_description"}) do
+        if fields[name] ~= nil then
+            parts[#parts + 1] = quote(name) .. ":" .. quote(fields[name])
+        end
+    end
+    for _, name in ipairs({"labelled_by", "described_by", "controls"}) do
+        if fields[name] ~= nil then
+            parts[#parts + 1] = string.format('%s:%d', quote(name), fields[name])
+        end
+    end
+    if fields.hidden then
+        parts[#parts + 1] = '"hidden":true'
+    end
+    return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- A button node; accessible (a table as for authoring.accessible) names an
+-- icon-only button for screen readers without changing what is drawn.
+function authoring.button(key, text, action, accessible)
+    local node = string.format('{"kind":"button","key":%d,"text":%s,"action":%d', key, quote(text), action)
+    if accessible then
+        node = node .. ',"accessible":' .. authoring.accessible(accessible)
+    end
+    return node .. "}"
+end
+
+-- ABI 1.140: an announce request; assertive interrupts the screen reader.
+function authoring.announce(text, assertive)
+    return string.format('{"op":"announce","text":%s,"politeness":"%s"}', quote(text),
+        assertive and "assertive" or "polite")
+end
+
+-- ABI 1.140: the accessibility tree of the active screen, or of the
+-- component root; bounds = false leaves out cell bounds.
+function authoring.accessibility_tree(root, bounds)
+    local request = '{"op":"accessibility_tree"'
+    if root then
+        request = request .. string.format(',"root":%d', root)
+    end
+    if bounds == false then
+        request = request .. ',"bounds":false'
+    end
+    return request .. "}"
+end
+
+-- ABI 1.140: the linear text a screen reader hears, wrapped at width if given.
+function authoring.accessibility_text(width)
+    if width then
+        return string.format('{"op":"accessibility_text","width":%d}', width)
+    end
+    return '{"op":"accessibility_text"}'
+end
+
+-- ABI 1.140: tree changes and announcements since the previous request.
+function authoring.accessibility_events()
+    return '{"op":"accessibility_events"}'
+end
+
+-- Read reduced motion (enabled = nil) or turn it on or off.
+function authoring.reduced_motion(enabled)
+    if enabled == nil then
+        return '{"op":"reduced_motion"}'
+    end
+    return string.format('{"op":"reduced_motion","enabled":%s}', enabled and "true" or "false")
+end
+
+-- ABI 1.146: read the screen-reader mode (enabled = nil) or switch it in a
+-- headless session.
+function authoring.screen_reader(enabled)
+    if enabled == nil then
+        return '{"op":"screen_reader"}'
+    end
+    return string.format('{"op":"screen_reader","enabled":%s}', enabled and "true" or "false")
+end
+
+-- ABI 1.146: the screen-reader transcript lines since the previous request.
+function authoring.screen_reader_transcript()
+    return '{"op":"screen_reader_transcript"}'
+end
+
 function authoring.submit(root)
     return '{"op":"submit","root":' .. root .. '}'
 end

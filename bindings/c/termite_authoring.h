@@ -156,4 +156,134 @@ static inline void termite_document_submit(TermiteDocument *doc, const char *roo
     termite_document_literal(doc, "}");
 }
 
+/* ABI 1.140: how assistive technology sees a node, on top of the built-in
+ * mapping. NULL strings and zero keys keep the derived values; role is a
+ * WAI-ARIA 1.2 role name such as "img" and live is "off", "polite" or
+ * "assertive". The relationships name other mounted nodes by key. */
+typedef struct {
+    const char *name;
+    const char *description;
+    const char *role;
+    const char *live;
+    const char *value_text;
+    const char *role_description;
+    uint64_t labelled_by;
+    uint64_t described_by;
+    uint64_t controls;
+    int hidden;
+} TermiteAccessible;
+
+/* One "name":value member of an object; *first is cleared after the first. */
+static inline void termite_document_member(TermiteDocument *doc, int *first, const char *name) {
+    termite_document_literal(doc, *first ? "{\"" : ",\"");
+    termite_document_literal(doc, name);
+    termite_document_literal(doc, "\":");
+    *first = 0;
+}
+
+static inline void termite_document_text_member(TermiteDocument *doc, int *first, const char *name,
+                                                 const char *text) {
+    if (!text) return;
+    termite_document_member(doc, first, name);
+    termite_document_string(doc, text);
+}
+
+static inline void termite_document_key_member(TermiteDocument *doc, int *first, const char *name,
+                                                uint64_t key) {
+    if (!key) return;
+    termite_document_member(doc, first, name);
+    termite_document_integer(doc, key);
+}
+
+/* The value of a node's "accessible" field: an object, "{}" when nothing is set. */
+static inline void termite_document_accessible(TermiteDocument *doc, const TermiteAccessible *accessible) {
+    int first = 1;
+    termite_document_text_member(doc, &first, "name", accessible->name);
+    termite_document_text_member(doc, &first, "description", accessible->description);
+    termite_document_text_member(doc, &first, "role", accessible->role);
+    termite_document_text_member(doc, &first, "live", accessible->live);
+    termite_document_text_member(doc, &first, "value_text", accessible->value_text);
+    termite_document_text_member(doc, &first, "role_description", accessible->role_description);
+    termite_document_key_member(doc, &first, "labelled_by", accessible->labelled_by);
+    termite_document_key_member(doc, &first, "described_by", accessible->described_by);
+    termite_document_key_member(doc, &first, "controls", accessible->controls);
+    if (accessible->hidden) {
+        termite_document_member(doc, &first, "hidden");
+        termite_document_literal(doc, "true");
+    }
+    termite_document_literal(doc, first ? "{}" : "}");
+}
+
+/* A button node; activating it reports action. A non-NULL accessible names
+ * an icon-only button for screen readers without changing what is drawn. */
+static inline void termite_document_button(TermiteDocument *doc, uint64_t key, const char *text,
+                                           uint64_t action, const TermiteAccessible *accessible) {
+    termite_document_literal(doc, "{\"kind\":\"button\",\"key\":");
+    termite_document_integer(doc, key);
+    termite_document_literal(doc, ",\"text\":");
+    termite_document_string(doc, text);
+    termite_document_literal(doc, ",\"action\":");
+    termite_document_integer(doc, action);
+    if (accessible) {
+        termite_document_literal(doc, ",\"accessible\":");
+        termite_document_accessible(doc, accessible);
+    }
+    termite_document_literal(doc, "}");
+}
+
+/* ABI 1.140: queue a message for screen readers; assertive interrupts them. */
+static inline void termite_document_announce(TermiteDocument *doc, const char *text, int assertive) {
+    termite_document_literal(doc, "{\"op\":\"announce\",\"text\":");
+    termite_document_string(doc, text);
+    termite_document_literal(doc, assertive ? ",\"politeness\":\"assertive\"}" : ",\"politeness\":\"polite\"}");
+}
+
+/* ABI 1.140: the accessibility tree of the active screen, or of the
+ * component root when it is not zero; bounds zero leaves out cell bounds. */
+static inline void termite_document_accessibility_tree(TermiteDocument *doc, uint64_t root, int bounds) {
+    termite_document_literal(doc, "{\"op\":\"accessibility_tree\"");
+    if (root) {
+        termite_document_literal(doc, ",\"root\":");
+        termite_document_integer(doc, root);
+    }
+    termite_document_literal(doc, bounds ? "}" : ",\"bounds\":false}");
+}
+
+/* ABI 1.140: the linear text a screen reader hears, wrapped at width when
+ * it is not zero. */
+static inline void termite_document_accessibility_text(TermiteDocument *doc, uint16_t width) {
+    termite_document_literal(doc, "{\"op\":\"accessibility_text\"");
+    if (width) {
+        termite_document_literal(doc, ",\"width\":");
+        termite_document_integer(doc, width);
+    }
+    termite_document_literal(doc, "}");
+}
+
+/* ABI 1.140: tree changes and announcements since the previous request. */
+static inline void termite_document_accessibility_events(TermiteDocument *doc) {
+    termite_document_literal(doc, "{\"op\":\"accessibility_events\"}");
+}
+
+/* Read reduced motion (enabled < 0, ABI 1.139) or turn it on or off. */
+static inline void termite_document_reduced_motion(TermiteDocument *doc, int enabled) {
+    termite_document_literal(doc, enabled < 0 ? "{\"op\":\"reduced_motion\"}"
+                                  : enabled ? "{\"op\":\"reduced_motion\",\"enabled\":true}"
+                                            : "{\"op\":\"reduced_motion\",\"enabled\":false}");
+}
+
+/* ABI 1.146: read the screen-reader mode (enabled < 0) or switch it in a
+ * headless session. Open a live session with the open option
+ * "accessibility": {"screen_reader": true} instead. */
+static inline void termite_document_screen_reader(TermiteDocument *doc, int enabled) {
+    termite_document_literal(doc, enabled < 0 ? "{\"op\":\"screen_reader\"}"
+                                  : enabled ? "{\"op\":\"screen_reader\",\"enabled\":true}"
+                                            : "{\"op\":\"screen_reader\",\"enabled\":false}");
+}
+
+/* ABI 1.146: the screen-reader transcript lines since the previous request. */
+static inline void termite_document_screen_reader_transcript(TermiteDocument *doc) {
+    termite_document_literal(doc, "{\"op\":\"screen_reader_transcript\"}");
+}
+
 #endif

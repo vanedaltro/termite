@@ -188,7 +188,7 @@ build_syntax_grammar_clients() {
 mkdir -p "$prefix/include"
 cp bindings/c/termite_authoring.h "$prefix/include"
 cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
-build_foreign_clients "$source" "$prefix" "$stage" counter dashboard quickstart
+build_foreign_clients "$source" "$prefix" "$stage" counter dashboard quickstart accessibility
 build_syntax_grammar_clients
 
 if [[ "$source" != "$root" ]]; then
@@ -207,7 +207,7 @@ export TERM=xterm-256color
     go_consumer_environment "$prefix/include"
     "$prefix/venv/bin/python" "$source/tests/verify_capabilities.py" "$prefix" "$go_cmd" "$lua_cmd"
 )
-for suite in foundation dashboard workspace gallery transport syntax_grammar; do
+for suite in foundation dashboard workspace gallery transport syntax_grammar accessibility; do
     "$prefix/venv/bin/python" "$source/tests/verify_$suite.py" "$stage" "$lua_cmd"
 done
 if [[ "$source" != "$root" ]]; then
