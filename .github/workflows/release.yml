@@ -3,9 +3,24 @@ name: Release
 # Push a tag such as `v0.1.0` to release. The tag must match the crate
 # versions, and CHANGELOG.md must have a `## [0.1.0]` section.
 #
-# Running the workflow by hand is a dry run: it builds the C library archives
-# and the Python wheels, smoke-tests the wheels and runs
-# `cargo publish --dry-run`, but creates no release and publishes nothing.
+# Running the workflow by hand is a dry run: it builds every C library archive
+# and Python wheel, smoke-tests each on its own architecture, installs the
+# Homebrew formula, the vcpkg port, the LuaRocks rock and the Go installer
+# from the freshly built archives, and runs `cargo publish --dry-run`, but
+# creates no release, pushes no tag and publishes nothing.
+#
+# Artifacts (docs/install.md lists them per platform):
+#   C library archives with headers and a pkg-config file (lib/pkgconfig/termite.pc)
+#     for x86_64 and aarch64 Linux (glibc), x86_64 and aarch64 Linux (musl,
+#     shared and static libraries), aarch64 and x86_64 macOS, and x86_64 and
+#     aarch64 Windows (zip);
+#   termite-tui wheels: manylinux_2_28 x86_64 and aarch64, musllinux_1_2
+#     x86_64 and aarch64, macOS universal2, win_amd64 and win_arm64;
+#   termite.rb (Homebrew formula), termite-VERSION-1.rockspec (LuaRocks) and
+#     termite-VERSION-vcpkg-port.tar.gz (vcpkg overlay port), rendered from
+#     packaging/ with the archive checksums. None is submitted anywhere.
+# A tag release also pushes the Go submodule tag `bindings/go/vVERSION`, so
+# `go get github.com/vanedaltro/termite/bindings/go@vVERSION` resolves.
 #
 # crates.io publishing needs a `CARGO_REGISTRY_TOKEN` repository secret. Without
 # it, the GitHub release is still created and publishing is skipped.
@@ -21,6 +36,11 @@ name: Release
 #      `PUBLISH_PYPI` to `true`.
 # Until `PUBLISH_PYPI` is `true` the `pypi` job is skipped; the wheels are still
 # attached to the GitHub release.
+#
+# LuaRocks uploads need a `LUAROCKS_API_KEY` repository secret (an API key from
+# luarocks.org) and the repository variable `PUBLISH_LUAROCKS` set to `true`.
+# Without both, the `luarocks` job skips the upload with a notice; the rockspec
+# is still attached to the GitHub release.
 
 on:
   push:
@@ -52,10 +72,22 @@ jobs:
           else
               echo "release=false" >> "$GITHUB_OUTPUT"
           fi
-          grep -q "^## \[$tui\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## [$tui]' section"; exit 1; }
+          # A tag release needs its changelog section. A dry run between
+          # releases (the crates already carry the next version, whose notes
+          # are still under [Unreleased]) only warns.
+          if ! grep -q "^## \[$tui\]" CHANGELOG.md; then
+              if [ "$GITHUB_REF_TYPE" = tag ]; then
+                  echo "::error::CHANGELOG.md has no '## [$tui]' section"; exit 1
+              fi
+              echo "::warning::CHANGELOG.md has no '## [$tui]' section yet; a tag release needs one"
+          fi
           echo "version=$tui" >> "$GITHUB_OUTPUT"
 
   c-library:
+    # Linux (glibc) and macOS archives. Each is installed into an empty
+    # directory and the C and C++ examples are built through its pkg-config
+    # file and run on the archive's own architecture (Rosetta for x86_64
+    # macOS). The Go installer command installs it and builds the Go counter.
     needs: version
     strategy:
       fail-fast: false
@@ -63,73 +95,162 @@ jobs:
         include:
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
-            library: libtermite_ffi.so
+            go: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            go: true
           - os: macos-15
             target: aarch64-apple-darwin
-            library: libtermite_ffi.dylib
+            go: true
+          - os: macos-15
+            target: x86_64-apple-darwin
+            go: false
+            run: arch -x86_64
+            cc: -arch x86_64
     runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+      - name: Install Rust, the target and pkg-config
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+              echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+              export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup target add ${{ matrix.target }}
+          if ! command -v pkg-config >/dev/null 2>&1; then
+              if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config; else brew install pkgconf; fi
+          fi
       - name: Build the C ABI library
         run: cargo build --locked --release -p termite-tui-ffi --target ${{ matrix.target }}
-      - name: Package the library, headers and licenses
-        run: |
-          name="termite-${{ needs.version.outputs.version }}-${{ matrix.target }}"
-          mkdir -p "$name/lib" "$name/include"
-          cp "target/${{ matrix.target }}/release/${{ matrix.library }}" "$name/lib/"
-          cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
-          cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$name/"
-          tar -czf "$name.tar.gz" "$name"
-          shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256"
+      - name: Package the library, headers, pkg-config file and licenses
+        run: packaging/scripts/package-c-archive.sh ${{ matrix.target }} "$VERSION" "target/${{ matrix.target }}/release" dist
+      - name: Install Rosetta for the x86_64 macOS archive
+        if: matrix.run != ''
+        run: softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+      - name: Build and run the C and C++ examples against the installed archive
+        env:
+          TERMITE_RUN: ${{ matrix.run }}
+          CC: cc ${{ matrix.cc }}
+          CXX: c++ ${{ matrix.cc }}
+        run: packaging/scripts/smoke-c-archive.sh "dist/termite-$VERSION-${{ matrix.target }}.tar.gz"
+      - uses: actions/setup-go@v7
+        if: matrix.go
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Install the archive with the Go installer and build the Go counter
+        if: matrix.go
+        run: packaging/scripts/smoke-go-install.sh dist "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: c-library-${{ matrix.target }}
-          path: termite-*.tar.gz*
+          path: dist/termite-*.tar.gz*
+
+  c-library-musl:
+    # musl archives carry a shared and a static library. They are built in an
+    # Alpine container and installed in a fresh one, where the examples are
+    # linked dynamically and statically on the archive's own architecture.
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ALPINE: alpine:3.22
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and package the library in Alpine
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "$ALPINE" sh -c \
+              'apk add --no-cache bash >/dev/null && packaging/scripts/linux-container-build.sh c-archive "$0" "$1" dist' \
+              "${{ matrix.target }}" "$VERSION"
+          sudo chown -R "$(id -u):$(id -g)" dist target
+      - name: Install the archive in a fresh Alpine container and run the examples
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "$ALPINE" sh -c \
+              'apk add --no-cache bash gcc g++ musl-dev pkgconf binutils >/dev/null && packaging/scripts/smoke-c-archive.sh "$0" --static' \
+              "dist/termite-$VERSION-${{ matrix.target }}.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: c-library-${{ matrix.target }}
+          path: dist/termite-*.tar.gz*
 
   c-library-windows:
-    # A zip with the DLL in bin, its MSVC import library in lib, and the same
-    # headers and documents as the tar archives. The packaged files build and
-    # run the C and C++ examples before upload.
+    # A zip with the DLL in bin, its MSVC import library in lib, the headers,
+    # the pkg-config file and the documents. The unpacked zip builds and runs
+    # the C and C++ examples with MSVC before upload. The aarch64 archive is
+    # built and tested natively on a Windows 11 Arm runner.
     needs: version
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            msvc: x64
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            msvc: arm64
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     env:
-      TARGET: x86_64-pc-windows-msvc
+      TARGET: ${{ matrix.target }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+      - name: Install Rust and the target
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+              host="${TARGET%%-*}-pc-windows-msvc"
+              curl -sSfL -o "$RUNNER_TEMP/rustup-init.exe" "https://static.rust-lang.org/rustup/dist/$host/rustup-init.exe"
+              "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal --default-host "$host"
+              echo "$USERPROFILE\\.cargo\\bin" >> "$GITHUB_PATH"
+              export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
+          fi
+          rustup target add "$TARGET"
       - name: Build the C ABI library
         run: cargo build --locked --release -p termite-tui-ffi --target "$TARGET"
       - name: Package the library, import library, headers and licenses
         run: |
-          name="termite-${{ needs.version.outputs.version }}-$TARGET"
-          mkdir -p "$name/bin" "$name/lib" "$name/include"
-          cp "target/$TARGET/release/termite_ffi.dll" "$name/bin/"
-          cp "target/$TARGET/release/termite_ffi.dll.lib" "$name/lib/"
-          cp crates/termite-ffi/include/termite.h bindings/c/termite_authoring.h bindings/cpp/termite.hpp bindings/cpp/termite_authoring.hpp "$name/include/"
-          cp LICENSE-MIT LICENSE-APACHE README.md CHANGELOG.md "$name/"
-          7z a -tzip -bso0 "$name.zip" "$name"
-          sha256sum "$name.zip" > "$name.zip.sha256"
-          echo "PACKAGE=$name" >> "$GITHUB_ENV"
+          packaging/scripts/package-c-archive.sh "$TARGET" "$VERSION" "target/$TARGET/release" dist
+          name="termite-$VERSION-$TARGET"
+          # Build the examples from the unpacked zip, as a user would.
+          powershell -NoProfile -Command "Expand-Archive -Path 'dist/$name.zip' -DestinationPath '$RUNNER_TEMP\\package'"
+          echo "PACKAGE=$RUNNER_TEMP\\package\\$name" >> "$GITHUB_ENV"
       - name: Build the C and C++ examples against the packaged files with MSVC
         shell: cmd
+        env:
+          TERMITE_MSVC_ARCH: ${{ matrix.msvc }}
         run: |
           call tests\build-msvc-examples.cmd %PACKAGE%\include %PACKAGE%\lib %RUNNER_TEMP%\examples || exit /b 1
           copy %PACKAGE%\bin\termite_ffi.dll %RUNNER_TEMP%\examples\ || exit /b 1
       - name: Run the packaged examples headless
         run: |
           examples="$(cygpath -u "$RUNNER_TEMP")/examples"
+          test -f "$(cygpath -u "$PACKAGE")/lib/pkgconfig/termite.pc"
           for language in c cpp; do
               out="$("$examples/$language-counter.exe" --headless | tr -d '\r')"
               [ "$(echo "$out" | tail -n 1)" = "event 4 0" ] || { echo "$out"; exit 1; }
-              echo '{"op":"draw"}' | "$examples/$language-dashboard.exe" | grep -q '"snapshot"'
+              reply="$(echo '{"op":"draw"}' | "$examples/$language-dashboard.exe")"
+              grep -q '"snapshot"' <<< "$reply"
               echo "$language examples ran against $PACKAGE"
           done
+          "$examples/c-wake-poll.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: c-library-${{ env.TARGET }}
-          path: termite-*.zip*
+          path: dist/termite-*.zip*
 
   python-wheels:
     needs: version
@@ -144,12 +265,18 @@ jobs:
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             container: quay.io/pypa/manylinux_2_28_x86_64
+            platform: manylinux_2_28_x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            container: quay.io/pypa/manylinux_2_28_aarch64
+            platform: manylinux_2_28_aarch64
           # One universal2 wheel for Apple silicon and Intel Macs: the library
           # is built for both and merged with lipo. macOS 11 is the Rust
           # default for aarch64-apple-darwin and the oldest that runs on it.
           - os: macos-15
             target: universal2-apple-darwin
             container: ''
+            platform: ''
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     env:
@@ -176,7 +303,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
               export PYTHON=/opt/python/cp312-cp312/bin/python
               bindings/python/build-wheel.sh raw-wheels
-              auditwheel repair --plat manylinux_2_28_x86_64 --wheel-dir wheels raw-wheels/*.whl
+              auditwheel repair --plat ${{ matrix.platform }} --wheel-dir wheels raw-wheels/*.whl
               auditwheel show wheels/*.whl
           else
               export PYTHON=python3
@@ -205,11 +332,61 @@ jobs:
           name: python-wheel-${{ matrix.target }}
           path: wheels/*.whl
 
+  python-wheels-musl:
+    # musllinux_1_2 wheels for Alpine and other musl distributions, built in
+    # the musllinux image (which runs `auditwheel repair`), tested with every
+    # CPython in it, then installed in fresh python:alpine containers.
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            platform: musllinux_1_2_x86_64
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            platform: musllinux_1_2_aarch64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build, repair and test the wheel in the musllinux image
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "quay.io/pypa/${{ matrix.platform }}" \
+              packaging/scripts/linux-container-build.sh wheel ${{ matrix.platform }} wheels
+          sudo chown -R "$(id -u):$(id -g)" wheels target
+      - name: Install the wheel in fresh python:alpine containers
+        run: |
+          for image in python:3.9-alpine python:3.13-alpine; do
+              # Rust's unwinder needs libgcc_s, which musllinux allows wheels to expect.
+              docker run --rm -v "$PWD:/work" -w /work "$image" sh -c \
+                  'apk add --no-cache bash libgcc >/dev/null && tests/verify_python_wheel.sh wheels/*.whl python3'
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-wheel-${{ matrix.target }}
+          path: wheels/*.whl
+
   python-wheel-windows:
     # The win_amd64 wheel bundles termite_ffi.dll for 64-bit CPython on
-    # Windows 10/11.
+    # Windows 10/11, and the win_arm64 wheel the native ARM64 DLL for ARM64
+    # CPython (3.11 or later; earlier versions have no ARM64 Windows builds).
     needs: version
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            tag: win_amd64
+            architecture: x64
+            oldest: '3.9'
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            tag: win_arm64
+            architecture: arm64
+            oldest: '3.11'
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
@@ -224,32 +401,162 @@ jobs:
           git checkout -- .
           head -n 1 bindings/python/LICENSE-MIT | grep -q 'MIT License'
       - uses: actions/setup-python@v7
-        id: python39
+        id: python-oldest
         with:
-          python-version: '3.9'
+          python-version: ${{ matrix.oldest }}
+          architecture: ${{ matrix.architecture }}
       - uses: actions/setup-python@v7
         id: python313
         with:
           python-version: '3.13'
+          architecture: ${{ matrix.architecture }}
+      - name: Install Rust and the target
+        run: |
+          target='${{ matrix.target }}'
+          if ! command -v rustup >/dev/null 2>&1; then
+              curl -sSfL -o "$RUNNER_TEMP/rustup-init.exe" "https://static.rust-lang.org/rustup/dist/$target/rustup-init.exe"
+              "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal --default-host "$target"
+              echo "$USERPROFILE\\.cargo\\bin" >> "$GITHUB_PATH"
+              export PATH="$(cygpath -u "$USERPROFILE")/.cargo/bin:$PATH"
+          fi
+          rustup target add "$target"
       - name: Build the wheel
         env:
           PYTHON: ${{ steps.python313.outputs.python-path }}
         run: |
+          # Build the DLL for the wheel's architecture even if the installed
+          # Rust toolchain's host differs.
+          if [ '${{ matrix.target }}' != x86_64-pc-windows-msvc ]; then
+              export CARGO_BUILD_TARGET='${{ matrix.target }}'
+          fi
           bindings/python/build-wheel.sh wheels
-          ls wheels/*-win_amd64.whl
-          python -m zipfile -l wheels/*.whl
+          ls wheels/*-${{ matrix.tag }}.whl
+          "$PYTHON" -m zipfile -l wheels/*.whl
       - name: Smoke-test the wheel in fresh virtual environments
         run: |
-          for python in '${{ steps.python39.outputs.python-path }}' '${{ steps.python313.outputs.python-path }}'; do
+          for python in '${{ steps.python-oldest.outputs.python-path }}' '${{ steps.python313.outputs.python-path }}'; do
               tests/verify_python_wheel.sh wheels/*.whl "$(cygpath -u "$python")"
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: python-wheel-x86_64-pc-windows-msvc
+          name: python-wheel-${{ matrix.target }}
           path: wheels/*.whl
 
+  packaging:
+    # Render the Homebrew formula, the vcpkg port and the LuaRocks rockspec
+    # with the checksums of every archive.
+    needs: [version, c-library, c-library-musl, c-library-windows]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: c-library-*
+          merge-multiple: true
+          path: archives
+      - name: Render the packages
+        run: |
+          python3 tests/verify_packaging.py
+          python3 packaging/render.py --version "$VERSION" --archives archives --out rendered --require-all
+          sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
+          luarocks lint "rendered/luarocks/termite-$VERSION-1.rockspec"
+          mkdir -p release-files
+          cp rendered/homebrew/termite.rb "rendered/luarocks/termite-$VERSION-1.rockspec" release-files/
+          tar -czf "release-files/termite-$VERSION-vcpkg-port.tar.gz" -C rendered/vcpkg termite
+          ls -l release-files
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packaging
+          path: release-files/*
+
+  homebrew:
+    # Install the rendered formula from a local tap (never submitted to a
+    # public one) with the freshly built archive, run `brew test`, build the C
+    # counter through the installed pkg-config file, and build and run the
+    # LuaRocks rock against the Homebrew library.
+    needs: [version, c-library]
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: c-library-aarch64-apple-darwin
+          path: archives
+      - name: Install the formula from the local archive
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory archives >/dev/null 2>&1 &
+          python3 packaging/render.py --version "$VERSION" --archives archives --out rendered \
+              --base-url http://127.0.0.1:8765
+          brew tap-new --no-git termite-test/local
+          cp rendered/homebrew/termite.rb "$(brew --repository)/Library/Taps/termite-test/homebrew-local/Formula/"
+          brew install termite-test/local/termite
+          brew test termite-test/local/termite
+      - name: Build the C counter through the installed pkg-config file
+        run: |
+          read -r -a flags <<< "$(pkg-config --cflags --libs termite)"
+          cc -std=c11 examples/c/counter.c "${flags[@]}" -o "$RUNNER_TEMP/counter"
+          [ "$("$RUNNER_TEMP/counter" --headless | tail -n 1)" = "event 4 0" ]
+          echo "The C counter ran against $(brew --prefix termite)"
+      - name: Build the LuaRocks rock against the Homebrew library
+        run: |
+          brew install lua@5.4 luarocks
+          lua="$(brew --prefix lua@5.4)"
+          tree="$RUNNER_TEMP/rocks"
+          # Build from a copy: `luarocks make` leaves objects in the source tree.
+          git archive HEAD | tar -xf - -C "$(mkdir -p "$RUNNER_TEMP/src" && echo "$RUNNER_TEMP/src")"
+          (cd "$RUNNER_TEMP/src" && luarocks --lua-version 5.4 --lua-dir "$lua" --tree "$tree" \
+              make packaging/luarocks/termite-scm-1.rockspec TERMITE_DIR="$(brew --prefix termite)")
+          eval "$(luarocks --lua-version 5.4 --lua-dir "$lua" --tree "$tree" path)"
+          [ "$("$lua/bin/lua" examples/lua/counter.lua --headless | tail -n 1)" = "event 4 0" ]
+          echo "The Lua counter ran with the rock built against Homebrew's termite"
+      - name: Uninstall
+        if: always()
+        run: brew uninstall termite-test/local/termite || true
+
+  vcpkg:
+    # Install the rendered vcpkg overlay port (never submitted to the registry)
+    # from the freshly built Linux archive and build the C counter with it.
+    needs: [version, c-library]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: c-library-x86_64-unknown-linux-gnu
+          path: archives
+      - name: Install the overlay port from the local archive
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory archives >/dev/null 2>&1 &
+          python3 packaging/render.py --version "$VERSION" --archives archives --out rendered \
+              --base-url http://127.0.0.1:8765
+          cd "$RUNNER_TEMP"
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install termite --triplet x64-linux \
+              --overlay-ports="$GITHUB_WORKSPACE/rendered/vcpkg" --x-install-root="$RUNNER_TEMP/vcpkg-installed"
+      - name: Build the C and C++ counters with the installed port
+        run: |
+          installed="$RUNNER_TEMP/vcpkg-installed/x64-linux"
+          export PKG_CONFIG_PATH="$installed/lib/pkgconfig"
+          read -r -a flags <<< "$(pkg-config --cflags --libs termite)"
+          cc -std=c11 examples/c/counter.c "${flags[@]}" "-Wl,-rpath,$installed/lib" -o "$RUNNER_TEMP/c-counter"
+          c++ -std=c++20 examples/cpp/counter.cpp "${flags[@]}" "-Wl,-rpath,$installed/lib" -o "$RUNNER_TEMP/cpp-counter"
+          for counter in c-counter cpp-counter; do
+              [ "$("$RUNNER_TEMP/$counter" --headless | tail -n 1)" = "event 4 0" ]
+          done
+          test -f "$installed/share/termite/copyright"
+          echo "The C and C++ counters ran against the vcpkg port"
+
   github-release:
-    needs: [version, c-library, c-library-windows, python-wheels, python-wheel-windows]
+    needs: [version, c-library, c-library-musl, c-library-windows, python-wheels, python-wheels-musl,
+            python-wheel-windows, packaging, homebrew, vcpkg]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -264,6 +571,9 @@ jobs:
         with:
           pattern: python-wheel-*
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: packaging
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -271,9 +581,20 @@ jobs:
         run: |
           # The release notes are this version's CHANGELOG section.
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          # termite-*.tar.gz also matches termite-VERSION-vcpkg-port.tar.gz.
+          test -f "termite-$VERSION-vcpkg-port.tar.gz"
           gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
               termite-*.zip termite-*.zip.sha256 termite_tui-*.whl \
+              termite.rb "termite-$VERSION-1.rockspec" \
               --title "Termite $VERSION" --notes-file notes.md --verify-tag
+      - name: Tag the Go module
+        # Go resolves a module in a subdirectory from tags prefixed with its
+        # path, so `go get .../bindings/go@vVERSION` needs bindings/go/vVERSION.
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          git tag "bindings/go/v$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/bindings/go/v$VERSION"
 
   crates-io:
     needs: [version, c-library, c-library-windows]
@@ -309,7 +630,12 @@ jobs:
           if [ "$RELEASE" != true ] || [ -z "$CARGO_REGISTRY_TOKEN" ]; then
               [ "$RELEASE" = true ] && echo "::warning::CARGO_REGISTRY_TOKEN is not set; skipping crates.io publishing"
               cargo publish --locked --dry-run -p termite-render
-              cargo package --locked -p termite-render -p termite-tui
+              # Verify termite-tui against this checkout's termite-render. A
+              # newer compatible termite-render on crates.io (such as a patch
+              # release cut from a release branch) would otherwise be picked
+              # and may lack APIs added here since.
+              cargo package --locked -p termite-render -p termite-tui \
+                  --config 'patch.crates-io.termite-render.path="crates/termite-render"'
               exit 0
           fi
           # `cargo publish` waits until crates.io serves termite-render, so the
@@ -320,7 +646,7 @@ jobs:
   pypi:
     # Tag releases only, and only once Trusted Publishing is configured (see
     # the header). Dry runs never reach this job.
-    needs: [version, python-wheels, python-wheel-windows, github-release]
+    needs: [version, python-wheels, python-wheels-musl, python-wheel-windows, github-release]
     if: needs.version.outputs.release == 'true' && vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-24.04
     environment:
@@ -338,3 +664,32 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist
+
+  luarocks:
+    # Uploads the rockspec on tag releases when both the LUAROCKS_API_KEY
+    # secret and the PUBLISH_LUAROCKS=true variable are set; otherwise it
+    # explains why it skipped, so dry runs show the setting.
+    needs: [version, packaging, github-release]
+    if: ${{ !cancelled() && needs.packaging.result == 'success' && (needs.github-release.result == 'success' || needs.github-release.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packaging
+      - name: Upload the rockspec to luarocks.org
+        env:
+          RELEASE: ${{ needs.version.outputs.release }}
+          VERSION: ${{ needs.version.outputs.version }}
+          LUAROCKS_API_KEY: ${{ secrets.LUAROCKS_API_KEY }}
+          PUBLISH_LUAROCKS: ${{ vars.PUBLISH_LUAROCKS }}
+        run: |
+          if [ "$RELEASE" != true ]; then
+              echo "::notice::Dry run: not uploading termite-$VERSION-1.rockspec to luarocks.org"
+              exit 0
+          fi
+          if [ -z "$LUAROCKS_API_KEY" ] || [ "$PUBLISH_LUAROCKS" != true ]; then
+              echo "::notice::LuaRocks upload skipped: it needs the LUAROCKS_API_KEY secret and PUBLISH_LUAROCKS=true"
+              exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
+          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-$VERSION-1.rockspec"

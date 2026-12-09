@@ -143,10 +143,29 @@ deps:
 audit:
     cargo deny check
 
-# Package the published crates as crates.io would, without uploading.
+# Package the published crates as crates.io would, without uploading, verifying termite-tui against this checkout's termite-render.
 [group('quality')]
 package:
-    cargo package --locked -p termite-render -p termite-tui
+    cargo package --locked -p termite-render -p termite-tui --config 'patch.crates-io.termite-render.path="crates/termite-render"'
+
+# Check the release packaging: archive script, pkg-config file, Homebrew formula, vcpkg port, rockspec, Go installer.
+[group('quality')]
+packaging:
+    python3 tests/verify_packaging.py
+    cd bindings/go && GOWORK=off "{{ go }}" test ./cmd/...
+
+# Build this host's release C library archive into target/dist and install it as a user would.
+[group('quality')]
+archive-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    target="$(rustc -vV | sed -n 's/^host: //p')"
+    version="$(python3 tests/verify_versions.py)"
+    dir="$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')"
+    cargo build --locked --release -p termite-tui-ffi
+    packaging/scripts/package-c-archive.sh "$target" "$version" "$dir/release" "$dir/dist"
+    packaging/scripts/smoke-c-archive.sh "$dir/dist/termite-$version-$target.tar.gz"
+    GO="{{ go }}" packaging/scripts/smoke-go-install.sh "$dir/dist" "$version"
 
 # ─── Test ───────────────────────────────────────────────────────────────────
 

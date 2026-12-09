@@ -128,11 +128,11 @@ Milestone 8 is delivered and will ship in 0.4.0. Milestone 9 is next. The H trac
   - Scripted checks in tmux, Kitty, WezTerm, Alacritty, iTerm2 and Windows Terminal. Use real terminals where CI runners allow, and otherwise a manual release checklist with recorded results in the support matrix.
   - Real tests for the Kitty and iTerm2 image protocols.
 - **Distribution:**
-  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64.
-  - A Go module that downloads or bundles the prebuilt library.
-  - A LuaRocks rock.
-  - A Homebrew formula and a vcpkg or Conan recipe for C and C++.
-  - Lua support on Windows.
+  - Prebuilt libraries and wheels for Linux arm64, musl (x86_64 and arm64) and Windows arm64. *Delivered in the release workflow (not yet in a tagged release): archives for `aarch64-unknown-linux-gnu`, both musl targets (shared and static) and `aarch64-pc-windows-msvc`, plus `x86_64-apple-darwin`; `manylinux_2_28_aarch64`, `musllinux_1_2` and `win_arm64` wheels; each smoke-tested on its own architecture, and every archive carries `termite.pc`.*
+  - A Go module that downloads or bundles the prebuilt library. *Delivered: the `termite-install` command downloads the release archive, verifies its SHA-256 and prints the cgo flags; tag releases push `bindings/go/vX.Y.Z`.*
+  - A LuaRocks rock. *Delivered: `packaging/luarocks` rockspec, built against the Homebrew library in the dry run; uploaded only with `LUAROCKS_API_KEY` and `PUBLISH_LUAROCKS=true`.*
+  - A Homebrew formula and a vcpkg or Conan recipe for C and C++. *Delivered: a Homebrew formula and a vcpkg overlay port, installed from freshly built archives in the dry run and attached to releases; not submitted to homebrew-core or the vcpkg registry. No Conan recipe.*
+  - Lua support on Windows. *Delivered: the module builds with MSVC against Lua 5.4 and Windows CI replays every fixture through it; LuaRocks with MSVC is untested.*
 - **Runtime gaps found after Milestone 8** ([change](changes/archive/2026-12-06-fix-python-runtime-gaps/tasks.md), PR #45):
   - Python handlers: each node now has its own message pump, as in Textual, so an awaiting `async def` handler holds back only its own widget's later messages while input, other widgets, timers and repaints continue. Per-widget order is kept and unmounting a widget cancels its handler. All existing tests and examples pass under the new model, so there is no serial opt-in.
   - Themes: an app without `THEME` no longer keeps dark `$panel`, `$boost` and other default colours after switching to light. The Python and Go layers register their defaults as fallback tokens (a `fallback` field on the `token` operation, ABI 1.137) that a theme switch replaces. The stopwatch keeps `THEME = "dark"` because it wants the full dark theme (background and widget styles); it no longer needs it as a workaround.
