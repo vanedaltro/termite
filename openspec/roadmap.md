@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists what comes next. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
+Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 
@@ -36,11 +36,11 @@ Milestones 1–6 are complete; the [adoption roadmap](#adoption-roadmap) lists w
 
 Milestone 6 matched the features of Textual and Ratatui. The next goal is to make Termite the easier choice for people who already use them. Termite's remaining gaps are mostly about how it feels to use, not about missing widgets:
 
-- **Python:** today's binding is a thin layer over the C interface. It uses integer node keys, an explicit `poll` loop and no async support.
-- **Rust:** only the retained runtime is available, with no per-frame drawing.
-- **Text:** grapheme clusters, bidirectional text and input-method composition still need to be handled (delivered on `main` by Milestone 10).
-- **Ecosystem:** there are no third-party widgets yet.
-- **Other gaps:** limited fuzzing and benchmarking, one-command installs only for Rust and Python, and no promise of API stability.
+- **Python:** today's binding is a thin layer over the C interface. It uses integer node keys, an explicit `poll` loop and no async support (delivered by Milestone 8).
+- **Rust:** only the retained runtime is available, with no per-frame drawing (delivered by Milestone 9).
+- **Text:** grapheme clusters, bidirectional text and input-method composition still need to be handled (delivered by Milestone 10).
+- **Ecosystem:** there are no third-party widgets yet (the widget contract is delivered by Milestone 9).
+- **Other gaps:** limited fuzzing and benchmarking, one-command installs only for Rust and Python (both delivered by the H track in 0.5.0), and no promise of API stability (the [stability policy](../docs/stability.md) applies from 0.5.0; 1.0 makes it a long-term commitment).
 
 Each milestone below starts as its own OpenSpec change, with a proposal, design, spec deltas and tasks. It finishes with a proof application and the same cross-language replay, consumer, terminal and browser checks used by earlier milestones. Every addition to the C ABI and scene protocol is additive. Existing fixtures must replay byte-identically.
 
@@ -51,7 +51,7 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | 7. Dashboard plots, Windows and Intel macOS | 0.3.0 | Milestone 6 | Delivered |
 | 8. Idiomatic Python and async runtimes | 0.4.0 | 7 | Delivered |
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | Delivered |
-| H. Hardening and distribution | Every release | 7 | Continuous; starts now |
+| H. Hardening and distribution | Every release | 7 | Continuous |
 | 10. Text handling and accessibility | 0.5.0 (planned for 0.6.0) | 8 and 9 | Delivered |
 | 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Release |
 
@@ -202,8 +202,11 @@ Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9
   - Semantic versioning for the Rust crates and the Python layer.
   - ABI major version 1 frozen with an additive-only rule.
   - A minimum supported Rust version policy, a deprecation window of at least one minor release, and documented support levels per platform.
+  - **Delivered in 0.5.0:** the [stability policy](../docs/stability.md) covers semantic versioning for the crates, the Python package and the Go module, what counts as breaking in each language, the frozen ABI 1 with additive minors and capability detection, scene-protocol versioning, the Rust 1.88 MSRV and its rules, a one-minor deprecation window, three platform tiers and the release process. It applies before 1.0 with the `0.x` minor exception.
 - **Community:** contributing and governance docs, a code of conduct, issue templates, "good first issue" labels, GitHub Discussions, a showcase page for apps built with Termite, and release notes highlighting contributors.
+  - **Delivered in 0.5.0:** [CONTRIBUTING.md](../CONTRIBUTING.md), [GOVERNANCE.md](../GOVERNANCE.md), [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) (Contributor Covenant 2.1), [SECURITY.md](../SECURITY.md) with supported versions, bug and feature issue forms whose chooser links Discussions Q&A, the showcase and private security reports, a pull request checklist, and the [showcase page](../docs/showcase.md) (empty so far). The release process asks for a changelog section that credits contributors. Repository labels and the Discussions categories are GitHub settings, not files, so they are not checked here.
 - **Exit:** 1.0.0 is published after a release candidate with no API changes for one release cycle; every page on the website and in `docs/` is checked against the released behaviour.
+  - **Delivered, docs audit against 0.5.0:** README.md, CONTRIBUTING.md, SECURITY.md, every `docs/` page and every website page were read against the 0.5.0 code, justfile, workflows and release, and the drift was fixed (the stability policy's current ABI, Go module tags, platform tiers and release steps; statuses that predated Milestones 9 and 10; recipe and demo lists). [`tests/verify_docs.py`](../tests/verify_docs.py) (`just docs-check`, in `just verify` and the website CI job) now fails on a missing recipe, `TERMITE_*` name, path, link or heading anchor, `cargo run` example or package, an ABI newer than the library's, a stale current ABI or a named-feature table that differs from the runtime. The check has to pass again against the 1.0 release candidate. [OpenSpec](changes/audit-docs-against-0-5/tasks.md)
 
 ## Review and release checks
 
