@@ -29,7 +29,9 @@ else
     lua_cflags="$(pkg-config --cflags "$lua_pkg")"
 fi
 
-cargo build --locked -p termite-tui-ffi -p termite-tui --example dashboard_replay
+# Two builds: an --example selection would leave out the library target.
+cargo build --locked -p termite-tui-ffi
+cargo build --locked -p termite-tui --example dashboard_replay
 target="$(cargo metadata --format-version 1 --no-deps |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')/debug"
 work="$(mktemp -d)"
