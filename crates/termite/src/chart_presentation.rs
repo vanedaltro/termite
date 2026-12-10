@@ -42,7 +42,11 @@ pub enum ChartAlignment {
 }
 
 /// One axis of a [`ChartPresentation`].
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ChartAxis {
     /// The value at the start of the axis.
     pub min: f64,
@@ -191,8 +195,12 @@ impl ChartAxis {
 }
 
 /// How a [`ChartDataset`] is drawn.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ChartDatasetKind {
     /// Points joined by lines.
     Line,
@@ -209,7 +217,11 @@ pub enum ChartDatasetKind {
 }
 
 /// One dataset of a [`ChartPresentation`].
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ChartDataset {
     /// Named datasets appear in the legend. An empty name keeps a legend
     /// row with only the marker, while an absent name omits the dataset.
@@ -400,7 +412,11 @@ impl ChartLegend {
 }
 
 /// A chart with measured tick labels, an overlay legend and fractional data.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ChartPresentation {
     /// The height in rows.
     pub rows: u16,

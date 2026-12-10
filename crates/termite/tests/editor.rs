@@ -15,14 +15,8 @@ fn press(key: KeySymbol, modifiers: Modifiers) -> InteractionInput {
 #[test]
 fn undo_and_redo_restore_multiline_text_selection_and_unicode_boundaries() {
     let mut editor = Editor::new(EditMode::Document, "e\u{301}界\n  next");
-    let control = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
-    let shift = Modifiers {
-        shift: true,
-        ..Modifiers::default()
-    };
+    let control = Modifiers::CONTROL;
+    let shift = Modifiers::SHIFT;
     let plain = Modifiers::default();
 
     editor.handle_input(&press(KeySymbol::Up, plain));
@@ -73,13 +67,7 @@ fn masked_field_reports_validation_and_only_exposes_mask_in_display() {
         field.handle_input(&enter),
         EditEvent::ValidationError("enter digits only")
     );
-    field.handle_input(&press(
-        KeySymbol::Character('a'),
-        Modifiers {
-            control: true,
-            ..plain
-        },
-    ));
+    field.handle_input(&press(KeySymbol::Character('a'), plain.with_control(true)));
     let display = field.display(style, 0, 0, 1);
     assert_eq!(
         display
@@ -332,18 +320,9 @@ fn template_placeholders_fill_empty_slots_by_template_position() {
 
 #[test]
 fn template_group_commands_move_between_groups_and_clear_one_group() {
-    let control = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
-    let control_shift = Modifiers {
-        shift: true,
-        ..control
-    };
-    let alt = Modifiers {
-        alt: true,
-        ..Modifiers::default()
-    };
+    let control = Modifiers::CONTROL;
+    let control_shift = control.with_shift(true);
+    let alt = Modifiers::ALT;
     let mut field = Editor::new(EditMode::Field, "12-34-56");
     field
         .set_template(InputTemplate::parse("99-99-99;_").unwrap())
@@ -386,10 +365,7 @@ fn template_group_commands_move_between_groups_and_clear_one_group() {
         field.handle_input(&press(KeySymbol::Right, control));
     }
     // Shortcuts outside the design stay unclaimed.
-    let control_alt = Modifiers {
-        alt: true,
-        ..control
-    };
+    let control_alt = control.with_alt(true);
     for (key, modifiers) in [
         (KeySymbol::Delete, control),
         (KeySymbol::Backspace, control_alt),
@@ -430,10 +406,7 @@ fn template_group_commands_move_between_groups_and_clear_one_group() {
 
 #[test]
 fn template_group_commands_handle_edges_of_partial_and_wide_values() {
-    let control = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
+    let control = Modifiers::CONTROL;
     // A leading separator has no group before the first one.
     let mut field = Editor::new(EditMode::Field, "12");
     field

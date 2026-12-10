@@ -63,8 +63,12 @@ const RETAINED_LINES: usize = 1024;
 /// Everything is off by default. [`AccessibilityOptions::from_environment`]
 /// samples `TERMITE_SCREEN_READER` and `TERMITE_ACCESSIBILITY`; the session
 /// never reads them otherwise.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct AccessibilityOptions {
     /// Write a linear transcript for screen readers instead of painting
     /// cells. Reduced motion stays on while it is active.

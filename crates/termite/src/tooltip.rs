@@ -10,7 +10,11 @@ use crate::{
 };
 
 /// Timing and size limits for automatic tooltips.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TooltipOptions {
     /// Session-clock dwell before a pending tooltip appears.
     pub delay: Duration,
@@ -24,6 +28,25 @@ impl Default for TooltipOptions {
             delay: Duration::from_millis(500),
             max_width: 40,
         }
+    }
+}
+
+impl TooltipOptions {
+    /// A 500 ms delay and a width of up to 40 cells, the same as `Default`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the dwell before a pending tooltip appears.
+    pub fn with_delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// Set the widest surface in cells, padding included. At least 3.
+    pub fn with_max_width(mut self, max_width: u16) -> Self {
+        self.max_width = max_width;
+        self
     }
 }
 

@@ -14,8 +14,12 @@ const CLICK_HISTORY: usize = 64;
 const DEFAULT_CLICK_INTERVAL: Duration = Duration::from_millis(500);
 
 /// One notification sent to a component when keyboard focus changes.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum FocusEvent {
     /// The component lost focus.
     Blur {

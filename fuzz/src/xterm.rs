@@ -49,10 +49,7 @@ fn next(bytes: &[u8]) -> (Option<InteractionInput>, usize) {
         control @ 0x01..=0x1a => (
             Some(key(
                 KeySymbol::Character(char::from(control - 1 + b'a')),
-                Modifiers {
-                    control: true,
-                    ..Modifiers::default()
-                },
+                Modifiers::CONTROL,
             )),
             1,
         ),
@@ -178,13 +175,7 @@ fn csi(bytes: &[u8]) -> (Option<InteractionInput>, usize) {
             }),
         b'I' if parameters.is_empty() => Some(InteractionInput::TerminalFocus { focused: true }),
         b'O' if parameters.is_empty() => Some(InteractionInput::TerminalFocus { focused: false }),
-        b'Z' => Some(key(
-            KeySymbol::Tab,
-            Modifiers {
-                shift: true,
-                ..Modifiers::default()
-            },
-        )),
+        b'Z' => Some(key(KeySymbol::Tab, Modifiers::SHIFT)),
         b't' if number(0) == Some(8) => Some(InteractionInput::Resize {
             rows: clamp16(number(1)),
             columns: clamp16(number(2)),
@@ -226,14 +217,13 @@ fn cursor_or_function(final_byte: u8, modifiers: Modifiers) -> Option<Interactio
 /// xterm modifier parameters are one more than a bit set.
 fn modifiers(parameter: u32) -> Modifiers {
     let bits = parameter.saturating_sub(1);
-    Modifiers {
-        shift: bits & 1 != 0,
-        alt: bits & 2 != 0,
-        control: bits & 4 != 0,
-        super_key: bits & 8 != 0,
-        hyper: bits & 16 != 0,
-        meta: bits & 32 != 0,
-    }
+    Modifiers::NONE
+        .with_shift(bits & 1 != 0)
+        .with_alt(bits & 2 != 0)
+        .with_control(bits & 4 != 0)
+        .with_super_key(bits & 8 != 0)
+        .with_hyper(bits & 16 != 0)
+        .with_meta(bits & 32 != 0)
 }
 
 fn tilde_key(code: u32) -> Option<KeySymbol> {
@@ -307,12 +297,10 @@ fn x10_mouse(bytes: &[u8]) -> (Option<InteractionInput>, usize) {
 }
 
 fn mouse(button: u32, column: u16, row: u16, release: bool) -> Option<InteractionInput> {
-    let modifiers = Modifiers {
-        shift: button & 4 != 0,
-        alt: button & 8 != 0,
-        control: button & 16 != 0,
-        ..Modifiers::default()
-    };
+    let modifiers = Modifiers::NONE
+        .with_shift(button & 4 != 0)
+        .with_alt(button & 8 != 0)
+        .with_control(button & 16 != 0);
     let pressed = match button & 3 {
         0 => PointerButton::Left,
         1 => PointerButton::Middle,

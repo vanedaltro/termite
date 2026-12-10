@@ -93,7 +93,11 @@ impl CalendarEventStyle {
 }
 
 /// Optional headings, adjacent-month dates, and styles for a month view.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CalendarPresentation {
     /// The month header's style, or `None` to hide the header.
     pub month_header: Option<CalendarEventStyle>,
@@ -123,6 +127,44 @@ impl Default for CalendarPresentation {
             day_style: CalendarEventStyle::default(),
             compact: false,
         }
+    }
+}
+
+impl CalendarPresentation {
+    /// Bold month and weekday headers, hidden adjacent-month dates and a
+    /// six-week grid, the same as `Default`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Style the month header, or hide it with `None`.
+    pub fn with_month_header(mut self, style: Option<CalendarEventStyle>) -> Self {
+        self.month_header = style;
+        self
+    }
+
+    /// Style the weekday header, or hide it with `None`.
+    pub fn with_weekday_header(mut self, style: Option<CalendarEventStyle>) -> Self {
+        self.weekday_header = style;
+        self
+    }
+
+    /// Show adjacent-month dates in `style`, or hide them with `None`.
+    pub fn with_surrounding(mut self, style: Option<CalendarEventStyle>) -> Self {
+        self.surrounding = style;
+        self
+    }
+
+    /// Set the style of the month's dates.
+    pub fn with_day_style(mut self, style: CalendarEventStyle) -> Self {
+        self.day_style = style;
+        self
+    }
+
+    /// Size the grid to the weeks of the displayed month, or not.
+    pub fn with_compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
     }
 }
 

@@ -917,16 +917,9 @@ impl App {
                 }
             })
             .collect();
-        let table = Table::new(
-            columns,
-            rows,
-            TableOptions {
-                height: 8,
-                ..TableOptions::default()
-            },
-        )
-        .with_styled_cells(styled)
-        .with_cursor_visible(false);
+        let table = Table::new(columns, rows, TableOptions::new().with_height(8))
+            .with_styled_cells(styled)
+            .with_cursor_visible(false);
         let title = match self.sort {
             Sort::Cpu => " Processes · by CPU (s) ",
             Sort::Memory => " Processes · by memory (s) ",
@@ -974,13 +967,7 @@ fn main() -> Result<(), Error> {
         session.set_wall_time(WallTime::new(FIXED_CLOCK, 0).expect("valid wall time"))?;
         session
     } else {
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
     };
     if no_color {
         session.set_color_policy(ColorPolicy::new().with_no_color(NoColorPreference::Enabled))?;

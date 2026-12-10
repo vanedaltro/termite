@@ -225,7 +225,11 @@ impl Connection {
 }
 
 /// What [`BrowserPage::handle`] answers to one packet.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PageResponse {
     /// A frame response, the JSON body the HTTP host sends with status 200.
     Frame(String),
@@ -235,7 +239,7 @@ pub enum PageResponse {
         /// The HTTP status.
         status: u16,
         /// The error message.
-        message: &'static str,
+        message: std::borrow::Cow<'static, str>,
     },
     /// The session ended; later packets get the same answer.
     Closed(BrowserExit),
@@ -299,7 +303,7 @@ impl BrowserPage {
         if packet.len() > MAX_MESSAGE {
             return Ok(PageResponse::Rejected {
                 status: 413,
-                message: "request length is missing or exceeds the limit",
+                message: "request length is missing or exceeds the limit".into(),
             });
         }
         let last = &mut self.last_packet;
@@ -317,7 +321,10 @@ impl BrowserPage {
             Reply::Frame(body) => {
                 PageResponse::Frame(String::from_utf8(body).expect("frame responses are JSON text"))
             }
-            Reply::Rejected(status, message) => PageResponse::Rejected { status, message },
+            Reply::Rejected(status, message) => PageResponse::Rejected {
+                status,
+                message: message.into(),
+            },
             Reply::Disconnected => self.close_with(BrowserExit::ClientDisconnected),
             Reply::ProtocolError => self.close_with(BrowserExit::ProtocolError),
         })

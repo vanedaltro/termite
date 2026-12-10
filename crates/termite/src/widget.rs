@@ -280,7 +280,11 @@ fn reveal_axis(caret: u16, offset: u16, extent: u16) -> u16 {
 ///
 /// The runtime keeps a mounted widget's state across views, handles its input
 /// and reports changes as [`WidgetEvent`]s from [`Session::poll_widget`].
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Widget {
     /// A multi-line text editor.
     Editor(Box<EditorWidget>),
@@ -637,8 +641,12 @@ impl Widget {
 }
 
 /// What a mounted widget reported after an input or an API call.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum WidgetOutcome {
     /// An editor or field changed its text, caret or selection.
     Edit {

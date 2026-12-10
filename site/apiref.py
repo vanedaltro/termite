@@ -137,6 +137,25 @@ def _clean_annotation(annotation: Any) -> str:
     return re.sub(r"'([\w.]+(?:\[[\w., \[\]]*\])?)'", r"\1", text)
 
 
+def _alias_text(value: Any) -> str:
+    """A type alias as written: ``Literal['a', 'b']``, ``Dict[str, Any]``, ``Callable[..., Any]``."""
+    if value is Ellipsis:
+        return "..."
+    if value is type(None):
+        return "None"
+    if isinstance(value, typing.ForwardRef):
+        return value.__forward_arg__
+    if isinstance(value, list):
+        return "[" + ", ".join(_alias_text(item) for item in value) + "]"
+    origin, args = typing.get_origin(value), typing.get_args(value)
+    if origin is None or not args:
+        return _clean_annotation(value)
+    if origin is typing.Literal:
+        return "Literal[" + ", ".join(repr(arg) for arg in args) + "]"
+    name = getattr(value, "_name", None) or getattr(origin, "__name__", str(origin))
+    return f"{name}[{', '.join(_alias_text(arg) for arg in args)}]"
+
+
 def _default(value: Any) -> str:
     if isinstance(value, enum.Enum):
         return f"{type(value).__name__}.{value.name}"
@@ -262,9 +281,18 @@ class PythonReference:
                         doc_format="rst", code_lang="python", source=source,
                         usage=f"import {module.__name__}")
         names = self.public_names(module)
+        # Grouped constants are listed once, in their group's table below.
+        grouped = tuple(prefix for prefix, _, _ in PYTHON_CONSTANT_GROUPS) \
+            if module.__name__ == "termite_tui" else ()
         for name in names:
+            if grouped and name.startswith(grouped):
+                continue
             value = getattr(module, name)
-            if inspect.isclass(value) and value.__name__ != name and value.__name__ in names:
+            if typing.get_origin(value) is not None:
+                # A type alias, such as Severity = Literal[...].
+                result.items.append(Item(kind="type", name=name, anchor=anchors(name),
+                                         code=f"{name} = {_alias_text(value)}", source=source))
+            elif inspect.isclass(value) and value.__name__ != name and value.__name__ in names:
                 # Another public name for a class documented under its own name.
                 result.items.append(Item(kind="alias", name=name, anchor=anchors(name),
                                          code=f"{name} = {value.__name__}",

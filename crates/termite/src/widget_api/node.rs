@@ -247,8 +247,12 @@ impl Node {
 
 /// One event a scene-protocol custom widget receives, as reported in a
 /// `custom_event` widget outcome.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum CustomEvent {
     /// A key press or repeat.
     Key {

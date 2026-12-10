@@ -56,7 +56,11 @@ pub struct PostedMessage {
 }
 
 /// Why a message could not be posted.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PostError {
     /// The session has closed.
     Closed,

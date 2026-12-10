@@ -124,13 +124,7 @@ fn main() -> Result<(), Error> {
         Session::headless(Size::new(48, 8), Theme::default())?
     } else {
         // Paste support lets the field accept pasted text.
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                paste: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_paste(true))?
     };
     let mut app = App::new();
     session.submit(view(&app))?;

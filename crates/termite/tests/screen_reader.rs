@@ -70,11 +70,7 @@ fn press(session: &mut Session, symbol: KeySymbol) {
 }
 
 fn control_alt() -> Modifiers {
-    Modifiers {
-        control: true,
-        alt: true,
-        ..Modifiers::default()
-    }
+    Modifiers::CONTROL.with_alt(true)
 }
 
 #[test]
@@ -126,15 +122,13 @@ fn the_open_option_turns_the_mode_on_and_forces_reduced_motion() {
 #[test]
 fn rust_options_open_the_mode_and_reduced_motion() {
     let session = Session::open(
-        SessionOptions {
-            backend: termite::Backend::Memory,
-            viewport: Viewport::Headless {
+        SessionOptions::new()
+            .with_backend(termite::Backend::Memory)
+            .with_viewport(Viewport::Headless {
                 columns: 20,
                 rows: 4,
-            },
-            accessibility: AccessibilityOptions::new().with_reduced_motion(true),
-            ..SessionOptions::default()
-        },
+            })
+            .with_accessibility(AccessibilityOptions::new().with_reduced_motion(true)),
         Theme::default(),
     )
     .unwrap();

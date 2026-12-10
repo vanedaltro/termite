@@ -98,13 +98,14 @@ fn rules_can_depend_on_other_fields() {
     assert_eq!(app.focus, Focus::Field(1));
     assert_snapshot!(terminal, "form_wizard_plan_error");
     // Switch to Team with Shift+Tab and Right, then continue.
+    // Modifiers is non-exhaustive from termite-tui 0.6, so set the field
+    // instead of writing a struct literal.
+    let mut modifiers = Modifiers::default();
+    modifiers.shift = true;
     let shift_tab = InteractionInput::Key {
         key: KeySymbol::Tab,
         phase: KeyPhase::Press,
-        modifiers: Modifiers {
-            shift: true,
-            ..Modifiers::default()
-        },
+        modifiers,
     };
     send(
         &mut terminal,
@@ -175,13 +176,14 @@ fn the_buttons_take_clicks() {
 #[test]
 fn control_c_quits_from_any_step() {
     let (mut terminal, mut app) = start();
+    // Modifiers is non-exhaustive from termite-tui 0.6, so set the field
+    // instead of writing a struct literal.
+    let mut modifiers = Modifiers::default();
+    modifiers.control = true;
     let control_c = InteractionInput::Key {
         key: KeySymbol::Character('c'),
         phase: KeyPhase::Press,
-        modifiers: Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
+        modifiers,
     };
     assert_eq!(send(&mut terminal, &mut app, [control_c]), Flow::Quit);
 }

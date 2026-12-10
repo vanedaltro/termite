@@ -27,16 +27,23 @@ and ``async with app.run_test() as pilot`` tests the app.
 
 Everything is pure Python on top of :meth:`termite_tui.Session.runtime`;
 the low-level session API stays available underneath.
+
+.. deprecated:: 0.6
+   ``EventDriver``, ``TerminalDriver``, ``HeadlessDriver``, ``ManualDriver``,
+   ``RuntimeSession`` and ``rewrite_type_selectors``: no public API takes a
+   driver; :meth:`App.run`, :meth:`App.run_test` and :meth:`App.headless`
+   choose one.
 """
+
+from typing import TYPE_CHECKING as _TYPE_CHECKING, Any as _Any
+import warnings as _warnings
 
 from ._accessibility import ROLES, Accessible, AccessibleOptions
 from ._app import (
-    DEFAULT_TOKENS, ActionError, App, AppPilot, Blur, Command, Focus, Key, Resize, Size,
+    DEFAULT_TOKENS, ActionError, App, AppPilot, Blur, Command, Focus, Key, Resize, Severity, Size,
     StylesheetError, Timer,
 )
 from ._binding import Binding, BindingType, parse_key
-from ._css import rewrite_type_selectors
-from ._driver import EventDriver, HeadlessDriver, ManualDriver, RuntimeSession, TerminalDriver
 from ._message import Message, on
 from ._pilot import Pilot
 from ._reactive import reactive, var
@@ -49,13 +56,39 @@ from ._worker import (
     WorkerManager, WorkerState, get_current_worker, work,
 )
 
+# Deprecated since 0.6 and removed in 0.7: no public API takes a driver, and
+# the selector rewrite is an implementation detail.
+_DEPRECATED = {
+    "EventDriver": "_driver", "HeadlessDriver": "_driver", "ManualDriver": "_driver",
+    "RuntimeSession": "_driver", "TerminalDriver": "_driver", "rewrite_type_selectors": "_css",
+}
+
+if _TYPE_CHECKING:
+    from ._css import rewrite_type_selectors as rewrite_type_selectors
+    from ._driver import (
+        EventDriver as EventDriver, HeadlessDriver as HeadlessDriver,
+        ManualDriver as ManualDriver, RuntimeSession as RuntimeSession,
+        TerminalDriver as TerminalDriver,
+    )
+else:
+    def __getattr__(name: str) -> _Any:
+        module = _DEPRECATED.get(name)
+        if module is None:
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+        replacement = ("App.run, App.run_test or App.headless open and drive the session"
+                       if module == "_driver" else "there is no public replacement")
+        _warnings.warn(f"termite_tui.app.{name} is deprecated since 0.6 and will be removed in "
+                      f"0.7; {replacement}", DeprecationWarning, stacklevel=2)
+        import importlib
+        return getattr(importlib.import_module(f"{__name__}.{module}"), name)
+
+
 __all__ = [
-    "Accessible", "AccessibleOptions", "ActionError", "App", "AppPilot", "Binding", "BindingType", "Blur", "Command",
-    "ComposeResult", "DEFAULT_TOKENS", "DOMNode", "EventDriver", "Focus", "HeadlessDriver",
-    "Key", "ManualDriver", "Message", "ModalScreen", "MountError", "NoActiveWorker",
-    "NoMatches", "Pilot", "ROLES", "Resize", "RuntimeSession", "Screen", "Size", "StylesheetError",
-    "TerminalDriver", "Timer", "Widget", "Worker", "WorkerCancelled", "WorkerDeclarationError",
-    "WorkerError", "WorkerFailed", "WorkerManager", "WorkerState", "WrongType",
-    "get_current_worker", "match_selector", "on", "parse_key", "reactive",
-    "rewrite_type_selectors", "var", "work",
+    "Accessible", "AccessibleOptions", "ActionError", "App", "AppPilot", "Binding", "BindingType",
+    "Blur", "Command", "ComposeResult", "DEFAULT_TOKENS", "DOMNode", "Focus", "Key", "Message",
+    "ModalScreen", "MountError", "NoActiveWorker", "NoMatches", "Pilot", "ROLES", "Resize",
+    "Screen", "Severity", "Size", "StylesheetError", "Timer", "Widget", "Worker",
+    "WorkerCancelled", "WorkerDeclarationError", "WorkerError", "WorkerFailed", "WorkerManager",
+    "WorkerState", "WrongType", "get_current_worker", "match_selector", "on", "parse_key",
+    "reactive", "var", "work",
 ]

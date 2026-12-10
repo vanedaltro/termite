@@ -55,7 +55,7 @@ fn legacy_names_follow_the_installed_header_bits() {
 
 #[test]
 fn named_features_have_no_legacy_bit() {
-    for (name, minor) in document::NAMED_FEATURES {
+    for &(name, minor) in document::NAMED_FEATURES {
         assert!(!document::LEGACY_FEATURES.contains(&name), "{name}");
         // ABI 1.63 assigned the last legacy bit.
         assert!(minor > 63, "{name}");

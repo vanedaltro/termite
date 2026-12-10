@@ -6,7 +6,7 @@
 """
 
 from termite_tui.authoring import big_text, chart_points, column
-from termite_tui.testing import Pilot
+from termite_tui.testing import SessionPilot
 
 LIVE_CHART = {
     "key": 2, "kind": "chart",
@@ -22,7 +22,7 @@ LIVE_CHART = {
 
 
 def test_appended_points_slide_the_live_chart():
-    with Pilot(columns=14, rows=7) as pilot:
+    with SessionPilot(columns=14, rows=7) as pilot:
         pilot.call("submit", root=column(1, LIVE_CHART, big_text(3, "ok")))
         reply = pilot.call("append_chart_points", key=2, dataset="cpu",
                            points=chart_points([(0, 0), (5, 4), (10, 0)]))
@@ -47,7 +47,7 @@ def test_appended_points_slide_the_live_chart():
 
 
 def test_big_text_draws_large_digits_and_falls_back():
-    with Pilot(columns=12, rows=5) as pilot:
+    with SessionPilot(columns=12, rows=5) as pilot:
         pilot.call("stylesheet", css="big_text { glyph-color: #ff0000; }")
         pilot.call("submit", root=big_text(1, "12", align="center"))
         assert pilot.screen_text().split("\n") == [

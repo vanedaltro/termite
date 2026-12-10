@@ -377,7 +377,11 @@ pub use viewport::{Backend, Cursor, SessionOptions, TransportCapabilities, Viewp
 pub use widget::{EditorWidget, Widget, WidgetEvent, WidgetOutcome};
 
 /// Why a session operation failed.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error {
     /// The view is not valid, or a key or property does not apply to it.
     InvalidView(ViewError),
@@ -505,7 +509,11 @@ fn contextual_help<'a>(
 }
 
 /// A key input in the basic event model that [`Session::poll`] reads.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Input {
     /// Tab: focus the next component.
     Tab,
@@ -531,7 +539,11 @@ pub enum Input {
 }
 
 /// What [`Session::poll`] returned.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Event {
     /// No input arrived before the timeout.
     Idle,

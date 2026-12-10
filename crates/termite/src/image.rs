@@ -127,7 +127,11 @@ impl ImageProtocol {
 }
 
 /// An image that could not be decoded or loaded.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageError {
     /// Neither a PNG nor a JPEG signature.
     UnsupportedFormat,

@@ -134,7 +134,11 @@ pub(crate) enum Kind {
 }
 
 /// Why a view, query or property change was rejected.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ViewError {
     /// Two nodes in the view share this key.
     DuplicateKey(Key),
@@ -467,7 +471,7 @@ impl Node {
     /// use termite::{HeaderOptions, Node};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let node = Node::header(1, HeaderOptions { tall: true, ..HeaderOptions::default() });
+    /// let node = Node::header(1, HeaderOptions::new().with_tall(true));
     /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
     /// # session.submit(node)?;
     /// # session.draw()?;
@@ -567,7 +571,7 @@ impl Node {
     /// use termite::{FooterOptions, FooterPresentation, Node};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let compact = FooterPresentation { compact: true, ..FooterPresentation::default() };
+    /// let compact = FooterPresentation::new().with_compact(true);
     /// let node = Node::footer_with_presentation(1, FooterOptions::default(), compact);
     /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
     /// # session.submit(node)?;

@@ -38,23 +38,12 @@ fn skipping_nanosecond_intervals_handles_the_full_virtual_clock_range() {
 
     let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
     session.submit(Node::label(1, "owner")).unwrap();
-    let options = TimerOptions {
-        repeat: Some(Duration::from_nanos(1)),
-        ..TimerOptions::default()
-    };
+    let options = TimerOptions::default().with_repeat(Duration::from_nanos(1));
     let repeating = session
         .schedule_timer_with_policy(1, options, TimerMissedTicks::Skip, 10)
         .unwrap();
     let finite = session
-        .schedule_timer_with_policy(
-            1,
-            TimerOptions {
-                ticks: Some(u64::MAX),
-                ..options
-            },
-            TimerMissedTicks::Skip,
-            20,
-        )
+        .schedule_timer_with_policy(1, options.with_ticks(u64::MAX), TimerMissedTicks::Skip, 20)
         .unwrap();
     session.advance_clock(Duration::MAX).unwrap();
     assert!(
@@ -138,18 +127,9 @@ fn timer_validation_and_failed_reset_leave_pending_timers_intact() {
     let mut session = Session::headless(Size::new(12, 3), Theme::default()).unwrap();
     session.submit(Node::label(9, "owner")).unwrap();
     for options in [
-        TimerOptions {
-            repeat: Some(Duration::ZERO),
-            ..TimerOptions::default()
-        },
-        TimerOptions {
-            ticks: Some(0),
-            ..TimerOptions::default()
-        },
-        TimerOptions {
-            ticks: Some(2),
-            ..TimerOptions::default()
-        },
+        TimerOptions::default().with_repeat(Duration::ZERO),
+        TimerOptions::default().with_ticks(0),
+        TimerOptions::default().with_ticks(2),
     ] {
         assert!(matches!(
             session.schedule_timer_with_options(9, options, 42),

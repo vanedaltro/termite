@@ -61,7 +61,10 @@ impl ColorDepth {
 }
 
 /// A stylesheet that could not be parsed.
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StyleError {
     /// The byte offset of the error in the stylesheet.
     pub offset: usize,

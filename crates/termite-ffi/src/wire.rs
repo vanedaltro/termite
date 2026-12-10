@@ -180,6 +180,8 @@ pub(crate) fn event(event: Event) -> TermiteEvent {
         Event::Action(action) => (3, action, Size::new(0, 0)),
         Event::Quit => (4, 0, Size::new(0, 0)),
         Event::Targeted(key) => (5, key, Size::new(0, 0)),
+        // The ABI 1.0 event struct has no kind for later events; they read as idle.
+        _ => (0, 0, Size::new(0, 0)),
     };
     TermiteEvent {
         action,

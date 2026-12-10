@@ -3,10 +3,10 @@
 Works with any test runner, including plain ``assert`` scripts and pytest,
 and needs nothing beyond the standard library::
 
-    from termite_tui.testing import Pilot, assert_snapshot
+    from termite_tui.testing import SessionPilot, assert_snapshot
 
     def test_greeting():
-        with Pilot(columns=20, rows=3) as pilot:
+        with SessionPilot(columns=20, rows=3) as pilot:
             pilot.call("submit", root={"kind": "label", "key": 1, "text": "Hello"})
             assert_snapshot(pilot, "greeting")
 
@@ -21,6 +21,11 @@ report to ``NAME.diff.html``, and :class:`SnapshotMismatch` (an
 Set ``TERMITE_UPDATE_SNAPSHOTS=1`` to accept the current frames. ``new``
 records only missing snapshots and ``0`` compares only. When the variable is
 unset, missing snapshots are recorded unless ``CI`` is set.
+
+The public names are those in ``__all__``.
+
+.. deprecated:: 0.6
+   ``Pilot``: use :class:`SessionPilot`, whose ``advance`` takes seconds.
 """
 
 from __future__ import annotations
@@ -30,19 +35,43 @@ import json
 import os
 import re
 import unicodedata
+import warnings
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple, Union
+from typing import (
+    TYPE_CHECKING, Any, Callable, Dict, List, Literal, Optional, Protocol, Tuple, Union,
+)
 
-from . import Session
+from . import Session, SupportsRuntime
 
 #: Sends one document request (``op`` plus fields) and returns the decoded reply.
 Runtime = Callable[..., Any]
 
+#: How snapshot checks treat stored files: ``"never"`` compares only, ``"new"``
+#: records missing snapshots and ``"always"`` accepts the current frames.
+UpdateMode = Literal["never", "new", "always"]
+
+#: A composition step of :func:`compose_input`.
+ComposePhase = Literal["start", "update", "commit", "cancel"]
+
 UPDATE_ENV = "TERMITE_UPDATE_SNAPSHOTS"
 
-NEVER = "never"
-NEW = "new"
-ALWAYS = "always"
+NEVER: UpdateMode = "never"
+NEW: UpdateMode = "new"
+ALWAYS: UpdateMode = "always"
+
+
+class HasSession(Protocol):
+    """Anything whose ``session`` runs document requests, such as every pilot."""
+
+    @property
+    def session(self) -> SupportsRuntime:
+        """The session the requests go to."""
+        ...
+
+
+#: What the snapshot helpers read from: a :class:`termite_tui.Session` (or any
+#: :class:`termite_tui.SupportsRuntime`), or a pilot whose ``session`` is one.
+SnapshotSource = Union[SupportsRuntime, HasSession]
 
 _NAME = re.compile(r"[A-Za-z0-9_\-][A-Za-z0-9_.\-]*\Z")
 
@@ -66,7 +95,7 @@ class SnapshotMissing(SnapshotMismatch):
     """No snapshot is stored and the update mode does not allow writing one."""
 
 
-def update_mode(update: Optional[str] = None, ci: Optional[str] = None) -> str:
+def update_mode(update: Optional[str] = None, ci: Optional[str] = None) -> UpdateMode:
     """Resolve the update mode from ``TERMITE_UPDATE_SNAPSHOTS`` and ``CI`` values.
 
     Without arguments, both are read from the environment. Matches the Rust
@@ -89,8 +118,10 @@ def update_mode(update: Optional[str] = None, ci: Optional[str] = None) -> str:
 def _runtime(source: Any) -> Runtime:
     """Return a function that sends one document request to the source's session."""
     session = getattr(source, "session", source)
+    if isinstance(session, Session):
+        return session.call
     if not hasattr(session, "runtime"):
-        raise TypeError("expected a termite_tui Session or Pilot")
+        raise TypeError("expected a termite_tui Session or pilot")
 
     def call(op: str, **fields: Any) -> Any:
         return json.loads(session.runtime(json.dumps({"op": op, **fields})))
@@ -98,7 +129,7 @@ def _runtime(source: Any) -> Runtime:
     return call
 
 
-def snapshot_text(source: Any) -> str:
+def snapshot_text(source: SnapshotSource) -> str:
     """Return the current frame of a Session or Pilot as snapshot text."""
     reply = _runtime(source)("snapshot_text")
     if reply.get("version") != 1:
@@ -106,7 +137,7 @@ def snapshot_text(source: Any) -> str:
     return str(reply["text"])
 
 
-def compare_snapshots(source: Any, expected: str, actual: str,
+def compare_snapshots(source: SnapshotSource, expected: str, actual: str,
                       name: str = "snapshot") -> Dict[str, Any]:
     """Compare two snapshot texts with the shared runtime.
 
@@ -135,8 +166,9 @@ def _write(path: Path, data: bytes) -> None:
     path.write_bytes(data)
 
 
-def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool = False,
-                   update: Optional[str] = None, _depth: int = 1) -> str:
+def check_snapshot(source: SnapshotSource, name: str, *, directory: Any = None,
+                   svg: bool = False, update: Optional[UpdateMode] = None,
+                   _depth: int = 1) -> str:
     """Compare the current frame with the snapshot ``name``.
 
     Returns ``"matched"``, ``"created"`` or ``"updated"``, or raises
@@ -209,16 +241,16 @@ def check_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool =
     raise failure
 
 
-def assert_snapshot(source: Any, name: str, *, directory: Any = None, svg: bool = False,
-                    update: Optional[str] = None) -> None:
+def assert_snapshot(source: SnapshotSource, name: str, *, directory: Any = None,
+                    svg: bool = False, update: Optional[UpdateMode] = None) -> None:
     """Assert that the current frame matches the stored snapshot ``name``.
 
-    ``source`` is a :class:`termite_tui.Session` or a :class:`Pilot`.
+    ``source`` is a :class:`termite_tui.Session` or a pilot.
     """
     check_snapshot(source, name, directory=directory, svg=svg, update=update, _depth=2)
 
 
-def accessibility_tree(source: Any, *, root: Optional[int] = None,
+def accessibility_tree(source: SnapshotSource, *, root: Optional[int] = None,
                        bounds: bool = False) -> Dict[str, Any]:
     """The accessibility tree of a Session or Pilot, without cell bounds by default."""
     fields: Dict[str, Any] = {} if bounds else {"bounds": False}
@@ -228,7 +260,7 @@ def accessibility_tree(source: Any, *, root: Optional[int] = None,
     return reply
 
 
-def accessibility_text(source: Any, *, width: Optional[int] = None) -> str:
+def accessibility_text(source: SnapshotSource, *, width: Optional[int] = None) -> str:
     """The linear rendering a screen reader hears, for a Session or Pilot."""
     fields = {} if width is None else {"width": width}
     return str(_runtime(source)("accessibility_text", **fields)["text"])
@@ -238,9 +270,9 @@ def _tree_json(tree: Any) -> str:
     return json.dumps(tree, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def check_accessibility_snapshot(source: Any, name: str, *, directory: Any = None,
-                                 tree: bool = True, update: Optional[str] = None,
-                                 _depth: int = 1) -> str:
+def check_accessibility_snapshot(source: SnapshotSource, name: str, *,
+                                 directory: Any = None, tree: bool = True,
+                                 update: Optional[UpdateMode] = None, _depth: int = 1) -> str:
     """Compare what assistive technology sees with the stored snapshot ``name``.
 
     The linear screen-reader text is stored as ``NAME.a11y.txt`` and, with
@@ -301,8 +333,9 @@ def check_accessibility_snapshot(source: Any, name: str, *, directory: Any = Non
     return outcome
 
 
-def assert_accessibility_snapshot(source: Any, name: str, *, directory: Any = None,
-                                  tree: bool = True, update: Optional[str] = None) -> None:
+def assert_accessibility_snapshot(source: SnapshotSource, name: str, *,
+                                  directory: Any = None, tree: bool = True,
+                                  update: Optional[UpdateMode] = None) -> None:
     """Assert that the screen-reader text (and tree) match the stored snapshot ``name``.
 
     ``source`` is a :class:`termite_tui.Session` or a pilot; see
@@ -402,7 +435,8 @@ def _typed_inputs(text: str) -> List[Dict[str, Any]]:
     return inputs
 
 
-def compose_input(phase: str, text: str = "", caret: Optional[int] = None) -> Dict[str, Any]:
+def compose_input(phase: ComposePhase, text: str = "",
+                  caret: Optional[int] = None) -> Dict[str, Any]:
     """The protocol input for one composition step; ``caret`` is a character index."""
     if phase not in ("start", "update", "commit", "cancel"):
         raise ValueError("phase must be 'start', 'update', 'commit' or 'cancel'")
@@ -423,13 +457,33 @@ def _key_symbol(key: Any) -> Any:
     return key
 
 
-class Pilot:
+def _key_input(key: Any, flags: Dict[str, bool]) -> Dict[str, Any]:
+    """The key press for a Textual-style key name, with the deprecated flag modifiers."""
+    from .app._binding import parse_key
+
+    modifiers: Dict[str, bool] = {}
+    try:
+        shortcut = parse_key(key) if isinstance(key, str) else None
+    except ValueError:
+        shortcut = None
+    if shortcut is None:
+        # A protocol key symbol, such as "back_tab" or {"function": 2}.
+        symbol = _key_symbol(key)
+    else:
+        symbol = shortcut["key"]
+        modifiers.update(shortcut.get("modifiers", {}))
+    modifiers.update(flags)
+    return {"kind": "key", "key": symbol, "phase": "press", "modifiers": modifiers}
+
+
+class SessionPilot:
     """Drive a headless session the way a person at a terminal would.
 
     Every input is injected and immediately routed with one
     ``poll_interaction``; the routed reply is returned so tests can feed
     actions to their own update logic. ``call`` sends any other document
-    request.
+    request. The application pilots (:meth:`termite_tui.app.App.run_test`
+    and :meth:`termite_tui.app.App.headless`) wrap it.
     """
 
     def __init__(self, *, columns: int = 80, rows: int = 24, session: Any = None) -> None:
@@ -438,7 +492,7 @@ class Pilot:
             headless=True, columns=columns, rows=rows)
         self._call = _runtime(self.session)
 
-    def __enter__(self) -> "Pilot":
+    def __enter__(self) -> "SessionPilot":
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -460,13 +514,29 @@ class Pilot:
         routed: Optional[Dict[str, Any]] = self.call("poll_interaction", timeout_ms=0)
         return routed
 
-    def press(self, key: Any, *, shift: bool = False, control: bool = False,
-              alt: bool = False) -> Optional[Dict[str, Any]]:
-        """Press one key: a name such as ``"enter"`` or ``"f2"``, or a character."""
-        modifiers = {name: True for name, on in
-                     (("shift", shift), ("control", control), ("alt", alt)) if on}
-        return self.send({"kind": "key", "key": _key_symbol(key), "phase": "press",
-                          "modifiers": modifiers})
+    def press(self, *keys: Any, shift: Optional[bool] = None, control: Optional[bool] = None,
+              alt: Optional[bool] = None) -> Optional[Dict[str, Any]]:
+        """Press keys given as Textual-style names: ``"q"``, ``"enter"``, ``"f2"``, ``"ctrl+p"``.
+
+        Returns the routed reply of the last key. A name the key syntax does
+        not know is sent as a protocol key symbol (such as ``"back_tab"``).
+
+        .. deprecated:: 0.6
+           The ``shift``, ``control`` and ``alt`` keywords: write
+           ``"shift+tab"`` or ``"ctrl+a"`` instead.
+        """
+        if not keys:
+            raise TypeError("press() needs at least one key")
+        flags = {name: True for name, on in
+                 (("shift", shift), ("control", control), ("alt", alt)) if on}
+        if shift is not None or control is not None or alt is not None:
+            warnings.warn("the shift, control and alt keywords of press() are deprecated since "
+                          "0.6 and will be removed in 0.7; write the modifiers in the key name, "
+                          "such as 'ctrl+a'", DeprecationWarning, stacklevel=2)
+        routed: Optional[Dict[str, Any]] = None
+        for key in keys:
+            routed = self.send(_key_input(key, flags))
+        return routed
 
     def type(self, text: str) -> List[Dict[str, Any]]:
         """Type ``text`` one grapheme cluster at a time.
@@ -491,7 +561,7 @@ class Pilot:
         """Send committed text that no single key carries (an emoji, an input-method commit)."""
         return self.send({"kind": "text", "text": text})
 
-    def compose(self, phase: str, text: str = "", caret: Optional[int] = None,
+    def compose(self, phase: ComposePhase, text: str = "", caret: Optional[int] = None,
                 ) -> Optional[Dict[str, Any]]:
         """Send one input-method composition step, as a browser or GUI host would.
 
@@ -545,9 +615,28 @@ class Pilot:
         """Resize the headless terminal to ``columns`` by ``rows``."""
         return self.send({"kind": "resize", "columns": columns, "rows": rows})
 
-    def advance(self, millis: int) -> None:
-        """Advance the virtual clock by ``millis`` milliseconds."""
-        self.call("advance_clock", millis=millis)
+    def resize_terminal(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
+        """Textual's name for :meth:`resize`."""
+        return self.resize(columns, rows)
+
+    def advance(self, seconds: Optional[float] = None, *,
+                millis: Optional[int] = None) -> None:
+        """Advance the session clock by ``seconds`` and let the timers that fell due run.
+
+        .. deprecated:: 0.6
+           The ``millis`` keyword: pass seconds instead.
+        """
+        if millis is not None:
+            if seconds is not None:
+                raise TypeError("pass seconds or millis, not both")
+            warnings.warn("advance(millis=...) is deprecated since 0.6 and will be removed in "
+                          "0.7; pass seconds, as in advance(0.5)", DeprecationWarning,
+                          stacklevel=2)
+            self.call("advance_clock", millis=millis)
+            return
+        if seconds is None:
+            raise TypeError("advance() needs the seconds to move the clock by")
+        self.call("advance_clock", millis=int(round(seconds * 1000)))
 
     def snapshot_text(self) -> str:
         """The current frame as snapshot text, with styles (see :func:`snapshot_text`)."""
@@ -560,7 +649,7 @@ class Pilot:
         return "\n".join(line[1:-1] for line in lines[2:2 + rows])
 
     def assert_snapshot(self, name: str, *, directory: Any = None, svg: bool = False,
-                        update: Optional[str] = None) -> None:
+                        update: Optional[UpdateMode] = None) -> None:
         """Assert that the current frame matches the stored snapshot ``name`` (see :func:`assert_snapshot`).
         """
         check_snapshot(self, name, directory=directory, svg=svg, update=update, _depth=2)
@@ -594,7 +683,50 @@ class Pilot:
         return list(self.call("screen_reader_transcript")["lines"])
 
     def assert_accessibility_snapshot(self, name: str, *, directory: Any = None,
-                                      tree: bool = True, update: Optional[str] = None) -> None:
+                                      tree: bool = True,
+                                      update: Optional[UpdateMode] = None) -> None:
         """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
         check_accessibility_snapshot(self, name, directory=directory, tree=tree, update=update,
                                      _depth=2)
+
+
+class _LegacyPilot(SessionPilot):
+    """The 0.5 session pilot; :meth:`advance` takes milliseconds.
+
+    .. deprecated:: 0.6
+       Use :class:`SessionPilot`, whose ``advance`` takes seconds.
+    """
+
+    def advance(self, millis: Optional[float] = None, *,  # type: ignore[override]
+                seconds: Optional[float] = None) -> None:
+        """Advance the clock by ``millis`` milliseconds (or by ``seconds``)."""
+        if seconds is not None:
+            super().advance(seconds)
+        elif millis is None:
+            raise TypeError("advance() needs the milliseconds to move the clock by")
+        else:
+            self.call("advance_clock", millis=int(millis))
+
+
+_LegacyPilot.__name__ = _LegacyPilot.__qualname__ = "Pilot"
+
+if TYPE_CHECKING:
+    #: Deprecated since 0.6: use :class:`SessionPilot` (whose ``advance`` takes seconds).
+    Pilot = _LegacyPilot
+else:
+    def __getattr__(name: str) -> Any:
+        if name == "Pilot":
+            warnings.warn("termite_tui.testing.Pilot is deprecated since 0.6 and will be removed "
+                          "in 0.7; use SessionPilot, whose advance() takes seconds",
+                          DeprecationWarning, stacklevel=2)
+            return _LegacyPilot
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+__all__ = [
+    "ALWAYS", "ComposePhase", "HasSession", "NEVER", "NEW", "Runtime", "SessionPilot", "SnapshotMismatch",
+    "SnapshotMissing", "SnapshotSource", "UPDATE_ENV", "UpdateMode", "accessibility_text",
+    "accessibility_tree", "assert_accessibility_snapshot", "assert_snapshot",
+    "check_accessibility_snapshot", "check_snapshot", "clusters", "compare_snapshots",
+    "compose_input", "snapshot_text", "update_mode",
+]

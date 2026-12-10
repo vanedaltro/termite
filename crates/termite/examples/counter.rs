@@ -41,6 +41,7 @@ fn print_event(event: Event) {
         Event::Action(action) => (3, action),
         Event::Quit => (4, 0),
         Event::Targeted(key) => (5, key),
+        _ => (0, 0),
     };
     println!("event {kind} {action}");
 }

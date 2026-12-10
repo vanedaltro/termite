@@ -1057,10 +1057,7 @@ fn the_inspector_may_read_the_tree_and_the_text() {
         json!({"kind": "button", "key": 1, "text": "Go", "action": 1}),
     );
     session
-        .start_devtools(termite::DevtoolsOptions {
-            server: false,
-            ..termite::DevtoolsOptions::default()
-        })
+        .start_devtools(termite::DevtoolsOptions::default().with_server(false))
         .unwrap();
     let tree = termite::document::execute(&mut session, r#"{"op":"accessibility_tree","root":1}"#)
         .unwrap();

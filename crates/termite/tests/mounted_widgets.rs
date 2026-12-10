@@ -14,11 +14,7 @@ fn session() -> Session {
             rows: 8,
         },
         Theme::default(),
-        InputModes {
-            mouse: true,
-            paste: true,
-            ..InputModes::default()
-        },
+        InputModes::NONE.with_mouse(true).with_paste(true),
     )
     .unwrap()
 }

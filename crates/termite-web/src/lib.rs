@@ -170,6 +170,10 @@ impl Demo {
                 status: 200,
                 body: "null".into(),
             },
+            Ok(_) => Reply {
+                status: 500,
+                body: "unsupported page response".into(),
+            },
             Err(error) => Reply {
                 status: 500,
                 body: error.to_string(),

@@ -764,7 +764,7 @@ def test_the_async_pilot_types_clusters_as_text_inputs() -> None:
             typed = "ók \U0001F44D\U0001F3FD"
             await pilot.type(typed)
             assert app.query_one("#name", Input).value == typed
-            state = pilot.call("widget_state", key=app.query_one("#name", Input)._key)
+            state = pilot.call("widget_state", key=app.query_one("#name", Input).runtime_key)
             # Four clusters: the accented o, k, the space and the emoji.
             assert state["cursor_grapheme"] == 4, state
 

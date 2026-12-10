@@ -52,6 +52,9 @@ pub enum Direction {
 }
 
 /// Empty space kept inside an area's edges.
+///
+/// This type is closed: it stays exhaustive and gains no field or variant
+/// before a major release.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Margin {
     /// Cells kept inside the left and right edges.

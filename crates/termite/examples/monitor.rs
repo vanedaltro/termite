@@ -461,16 +461,9 @@ fn jobs() -> Node {
             }
         })
         .collect();
-    let table = Table::new(
-        columns,
-        rows,
-        TableOptions {
-            height: 7,
-            ..TableOptions::default()
-        },
-    )
-    .with_styled_cells(styled)
-    .with_cursor_visible(false);
+    let table = Table::new(columns, rows, TableOptions::new().with_height(7))
+        .with_styled_cells(styled)
+        .with_cursor_visible(false);
     Node::column(
         40,
         vec![Node::widget(41, Widget::table(table)).identified("jobs")],
@@ -535,13 +528,7 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(150, 52), Theme::default())?
     } else {
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
     };
     session.set_stylesheet(CSS)?;
     session.submit(view())?;

@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
+#: A scene node: the JSON object the document protocol takes.
 Node = Dict[str, Any]
+
+__all__ = [
+    "Node", "bar_chart", "big_text", "chart_points", "column", "heatmap", "histogram", "label",
+    "row", "table_row",
+]
 
 
 def label(key: int, text: str, style: Any = None) -> Node:

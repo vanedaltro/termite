@@ -19,10 +19,7 @@ fn control(character: char) -> InteractionInput {
     InteractionInput::Key {
         key: KeySymbol::Character(character),
         phase: KeyPhase::Press,
-        modifiers: Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
+        modifiers: Modifiers::CONTROL,
     }
 }
 

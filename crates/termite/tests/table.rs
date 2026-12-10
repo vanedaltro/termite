@@ -31,14 +31,12 @@ fn view(order: &[u64], selection: TableSelection) -> Node {
     let table = Table::new(
         columns,
         rows,
-        TableOptions {
-            height: 4,
-            pinned_rows: 1,
-            pinned_columns: 1,
-            footer: true,
-            selection,
-            ..TableOptions::default()
-        },
+        TableOptions::new()
+            .with_height(4)
+            .with_pinned_rows(1)
+            .with_pinned_columns(1)
+            .with_footer(true)
+            .with_selection(selection),
     );
     Node::widget(1, Widget::table(table))
 }
@@ -66,10 +64,7 @@ fn table_retains_keys_and_keeps_pinned_bands_visible_when_scrolled() {
     let mut session = Session::headless_with_input(
         Size::new(15, 4),
         Theme::default(),
-        InputModes {
-            mouse: true,
-            ..InputModes::default()
-        },
+        InputModes::NONE.with_mouse(true),
     )
     .unwrap();
     session
