@@ -2,7 +2,23 @@ use std::collections::BTreeMap;
 
 use crate::{Color, Error, Session, Style, stylesheet::PaintColor};
 
-/// The base styles of text and buttons.
+/// The base styles of text and buttons, which every session constructor
+/// takes.
+///
+/// Build one with [`Theme::default`], [`Theme::built_in`] or [`Theme::new`]
+/// and the `with_*` setters, and read it with the accessors. The public
+/// fields become private in 0.7 (the 1.0 API keeps `Theme` opaque), so new
+/// code should not name them.
+///
+/// ```
+/// use termite::{Color, Style, Theme};
+///
+/// let dark = Theme::built_in("dark").expect("a built-in palette");
+/// let cyan = Style { foreground: Color::Cyan, ..Style::default() };
+/// let custom = Theme::default().with_focused_button(cyan);
+/// assert_eq!(custom.focused_button().foreground, Color::Cyan);
+/// assert_ne!(dark, custom);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     /// Plain text.
@@ -31,6 +47,74 @@ impl Default for Theme {
             },
             disabled_button: Style::default(),
         }
+    }
+}
+
+impl Theme {
+    /// A theme from its four base styles.
+    pub const fn new(
+        text: Style,
+        button: Style,
+        focused_button: Style,
+        disabled_button: Style,
+    ) -> Self {
+        Self {
+            text,
+            button,
+            focused_button,
+            disabled_button,
+        }
+    }
+
+    /// The base styles of a built-in palette such as `"dark"` or
+    /// `"high-contrast-light"` (see [`BUILT_IN_THEMES`]), or `None` for
+    /// another name.
+    pub fn built_in(name: &str) -> Option<Self> {
+        built_in_themes().remove(name).map(|palette| palette.styles)
+    }
+
+    /// The style of plain text.
+    pub const fn text(&self) -> Style {
+        self.text
+    }
+
+    /// The style of a button.
+    pub const fn button(&self) -> Style {
+        self.button
+    }
+
+    /// The style of the focused button.
+    pub const fn focused_button(&self) -> Style {
+        self.focused_button
+    }
+
+    /// The style of a disabled button.
+    pub const fn disabled_button(&self) -> Style {
+        self.disabled_button
+    }
+
+    /// The same theme with plain text in `style`.
+    pub const fn with_text(mut self, style: Style) -> Self {
+        self.text = style;
+        self
+    }
+
+    /// The same theme with buttons in `style`.
+    pub const fn with_button(mut self, style: Style) -> Self {
+        self.button = style;
+        self
+    }
+
+    /// The same theme with the focused button in `style`.
+    pub const fn with_focused_button(mut self, style: Style) -> Self {
+        self.focused_button = style;
+        self
+    }
+
+    /// The same theme with disabled buttons in `style`.
+    pub const fn with_disabled_button(mut self, style: Style) -> Self {
+        self.disabled_button = style;
+        self
     }
 }
 
