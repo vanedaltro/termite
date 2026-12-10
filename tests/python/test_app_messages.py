@@ -11,8 +11,8 @@ from typing import Any, List, Tuple
 
 from termite_tui.app import App, ComposeResult, Key, Message, Screen, Widget, on
 from termite_tui.widgets import (
-    Button, Checkbox, DataTable, Horizontal, Input, Label, ListView, TabbedContent, TabPane,
-    Tree, Vertical,
+    Button, Checkbox, DataTable, Horizontal, Input, Label, ListView, RadioSet, TabbedContent,
+    TabPane, Tree, Vertical,
 )
 
 
@@ -211,6 +211,70 @@ def test_custom_messages_and_attribute_selectors() -> None:
         assert tabs.active == "about" and app.picked == ["about"], (tabs.active, app.picked)
         pilot.press("left")
         assert app.picked == ["about"], "the home pane does not match pane='#about'"
+
+
+class Sizes(App[None]):
+    """A radio set of three sizes that records every change."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.log: List[Tuple[int, str]] = []
+
+    def compose(self) -> ComposeResult:
+        yield RadioSet("small", "medium", "large", id="size")
+
+    def on_radio_set_changed(self, message: RadioSet.Changed) -> None:
+        self.log.append((message.index, message.pressed))
+
+
+def row_of(screen: str, text: str) -> Tuple[int, int]:
+    """The ``(column, row)`` of the first cell of ``text`` on the screen."""
+    for row, line in enumerate(screen.split("\n")):
+        if text in line:
+            return line.index(text), row
+    raise AssertionError(f"{text!r} is not on the screen:\n{screen}")
+
+
+def test_radio_set_shows_every_option_and_presses_one() -> None:
+    app = Sizes()
+    with app.headless(size=(20, 5)) as pilot:
+        sizes = app.query_one("#size", RadioSet)
+        screen = pilot.screen_text()
+        # Every option has its own row and nothing is pressed yet.
+        for label in ("small", "medium", "large"):
+            assert f"( ) {label}" in screen, screen
+        assert sizes.pressed_index == -1 and sizes.pressed_label is None
+        sizes.focus()
+        pilot.pause()
+        # The arrow keys move the cursor without pressing; Enter presses.
+        pilot.press("down")
+        assert app.log == [] and sizes.pressed_index == -1, app.log
+        pilot.press("enter")
+        assert app.log == [(1, "medium")] and sizes.pressed_label == "medium", app.log
+        screen = pilot.screen_text()
+        assert "(*) medium" in screen and "( ) small" in screen and "( ) large" in screen, screen
+        # A click presses the clicked option.
+        column, row = row_of(screen, "large")
+        pilot._pilot.click_at(column, row)
+        pilot.pause()
+        assert app.log == [(1, "medium"), (2, "large")], app.log
+        assert sizes.pressed_index == 2 and "(*) large" in pilot.screen_text()
+        # Pressing the pressed option again changes nothing.
+        pilot._pilot.click_at(column, row)
+        pilot.pause()
+        assert app.log == [(1, "medium"), (2, "large")], app.log
+
+
+def test_radio_set_starts_with_the_given_value() -> None:
+    class Preset(App[None]):
+        def compose(self) -> ComposeResult:
+            yield RadioSet("a", "b", value=1, id="choice")
+
+    app = Preset()
+    with app.headless(size=(12, 3)) as pilot:
+        screen = pilot.screen_text()
+        assert "( ) a" in screen and "(*) b" in screen, screen
+        assert app.query_one("#choice", RadioSet).pressed_label == "b"
 
 
 def main() -> None:

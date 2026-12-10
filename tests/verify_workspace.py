@@ -485,6 +485,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "timer-control")
     verify_replay(stage, sys.argv[2], "timer-missed-ticks")
     verify_replay(stage, sys.argv[2], "timer-diagnostics")
+    verify_replay(stage, sys.argv[2], "timer-continue")
     verify_replay(stage, sys.argv[2], "worker-groups")
     verify_replay(stage, sys.argv[2], "worker-progress")
     verify_replay(stage, sys.argv[2], "worker-states")

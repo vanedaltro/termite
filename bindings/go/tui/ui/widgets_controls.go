@@ -442,8 +442,9 @@ func (s *Switch) onOutcome(outcome map[string]any) {
 // ─── RadioSet ──────────────────────────────────────────────────────────────
 
 // RadioSet is a set of mutually exclusive options in the runtime's "set"
-// radio mode: arrow keys move a cursor, Space, Enter or a click presses the
-// option and posts RadioSetChanged, and nothing is pressed until then.
+// radio mode, one option per row: arrow keys move a cursor, Space, Enter or
+// a click presses the option and posts RadioSetChanged, and nothing is
+// pressed until then.
 type RadioSet struct {
 	Widget
 	labels []string
@@ -487,7 +488,8 @@ func (r *RadioSet) nodeFields() map[string]any {
 	if r.index >= 0 {
 		selected = []int{r.index + 1}
 	}
-	return map[string]any{"control": "radio", "radio_mode": "set", "items": items, "selected": selected}
+	return map[string]any{"control": "radio", "radio_mode": "set", "rows": max(1, len(r.labels)),
+		"items": items, "selected": selected}
 }
 
 func (r *RadioSet) onOutcome(outcome map[string]any) {

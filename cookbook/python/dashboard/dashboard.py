@@ -193,10 +193,8 @@ class Dashboard(App[None]):
             self.query_one("#status", Label).update(
                 f"{self.samples} samples, paused (P resumes)")
         else:
-            # A paused timer keeps its deadline, so it would fire at once on
-            # resume as well. Reset it to start a fresh period and sample now.
+            # The timer continues the period it had left; sample now.
             self.timer.resume()
-            self.timer.reset()
             self.refresh_metrics()
 
 

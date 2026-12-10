@@ -8,7 +8,7 @@ Button                      ``button``
 Input                       ``editor`` (``field`` mode)
 TextArea (Editor)           ``editor`` (``document`` mode)
 Checkbox, Switch            ``choice`` (``checkbox``, ``switch``)
-RadioSet                    ``choice`` (``radio``)
+RadioSet                    ``choice`` (``radio``, ``set`` mode)
 Select                      ``choice`` (``select``)
 ListView                    ``choice`` (``list``)
 DataTable                   ``table``

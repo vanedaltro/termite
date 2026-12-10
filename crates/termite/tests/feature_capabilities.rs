@@ -77,6 +77,7 @@ fn named_features_have_no_legacy_bit() {
             "bidi_text",
             "screen_reader_mode",
             "unicode_line_breaks",
+            "timer_continue",
         ]
     );
     assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
@@ -100,6 +101,8 @@ fn named_features_have_no_legacy_bit() {
     assert_eq!(document::NAMED_FEATURES[7], ("screen_reader_mode", 146));
     // `text-wrap: unicode` (UAX #14 line breaking) arrived in ABI 1.147.
     assert_eq!(document::NAMED_FEATURES[8], ("unicode_line_breaks", 147));
+    // The `continue` timer control arrived in ABI 1.148.
+    assert_eq!(document::NAMED_FEATURES[9], ("timer_continue", 148));
 }
 
 #[test]

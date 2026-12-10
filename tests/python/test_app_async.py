@@ -350,6 +350,51 @@ def test_run_test_pilot_presses_clicks_and_controls_the_clock() -> None:
     run(scenario)
 
 
+class Paced(App[None]):
+    """An app with one half-second interval the test pauses and resumes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.ticks = 0
+        self.timer: Optional[Any] = None
+
+    def compose(self) -> ComposeResult:
+        yield Label("paced")
+
+    def on_mount(self) -> None:
+        self.timer = self.set_interval(0.5, self.tick)
+
+    def tick(self) -> None:
+        self.ticks += 1
+
+
+def test_resume_continues_the_time_a_paused_timer_had_left() -> None:
+    async def scenario() -> None:
+        app = Paced()
+        async with app.run_test(size=(20, 3)) as pilot:
+            await pilot.advance(0.5)
+            assert app.ticks == 1, app.ticks
+            # 0.3 s of the period are left when the timer pauses.
+            await pilot.advance(0.2)
+            assert app.timer is not None
+            app.timer.pause()
+            await pilot.advance(5.0)
+            assert app.ticks == 1, app.ticks
+            # Resuming after a pause much longer than the period does not
+            # fire at once: the timer continues the 0.3 s it had left.
+            app.timer.resume()
+            await pilot.pause()
+            assert app.ticks == 1, "a long pause made the resumed timer fire at once"
+            await pilot.advance(0.2)
+            assert app.ticks == 1, app.ticks
+            await pilot.advance(0.1)
+            assert app.ticks == 2, app.ticks
+            await pilot.advance(0.5)
+            assert app.ticks == 3, app.ticks
+
+    run(scenario)
+
+
 def test_run_returns_the_exit_result_from_asyncio() -> None:
     class Quick(App[str]):
         ENABLE_COMMAND_PALETTE = False

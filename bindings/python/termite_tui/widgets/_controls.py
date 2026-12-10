@@ -409,7 +409,13 @@ class Switch(_Toggle):
 
 
 class RadioSet(_Stateful):
-    """Mutually exclusive options (a ``radio`` choice node)."""
+    """A set of mutually exclusive options (a ``radio`` choice node in ``set`` mode).
+
+    Every option shows on its own row. The arrow keys move a cursor, and
+    Space, Enter or a click presses an option and posts
+    :class:`RadioSet.Changed`. Nothing is pressed until then unless ``value``
+    names an option.
+    """
 
     _node_kind: ClassVar[str] = "choice"
     can_focus: ClassVar[bool] = True
@@ -448,7 +454,7 @@ class RadioSet(_Stateful):
         return self.labels[self._index] if 0 <= self._index < len(self.labels) else None
 
     def _node_fields(self) -> Dict[str, Any]:
-        return {"control": "radio",
+        return {"control": "radio", "radio_mode": "set", "rows": max(1, len(self.labels)),
                 "items": [{"key": index + 1, "label": label}
                           for index, label in enumerate(self.labels)],
                 "selected": [self._index + 1] if self._index >= 0 else []}
@@ -456,7 +462,7 @@ class RadioSet(_Stateful):
     def _on_widget_outcome(self, outcome: Dict[str, Any]) -> None:
         if outcome.get("kind") == "chosen" and outcome.get("selected"):
             index = int(outcome["selected"][0]) - 1
-            if index != self._index:
+            if index != self._index and 0 <= index < len(self.labels):
                 self._index = index
                 self._post(RadioSet.Changed(self, index, self.labels[index]))
 

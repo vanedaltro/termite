@@ -46,8 +46,9 @@ prebuilt library; `eval` applies them to the shell.
 - New matching lines go to the `Log` widget with `WriteLines`, which
   appends without resubmitting the screen. A filter change clears the `Log`
   and writes the matching history again.
-- F2 pauses the timer. A paused timer keeps its deadline, so resuming also
-  calls `Reset` to start a fresh period.
+- F2 pauses the timer. `Resume` continues the period it had left (the time
+  spent paused does not count), and the viewer reads the file at once to
+  catch up.
 
 `Source` is an interface: implement `Name` and `Read` to show another
 stream. `Read` runs on the UI goroutine and must return quickly; a source

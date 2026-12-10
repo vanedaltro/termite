@@ -61,7 +61,7 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `set_wall_time` | `time` as `YYYY-MM-DDTHH:MM:SS±HH:MM` | `null`. Headless sessions only |
 | `timer` | `owner` node key, `delay_ms`, `action`, optional `repeat_ms`, `ticks`, `paused`, `missed_ticks`, and `name` | `ticket` |
 | `timer_state` | `ticket` | Pending timer details or `null` |
-| `control_timer` | `ticket`, and `control` of `pause`, `resume`, or `reset` | `changed` |
+| `control_timer` | `ticket`, and `control` of `pause`, `resume`, `continue` (ABI 1.148), or `reset` | `changed` |
 | `begin_worker` | `owner` node key, optional `group`, `exclusive`, `deferred`, and `notify` | `ticket` |
 | `start_worker` | `ticket` | `started` |
 | `worker_state` | `ticket` | Active worker state or `null` |
@@ -169,6 +169,7 @@ each such name and the ABI minor that first supported it.
 | `bidi_text` | 1.145 |
 | `screen_reader_mode` | 1.146 |
 | `unicode_line_breaks` | 1.147 |
+| `timer_continue` | 1.148 |
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -178,7 +179,9 @@ describes them. `frame_caret` covers the `frame_state` operation, the
 `caret` key of browser and WebAssembly frames and the editor
 `widget_state` `preedit`. `screen_reader_mode` covers the `accessibility` open option
 and the `screen_reader` and `screen_reader_transcript` operations of the
-[screen-reader mode](#screen-reader-mode).
+[screen-reader mode](#screen-reader-mode). `timer_continue` covers the
+`continue` value of `control_timer`, described with the timer
+controls below.
 
 A library older than ABI 1.100 rejects the operation as an unknown
 request and reports an invalid argument. Check `termite_abi_version`
@@ -223,6 +226,25 @@ request accepts an optional `missed_ticks` policy for repeating timers.
 One-shot timers deliver once when due. Pause and resume retain a
 scheduled deadline. Reset restores the initial delay and tick limit.
 Rust exposes these policies through `Session::schedule_timer_with_policy`.
+
+`resume` restores the deadline saved at the pause, so after a pause
+longer than the time that was left, the next tick is due at once. ABI
+1.148, advertised as `timer_continue`, adds the `continue` control. It
+restarts a paused timer with its saved deadline moved later by the time
+the timer spent paused, so the timer continues the time it had left: a
+10 ms interval paused 4 ms after it was scheduled ticks 6 ms after
+`continue`, however long the pause lasted. A timer that was already
+overdue when it was paused stays overdue. A timer created with
+`paused: true` has no saved deadline, so `continue` starts its initial
+delay, like `resume`. On a timer that is not paused, `continue` reports
+`changed: false`.
+
+```json
+{"op": "control_timer", "ticket": 1, "control": "continue"}
+```
+
+A library older than ABI 1.148 rejects `continue` as an invalid
+argument. Rust exposes it as `TimerControl::Continue`.
 
 ABI 1.48 advertises `TERMITE_CAP_TIMER_DIAGNOSTICS`. A timer may have
 an optional `name`. Use `timer_state` to inspect its owner and generation,

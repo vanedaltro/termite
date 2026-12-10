@@ -213,10 +213,9 @@ class LogViewer(App[None]):
         assert self.timer is not None
         self.following = not self.following
         if self.following:
-            # Start a fresh polling period (a paused timer keeps its old
-            # deadline) and catch up on what was written meanwhile right away.
+            # The timer continues the period it had left; catch up on what
+            # was written meanwhile right away.
             self.timer.resume()
-            self.timer.reset()
             self.poll()
         else:
             self.timer.pause()

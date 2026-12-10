@@ -94,6 +94,61 @@ func TestControlOutcomesBecomeTypedMessages(t *testing.T) {
 	expect("checkbox false")
 }
 
+// Sizes is a radio set of three sizes that records every change.
+type Sizes struct {
+	ui.App
+	log []string
+}
+
+func (app *Sizes) Compose(c *ui.Composer) {
+	c.Add(ui.NewRadioSet([]string{"small", "medium", "large"}, ui.ID("size")))
+}
+
+func (app *Sizes) Handlers() []ui.Handler {
+	return []ui.Handler{
+		ui.On("#size", func(_ *ui.Context, m *ui.RadioSetChanged) {
+			app.log = append(app.log, fmt.Sprintf("%d %s", m.Index, m.Pressed))
+		}),
+	}
+}
+
+func TestRadioSetShowsEveryOptionAndPressesOne(t *testing.T) {
+	app := &Sizes{}
+	app.DisableCommandPalette = true
+	pilot := tuitest.RunTest(t, app, 20, 5)
+	sizes := ui.MustQueryOne[*ui.RadioSet](app, "#size")
+	screen := pilot.ScreenText()
+	for _, label := range []string{"small", "medium", "large"} {
+		if !strings.Contains(screen, "( ) "+label) {
+			t.Fatalf("%q is not shown:\n%s", label, screen)
+		}
+	}
+	sizes.Focus()
+	pilot.Pause()
+	pilot.Press("down")
+	if len(app.log) != 0 || sizes.PressedIndex() != -1 {
+		t.Fatalf("an arrow key pressed an option: %q", app.log)
+	}
+	pilot.Press("enter")
+	if !reflect.DeepEqual(app.log, []string{"1 medium"}) || !strings.Contains(pilot.ScreenText(), "(*) medium") {
+		t.Fatalf("log %q, screen:\n%s", app.log, pilot.ScreenText())
+	}
+	row := -1
+	for index, line := range strings.Split(pilot.ScreenText(), "\n") {
+		if strings.Contains(line, "large") {
+			row = index
+			break
+		}
+	}
+	for _, pointer := range []map[string]any{{"down": "left"}, {"up": "left"}} {
+		pilot.Send(map[string]any{"kind": "pointer", "column": 1, "row": row, "pointer": pointer})
+	}
+	pilot.Pause()
+	if !reflect.DeepEqual(app.log, []string{"1 medium", "2 large"}) || sizes.PressedLabel() != "large" {
+		t.Fatalf("log %q after clicking large", app.log)
+	}
+}
+
 // Gallery mounts the data, chart and layout widgets.
 type Gallery struct {
 	ui.App

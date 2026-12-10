@@ -134,7 +134,7 @@ adds the operation.
 
 `termite_abi_version()` returns the ABI version packed into 32 bits: the
 major version in the high 16 bits and the minor version in the low 16
-bits. The current library reports **ABI 1.147**. C++, Python, Go and Lua
+bits. The current library reports **ABI 1.148**. C++, Python, Go and Lua
 expose the same value through `Session::abi_version()`,
 `Session.abi_version`, `ABIVersion()` and `termite.abi_version()`.
 
