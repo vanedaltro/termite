@@ -182,13 +182,13 @@ func MatchSelector(selectorText string, element Element) (bool, error) {
 	return parsed.match(element.widget()), nil
 }
 
-// RewriteTypeSelectors turns the type selectors of css that name widget
+// rewriteTypeSelectors turns the type selectors of css that name widget
 // types (identifiers starting with an upper-case letter, such as Button or
 // a Stopwatch of your own) into class selectors, since every node carries
 // its widget type names as classes. Lower-case names stay runtime kind
 // selectors (button, editor, ...). Declarations, comments and strings are
 // copied as written. The Python layer does the same for its widget classes.
-func RewriteTypeSelectors(css string) string {
+func rewriteTypeSelectors(css string) string {
 	var out strings.Builder
 	segment := 0
 	for index := 0; index < len(css); {

@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strconv"
 
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
 )
 
@@ -69,7 +70,7 @@ func run(ctx context.Context, headless bool) error {
 		return err
 	}
 	// Press "+" twice and "q" through a headless pilot.
-	pilot, err := ui.StartHeadless(counter, 40, 6)
+	pilot, err := tuitest.StartHeadless(counter, 40, 6)
 	if err != nil {
 		return err
 	}

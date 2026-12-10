@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/vanedaltro/termite/bindings/go"
 )
@@ -82,7 +83,7 @@ func live(session *termite.Session) error {
 		if err := session.Draw(); err != nil {
 			return err
 		}
-		event, err := session.Poll(250)
+		event, err := session.Poll(250 * time.Millisecond)
 		if err != nil || event.Kind == termite.Quit {
 			return err
 		}

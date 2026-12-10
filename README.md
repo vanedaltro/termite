@@ -110,6 +110,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/vanedaltro/termite/bindings/go"
 )
@@ -133,7 +134,7 @@ func run(session *termite.Session) error {
 		if err := session.Draw(); err != nil {
 			return err
 		}
-		event, err := session.Poll(250)
+		event, err := session.Poll(250 * time.Millisecond)
 		if err != nil || event.Kind == termite.Quit {
 			return err
 		}
@@ -147,7 +148,7 @@ func run(session *termite.Session) error {
 }
 
 func main() {
-	session, err := termite.Open(false, 0, 0)
+	session, err := termite.OpenLive()
 	if err == nil {
 		err = run(session)
 		if closeErr := session.Close(); err == nil {

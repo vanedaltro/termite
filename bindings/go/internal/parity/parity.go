@@ -1,4 +1,8 @@
-package tuitest
+// Package parity runs the input scripts the repository shares between the
+// Go and Python application layers (tests/parity) and compares their
+// frames. It is internal: the examples' tests use it, and it is not part
+// of the module's API.
+package parity
 
 import (
 	"encoding/json"
@@ -8,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
 )
 
@@ -38,7 +43,7 @@ func LoadScript(path string) (Script, error) {
 // nil, runs before each advance step (to move a fake clock along).
 func ScriptFrames(t testing.TB, root ui.AppElement, script Script, onAdvance func(time.Duration)) string {
 	t.Helper()
-	pilot := RunTest(t, root, script.Columns, script.Rows)
+	pilot := tuitest.RunTest(t, root, script.Columns, script.Rows)
 	var out strings.Builder
 	out.WriteString("== start\n" + pilot.Snapshot())
 	for index, step := range script.Steps {
@@ -60,7 +65,7 @@ func ScriptFrames(t testing.TB, root ui.AppElement, script Script, onAdvance fun
 			}
 			pilot.Advance(duration)
 		default:
-			t.Fatalf("tuitest: unknown script step %v", step)
+			t.Fatalf("parity: unknown script step %v", step)
 		}
 		fmt.Fprintf(&out, "== step %d\n%s", index+1, pilot.Snapshot())
 	}

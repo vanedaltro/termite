@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
 )
 
@@ -166,7 +167,7 @@ func main() {
 
 // headless adds a task and ticks off the first one, then prints the frame.
 func headless(app *Todo) error {
-	pilot, err := ui.StartHeadless(app, 64, 18)
+	pilot, err := tuitest.StartHeadless(app, 64, 18)
 	if err != nil {
 		return err
 	}

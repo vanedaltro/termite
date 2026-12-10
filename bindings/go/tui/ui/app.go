@@ -89,6 +89,9 @@ type App struct {
 	timers     map[uint64]*Timer
 	focusAsked bool
 	focusWant  *Widget
+	// afterFlush holds widget requests (scrolling, cursor moves) that run
+	// once the scene they name has reached the runtime.
+	afterFlush []func()
 	focusedKey uint64
 	printable  []printableBinding
 	textFocus  bool
@@ -198,7 +201,7 @@ func open(root AppElement, options []RunOption) (*App, error) {
 	var tuiOptions []tui.Option
 	switch {
 	case config.headless:
-		tuiOptions = append(tuiOptions, tui.WithHeadless(), tui.WithSize(uint16(config.columns), uint16(config.rows)))
+		tuiOptions = append(tuiOptions, tui.WithHeadless(), tui.WithSize(config.columns, config.rows))
 	case config.transport != nil:
 		tuiOptions = append(tuiOptions, tui.WithTransportOptions(config.transport))
 	default:
@@ -965,6 +968,14 @@ func (a *App) flush() error {
 			a.drainRuntime()
 		}
 	}
+	if len(a.afterFlush) > 0 {
+		queued := a.afterFlush
+		a.afterFlush = nil
+		for _, fn := range queued {
+			fn()
+		}
+		a.drainRuntime()
+	}
 	return a.failed()
 }
 
@@ -1136,7 +1147,7 @@ func (a *App) syncStylesheet() error {
 		if previous == "" {
 			return diagnostic
 		}
-		a.Notify(diagnostic.Error(), NotifyTitle("Stylesheet error"), Severity("error"))
+		a.Notify(diagnostic.Error(), NotifyTitle("Stylesheet error"), WithSeverity(SeverityError))
 	}
 	return nil
 }
@@ -1160,7 +1171,7 @@ func (a *App) stylesheetSource() string {
 		}
 	}
 	for index, part := range parts {
-		parts[index] = RewriteTypeSelectors(part)
+		parts[index] = rewriteTypeSelectors(part)
 	}
 	return strings.Join(parts, "\n")
 }
@@ -1222,35 +1233,66 @@ func containsScreen(stack []*Screen, screen *Screen) bool {
 
 // ─── Notifications ─────────────────────────────────────────────────────────
 
-// NotifyOption tunes a notification.
-type NotifyOption func(map[string]any)
+// NotifyOption tunes a notification: NotifyTitle, WithSeverity or
+// NotifyTimeout.
+type NotifyOption func(*notifyConfig)
+
+type notifyConfig struct {
+	title    string
+	severity Severity
+	timeout  time.Duration
+}
+
+// Severity is how a notification is styled.
+type Severity string
+
+// The notification severities.
+const (
+	// SeverityInformation is the default.
+	SeverityInformation Severity = "information"
+	// SeverityWarning styles a warning.
+	SeverityWarning Severity = "warning"
+	// SeverityError styles an error.
+	SeverityError Severity = "error"
+)
 
 // NotifyTitle gives a notification a title.
 func NotifyTitle(title string) NotifyOption {
-	return func(fields map[string]any) {
-		if title != "" {
-			fields["title"] = title
-		}
-	}
+	return func(c *notifyConfig) { c.title = title }
 }
 
-// Severity is "information" (the default), "warning" or "error".
-func Severity(severity string) NotifyOption {
-	return func(fields map[string]any) { fields["severity"] = severity }
+// WithSeverity sets the notification's severity (default
+// SeverityInformation).
+func WithSeverity(severity Severity) NotifyOption {
+	return func(c *notifyConfig) { c.severity = severity }
 }
 
 // NotifyTimeout sets how long the notification stays.
 func NotifyTimeout(timeout time.Duration) NotifyOption {
-	return func(fields map[string]any) { fields["timeout_ms"] = max(1, timeout.Milliseconds()) }
+	return func(c *notifyConfig) { c.timeout = max(time.Millisecond, timeout) }
 }
 
 // Notify shows a toast in the lower-right corner.
 func (a *App) Notify(message string, options ...NotifyOption) {
-	fields := map[string]any{"body": message, "severity": "information"}
+	a.mustCall("notify", notifyFields(message, options))
+}
+
+func notifyFields(message string, options []NotifyOption) map[string]any {
+	config := notifyConfig{severity: SeverityInformation}
 	for _, option := range options {
-		option(fields)
+		option(&config)
 	}
-	a.mustCall("notify", fields)
+	if config.severity == "" {
+		config.severity = SeverityInformation
+	}
+	fields := map[string]any{"body": message, "severity": string(config.severity)}
+	if config.title != "" {
+		fields["title"] = config.title
+	}
+	if config.timeout > 0 {
+		fields["timeout_ms"] = config.timeout.Milliseconds()
+	}
+	return fields
 }
 
 // Bell rings the terminal bell.

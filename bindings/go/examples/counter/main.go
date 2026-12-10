@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"time"
 
 	"github.com/vanedaltro/termite/bindings/go"
 )
@@ -28,7 +29,7 @@ func run(headless bool) (result error) {
 			result = err
 		}
 	}()
-	replay := []uint32{termite.Tab, termite.Enter, termite.Resize, termite.BackTab,
+	replay := []termite.InputKind{termite.Tab, termite.Enter, termite.Resize, termite.BackTab,
 		termite.Enter, termite.BackTab, termite.Escape}
 	var count int64
 	if err := session.Submit(view(count)); err != nil {
@@ -38,7 +39,7 @@ func run(headless bool) (result error) {
 		if err := session.Draw(); err != nil {
 			return err
 		}
-		timeout := uint32(250)
+		timeout := 250 * time.Millisecond
 		if headless {
 			frame, err := session.Snapshot()
 			if err != nil {

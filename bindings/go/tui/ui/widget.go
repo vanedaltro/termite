@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"regexp"
 	"strings"
@@ -638,6 +639,44 @@ func (w *Widget) Blur() {
 		w.app.requestFocus(nil)
 	}
 }
+
+// ScrollVisible scrolls every enclosing scroll region so the widget is in
+// view (the reveal_component operation). It does nothing before mount.
+func (w *Widget) ScrollVisible() {
+	w.later("reveal_component", map[string]any{})
+}
+
+// ScrollTo scrolls a scrolling container (such as a VerticalScroll) to the
+// offset x, y within its limits. On a widget that does not scroll, the app
+// fails with the runtime's error. It does nothing before mount.
+func (w *Widget) ScrollTo(x, y int) {
+	w.later("scroll_to", map[string]any{"x": clampU16(x), "y": clampU16(y)})
+}
+
+// ScrollHome scrolls a scrolling container to its top, keeping the
+// horizontal offset.
+func (w *Widget) ScrollHome() { w.later("scroll_to", map[string]any{"y": 0}) }
+
+// ScrollEnd scrolls a scrolling container to its bottom, keeping the
+// horizontal offset.
+func (w *Widget) ScrollEnd() { w.later("scroll_to", map[string]any{"y": math.MaxUint16}) }
+
+// later sends a request about this widget, with its key, once the pending
+// scene changes have reached the runtime: at the end of the current
+// handler, or at the next Pilot step. It does nothing before mount.
+func (w *Widget) later(op string, fields map[string]any) {
+	if w.app == nil || !w.mounted {
+		return
+	}
+	w.app.afterFlush = append(w.app.afterFlush, func() {
+		if w.mounted && w.key != 0 {
+			fields["key"] = w.key
+			w.call(op, fields)
+		}
+	})
+}
+
+func clampU16(value int) int { return max(0, min(value, math.MaxUint16)) }
 
 // SetInterval calls fn every interval on the session clock while the
 // widget is mounted (see TimerOption).

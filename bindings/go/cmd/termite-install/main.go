@@ -45,8 +45,8 @@ const releases = "https://github.com/vanedaltro/termite/releases/download"
 
 var versionPattern = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
 
-// Config selects what to install and where.
-type Config struct {
+// installConfig selects what to install and where.
+type installConfig struct {
 	Version string // release version without the leading v, such as 0.5.0
 	Target  string // Rust target triple of the archive
 	Dir     string // installation directory
@@ -57,8 +57,8 @@ type Config struct {
 	Client  *http.Client
 }
 
-// Result describes an installed library.
-type Result struct {
+// installResult describes an installed library.
+type installResult struct {
 	Version       string `json:"version"`
 	Target        string `json:"target"`
 	Dir           string `json:"dir"`
@@ -97,7 +97,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *format != "sh" && *format != "json" {
 		return fmt.Errorf("-format must be sh or json, not %q", *format)
 	}
-	config := Config{Version: *version, Target: *target, Dir: *dir, BaseURL: *baseURL, SHA256: *pin, Force: *force, Log: stderr}
+	config := installConfig{Version: *version, Target: *target, Dir: *dir, BaseURL: *baseURL, SHA256: *pin, Force: *force, Log: stderr}
 	if config.Version == "" {
 		info, _ := debug.ReadBuildInfo()
 		v, err := moduleVersion(info)
@@ -107,13 +107,13 @@ func run(args []string, stdout, stderr io.Writer) error {
 		config.Version = v
 	}
 	if config.Target == "" {
-		t, err := TargetFor(runtime.GOOS, runtime.GOARCH, muslHost())
+		t, err := targetFor(runtime.GOOS, runtime.GOARCH, muslHost())
 		if err != nil {
 			return err
 		}
 		config.Target = t
 	}
-	result, err := Install(config)
+	result, err := installArchive(config)
 	if err != nil {
 		return err
 	}
@@ -122,7 +122,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		encoder.SetIndent("", "  ")
 		return encoder.Encode(result)
 	}
-	_, err = io.WriteString(stdout, ShellExports(result))
+	_, err = io.WriteString(stdout, shellExports(result))
 	return err
 }
 
@@ -139,8 +139,8 @@ func moduleVersion(info *debug.BuildInfo) (string, error) {
 	return v, nil
 }
 
-// TargetFor maps a Go platform to the release archive's Rust target.
-func TargetFor(goos, goarch string, musl bool) (string, error) {
+// targetFor maps a Go platform to the release archive's Rust target.
+func targetFor(goos, goarch string, musl bool) (string, error) {
 	arch := map[string]string{"amd64": "x86_64", "arm64": "aarch64"}[goarch]
 	if arch == "" {
 		return "", fmt.Errorf("no prebuilt Termite library for %s/%s", goos, goarch)
@@ -175,16 +175,16 @@ func archiveName(version, target string) string {
 	return fmt.Sprintf("termite-%s-%s.tar.gz", version, target)
 }
 
-// Install downloads, verifies and unpacks the archive the config names.
-func Install(config Config) (Result, error) {
+// installArchive downloads, verifies and unpacks the archive the config names.
+func installArchive(config installConfig) (installResult, error) {
 	if !versionPattern.MatchString(config.Version) {
-		return Result{}, fmt.Errorf("%q is not a release version such as 0.5.0", config.Version)
+		return installResult{}, fmt.Errorf("%q is not a release version such as 0.5.0", config.Version)
 	}
-	if t, err := TargetFor(goosOf(config.Target), goarchOf(config.Target), strings.HasSuffix(config.Target, "-musl")); err != nil || t != config.Target {
-		return Result{}, fmt.Errorf("unknown target %q", config.Target)
+	if t, err := targetFor(goosOf(config.Target), goarchOf(config.Target), strings.HasSuffix(config.Target, "-musl")); err != nil || t != config.Target {
+		return installResult{}, fmt.Errorf("unknown target %q", config.Target)
 	}
 	if config.SHA256 != "" && !isSHA256(config.SHA256) {
-		return Result{}, fmt.Errorf("-sha256 %q is not a hexadecimal SHA-256 checksum", config.SHA256)
+		return installResult{}, fmt.Errorf("-sha256 %q is not a hexadecimal SHA-256 checksum", config.SHA256)
 	}
 	log := config.Log
 	if log == nil {
@@ -193,13 +193,13 @@ func Install(config Config) (Result, error) {
 	if config.Dir == "" {
 		cache, err := os.UserCacheDir()
 		if err != nil {
-			return Result{}, fmt.Errorf("no user cache directory (%v); pass -dir", err)
+			return installResult{}, fmt.Errorf("no user cache directory (%v); pass -dir", err)
 		}
 		config.Dir = filepath.Join(cache, "termite", config.Version, config.Target)
 	}
 	dir, err := filepath.Abs(config.Dir)
 	if err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = releases + "/v" + config.Version
@@ -218,11 +218,11 @@ func Install(config Config) (Result, error) {
 	name := archiveName(config.Version, config.Target)
 	url := strings.TrimSuffix(config.BaseURL, "/") + "/" + name
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	work, err := os.MkdirTemp(filepath.Dir(dir), ".termite-install-")
 	if err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	defer os.RemoveAll(work)
 
@@ -230,17 +230,17 @@ func Install(config Config) (Result, error) {
 	archive := filepath.Join(work, name)
 	digest, err := download(config.Client, url, archive)
 	if err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	expected, err := fetchChecksum(config.Client, url+".sha256", name)
 	if err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	if digest != expected {
-		return Result{}, fmt.Errorf("%s has SHA-256 %s, but %s.sha256 records %s", name, digest, name, expected)
+		return installResult{}, fmt.Errorf("%s has SHA-256 %s, but %s.sha256 records %s", name, digest, name, expected)
 	}
 	if config.SHA256 != "" && digest != strings.ToLower(config.SHA256) {
-		return Result{}, fmt.Errorf("%s has SHA-256 %s, not the expected %s", name, digest, strings.ToLower(config.SHA256))
+		return installResult{}, fmt.Errorf("%s has SHA-256 %s, not the expected %s", name, digest, strings.ToLower(config.SHA256))
 	}
 	fmt.Fprintf(log, "Verified SHA-256 %s\n", digest)
 
@@ -252,16 +252,16 @@ func Install(config Config) (Result, error) {
 		err = extractTarGz(archive, top, unpacked)
 	}
 	if err != nil {
-		return Result{}, fmt.Errorf("unpacking %s: %w", name, err)
+		return installResult{}, fmt.Errorf("unpacking %s: %w", name, err)
 	}
 	if !installed(unpacked) {
-		return Result{}, fmt.Errorf("%s has no lib/pkgconfig/termite.pc or include/termite.h", name)
+		return installResult{}, fmt.Errorf("%s has no lib/pkgconfig/termite.pc or include/termite.h", name)
 	}
 	if err := os.RemoveAll(dir); err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	if err := os.Rename(unpacked, dir); err != nil {
-		return Result{}, err
+		return installResult{}, err
 	}
 	fmt.Fprintf(log, "Installed Termite %s (%s) in %s\n", config.Version, config.Target, dir)
 	return describe(config.Version, config.Target, dir), nil
@@ -472,9 +472,9 @@ func extractZip(archive, top, dest string) error {
 	return nil
 }
 
-func describe(version, target, dir string) Result {
+func describe(version, target, dir string) installResult {
 	slash := filepath.ToSlash(dir)
-	result := Result{
+	result := installResult{
 		Version:       version,
 		Target:        target,
 		Dir:           dir,
@@ -506,8 +506,8 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// ShellExports renders the result as POSIX shell export lines.
-func ShellExports(result Result) string {
+// shellExports renders the result as POSIX shell export lines.
+func shellExports(result installResult) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "export CGO_ENABLED=1\n")
 	fmt.Fprintf(&b, "export CGO_CFLAGS=%s\n", shellQuote(result.CgoCFlags))

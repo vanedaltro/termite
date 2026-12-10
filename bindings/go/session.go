@@ -10,35 +10,82 @@ import "C"
 
 import (
 	"fmt"
+	"math"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 )
 
-// Node kinds (Node.Kind), the Root parent, input kinds for [Session.Inject]
-// and event kinds (Event.Kind). They have the values of the C constants
-// TERMITE_ROW, TERMITE_TAB, TERMITE_IDLE and so on; Root is the parent of
-// the first node of a tree.
+// NodeKind is the kind of a [Node]: Row, Column, Label or Button. The
+// values are the C constants TERMITE_ROW and so on.
+type NodeKind uint32
+
+// Node kinds.
 const (
-	Row       = C.TERMITE_ROW
-	Column    = C.TERMITE_COLUMN
-	Label     = C.TERMITE_LABEL
-	Button    = C.TERMITE_BUTTON
-	Root      = ^uint32(0)
-	Tab       = C.TERMITE_TAB
-	BackTab   = C.TERMITE_BACK_TAB
-	Enter     = C.TERMITE_ENTER
-	Resize    = C.TERMITE_RESIZE
-	Pointer   = C.TERMITE_POINTER
-	Escape    = C.TERMITE_ESCAPE
-	Interrupt = C.TERMITE_INTERRUPT
-	Idle      = C.TERMITE_IDLE
-	Updated   = C.TERMITE_UPDATED
-	Resized   = C.TERMITE_RESIZED
-	Action    = C.TERMITE_ACTION
-	Quit      = C.TERMITE_QUIT
-	Targeted  = C.TERMITE_TARGETED
+	Row    = NodeKind(C.TERMITE_ROW)
+	Column = NodeKind(C.TERMITE_COLUMN)
+	Label  = NodeKind(C.TERMITE_LABEL)
+	Button = NodeKind(C.TERMITE_BUTTON)
 )
+
+// Root is the Parent of the first node of a tree.
+const Root = ^uint32(0)
+
+// String returns the C name of the kind, such as "TERMITE_ROW".
+func (kind NodeKind) String() string {
+	return kindName("NodeKind", uint32(kind), []string{1: "TERMITE_ROW", 2: "TERMITE_COLUMN",
+		3: "TERMITE_LABEL", 4: "TERMITE_BUTTON"})
+}
+
+// InputKind is an input for [Session.Inject]. The values are the C
+// constants TERMITE_TAB and so on.
+type InputKind uint32
+
+// Input kinds.
+const (
+	Tab       = InputKind(C.TERMITE_TAB)
+	BackTab   = InputKind(C.TERMITE_BACK_TAB)
+	Enter     = InputKind(C.TERMITE_ENTER)
+	Escape    = InputKind(C.TERMITE_ESCAPE)
+	Interrupt = InputKind(C.TERMITE_INTERRUPT)
+	Resize    = InputKind(C.TERMITE_RESIZE)
+	Pointer   = InputKind(C.TERMITE_POINTER)
+)
+
+// String returns the C name of the kind, such as "TERMITE_TAB".
+func (kind InputKind) String() string {
+	return kindName("InputKind", uint32(kind), []string{1: "TERMITE_TAB", 2: "TERMITE_BACK_TAB",
+		3: "TERMITE_ENTER", 4: "TERMITE_ESCAPE", 5: "TERMITE_INTERRUPT", 6: "TERMITE_RESIZE",
+		7: "TERMITE_POINTER"})
+}
+
+// EventKind is the kind of an [Event]. The values are the C constants
+// TERMITE_IDLE and so on.
+type EventKind uint32
+
+// Event kinds.
+const (
+	Idle     = EventKind(C.TERMITE_IDLE)
+	Updated  = EventKind(C.TERMITE_UPDATED)
+	Resized  = EventKind(C.TERMITE_RESIZED)
+	Action   = EventKind(C.TERMITE_ACTION)
+	Quit     = EventKind(C.TERMITE_QUIT)
+	Targeted = EventKind(C.TERMITE_TARGETED)
+)
+
+// String returns the C name of the kind, such as "TERMITE_IDLE".
+func (kind EventKind) String() string {
+	return kindName("EventKind", uint32(kind), []string{0: "TERMITE_IDLE", 1: "TERMITE_UPDATED",
+		2: "TERMITE_RESIZED", 3: "TERMITE_ACTION", 4: "TERMITE_QUIT", 5: "TERMITE_TARGETED"})
+}
+
+func kindName(typeName string, value uint32, names []string) string {
+	if int64(value) < int64(len(names)) && names[value] != "" {
+		return names[value]
+	}
+	return fmt.Sprintf("%s(%d)", typeName, value)
+}
 
 // Capability bits reported by [Capabilities], one per ABI 1 feature. Each
 // matches the C macro TERMITE_CAP_* of the same name; test a bit before
@@ -127,28 +174,77 @@ type Style struct {
 // Column, Label or Button; Parent is the index of an earlier Row or Column,
 // or Root for the first node. A non-nil Style styles the node.
 type Node struct {
-	Key, Action  uint64
-	Kind, Parent uint32
-	Text         string
-	Disabled     bool
-	Style        *Style
+	Key, Action uint64
+	Kind        NodeKind
+	Parent      uint32
+	Text        string
+	Disabled    bool
+	Style       *Style
 }
 
 // Event is what [Session.Poll] reports: Kind is Idle, Updated, Resized,
 // Action, Quit or Targeted; Action holds the reported action or targeted
 // key; Columns and Rows hold the size after a resize.
 type Event struct {
-	Kind          uint32
+	Kind          EventKind
 	Action        uint64
 	Columns, Rows uint16
 }
 
-// Error is a status code from the C ABI other than TERMITE_OK, such as
-// TERMITE_WRONG_THREAD (3) or TERMITE_CLOSED (8).
+// Error is a status code from the C ABI other than TERMITE_OK. Every code
+// has a named constant, so callers compare with errors.Is:
+//
+//	if errors.Is(err, termite.ErrUnsupported) { ... }
+//
+// A code added in ABI 1.N is returned only by calls added in 1.N or later;
+// treat any other nonzero code as a failure. The text of Error() is not
+// part of the compatibility promise; compare codes, not messages.
 type Error int32
 
-// Error names the status code.
-func (status Error) Error() string { return fmt.Sprintf("Termite error %d", status) }
+// The status codes of the C ABI, under their C names without the
+// TERMITE_ prefix.
+const (
+	// ErrInvalidArgument (TERMITE_INVALID_ARGUMENT) rejects a malformed
+	// request or argument.
+	ErrInvalidArgument = Error(C.TERMITE_INVALID_ARGUMENT)
+	// ErrInvalidHandle (TERMITE_INVALID_HANDLE) names no open session.
+	ErrInvalidHandle = Error(C.TERMITE_INVALID_HANDLE)
+	// ErrWrongThread (TERMITE_WRONG_THREAD) is a call from a thread that
+	// does not own the session.
+	ErrWrongThread = Error(C.TERMITE_WRONG_THREAD)
+	// ErrBufferTooSmall (TERMITE_BUFFER_TOO_SMALL) is an output buffer
+	// smaller than the reply.
+	ErrBufferTooSmall = Error(C.TERMITE_BUFFER_TOO_SMALL)
+	// ErrInvalidView (TERMITE_INVALID_VIEW) is a malformed node tree.
+	ErrInvalidView = Error(C.TERMITE_INVALID_VIEW)
+	// ErrTerminalError (TERMITE_TERMINAL_ERROR) is a terminal I/O failure.
+	ErrTerminalError = Error(C.TERMITE_TERMINAL_ERROR)
+	// ErrPanic (TERMITE_PANIC) reports a caught panic; the session then
+	// only accepts Close.
+	ErrPanic = Error(C.TERMITE_PANIC)
+	// ErrClosed (TERMITE_CLOSED) is a call on a closed session.
+	ErrClosed = Error(C.TERMITE_CLOSED)
+	// ErrInvalidUTF8 (TERMITE_INVALID_UTF8) is text that is not UTF-8.
+	ErrInvalidUTF8 = Error(C.TERMITE_INVALID_UTF8)
+	// ErrUnsupported (TERMITE_UNSUPPORTED) is a feature the loaded library
+	// lacks, or a library whose ABI major is not 1.
+	ErrUnsupported = Error(C.TERMITE_UNSUPPORTED)
+	// ErrQueueFull (TERMITE_QUEUE_FULL, ABI 1.136) is a post to a full
+	// message queue.
+	ErrQueueFull = Error(C.TERMITE_QUEUE_FULL)
+)
+
+var statusNames = []string{1: "invalid argument", 2: "invalid handle", 3: "wrong thread",
+	4: "buffer too small", 5: "invalid view", 6: "terminal error", 7: "panic", 8: "closed",
+	9: "invalid UTF-8", 10: "unsupported", 11: "queue full"}
+
+// Error names the status code, such as "Termite error 3 (wrong thread)".
+func (status Error) Error() string {
+	if status > 0 && int(status) < len(statusNames) {
+		return fmt.Sprintf("Termite error %d (%s)", int32(status), statusNames[status])
+	}
+	return fmt.Sprintf("Termite error %d", int32(status))
+}
 
 func check(status C.TermiteStatus) error {
 	if status != C.TERMITE_OK {
@@ -181,10 +277,18 @@ func Open(headless bool, columns, rows uint16) (*Session, error) {
 	})
 }
 
+// OpenHeadless opens an in-memory session of columns x rows without a
+// terminal; it is Open(true, columns, rows).
+func OpenHeadless(columns, rows uint16) (*Session, error) { return Open(true, columns, rows) }
+
+// OpenLive opens a full-screen session on the terminal, which sets the
+// size; it is Open(false, 0, 0).
+func OpenLive() (*Session, error) { return Open(false, 0, 0) }
+
 // OpenWithOptions opens a session using a versioned JSON options document.
 func OpenWithOptions(document []byte) (*Session, error) {
 	if Capabilities()&CapabilityTransportOptions == 0 {
-		return nil, Error(C.TERMITE_UNSUPPORTED)
+		return nil, ErrUnsupported
 	}
 	return openOnOwner(func(handle *C.TermiteHandle) C.TermiteStatus {
 		data := (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(document)))
@@ -199,7 +303,7 @@ func openOnOwner(open func(*C.TermiteHandle) C.TermiteStatus) (*Session, error) 
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
 		if C.termite_abi_version()>>16 != 1 {
-			opening <- Error(C.TERMITE_INVALID_ARGUMENT)
+			opening <- ErrUnsupported
 			return
 		}
 		var handle C.TermiteHandle
@@ -222,7 +326,7 @@ func (session *Session) call(run func(C.TermiteHandle) error) error {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	if session.work == nil {
-		return Error(C.TERMITE_CLOSED)
+		return ErrClosed
 	}
 	return session.send(run)
 }
@@ -256,7 +360,7 @@ func (session *Session) Close() error {
 // operation.
 func (session *Session) Submit(nodes []Node) error {
 	if len(nodes) == 0 || len(nodes) > 65536 {
-		return Error(C.TERMITE_INVALID_ARGUMENT)
+		return ErrInvalidArgument
 	}
 	return session.call(func(handle C.TermiteHandle) error {
 		records := make([]C.TermiteNode, len(nodes))
@@ -268,7 +372,7 @@ func (session *Session) Submit(nodes []Node) error {
 		totalText := 0
 		for index, node := range nodes {
 			if len(node.Text) > 1048576-totalText {
-				return Error(C.TERMITE_INVALID_VIEW)
+				return ErrInvalidView
 			}
 			totalText += len(node.Text)
 			record := &records[index]
@@ -300,23 +404,41 @@ func (session *Session) Submit(nodes []Node) error {
 //
 // Legacy (ABI 1.0), frozen but supported: prefer the inject_interaction
 // operation.
-func (session *Session) Inject(kind uint32, columns, rows uint16) error {
+func (session *Session) Inject(kind InputKind, columns, rows uint16) error {
 	return session.call(func(handle C.TermiteHandle) error {
 		return check(C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
 	})
 }
 
-// Poll waits up to timeoutMs milliseconds for the next input and handles it.
-// With nothing to handle it reports an Idle event.
+// Poll waits up to timeout for the next input and handles it. With nothing
+// to handle it reports an Idle event. The wait is rounded up to whole
+// milliseconds; zero or a negative timeout does not wait.
 //
 // Legacy (ABI 1.0), frozen but supported: prefer the poll_interaction
 // operation with pointer_boundaries set.
-func (session *Session) Poll(timeoutMs uint32) (Event, error) {
+func (session *Session) Poll(timeout time.Duration) (Event, error) {
 	var event C.TermiteEvent
+	milliseconds := pollMillis(timeout)
 	err := session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_poll(handle, C.uint32_t(timeoutMs), &event))
+		return check(C.termite_poll(handle, C.uint32_t(milliseconds), &event))
 	})
-	return Event{uint32(event.kind), uint64(event.action), uint16(event.columns), uint16(event.rows)}, err
+	return Event{EventKind(event.kind), uint64(event.action), uint16(event.columns), uint16(event.rows)}, err
+}
+
+// pollMillis converts a poll timeout to the C ABI's whole milliseconds,
+// rounding up so a short positive wait still waits.
+func pollMillis(timeout time.Duration) uint32 {
+	if timeout <= 0 {
+		return 0
+	}
+	milliseconds := timeout / time.Millisecond
+	if timeout%time.Millisecond != 0 {
+		milliseconds++
+	}
+	if milliseconds > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(milliseconds)
 }
 
 // Draw lays out and paints the submitted tree and keeps the frame for
@@ -346,12 +468,35 @@ func (session *Session) Snapshot() ([]byte, error) {
 	return bytes, err
 }
 
+// SnapshotAttributed returns the last drawn frame with text attributes, in
+// the attributed snapshot format of docs/transport-protocol.md (ABI 1.56).
+// It is empty before the first Draw, and reports ErrUnsupported when the
+// library lacks CapabilityAttributedSnapshot.
+func (session *Session) SnapshotAttributed() ([]byte, error) {
+	if Capabilities()&CapabilityAttributedSnapshot == 0 {
+		return nil, ErrUnsupported
+	}
+	var bytes []byte
+	err := session.call(func(handle C.TermiteHandle) error {
+		var size C.size_t
+		if err := check(C.termite_snapshot_attributed(handle, nil, 0, &size)); err != nil {
+			return err
+		}
+		bytes = make([]byte, int(size))
+		if len(bytes) == 0 {
+			return nil
+		}
+		return check(C.termite_snapshot_attributed(handle, (*C.uint8_t)(&bytes[0]), size, &size))
+	})
+	return bytes, err
+}
+
 // RegisterSyntaxGrammar registers a trusted generated Tree-sitter entry point,
 // such as C.tree_sitter_json, by name. Keep the grammar's code loaded until it
 // is removed or the session closes.
 func (session *Session) RegisterSyntaxGrammar(name string, language unsafe.Pointer) error {
 	if name == "" || language == nil {
-		return Error(C.TERMITE_INVALID_ARGUMENT)
+		return ErrInvalidArgument
 	}
 	bytes := []byte(name)
 	return session.call(func(handle C.TermiteHandle) error {
@@ -363,12 +508,12 @@ func (session *Session) RegisterSyntaxGrammar(name string, language unsafe.Point
 // Runtime executes a dashboard document and returns its JSON reply.
 func (session *Session) Runtime(request []byte) ([]byte, error) {
 	if len(request) == 0 {
-		return nil, Error(C.TERMITE_INVALID_ARGUMENT)
+		return nil, ErrInvalidArgument
 	}
 	var reply []byte
 	err := session.call(func(handle C.TermiteHandle) error {
 		if C.termite_capabilities()&C.TERMITE_CAP_DASHBOARD_DOCUMENT == 0 {
-			return Error(C.TERMITE_INVALID_ARGUMENT)
+			return ErrUnsupported
 		}
 		if err := check(C.termite_runtime(handle, (*C.uint8_t)(&request[0]), C.size_t(len(request)))); err != nil {
 			return err

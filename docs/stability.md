@@ -198,10 +198,11 @@ and the changelog says so. Python 3.9 reached its end of life in October
 The Go module follows the same rules as the Rust crates, applied to the
 exported identifiers of its packages: `termite`, `termitetest`, `tui` (the
 scene layer), `tui/ui` (the application layer) and `tui/tuitest`, plus the
-flags and output of `cmd/termite-install`. Packages under `internal/` are
-not covered. The `termite_pkgconfig` build tag, which takes the cgo flags
-from the `termite.pc` file of the release archives and packages, is part of
-the contract too. A deprecated identifier carries a `// Deprecated:`
+flags and output of `cmd/termite-install`. Packages under `internal/`
+(`internal/parity`, `tui/internal/pilot`) are not covered. The
+`termite_pkgconfig` build tag, which takes the cgo flags from the
+`termite.pc` file of the release archives and packages, is part of the
+contract too. A deprecated identifier carries a `// Deprecated:`
 paragraph in its doc comment, which `go vet`, staticcheck and gopls report.
 
 **Module path and major version.** The import path
@@ -220,9 +221,16 @@ A release candidate pushes a prerelease tag the same way:
 `vX.Y.Z-rc.N` pushes `bindings/go/vX.Y.Z-rc.N`, which `go get` only
 selects when asked for by name.
 
-The module needs Go 1.22 or later (the `go` line of `bindings/go/go.mod`);
-CI tests Go 1.24. The Go floor rises only in a minor release, to a Go
-release that upstream still supports, and the changelog says so.
+**Toolchain.** The module needs Go 1.24 or later (the `go` line of
+`bindings/go/go.mod`, which CI builds with). The Go floor rises only in a
+minor release, to a Go release that upstream still supports, and the
+changelog says so. The module needs cgo; a build with cgo disabled stops
+with a compiler error that names the fix.
+
+**ABI floor.** `tui.MinABIMinor` is the oldest ABI 1 minor the `tui` and
+`ui` layers work with. `tui.Open` reports an older library as a
+`*tui.ABIMismatchError`, which matches `termite.ErrUnsupported`. Raising
+`MinABIMinor` is allowed in a minor release.
 
 ### Lua
 

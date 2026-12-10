@@ -27,7 +27,7 @@ func AccessibleDescription(description string) Option {
 }
 
 // Role replaces the widget's built-in WAI-ARIA role, such as "img" or
-// "status" (see tui.Roles). It panics on an unknown role.
+// "status" (see tui.Roles()). It panics on an unknown role.
 func Role(role string) Option {
 	mustAccessible(tui.Accessibility{Role: role})
 	return func(w *Widget) { w.accessible.Role = role }
@@ -146,12 +146,16 @@ func (w *Widget) accessibleField() map[string]any {
 
 // ─── App ───────────────────────────────────────────────────────────────────
 
-// AnnounceOption tunes an announcement.
-type AnnounceOption func(*tui.Politeness)
+// AnnounceOption tunes an announcement, such as Assertive.
+type AnnounceOption func(*announceConfig)
+
+type announceConfig struct {
+	politeness tui.Politeness
+}
 
 // Assertive makes an announcement interrupt the screen reader, for errors.
 func Assertive() AnnounceOption {
-	return func(politeness *tui.Politeness) { *politeness = tui.Assertive }
+	return func(c *announceConfig) { c.politeness = tui.Assertive }
 }
 
 // Announce queues text for screen readers without showing anything
@@ -159,11 +163,11 @@ func Assertive() AnnounceOption {
 // mode writes it as a line ("Alert: " before an assertive one) and the
 // browser mirror sends it to a live region.
 func (a *App) Announce(text string, options ...AnnounceOption) {
-	politeness := tui.Polite
+	config := announceConfig{politeness: tui.Polite}
 	for _, option := range options {
-		option(&politeness)
+		option(&config)
 	}
-	a.mustCall("announce", map[string]any{"text": text, "politeness": string(politeness)})
+	a.mustCall("announce", map[string]any{"text": text, "politeness": string(config.politeness)})
 }
 
 func (a *App) enabled(op string) bool {
@@ -262,7 +266,7 @@ func (p *Pilot) AccessibleElement(element Element) (tui.AccessibleNode, error) {
 }
 
 // ScreenReaderTranscript returns the lines the screen-reader mode wrote
-// since the previous call (StartHeadless with WithScreenReader).
+// since the previous call (WithScreenReader).
 func (p *Pilot) ScreenReaderTranscript() ([]tui.TranscriptLine, error) {
 	return p.app.session.ScreenReaderTranscript()
 }

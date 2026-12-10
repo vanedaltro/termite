@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vanedaltro/termite/bindings/go/internal/parity"
 	"github.com/vanedaltro/termite/bindings/go/termitetest"
 	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
@@ -26,12 +27,12 @@ func fakeClock(t *testing.T) func(time.Duration) {
 // stopwatch does (tests/python/test_app_parity.py records them).
 func TestTheStopwatchDrawsThePythonFrames(t *testing.T) {
 	advance := fakeClock(t)
-	script, err := tuitest.LoadScript(filepath.Join(root, "tests", "parity", "stopwatch.json"))
+	script, err := parity.LoadScript(filepath.Join(root, "tests", "parity", "stopwatch.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	frames := tuitest.ScriptFrames(t, NewStopwatchApp(), script, advance)
-	tuitest.AssertFrames(t, filepath.Join(root, "tests", "parity", "stopwatch.frames"), frames)
+	frames := parity.ScriptFrames(t, NewStopwatchApp(), script, advance)
+	parity.AssertFrames(t, filepath.Join(root, "tests", "parity", "stopwatch.frames"), frames)
 }
 
 func TestTheStopwatchMatchesThePythonSnapshots(t *testing.T) {

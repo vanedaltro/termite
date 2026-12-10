@@ -226,8 +226,74 @@ operations, so clients built against an older 1.x ABI keep working.
   legacy surface table (D-13). The accessibility override rule is written
   down: an absent or `null` field is derived, and an empty string is sent
   as empty text (D-28).
+- Go API for 1.0, additions (the `prepare-1-0-api` change, API-17, API-24,
+  API-27 and API-29). The low-level `termite` package names every C status
+  code as a typed `Error` constant (`ErrInvalidArgument`,
+  `ErrInvalidHandle`, `ErrWrongThread`, `ErrBufferTooSmall`,
+  `ErrInvalidView`, `ErrTerminalError`, `ErrPanic`, `ErrClosed`,
+  `ErrInvalidUTF8`, `ErrUnsupported`, `ErrQueueFull`), so callers use
+  `errors.Is`, and `Error()` reads `Termite error 3 (wrong thread)`. It
+  wraps `termite_snapshot_attributed` as `Session.SnapshotAttributed`
+  (decision 29), and adds `OpenHeadless(columns, rows)` and `OpenLive()`.
+  `tui.MinABIMinor` (148) is the oldest library the `tui` and `ui` layers
+  accept: `tui.Open` and `ui.Run` fail with a typed `*tui.ABIMismatchError`
+  that matches `termite.ErrUnsupported`, instead of failing mid-run.
+  `ui.Computed[T]` and the `ui.ReadOnly[T]` interface; the typed
+  notification options `ui.WithSeverity` with `ui.Severity` constants
+  (`SeverityInformation`, `SeverityWarning`, `SeverityError`); the
+  `ui.ButtonVariant` constants (`ButtonDefault`, `ButtonPrimary`,
+  `ButtonSuccess`, `ButtonWarning`, `ButtonError`); `tui.Node.GetID`;
+  scrolling methods on every widget (`ScrollTo`, `ScrollHome`,
+  `ScrollEnd`, `ScrollVisible`) and on `ui.Log` (the same plus
+  `ScrollOffset`); `ui.DataTable.MoveCursor` and `Sort`; and
+  `tuitest.StartHeadless`, which returns a `*tuitest.HeadlessPilot`
+  (decision 23), with `AppPilot.Headless()`. A build with cgo disabled now
+  stops with a compiler error that names `CGO_ENABLED=1` (`nocgo.go`).
+  `docs/stability.md` records the Go module model (decisions 21 and 22):
+  the module major follows the C ABI major and stays v1,
+  `github.com/vanedaltro/termite/bindings/go` is the permanent import
+  path, release candidates push `bindings/go/vX.Y.Z-rc.N`, and the Go
+  version floor rule.
 
 ### Changed
+
+- **Breaking (Go):** the Go API changes planned for 0.6 by the 1.0 API
+  review (API-07, API-08, API-17, API-23, API-24, API-29). Migration:
+  - `termite.Session.Poll` takes a `time.Duration`: write
+    `session.Poll(250 * time.Millisecond)` for `session.Poll(250)`. An
+    untyped constant still compiles but now means nanoseconds, which round
+    up to a 1 ms poll.
+  - `termite.Node.Kind` is a `termite.NodeKind`, `termite.Event.Kind` an
+    `EventKind`, and `Session.Inject` takes an `InputKind`. Code that uses
+    the constants (`termite.Label`, `termite.Tab`, `termite.Quit`) compiles
+    unchanged; a `[]uint32` of input kinds becomes `[]termite.InputKind`.
+  - An ABI major other than 1 and `Session.Runtime` on a library without
+    the dashboard document capability now report `termite.ErrUnsupported`
+    (10) instead of `TERMITE_INVALID_ARGUMENT` (1), as `OpenWithOptions`
+    already did.
+  - `tui.DefaultTokens` and `tui.Roles` are functions that return copies:
+    write `tui.DefaultTokens()["accent"]` and `tui.Roles()`. Change an
+    app's colors with `tui.WithToken`.
+  - `tui.WithSize` takes `int`s and rejects sizes above 65535, like
+    `ui.WithHeadless`.
+  - `ui.NewComputed` returns a `*ui.Computed[T]` with `Get` and `Watch`
+    but no `Set`, so assigning a computed value is a compile-time error
+    instead of a panic. Declare such fields as `*ui.Computed[T]`, or as
+    `ui.ReadOnly[T]` to accept either kind.
+  - `ui.NotifyOption` and `ui.AnnounceOption` are functions over unexported
+    configuration structs, so options can no longer write arbitrary
+    protocol fields. `ui.Severity` is now a string type: write
+    `ui.WithSeverity(ui.SeverityError)` for `ui.Severity("error")`.
+    `ui.Variant` takes a `ui.ButtonVariant`; untyped strings such as
+    `ui.Variant("primary")` still compile.
+  - Internal helpers left the public API: the parity-script helpers
+    `tuitest.Script`, `LoadScript`, `ScriptFrames` and `AssertFrames` moved
+    to the module's `internal/parity` package (copy them if you used them),
+    and `termitetest.UpdateMode`, `ui.RewriteTypeSelectors` and the
+    `termite-install` command's `Config`, `Result`, `Install`, `TargetFor`
+    and `ShellExports` are unexported. The command's flags and output are
+    unchanged.
+  - The Go module requires Go 1.24 (it said 1.22, which CI never built).
 
 - **Breaking (Rust):** growth-prone `termite-tui` types are
   `#[non_exhaustive]` (1.0 API review, API-01 and API-02), so later
@@ -415,6 +481,15 @@ operations, so clients built against an older 1.x ABI keep working.
 - Each deprecated Python name still works and raises a
   `DeprecationWarning` that names its replacement.
 
+- Go (decisions 20 and 23, API-23 and API-30), each removed in 0.7:
+  `ui.ScrollView` and `ui.NewScrollView` (use `ui.VerticalScroll`; Textual's
+  `ScrollView` is a different widget); `ui.StartHeadless` and `ui.Pilot`
+  (use `tuitest.StartHeadless` and `*tuitest.HeadlessPilot`, which have the
+  same methods); `tuitest.AppPilot.Pilot()` (use `AppPilot.Headless()`);
+  and `tui.Node.IDValue` (use `Node.GetID`). The deprecated identifiers
+  forward to their replacements and carry `Deprecated:` comments, so
+  `staticcheck` and `gopls` flag their uses.
+
 ### Deprecated
 
 Each item below still works in 0.6 with a compiler warning and is removed
@@ -461,6 +536,9 @@ in 0.7.
   public `eta_text`, `format_plot_value` and `display_value` helpers, and
   the hidden `termite_render::text` fallback-table items. Changed above
   lists each with its migration.
+- Go: the exported internals listed under Changed (the parity-script
+  helpers, `termitetest.UpdateMode`, `ui.RewriteTypeSelectors` and the
+  `termite-install` helpers) are no longer part of the public API.
 
 ### Fixed
 

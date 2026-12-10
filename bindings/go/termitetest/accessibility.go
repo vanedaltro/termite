@@ -121,7 +121,7 @@ func CheckAccessibility(session *termite.Session, name string, options Options) 
 	}
 	mode := options.Update
 	if mode == "" {
-		mode = UpdateMode(os.Getenv("TERMITE_UPDATE_SNAPSHOTS"), os.Getenv("CI"))
+		mode = updateMode(os.Getenv("TERMITE_UPDATE_SNAPSHOTS"), os.Getenv("CI"))
 	}
 	if mode != Never && mode != New && mode != Always {
 		return "", fmt.Errorf("unknown update mode %q", mode)

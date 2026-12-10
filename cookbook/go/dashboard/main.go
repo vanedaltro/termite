@@ -236,7 +236,7 @@ func (d *Dashboard) checkAlert(errorRate float64) {
 	if above && !d.alerting {
 		message := fmt.Sprintf("Error rate is %.1f%%", errorRate)
 		d.Alerts = append(d.Alerts, message)
-		d.Notify(message, ui.NotifyTitle("Alert"), ui.Severity("error"))
+		d.Notify(message, ui.NotifyTitle("Alert"), ui.WithSeverity(ui.SeverityError))
 	}
 	d.alerting = above
 }

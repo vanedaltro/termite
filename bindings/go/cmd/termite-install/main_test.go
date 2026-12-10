@@ -137,14 +137,14 @@ func TestTargetFor(t *testing.T) {
 		{"windows", "arm64", false, "aarch64-pc-windows-msvc"},
 	}
 	for _, c := range cases {
-		got, err := TargetFor(c.goos, c.goarch, c.musl)
+		got, err := targetFor(c.goos, c.goarch, c.musl)
 		if err != nil || got != c.want {
-			t.Errorf("TargetFor(%s, %s, %v) = %q, %v; want %q", c.goos, c.goarch, c.musl, got, err, c.want)
+			t.Errorf("targetFor(%s, %s, %v) = %q, %v; want %q", c.goos, c.goarch, c.musl, got, err, c.want)
 		}
 	}
 	for _, platform := range [][2]string{{"linux", "386"}, {"freebsd", "amd64"}, {"js", "wasm"}} {
-		if got, err := TargetFor(platform[0], platform[1], false); err == nil {
-			t.Errorf("TargetFor(%s, %s) = %q, want an error", platform[0], platform[1], got)
+		if got, err := targetFor(platform[0], platform[1], false); err == nil {
+			t.Errorf("targetFor(%s, %s) = %q, want an error", platform[0], platform[1], got)
 		}
 	}
 }
@@ -172,7 +172,7 @@ func TestInstallVerifiesAndUnpacks(t *testing.T) {
 	server, requests := release(t, target, archive, "")
 	dir := filepath.Join(t.TempDir(), "with space", "termite")
 
-	result, err := Install(Config{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, SHA256: strings.ToUpper(digest(archive))})
+	result, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, SHA256: strings.ToUpper(digest(archive))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestInstallVerifiesAndUnpacks(t *testing.T) {
 	if result.CgoLDFlags != `"-L`+slash+`/lib" "-Wl,-rpath,`+slash+`/lib"` {
 		t.Errorf("CgoLDFlags = %s", result.CgoLDFlags)
 	}
-	exports := ShellExports(result)
+	exports := shellExports(result)
 	for _, want := range []string{"export CGO_CFLAGS='\"-I" + slash + "/include\"'\n", "export PKG_CONFIG_PATH='" + slash + "/lib/pkgconfig'"} {
 		if !strings.Contains(exports, want) {
 			t.Errorf("exports lack %q:\n%s", want, exports)
@@ -203,12 +203,12 @@ func TestInstallVerifiesAndUnpacks(t *testing.T) {
 
 	// A second run reuses the installation without downloading.
 	before := *requests
-	again, err := Install(Config{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL})
+	again, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL})
 	if err != nil || !again.Reused || *requests != before {
 		t.Fatalf("reinstall: reused %v, %v, %d new requests", again.Reused, err, *requests-before)
 	}
 	// -force downloads again.
-	forced, err := Install(Config{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, Force: true})
+	forced, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, Force: true})
 	if err != nil || forced.Reused || *requests == before {
 		t.Fatalf("forced install: reused %v, %v", forced.Reused, err)
 	}
@@ -220,7 +220,7 @@ func TestInstallUnpacksWindowsZip(t *testing.T) {
 	entries := append(releaseEntries(top), entry{name: top + "/bin/termite_ffi.dll", content: "MZ"})
 	server, _ := release(t, target, zipArchive(t, entries), "")
 	dir := t.TempDir() + "/termite"
-	result, err := Install(Config{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL})
+	result, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestInstallUnpacksWindowsZip(t *testing.T) {
 	if want := "-L" + filepath.ToSlash(result.Dir) + "/bin"; result.CgoLDFlags != want {
 		t.Errorf("CgoLDFlags = %s, want %s", result.CgoLDFlags, want)
 	}
-	if !strings.Contains(ShellExports(result), "termite_ffi.dll") {
+	if !strings.Contains(shellExports(result), "termite_ffi.dll") {
 		t.Error("the exports do not mention the DLL")
 	}
 }
@@ -251,7 +251,7 @@ func TestInstallRefusesBadChecksums(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			server, _ := release(t, target, archive, c.sidecar)
 			dir := filepath.Join(t.TempDir(), "termite")
-			_, err := Install(Config{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, SHA256: c.pin})
+			_, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: dir, BaseURL: server.URL, SHA256: c.pin})
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("Install error = %v, want one containing %q", err, c.want)
 			}
@@ -262,7 +262,7 @@ func TestInstallRefusesBadChecksums(t *testing.T) {
 	}
 	t.Run("missing sidecar", func(t *testing.T) {
 		server, _ := serve(t, map[string][]byte{name: archive})
-		_, err := Install(Config{Version: "1.2.3", Target: target, Dir: filepath.Join(t.TempDir(), "x"), BaseURL: server.URL})
+		_, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: filepath.Join(t.TempDir(), "x"), BaseURL: server.URL})
 		if err == nil || !strings.Contains(err.Error(), "404") {
 			t.Fatalf("Install error = %v, want a 404", err)
 		}
@@ -283,7 +283,7 @@ func TestInstallRefusesUnsafeArchives(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			server, _ := release(t, target, tarGz(t, entries), "")
 			parent := t.TempDir()
-			_, err := Install(Config{Version: "1.2.3", Target: target, Dir: filepath.Join(parent, "termite"), BaseURL: server.URL})
+			_, err := installArchive(installConfig{Version: "1.2.3", Target: target, Dir: filepath.Join(parent, "termite"), BaseURL: server.URL})
 			if err == nil {
 				t.Fatal("Install accepted the archive")
 			}
@@ -295,14 +295,14 @@ func TestInstallRefusesUnsafeArchives(t *testing.T) {
 }
 
 func TestInstallRejectsBadArguments(t *testing.T) {
-	for _, config := range []Config{
+	for _, config := range []installConfig{
 		{Version: "latest", Target: "x86_64-unknown-linux-gnu"},
 		{Version: "1.2.3", Target: "riscv64gc-unknown-linux-gnu"},
 		{Version: "1.2.3", Target: "x86_64-apple-darwin", SHA256: "abc"},
 	} {
 		config.Dir = filepath.Join(t.TempDir(), "termite")
-		if _, err := Install(config); err == nil {
-			t.Errorf("Install(%+v) succeeded", config)
+		if _, err := installArchive(config); err == nil {
+			t.Errorf("installArchive(%+v) succeeded", config)
 		}
 	}
 }
@@ -317,7 +317,7 @@ func TestRunPrintsJSON(t *testing.T) {
 	if err := run(args, &stdout, &stderr); err != nil {
 		t.Fatal(err, stderr.String())
 	}
-	var result Result
+	var result installResult
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}

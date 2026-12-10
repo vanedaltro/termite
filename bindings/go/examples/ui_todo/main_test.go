@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/vanedaltro/termite/bindings/go/internal/parity"
 	"github.com/vanedaltro/termite/bindings/go/termitetest"
 	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
@@ -14,12 +15,12 @@ var root = filepath.Join("..", "..", "..", "..")
 // The Go port draws every frame of the shared script exactly as the Python
 // to-do app does (tests/python/test_app_parity.py records them).
 func TestTheTodoListDrawsThePythonFrames(t *testing.T) {
-	script, err := tuitest.LoadScript(filepath.Join(root, "tests", "parity", "todo.json"))
+	script, err := parity.LoadScript(filepath.Join(root, "tests", "parity", "todo.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	frames := tuitest.ScriptFrames(t, NewTodo(), script, nil)
-	tuitest.AssertFrames(t, filepath.Join(root, "tests", "parity", "todo.frames"), frames)
+	frames := parity.ScriptFrames(t, NewTodo(), script, nil)
+	parity.AssertFrames(t, filepath.Join(root, "tests", "parity", "todo.frames"), frames)
 }
 
 // The first steps also match the Rust tutorial's snapshot files.

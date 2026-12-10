@@ -87,10 +87,17 @@ func NewVerticalScroll(options ...Option) *VerticalScroll {
 	return v
 }
 
-// ScrollView is a scrolling column; an alias of VerticalScroll.
+// ScrollView is a scrolling column, the same as VerticalScroll. Textual's
+// ScrollView is a different widget (a scrollable canvas for line-based
+// rendering), so the name misleads porters.
+//
+// Deprecated: Use [VerticalScroll]. ScrollView will be removed in 0.7.
 type ScrollView struct{ Container }
 
 // NewScrollView returns a scrolling column.
+//
+// Deprecated: Use [NewVerticalScroll]. NewScrollView will be removed in
+// 0.7.
 func NewScrollView(options ...Option) *ScrollView {
 	s := &ScrollView{}
 	s.init(s, options)

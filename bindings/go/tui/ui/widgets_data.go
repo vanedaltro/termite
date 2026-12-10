@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -276,6 +277,41 @@ func (l *Log) Clear() {
 	if l.mounted {
 		l.call("clear_log", map[string]any{"key": l.key})
 	}
+}
+
+// ScrollOffset reports the log's horizontal and vertical scroll offsets
+// (0, 0 before mount).
+func (l *Log) ScrollOffset() (x, y int) {
+	if l.app == nil || l.key == 0 {
+		return 0, 0
+	}
+	var state struct {
+		Scroll [2]int `json:"scroll"`
+	}
+	if json.Unmarshal(l.call("widget_state", map[string]any{"key": l.key}), &state) != nil {
+		return 0, 0
+	}
+	return state.Scroll[0], state.Scroll[1]
+}
+
+// ScrollTo moves the log's viewport to column x and line y, within its
+// limits. Returning to the last line resumes following the tail when
+// AutoScroll is on. It does nothing before mount.
+func (l *Log) ScrollTo(x, y int) {
+	l.later("scroll_log", map[string]any{"x": clampU16(x), "y": max(0, y)})
+}
+
+// ScrollHome scrolls to the first line, keeping the horizontal offset.
+func (l *Log) ScrollHome() {
+	x, _ := l.ScrollOffset()
+	l.ScrollTo(x, 0)
+}
+
+// ScrollEnd scrolls to the last line, keeping the horizontal offset; with
+// AutoScroll on, the log follows its tail again.
+func (l *Log) ScrollEnd() {
+	x, _ := l.ScrollOffset()
+	l.ScrollTo(x, math.MaxInt32)
 }
 
 func (l *Log) onMounted() {
@@ -571,6 +607,61 @@ func (t *DataTable) UpdateCell(rowKey, columnKey string, value any) error {
 		row.cells = append(row.cells, "")
 	}
 	row.cells[index] = fmt.Sprint(value)
+	t.Refresh()
+	return nil
+}
+
+// MoveCursor moves the cursor to the cell at rowKey and columnKey; an empty
+// key keeps that coordinate. The table scrolls the cell into view and
+// posts RowHighlighted when the highlighted row changes. It reports an
+// error for an unknown key and does nothing before mount.
+func (t *DataTable) MoveCursor(rowKey, columnKey string) error {
+	fields := map[string]any{}
+	if rowKey != "" {
+		row, err := t.row(rowKey)
+		if err != nil {
+			return err
+		}
+		fields["row"] = row.id
+	}
+	if columnKey != "" {
+		index, err := t.columnIndex(columnKey)
+		if err != nil {
+			return err
+		}
+		fields["column"] = t.columns[index].id
+	}
+	t.later("move_table_cursor", fields)
+	return nil
+}
+
+// Sort orders the rows by the text of the given columns, the first column
+// first, in lexicographic order (descending when reverse is true). Rows
+// with equal values keep their order, and the cursor stays on its row.
+func (t *DataTable) Sort(columnKeys []string, reverse bool) error {
+	indexes := make([]int, len(columnKeys))
+	for position, key := range columnKeys {
+		index, err := t.columnIndex(key)
+		if err != nil {
+			return err
+		}
+		indexes[position] = index
+	}
+	cell := func(row tableRow, index int) string {
+		if index < len(row.cells) {
+			return row.cells[index]
+		}
+		return ""
+	}
+	sort.SliceStable(t.rows, func(a, b int) bool {
+		for _, index := range indexes {
+			left, right := cell(t.rows[a], index), cell(t.rows[b], index)
+			if left != right {
+				return (left < right) != reverse
+			}
+		}
+		return false
+	})
 	t.Refresh()
 	return nil
 }
