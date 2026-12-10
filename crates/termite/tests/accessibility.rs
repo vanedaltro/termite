@@ -814,7 +814,7 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
             vec![
                 Node::custom_widget(2, &dial),
                 Node::label(3, "★")
-                    .with_accessible(Accessible::new().role(Role::Img).name("Favourite")),
+                    .with_accessible(Accessible::new().role(Role::Image).name("Favourite")),
                 Node::label(4, "decoration").with_accessible(Accessible::new().hidden(true)),
                 Node::button(5, "Go", 1).with_accessible(
                     Accessible::new()
@@ -831,7 +831,7 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
     assert_eq!(meter.name.as_deref(), Some("Level"));
     assert_eq!(meter.value_text().as_deref(), Some("4"));
     assert!(meter.states.focusable);
-    assert_eq!(tree.component(3).unwrap().role, Role::Img);
+    assert_eq!(tree.component(3).unwrap().role, Role::Image);
     assert_eq!(
         tree.component(3).unwrap().name.as_deref(),
         Some("Favourite")

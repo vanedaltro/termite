@@ -75,7 +75,7 @@ pub(crate) fn describe(node: &AccessibleNode) -> String {
         parts.push(value);
     }
     parts.extend(state_words(node));
-    if node.role == Role::Treeitem
+    if node.role == Role::TreeItem
         && let Some(level) = node.level
     {
         parts.push(format!("level {level}"));

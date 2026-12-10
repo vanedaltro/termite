@@ -263,7 +263,7 @@ impl Deriver<'_> {
         };
         // Images, drawings and text made only of glyphs are decorative unless
         // something names them.
-        if matches!(semantic.role, Role::Img | Role::Text)
+        if matches!(semantic.role, Role::Image | Role::Text)
             && name.is_none()
             && overrides.and_then(|o| o.name.as_ref()).is_none()
         {
@@ -410,7 +410,7 @@ impl Deriver<'_> {
                 Mapped::new(node, Role::Text).named(readable(&plain_text(text)))
             }
             Kind::LineGauge(gauge) => {
-                let mut mapped = Mapped::new(node, Role::Progressbar);
+                let mut mapped = Mapped::new(node, Role::ProgressBar);
                 if let Some(label) = &gauge.label {
                     mapped.name = Some(plain_text(label));
                 }
@@ -425,7 +425,7 @@ impl Deriver<'_> {
                 mapped
             }
             Kind::ProgressBar(bar) => {
-                let mut mapped = Mapped::new(node, Role::Progressbar);
+                let mut mapped = Mapped::new(node, Role::ProgressBar);
                 mapped.node.value = match bar.total {
                     Some(total) if total > 0.0 => Some(AccessibleValue {
                         text: Some(format!(
@@ -592,10 +592,10 @@ impl Deriver<'_> {
                 }
             },
             Kind::Canvas(_) | Kind::Buffer(_) | Kind::Immediate { .. } | Kind::Drawing(_) => {
-                Mapped::new(node, Role::Img)
+                Mapped::new(node, Role::Image)
             }
             Kind::Image(image) => {
-                let mapped = Mapped::new(node, Role::Img);
+                let mapped = Mapped::new(node, Role::Image);
                 match non_empty(&image.alt) {
                     Some(alt) => mapped.named(alt),
                     None => mapped,
@@ -630,16 +630,16 @@ impl Deriver<'_> {
                 let mut mapped = Mapped::new(
                     node,
                     if selectable {
-                        Role::Listbox
+                        Role::ListBox
                     } else {
                         Role::List
                     },
                 );
                 let count = list.items.len();
                 let item_role = if selectable {
-                    Role::Option
+                    Role::ListOption
                 } else {
-                    Role::Listitem
+                    Role::ListItem
                 };
                 // Only arranged items join the tree; each keeps its index.
                 let items: Vec<(usize, &crate::list::ListItem)> = list
@@ -679,7 +679,7 @@ impl Deriver<'_> {
             .map(|pane| pane_label(panes, pane));
         match panes.mode {
             PaneMode::Tabs => {
-                let mut mapped = Mapped::new(node, Role::Tablist);
+                let mut mapped = Mapped::new(node, Role::TabList);
                 let count = panes.items.len();
                 for (index, pane) in panes.items.iter().enumerate() {
                     let mut tab = synthetic(key, pane.node.key, Role::Tab, pane_label(panes, pane));
@@ -697,7 +697,7 @@ impl Deriver<'_> {
                 }
                 mapped.node.orientation = Some(Orientation::Horizontal);
                 mapped.children = Children::Panel {
-                    role: Role::Tabpanel,
+                    role: Role::TabPanel,
                     name: active_label.unwrap_or_default(),
                 };
                 mapped
@@ -739,7 +739,7 @@ impl Deriver<'_> {
             Widget::Editor(editor) => {
                 let editor = &editor.editor;
                 let multiline = editor.mode() == crate::EditMode::Document;
-                let mut mapped = Mapped::new(node, Role::Textbox);
+                let mut mapped = Mapped::new(node, Role::TextBox);
                 mapped.name = non_empty(&editor.placeholder);
                 let value = match editor.mask {
                     Some(mask) => mask.to_string().repeat(editor.value().chars().count()),
@@ -765,7 +765,7 @@ impl Deriver<'_> {
                     .widget_geometry(key)
                     .map_or(geometry.bounds, |geometry| geometry.bounds);
                 for (offset, row) in tree.accessible_rows(rows.height).into_iter().enumerate() {
-                    let mut item = synthetic(key, row.key, Role::Treeitem, row.label);
+                    let mut item = synthetic(key, row.key, Role::TreeItem, row.label);
                     item.level = Some(row.level);
                     item.position = Some(row.position);
                     item.states.expanded = row.expanded;
@@ -795,7 +795,7 @@ impl Deriver<'_> {
                     .map_or(geometry.bounds, |geometry| geometry.bounds);
                 let view = table.accessible_view(bounds);
                 let cell_role = if interactive {
-                    Role::Gridcell
+                    Role::GridCell
                 } else {
                     Role::Cell
                 };
@@ -810,7 +810,7 @@ impl Deriver<'_> {
                             let mut cell = AccessibleNode::new(
                                 format!("{key}:header:{column}"),
                                 Some(key),
-                                Role::Columnheader,
+                                Role::ColumnHeader,
                             );
                             cell.item = Some(*column);
                             cell.name = non_empty(text);
@@ -839,7 +839,7 @@ impl Deriver<'_> {
                         let mut header = AccessibleNode::new(
                             format!("{key}:{}:label", row.key),
                             Some(key),
-                            Role::Rowheader,
+                            Role::RowHeader,
                         );
                         header.name = non_empty(label);
                         cells.push(Synthetic::leaf(header));
@@ -966,7 +966,7 @@ impl Deriver<'_> {
                 single(Role::Radio)
             }
             ChoiceKind::Radio => {
-                let mut mapped = Mapped::new(node, Role::Radiogroup);
+                let mut mapped = Mapped::new(node, Role::RadioGroup);
                 for (index, item) in items.iter().enumerate() {
                     let mut radio = synthetic(key, item.key, Role::Radio, choice.item_label(item));
                     radio.states.checked = checked(item);
@@ -981,7 +981,7 @@ impl Deriver<'_> {
                 mapped
             }
             ChoiceKind::Select => {
-                let mut mapped = Mapped::new(node, Role::Combobox).named(choice.prompt_text());
+                let mut mapped = Mapped::new(node, Role::ComboBox).named(choice.prompt_text());
                 let expanded = choice.expanded();
                 mapped.node.states.expanded = Some(expanded);
                 let value = items
@@ -991,7 +991,7 @@ impl Deriver<'_> {
                 mapped.node.value = value.map(AccessibleValue::text);
                 if expanded {
                     let mut listbox =
-                        AccessibleNode::new(format!("{key}:menu"), Some(key), Role::Listbox);
+                        AccessibleNode::new(format!("{key}:menu"), Some(key), Role::ListBox);
                     listbox.name = Some(choice.prompt_text()).filter(|name| !name.is_empty());
                     let options =
                         self.options(key, choice, &items, &selected, focused, &mut mapped);
@@ -1004,7 +1004,7 @@ impl Deriver<'_> {
                 mapped
             }
             kind @ (ChoiceKind::Options | ChoiceKind::List | ChoiceKind::MultiSelect) => {
-                let mut mapped = Mapped::new(node, Role::Listbox);
+                let mut mapped = Mapped::new(node, Role::ListBox);
                 mapped.node.states.multiselectable = kind == ChoiceKind::MultiSelect;
                 mapped.synthetic =
                     self.options(key, choice, &items, &selected, focused, &mut mapped);
@@ -1026,7 +1026,7 @@ impl Deriver<'_> {
             .iter()
             .enumerate()
             .map(|(index, item)| {
-                let mut option = synthetic(key, item.key, Role::Option, choice.item_label(item));
+                let mut option = synthetic(key, item.key, Role::ListOption, choice.item_label(item));
                 option.states.selected = Some(selected.contains(&item.key));
                 option.states.disabled = item.disabled;
                 option.position = position(index, items.len());
@@ -1046,12 +1046,12 @@ fn custom_role(role: crate::widget_api::Role) -> Role {
         Widget::Generic => Role::Group,
         Widget::Button => Role::Button,
         Widget::Slider => Role::Slider,
-        Widget::ProgressBar => Role::Progressbar,
+        Widget::ProgressBar => Role::ProgressBar,
         Widget::Meter => Role::Meter,
         Widget::Chart => Role::Figure,
         Widget::List => Role::List,
         Widget::Table => Role::Table,
-        Widget::Image => Role::Img,
+        Widget::Image => Role::Image,
         Widget::Text => Role::Text,
     }
 }

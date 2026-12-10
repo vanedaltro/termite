@@ -690,9 +690,9 @@ fn accessibility_inputs(
             let expand = action == AccessibilityAction::Expand;
             if node.states.expanded == Some(!expand) {
                 inputs.push(press(match (node.role, expand) {
-                    (Role::Treeitem, true) => KeySymbol::Right,
-                    (Role::Treeitem, false) => KeySymbol::Left,
-                    (Role::Combobox, false) => KeySymbol::Escape,
+                    (Role::TreeItem, true) => KeySymbol::Right,
+                    (Role::TreeItem, false) => KeySymbol::Left,
+                    (Role::ComboBox, false) => KeySymbol::Escape,
                     _ => KeySymbol::Enter,
                 }));
             }

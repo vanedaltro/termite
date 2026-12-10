@@ -463,7 +463,7 @@ impl ScreenReader {
                 AccessibilityEvent::Value { id, to, .. } if Some(id.as_str()) == active => {
                     let node = tree.and_then(|tree| tree.node(&id));
                     // The terminal reader echoes typed characters itself.
-                    if node.is_some_and(|node| matches!(node.role, Role::Textbox | Role::Searchbox))
+                    if node.is_some_and(|node| matches!(node.role, Role::TextBox | Role::SearchBox))
                     {
                         continue;
                     }
