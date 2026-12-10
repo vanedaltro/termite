@@ -287,7 +287,7 @@ fn retained_nodes_render_into_frame_regions_with_the_stylesheet() {
             let block = Block::new().border(BorderType::Rounded);
             let inner = block.inner(frame.area());
             frame.render_widget(&block, frame.area());
-            frame.render_node(Node::label(1, "retained").identified("note"), inner);
+            frame.render_node(Node::label(1, "retained").with_id("note"), inner);
             // Immediate drawing after the node paints over it.
             frame.buffer_mut().set_string(1, 1, "R", CellStyle::new());
         })
@@ -340,10 +340,10 @@ fn an_immediate_region_paints_inside_a_retained_view() {
                                 CellStyle::new().bg(Color::Indexed(2)),
                             );
                         })
-                        .identified("canvas"),
+                        .with_id("canvas"),
                     ],
                 )
-                .identified("panel"),
+                .with_id("panel"),
                 Node::label(4, "below"),
             ],
         ))

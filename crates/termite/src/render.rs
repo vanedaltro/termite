@@ -4514,7 +4514,8 @@ impl<'view> Painter<'_, 'view> {
             .unwrap_or_else(|| crate::immediate::Buffer::empty(Rect::default()));
         let context = self.details.selectors;
         let resolve = |part: &str| {
-            let child = Node::label(node.key, "").class(format!("{}--{part}", custom.type_name));
+            let child =
+                Node::label(node.key, "").with_class(format!("{}--{part}", custom.type_name));
             let mut path: Vec<&Node> = self.path.clone();
             path.push(&child);
             self.styles.declared_patch(&path, context)
@@ -6267,12 +6268,12 @@ mod stream_tests {
         let root = |text: &str, append| {
             let mut children = vec![
                 Node::label(2, text),
-                Node::label(3, "second").class("entry"),
+                Node::label(3, "second").with_class("entry"),
             ];
             if append {
                 children.push(Node::label(4, "third"));
             }
-            Node::column(1, children).identified("stream")
+            Node::column(1, children).with_id("stream")
         };
         session.submit(root("first", false)).unwrap();
         let frame = session.draw().unwrap();

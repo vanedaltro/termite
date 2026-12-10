@@ -1506,7 +1506,7 @@ impl Session {
     ///
     /// # fn main() -> Result<(), termite::Error> {
     /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
-    /// session.submit(Node::label(1, "Saved").class("ok"))?;
+    /// session.submit(Node::label(1, "Saved").with_class("ok"))?;
     /// session.set_stylesheet(".ok { color: #00ff00; text-style: bold; }")?;
     /// let frame = session.draw()?;
     /// let cell = frame.cell(0, 0).unwrap();

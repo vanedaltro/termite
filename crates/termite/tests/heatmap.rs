@@ -248,7 +248,7 @@ fn the_calendar_preset_lays_out_weeks_by_weekday() {
 fn stylesheet_parts_paint_labels_legend_and_missing_cells() {
     let mut session = session(24, 5);
     session
-        .submit(Node::heatmap(1, small()).identified("map"))
+        .submit(Node::heatmap(1, small()).with_id("map"))
         .unwrap();
     session
         .set_stylesheet(

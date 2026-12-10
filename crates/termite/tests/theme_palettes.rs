@@ -87,7 +87,7 @@ fn switching_themes_replaces_every_fallback_token() {
         .set_color_token("pinned", Color::Rgb(9, 9, 9))
         .unwrap();
     session
-        .submit(Node::label(1, "panel").identified("cell"))
+        .submit(Node::label(1, "panel").with_id("cell"))
         .unwrap();
     session
         .set_stylesheet("#cell { color: $boost; background: $panel; }")
@@ -155,7 +155,7 @@ fn fallback_tokens_resolve_like_explicit_tokens_without_a_palette() {
         });
         execute(&mut session, &request.to_string()).unwrap();
         session
-            .submit(Node::label(1, "panel").identified("cell"))
+            .submit(Node::label(1, "panel").with_id("cell"))
             .unwrap();
         session
             .set_stylesheet("#cell { background: $panel; }")

@@ -20,9 +20,9 @@ fn width(session: &mut Session, key: u64) -> u16 {
 }
 
 fn scene(class: Option<&str>) -> Node {
-    let mut grow = Node::label(2, "Gr").identified("grow");
+    let mut grow = Node::label(2, "Gr").with_id("grow");
     if let Some(class) = class {
-        grow = grow.class(class);
+        grow = grow.with_class(class);
     }
     Node::column(1, vec![grow])
 }
@@ -138,10 +138,7 @@ fn unmount_and_remount_discard_motion_and_start_from_resolved_values() {
 fn token_changes_retarget_colors_and_keep_the_symbolic_destination() {
     let mut session = Session::headless(Size::new(6, 1), Theme::default()).unwrap();
     session
-        .submit(Node::column(
-            1,
-            vec![Node::label(2, "Ti").identified("tint")],
-        ))
+        .submit(Node::column(1, vec![Node::label(2, "Ti").with_id("tint")]))
         .unwrap();
     session
         .set_color_token("accent", Color::Rgb(0, 0, 0))
@@ -286,8 +283,8 @@ fn theme_switches_and_focus_start_color_transitions() {
         .submit(Node::column(
             1,
             vec![
-                Node::label(2, "Ti").identified("tint"),
-                Node::button(3, "Go", 1).identified("go"),
+                Node::label(2, "Ti").with_id("tint"),
+                Node::button(3, "Go", 1).with_id("go"),
                 Node::button(4, "No", 2),
             ],
         ))
@@ -345,9 +342,9 @@ fn theme_switches_and_focus_start_color_transitions() {
 fn inherited_underline_color_follows_the_moving_ancestor() {
     let mut session = Session::headless(Size::new(8, 1), Theme::default()).unwrap();
     let tree = |class: Option<&str>| {
-        let mut parent = Node::column(1, vec![Node::label(2, "Kid")]).identified("parent");
+        let mut parent = Node::column(1, vec![Node::label(2, "Kid")]).with_id("parent");
         if let Some(class) = class {
-            parent = parent.class(class);
+            parent = parent.with_class(class);
         }
         Node::column(9, vec![parent])
     };
@@ -384,9 +381,9 @@ fn inherited_underline_color_follows_the_moving_ancestor() {
 fn discrete_position_holds_until_the_interval_ends() {
     let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
     let tree = |class: Option<&str>| {
-        let mut moved = Node::label(3, "B").identified("b");
+        let mut moved = Node::label(3, "B").with_id("b");
         if let Some(class) = class {
-            moved = moved.class(class);
+            moved = moved.with_class(class);
         }
         Node::column(1, vec![Node::label(2, "A"), moved])
     };
@@ -420,11 +417,11 @@ fn discrete_position_holds_until_the_interval_ends() {
 fn hit_testing_follows_the_sampled_width_inside_a_clipped_parent() {
     let mut session = Session::headless(Size::new(16, 2), Theme::default()).unwrap();
     let tree = |class: Option<&str>| {
-        let mut grow = Node::label(3, "Gr").identified("grow");
+        let mut grow = Node::label(3, "Gr").with_id("grow");
         if let Some(class) = class {
-            grow = grow.class(class);
+            grow = grow.with_class(class);
         }
-        Node::column(1, vec![Node::column(2, vec![grow]).identified("clip")])
+        Node::column(1, vec![Node::column(2, vec![grow]).with_id("clip")])
     };
     session.submit(tree(None)).unwrap();
     session
@@ -464,7 +461,7 @@ fn suspended_screens_ignore_active_motion_on_repeated_keys() {
     session
         .submit(Node::column(
             1,
-            vec![Node::label(2, "BBBBBBBBBBBB").identified("b")],
+            vec![Node::label(2, "BBBBBBBBBBBB").with_id("b")],
         ))
         .unwrap();
     session
@@ -475,9 +472,9 @@ fn suspended_screens_ignore_active_motion_on_repeated_keys() {
         )
         .unwrap();
     let modal = |class: Option<&str>| {
-        let mut moving = Node::label(2, "MMMMMMMMMMMM").identified("m");
+        let mut moving = Node::label(2, "MMMMMMMMMMMM").with_id("m");
         if let Some(class) = class {
-            moving = moving.class(class);
+            moving = moving.with_class(class);
         }
         Node::column(1, vec![moving])
     };
@@ -588,9 +585,9 @@ fn colors_interpolate_before_profile_conversion() {
                transition: background 1s linear; }\n\
                #tint.on { background: #ff8000; }\n";
     let tree = |class: Option<&str>| {
-        let mut tint = Node::label(2, "Ti").identified("tint");
+        let mut tint = Node::label(2, "Ti").with_id("tint");
         if let Some(class) = class {
-            tint = tint.class(class);
+            tint = tint.with_class(class);
         }
         Node::column(1, vec![tint])
     };
@@ -647,9 +644,9 @@ fn link_and_scrollbar_colors_interpolate() {
             TextSpan::plain("Go").targeted(TextTarget::Action(1)),
             TextSpan::plain(" x"),
         ]);
-        let mut links = Node::rich_text(2, text).identified("links");
+        let mut links = Node::rich_text(2, text).with_id("links");
         if let Some(class) = class {
-            links = links.class(class);
+            links = links.with_class(class);
         }
         Node::column(1, vec![links])
     };
@@ -683,9 +680,9 @@ fn link_and_scrollbar_colors_interpolate() {
 
     let scroller = |class: Option<&str>| {
         let mut scroll =
-            Node::scroll(1, Size::new(6, 10), 0, 0, Node::label(2, "Guide")).identified("docs");
+            Node::scroll(1, Size::new(6, 10), 0, 0, Node::label(2, "Guide")).with_id("docs");
         if let Some(class) = class {
-            scroll = scroll.class(class);
+            scroll = scroll.with_class(class);
         }
         scroll
     };

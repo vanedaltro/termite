@@ -265,13 +265,13 @@ fn request_bar() -> Node {
     Node::row(
         3,
         vec![
-            Node::widget(METHOD, Widget::Choice(method)).identified("method"),
-            Node::widget(URL, Widget::editor(url, 1)).identified("url"),
-            Node::progress_bar(12, progress).identified("progress"),
-            Node::button(SEND, "Send", SEND).identified("send"),
+            Node::widget(METHOD, Widget::Choice(method)).with_id("method"),
+            Node::widget(URL, Widget::editor(url, 1)).with_id("url"),
+            Node::progress_bar(12, progress).with_id("progress"),
+            Node::button(SEND, "Send", SEND).with_id("send"),
         ],
     )
-    .identified("bar")
+    .with_id("bar")
 }
 
 fn headers_table() -> Node {
@@ -343,7 +343,7 @@ fn headers_table() -> Node {
         foreground_priority: TableCursorPriority::Cursor,
         background_priority: TableCursorPriority::Cursor,
     });
-    Node::widget(HEADERS, Widget::table(table)).identified("headers")
+    Node::widget(HEADERS, Widget::table(table)).with_id("headers")
 }
 
 /// Header names that extend what the key field holds, for the completion provider.
@@ -391,15 +391,15 @@ fn request_panel() -> Node {
             Node::row(
                 41,
                 vec![
-                    Node::widget(KEY, Widget::editor(key, 1)).identified("key"),
-                    Node::widget(VALUE, Widget::editor(value, 1)).identified("value"),
-                    Node::button(ADD, "Add", ADD).identified("add"),
+                    Node::widget(KEY, Widget::editor(key, 1)).with_id("key"),
+                    Node::widget(VALUE, Widget::editor(value, 1)).with_id("value"),
+                    Node::button(ADD, "Add", ADD).with_id("add"),
                 ],
             )
-            .identified("entry"),
+            .with_id("entry"),
         ],
     );
-    let quiet = |key: u64, text: &str| Node::label(key, text).class("caption");
+    let quiet = |key: u64, text: &str| Node::label(key, text).with_class("caption");
     let tabs = Node::panes(
         31,
         PaneMode::Tabs,
@@ -414,10 +414,10 @@ fn request_panel() -> Node {
         Some(30),
     )
     .with_tab_track(TabTrack::default())
-    .class("tabs");
+    .with_class("tabs");
     Node::column(29, vec![tabs])
-        .identified("request")
-        .class("panel")
+        .with_id("request")
+        .with_class("panel")
         .with_attributed_border_title(styled(" [bold]Request[/] "))
 }
 
@@ -466,23 +466,23 @@ fn response_panel() -> Node {
     let status = Node::row(
         61,
         vec![
-            Node::label(62, "Visual").identified("mode"),
-            Node::label(64, "").identified("status-gap"),
-            Node::label(POSITION, caret).identified("position"),
-            Node::label(65, "read-only").identified("readonly"),
-            Node::widget(66, Widget::Choice(format)).identified("format"),
-            Node::widget(67, Widget::Choice(wrap)).identified("wrap"),
+            Node::label(62, "Visual").with_id("mode"),
+            Node::label(64, "").with_id("status-gap"),
+            Node::label(POSITION, caret).with_id("position"),
+            Node::label(65, "read-only").with_id("readonly"),
+            Node::widget(66, Widget::Choice(format)).with_id("format"),
+            Node::widget(67, Widget::Choice(wrap)).with_id("wrap"),
         ],
     )
-    .identified("status");
+    .with_id("status");
     let body = Node::column(
         51,
         vec![
-            Node::widget(JSON, Widget::editor(json, 10)).identified("json"),
+            Node::widget(JSON, Widget::editor(json, 10)).with_id("json"),
             status,
         ],
     );
-    let quiet = |key: u64, text: &str| Node::label(key, text).class("caption");
+    let quiet = |key: u64, text: &str| Node::label(key, text).with_class("caption");
     let tabs = Node::panes(
         52,
         PaneMode::Tabs,
@@ -498,10 +498,10 @@ fn response_panel() -> Node {
         Some(51),
     )
     .with_tab_track(TabTrack::default())
-    .class("tabs");
+    .with_class("tabs");
     Node::column(50, vec![tabs])
-        .identified("response")
-        .class("panel")
+        .with_id("response")
+        .with_class("panel")
         .with_attributed_border_title(styled(
             " Response [bg=#1d3b3a][fg=#67e8c0][bold] 200 OK [/][/][/] ",
         ))
@@ -516,24 +516,24 @@ fn view() -> Node {
                 4,
                 "[fg=#67e8c0][bold]Relay Console[/][/] [fg=#8298b8]1.4.0[/]",
             )
-            .identified("title"),
-            Node::label(5, "operator@array07.local").identified("user"),
+            .with_id("title"),
+            Node::label(5, "operator@array07.local").with_id("user"),
         ],
     )
-    .identified("titlebar");
+    .with_id("titlebar");
     let (tree, ..) = tree();
     let collection = Node::column(
         19,
         vec![
-            Node::widget(TREE, Widget::tree(tree)).identified("tree"),
-            Node::label(18, "Update one stored reading").identified("description"),
+            Node::widget(TREE, Widget::tree(tree)).with_id("tree"),
+            Node::label(18, "Update one stored reading").with_id("description"),
         ],
     )
-    .identified("collection")
-    .class("panel")
+    .with_id("collection")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Collection "))
     .with_border_subtitle(RichText::plain(" array-07 telemetry "));
-    let right = Node::column(28, vec![request_panel(), response_panel()]).identified("right");
+    let right = Node::column(28, vec![request_panel(), response_panel()]).with_id("right");
     let footer =
         Node::footer(7, FooterOptions::default()).with_footer_hint_styles(FooterHintStyles {
             key: FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
@@ -552,11 +552,11 @@ fn view() -> Node {
         vec![
             titlebar,
             request_bar(),
-            Node::row(6, vec![collection, right]).identified("body"),
-            footer.identified("footer"),
+            Node::row(6, vec![collection, right]).with_id("body"),
+            footer.with_id("footer"),
         ],
     )
-    .identified("console")
+    .with_id("console")
 }
 
 fn key(key: KeySymbol) -> InteractionInput {

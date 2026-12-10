@@ -404,7 +404,7 @@ fn explicit_bar_width_and_gaps_set_the_geometry() {
 fn stylesheet_parts_paint_the_axis_labels_and_legend() {
     let mut session = session(24, 8);
     session
-        .submit(Node::bar_chart(1, quarters()).identified("bars"))
+        .submit(Node::bar_chart(1, quarters()).with_id("bars"))
         .unwrap();
     session
         .set_stylesheet(

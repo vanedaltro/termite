@@ -240,7 +240,7 @@ fn custom_covers_lay_out_wide_glyphs_within_the_owner_rectangle() {
         .submit(Node::row(
             1,
             vec![
-                Node::label(2, "abcdefgh").identified("owner"),
+                Node::label(2, "abcdefgh").with_id("owner"),
                 Node::label(3, "xyz"),
             ],
         ))
@@ -323,7 +323,7 @@ fn a_cover_clears_hover_and_the_tooltip_of_a_covered_component() {
                         3,
                         vec![
                             Node::button(4, "Inside", 1)
-                                .identified("inside")
+                                .with_id("inside")
                                 .with_tooltip(RichText::plain("Hint")),
                             Node::button(5, "Second", 2),
                         ],
@@ -381,13 +381,13 @@ fn nested_scrolls(session: &mut Session) {
                                     vec![Node::button(22, "a", 1), Node::button(23, "b", 2)],
                                 ),
                             )
-                            .identified("inner"),
+                            .with_id("inner"),
                             Node::label(5, "tail"),
                             Node::label(6, "end"),
                         ],
                     ),
                 )
-                .identified("outer"),
+                .with_id("outer"),
                 Node::button(9, "Outside", 3),
             ],
         ))

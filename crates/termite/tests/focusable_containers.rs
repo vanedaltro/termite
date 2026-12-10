@@ -18,14 +18,14 @@ fn cards() -> Node {
         vec![
             Node::row(10, vec![Node::label(11, "Alpha")])
                 .with_activation(77)
-                .identified("alpha"),
+                .with_id("alpha"),
             Node::column(20, vec![Node::label(21, "Beta"), Node::button(22, "Go", 5)])
-                .focusable(true)
-                .identified("beta"),
+                .with_focusable(true)
+                .with_id("beta"),
             Node::row(30, vec![Node::label(31, "Gamma")])
-                .focusable(true)
+                .with_focusable(true)
                 .disabled()
-                .identified("gamma"),
+                .with_id("gamma"),
             Node::row(40, vec![Node::label(41, "Plain")]),
         ],
     )
@@ -129,9 +129,9 @@ fn hidden_containers_leave_the_focus_order() {
 fn other_node_kinds_reject_container_focus() {
     let mut session = session();
     for node in [
-        Node::label(2, "Text").focusable(true),
+        Node::label(2, "Text").with_focusable(true),
         Node::label(2, "Text").with_activation(1),
-        Node::button(2, "Go", 1).focusable(true),
+        Node::button(2, "Go", 1).with_focusable(true),
     ] {
         assert!(matches!(
             session.submit(Node::column(1, vec![node])),
@@ -142,7 +142,7 @@ fn other_node_kinds_reject_container_focus() {
     session
         .submit(Node::column(
             1,
-            vec![Node::label(2, "Text").focusable(false)],
+            vec![Node::label(2, "Text").with_focusable(false)],
         ))
         .unwrap();
 }
@@ -289,7 +289,7 @@ fn scrolling_cards() -> Node {
     let rows = (0..8)
         .map(|index| {
             let key = 100 + index * 10;
-            Node::row(key, vec![Node::label(key + 1, format!("Card {index}"))]).focusable(true)
+            Node::row(key, vec![Node::label(key + 1, format!("Card {index}"))]).with_focusable(true)
         })
         .collect();
     Node::scroll(1, Size::new(20, 8), 0, 0, Node::column(2, rows))
@@ -362,8 +362,8 @@ fn focusable_containers_are_not_maximized_by_default() {
             1,
             vec![
                 Node::row(10, vec![Node::label(11, "Alpha")])
-                    .focusable(true)
-                    .maximizable(true),
+                    .with_focusable(true)
+                    .with_maximizable(true),
             ],
         ))
         .unwrap();

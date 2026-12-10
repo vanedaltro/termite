@@ -81,9 +81,9 @@ pub(crate) fn view(app: &App) -> Node {
     let tasks = app.tasks.iter().enumerate().map(|(index, task)| {
         let id = TASK + index as u64;
         let mark = if task.done { "[x]" } else { "[ ]" };
-        let button = Node::button(id, format!("{mark} {}", task.title), id).class("task");
+        let button = Node::button(id, format!("{mark} {}", task.title), id).with_class("task");
         if task.done {
-            button.class("done")
+            button.with_class("done")
         } else {
             button
         }
@@ -93,22 +93,22 @@ pub(crate) fn view(app: &App) -> Node {
     Node::column(
         ROOT,
         vec![
-            Node::label(TITLE, "Termite to-do").identified("title"),
-            Node::label(STATUS, format!("{done} of {} done", app.tasks.len())).identified("status"),
+            Node::label(TITLE, "Termite to-do").with_id("title"),
+            Node::label(STATUS, format!("{done} of {} done", app.tasks.len())).with_id("status"),
             Node::column(TASKS, tasks.collect())
-                .identified("tasks")
+                .with_id("tasks")
                 .with_border_title(RichText::plain(" Tasks ")),
             Node::row(
                 FORM,
                 vec![
-                    Node::widget(app.field, Widget::editor(field, 1)).identified("new"),
-                    Node::button(CLEAR, "Clear done", CLEAR).identified("clear"),
+                    Node::widget(app.field, Widget::editor(field, 1)).with_id("new"),
+                    Node::button(CLEAR, "Clear done", CLEAR).with_id("clear"),
                 ],
             )
-            .identified("form"),
+            .with_id("form"),
         ],
     )
-    .identified("app")
+    .with_id("app")
 }
 // ANCHOR_END: view
 

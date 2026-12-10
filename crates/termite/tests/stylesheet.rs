@@ -17,10 +17,10 @@ fn text_flags_cascade_and_follow_wide_action_spans_and_captions() {
                             TextSpan::plain(" here"),
                         ]),
                     )
-                    .identified("content"),
+                    .with_id("content"),
                 ],
             )
-            .identified("box")
+            .with_id("box")
             .with_border_title(RichText::plain("Title")),
         )
         .unwrap();
@@ -77,15 +77,15 @@ fn important_state_rules_apply_tokens_and_reject_malformed_replacement() {
                 1,
                 vec![
                     Node::button(2, "Go", 1)
-                        .identified("go")
-                        .class("primary")
-                        .styled(Style {
+                        .with_id("go")
+                        .with_class("primary")
+                        .with_style(Style {
                             foreground: Color::White,
                             ..Style::default()
                         }),
                 ],
             )
-            .identified("root"),
+            .with_id("root"),
         )
         .unwrap();
 
@@ -134,7 +134,7 @@ fn descendant_and_child_match_with_nonmatching_intermediate_ancestor() {
                     )],
                 )],
             )
-            .identified("root"),
+            .with_id("root"),
         )
         .unwrap();
     session

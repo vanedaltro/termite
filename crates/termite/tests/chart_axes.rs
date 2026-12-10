@@ -378,7 +378,7 @@ fn stylesheet_parts_paint_thresholds_bands_and_labels() {
         )
         .unwrap();
     session
-        .submit(Node::chart_presentation(1, annotated_chart()).class("chart"))
+        .submit(Node::chart_presentation(1, annotated_chart()).with_class("chart"))
         .unwrap();
     let frame = session.draw().unwrap();
     let cell = |column, row| frame.cell(column, row).unwrap().clone();
@@ -392,7 +392,7 @@ fn stylesheet_parts_paint_thresholds_bands_and_labels() {
     // Without the parts the same cells keep the default paint.
     let mut plain = self::session(24, 8);
     plain
-        .submit(Node::chart_presentation(1, annotated_chart()).class("chart"))
+        .submit(Node::chart_presentation(1, annotated_chart()).with_class("chart"))
         .unwrap();
     let frame = plain.draw().unwrap();
     assert_ne!(
@@ -413,7 +413,7 @@ fn no_color_keeps_every_annotation_readable_by_glyph() {
         .set_stylesheet(".chart { chart-threshold-color: #ff0000; }")
         .unwrap();
     session
-        .submit(Node::chart_presentation(1, annotated_chart()).class("chart"))
+        .submit(Node::chart_presentation(1, annotated_chart()).with_class("chart"))
         .unwrap();
     assert_eq!(screen(&mut session), ANNOTATED);
 }
@@ -586,7 +586,7 @@ fn svg_export_carries_annotations_ticks_and_part_colours() {
         .set_stylesheet(".chart { chart-threshold-color: #ff0000; }")
         .unwrap();
     session
-        .submit(Node::chart_presentation(1, annotated_chart()).class("chart"))
+        .submit(Node::chart_presentation(1, annotated_chart()).with_class("chart"))
         .unwrap();
     let svg = session.draw().unwrap().snapshot_svg();
     // The export writes one text element per cell, in reading order.

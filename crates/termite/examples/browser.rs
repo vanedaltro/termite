@@ -465,7 +465,7 @@ fn live_series() -> Node {
         1,
         vec![
             Node::button(2, "Tick", LIVE_TICK_ACTION),
-            Node::big_text(LIVE_TICKS, termite::BigText::new("0")).identified("ticks"),
+            Node::big_text(LIVE_TICKS, termite::BigText::new("0")).with_id("ticks"),
             Node::chart_presentation(LIVE_CHART, chart),
         ],
     )
@@ -512,7 +512,7 @@ fn chart_presentation(legend: bool) -> Node {
         vec![
             Node::button(3, "Legend", LEGEND_ACTION),
             Node::chart_presentation(2, chart)
-                .identified("plot")
+                .with_id("plot")
                 .with_border_title(RichText::plain("Load")),
         ],
     )
@@ -572,7 +572,7 @@ fn chart_axes() -> Node {
         ChartDataset::new(ChartDatasetKind::Scatter, [(5.0, 100.0)])
             .with_axis(ChartAxisSide::Right),
     );
-    Node::chart_presentation(1, chart).class("chart")
+    Node::chart_presentation(1, chart).with_class("chart")
 }
 
 /// Candlesticks above a half-block pie, which both reproject on resize.
@@ -887,7 +887,7 @@ fn configure_widget_parts(session: &mut Session) -> Result<(), termite::Error> {
                 2,
                 Widget::editor(Editor::new(EditMode::Document, "f(a)\nb"), 2),
             )
-            .identified("doc"),
+            .with_id("doc"),
             Node::widget(
                 3,
                 Widget::Choice(Choice::new(
@@ -900,7 +900,7 @@ fn configure_widget_parts(session: &mut Session) -> Result<(), termite::Error> {
                     3,
                 )),
             )
-            .identified("opts"),
+            .with_id("opts"),
         ],
     ))?;
     session.focus(2)
@@ -1007,7 +1007,7 @@ fn image_scene(covered: bool) -> Node {
                 Node::image(4, termite::ImageView::new(image).with_alt("Quadrants")),
                 overlays,
             )
-            .identified("art"),
+            .with_id("art"),
         ],
     )
 }
@@ -1024,8 +1024,8 @@ fn configure_breakpoints(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::row(
         1,
         vec![
-            Node::label(2, "Side").identified("side"),
-            Node::label(3, "Main").identified("main"),
+            Node::label(2, "Side").with_id("side"),
+            Node::label(3, "Main").with_id("main"),
         ],
     ))
 }
@@ -1049,7 +1049,7 @@ fn configure_loading_cover(session: &mut Session) -> Result<(), termite::Error> 
                     Node::label(5, "row2"),
                 ],
             )
-            .identified("box"),
+            .with_id("box"),
             Node::button(9, "Toggle", TOGGLE_LOADING_ACTION),
             Node::loading_indicator(10),
         ],
@@ -1098,7 +1098,7 @@ fn anchored_feed(rows: u64) -> Node {
                     .map(|row| Node::label(100 + row, format!("A{row:02}")))
                     .collect(),
             )
-            .identified("anchored"),
+            .with_id("anchored"),
             Node::button(79, "Add", APPEND_ACTION),
         ],
     )
@@ -1139,7 +1139,7 @@ fn configure_component_notifications(session: &mut Session) -> Result<(), termit
     session.submit(Node::column(
         1,
         vec![
-            Node::label(2, "Half").identified("half"),
+            Node::label(2, "Half").with_id("half"),
             Node::widget(
                 3,
                 Widget::editor(Editor::new(EditMode::Field, "hello world"), 1),
@@ -1213,7 +1213,7 @@ fn configure_maximize(session: &mut Session) -> Result<(), termite::Error> {
     session.submit(Node::column(
         1,
         vec![
-            Node::row(10, vec![field(11, "alpha"), field(12, "beta")]).maximizable(true),
+            Node::row(10, vec![field(11, "alpha"), field(12, "beta")]).with_maximizable(true),
             field(13, "outside"),
             Node::label(14, "Label"),
             Node::footer(15, FooterOptions::default()),
@@ -1245,11 +1245,11 @@ fn configure_devtools(session: &mut Session) -> Result<(), termite::Error> {
         1,
         vec![
             Node::label(2, "Inspector demo")
-                .identified("title")
-                .class("hero"),
+                .with_id("title")
+                .with_class("hero"),
             Node::button(3, "Save", 7)
-                .identified("save")
-                .class("primary"),
+                .with_id("save")
+                .with_class("primary"),
             Node::button(4, "Quit", 8),
         ],
     ))?;
@@ -1409,12 +1409,12 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     2,
                     vec![
                         Node::label(3, "Anchor"),
-                        Node::column(11, vec![Node::button(4, "Raised", 52).identified("raised")])
-                            .identified("veil"),
-                        Node::label(5, "Tail").identified("tail"),
+                        Node::column(11, vec![Node::button(4, "Raised", 52).with_id("raised")])
+                            .with_id("veil"),
+                        Node::label(5, "Tail").with_id("tail"),
                     ],
                 )
-                .identified("clip"),
+                .with_id("clip"),
                 Node::label(6, "Mode\tOverlay").with_text_selection(true),
                 drawing,
                 chart,
@@ -1464,7 +1464,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                 ),
                 Node::label(13, "After")
                     .with_text_selection(true)
-                    .identified("after"),
+                    .with_id("after"),
                 Node::progress_bar(
                     14,
                     ProgressBar::new(4.5, Some(8.0))
@@ -1497,7 +1497,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                 Node::widget(16, Widget::editor(restricted_field(), 1)),
             ],
         )
-        .identified("stage"),
+        .with_id("stage"),
     )
 }
 
@@ -1527,7 +1527,7 @@ fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::
                     .with_tall(false)
                     .with_expand_on_click(true),
             )
-            .identified("heading"),
+            .with_id("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
             Node::footer_with_groups(

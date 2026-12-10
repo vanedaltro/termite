@@ -99,7 +99,7 @@ fn stat(key: u64, title: &str, rows: &[(&str, &str)]) -> Node {
         .map(|(label, value)| format!("[fg=#8298b8]{label:width$}[/]{value}"))
         .collect();
     markup(key, &lines.join("\n"))
-        .class("stat")
+        .with_class("stat")
         .with_border_title(RichText::plain(format!(" {title} ")))
 }
 
@@ -174,7 +174,7 @@ fn stats() -> Node {
             ),
         ],
     )
-    .identified("stats")
+    .with_id("stats")
 }
 
 /// The query load over the last few minutes as a two-row bar strip.
@@ -214,7 +214,7 @@ fn load_strip() -> Node {
             ..Sparkline::default()
         },
     )
-    .identified("load")
+    .with_id("load")
 }
 
 fn colored(color: Color) -> TextStyle {
@@ -259,7 +259,7 @@ fn chart(key: u64, y: ChartAxis, datasets: Vec<ChartDataset>) -> Node {
             .with_height(ChartLegendLimit::Fraction(0.5)),
     );
     chart.datasets = datasets;
-    Node::chart_presentation(key, chart).class("chart")
+    Node::chart_presentation(key, chart).with_class("chart")
 }
 
 fn charts() -> Node {
@@ -300,12 +300,12 @@ fn charts() -> Node {
         30,
         vec![
             Node::column(35, vec![cpu, iops])
-                .identified("left-charts")
-                .class("chart-column"),
-            Node::column(36, vec![memory, network]).class("chart-column"),
+                .with_id("left-charts")
+                .with_class("chart-column"),
+            Node::column(36, vec![memory, network]).with_class("chart-column"),
         ],
     )
-    .identified("charts")
+    .with_id("charts")
 }
 
 fn system_tab() -> Node {
@@ -316,14 +316,14 @@ fn system_tab() -> Node {
                 21,
                 "[fg=#8298b8]CPU %[/] [fg=#e6eefb][bold]89[/][/]   [fg=#8298b8]Memory used[/] [fg=#e6eefb][bold]12.73 GB[/][/]   [fg=#8298b8]IOPS read[/] [fg=#e6eefb][bold]3.33K[/][/]   [fg=#8298b8]IOPS write[/] [fg=#e6eefb][bold]21.32K[/][/]   [fg=#8298b8]Net in[/] [fg=#e6eefb][bold]20.84 MB[/][/]   [fg=#8298b8]Net out[/] [fg=#e6eefb][bold]6.12 MB[/][/]",
             )
-            .identified("summary"),
+            .with_id("summary"),
             charts(),
         ],
     )
 }
 
 fn quiet(key: u64, text: &str) -> Node {
-    Node::label(key, text).class("quiet")
+    Node::label(key, text).with_class("quiet")
 }
 
 /// Six running archive jobs. Ages and commands carry their own colors.
@@ -466,9 +466,9 @@ fn jobs() -> Node {
         .with_cursor_visible(false);
     Node::column(
         40,
-        vec![Node::widget(41, Widget::table(table)).identified("jobs")],
+        vec![Node::widget(41, Widget::table(table)).with_id("jobs")],
     )
-    .identified("jobs-panel")
+    .with_id("jobs-panel")
     .with_border_title(RichText::plain(" Jobs (6) "))
 }
 
@@ -476,13 +476,12 @@ fn view() -> Node {
     let topbar = Node::row(
         2,
         vec![
-            markup(3, "[fg=#67e8c0]◆[/] Strata Monitor [fg=#8298b8]v2.4.0[/]")
-                .identified("product"),
-            markup(4, "[fg=#ffc978]\\[R/W][/] archive-north:7407").identified("mode"),
-            Node::label(5, "press ? for commands").identified("help"),
+            markup(3, "[fg=#67e8c0]◆[/] Strata Monitor [fg=#8298b8]v2.4.0[/]").with_id("product"),
+            markup(4, "[fg=#ffc978]\\[R/W][/] archive-north:7407").with_id("mode"),
+            Node::label(5, "press ? for commands").with_id("help"),
         ],
     )
-    .identified("topbar");
+    .with_id("topbar");
     let pane = |label: &str, node: Node| Pane {
         label: label.into(),
         node,
@@ -502,8 +501,8 @@ fn view() -> Node {
         Some(20),
     )
     .with_tab_track(TabTrack::default())
-    .identified("tabs");
-    Node::column(1, vec![topbar, stats(), load_strip(), tabs, jobs()]).identified("monitor")
+    .with_id("tabs");
+    Node::column(1, vec![topbar, stats(), load_strip(), tabs, jobs()]).with_id("monitor")
 }
 
 fn bind(session: &mut Session, key: KeySymbol, label: &str) -> Result<(), Error> {

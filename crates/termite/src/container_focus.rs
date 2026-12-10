@@ -40,13 +40,19 @@ impl Node {
     /// [`Node::with_activation`]. Focusable descendants keep their own focus.
     /// [`Node::disabled`] after this call removes it from the focus order.
     /// Submitting a focusable node of another kind is rejected.
-    pub fn focusable(mut self, enabled: bool) -> Self {
+    pub fn with_focusable(mut self, enabled: bool) -> Self {
         self.container_focus = if enabled {
             Some(self.container_focus.unwrap_or(ContainerFocus::ENABLED))
         } else {
             None
         };
         self
+    }
+
+    /// Make a container, label or rule focusable, or not.
+    #[deprecated(since = "0.6.0", note = "renamed to `with_focusable`")]
+    pub fn focusable(self, enabled: bool) -> Self {
+        self.with_focusable(enabled)
     }
 
     /// Make this container focusable and report `action` as

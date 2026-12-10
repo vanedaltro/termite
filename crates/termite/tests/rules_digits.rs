@@ -220,7 +220,7 @@ fn integer_digits_switch_to_the_formatted_mode_on_update() {
 fn heavy_strokes_follow_the_resolved_bold_style() {
     let mut session = session(12, 3);
     session
-        .submit(Node::formatted_digits(1, "8").identified("n"))
+        .submit(Node::formatted_digits(1, "8").with_id("n"))
         .unwrap();
     assert_eq!(line(&mut session, 1), "├─┤         ");
     execute(

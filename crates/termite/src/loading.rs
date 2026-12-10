@@ -335,7 +335,7 @@ mod tests {
             .submit(Node::column(
                 1,
                 vec![
-                    Node::loading_indicator(2).identified("spinner"),
+                    Node::loading_indicator(2).with_id("spinner"),
                     Node::label(3, "Idle"),
                 ],
             ))

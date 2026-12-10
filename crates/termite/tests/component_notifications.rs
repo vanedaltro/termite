@@ -74,7 +74,7 @@ fn transitions_between_frames_coalesce_but_capture_reports_each_change() {
     session
         .submit(Node::column(
             1,
-            vec![Node::label(2, "Left").identified("left")],
+            vec![Node::label(2, "Left").with_id("left")],
         ))
         .unwrap();
     session.set_component_notifications(2, true).unwrap();
@@ -102,7 +102,7 @@ fn hiding_a_captured_component_releases_before_it_hides() {
     session
         .submit(Node::column(
             1,
-            vec![Node::label(2, "Left").identified("left")],
+            vec![Node::label(2, "Left").with_id("left")],
         ))
         .unwrap();
     session.set_component_notifications(2, true).unwrap();

@@ -15,14 +15,14 @@ fn session() -> Session {
             1,
             vec![
                 Node::label(2, "Red")
-                    .styled(Style {
+                    .with_style(Style {
                         foreground: Color::Indexed(1),
                         background: Color::Rgb(0, 255, 0),
                         bold: false,
                     })
-                    .identified("target"),
-                Node::button(3, "Hue", 7).identified("hue"),
-                Node::button(4, "Go", 8).identified("plain"),
+                    .with_id("target"),
+                Node::button(3, "Hue", 7).with_id("hue"),
+                Node::button(4, "Go", 8).with_id("plain"),
             ],
         ))
         .unwrap();

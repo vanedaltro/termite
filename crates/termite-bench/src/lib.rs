@@ -799,11 +799,11 @@ impl StylesheetSwap {
                     .map(|column| {
                         let index = row * STYLE_COLUMNS + column;
                         Node::label(1000 + index as u64, format!("label {index:03}"))
-                            .identified(format!("n{index}"))
-                            .class(format!("c{column}"))
+                            .with_id(format!("n{index}"))
+                            .with_class(format!("c{column}"))
                     })
                     .collect();
-                Node::row(100 + row as u64, labels).identified(format!("row{row}"))
+                Node::row(100 + row as u64, labels).with_id(format!("row{row}"))
             })
             .collect();
         let mut session = Session::headless(size, Theme::default())?;

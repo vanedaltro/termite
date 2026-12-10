@@ -111,7 +111,7 @@ fn row_02_stylesheet_transitions_start_no_motion() {
         Size::new(6, 1),
         &|session| {
             session
-                .submit(Node::label(1, "tint").identified("tint"))
+                .submit(Node::label(1, "tint").with_id("tint"))
                 .unwrap();
             session
                 .set_stylesheet("#tint { background: #000000; transition: background 1s; }")

@@ -381,8 +381,8 @@ pub const RETAINED_CSS: &str = "
 
 fn panel_node(key: u64, id: &str, title: &str, children: Vec<Node>) -> Node {
     Node::column(key, children)
-        .identified(id)
-        .class("panel")
+        .with_id(id)
+        .with_class("panel")
         .with_border_title(RichText::plain(title))
 }
 
@@ -441,7 +441,7 @@ fn service_lines(state: &DemoState, rows: u16, columns: u16) -> Node {
             spans.push(TextSpan::plain(" ".repeat(padding)).styled(style(None)));
         }
     }
-    Node::rich_text(33, RichText::new(spans)).class("fill")
+    Node::rich_text(33, RichText::new(spans)).with_class("fill")
 }
 
 /// The same screen built as a retained node tree. `size` is the screen
@@ -477,9 +477,10 @@ pub fn retained_view(state: &DemoState, size: Size) -> Node {
                         "resources",
                         "Resources",
                         vec![
-                            Node::line_gauge(21, gauge("CPU", state.cpu(), GREEN)).class("gauge"),
+                            Node::line_gauge(21, gauge("CPU", state.cpu(), GREEN))
+                                .with_class("gauge"),
                             Node::line_gauge(22, gauge("Memory", state.memory(), BLUE))
-                                .class("gauge"),
+                                .with_class("gauge"),
                         ],
                     ),
                     panel_node(
@@ -504,34 +505,34 @@ pub fn retained_view(state: &DemoState, size: Size) -> Node {
                                 32,
                                 "latency",
                                 "Latency (ms)",
-                                vec![Node::chart_presentation(34, chart(state)).class("fill")],
+                                vec![Node::chart_presentation(34, chart(state)).with_class("fill")],
                             ),
                         ],
                     )
-                    .identified("bottom"),
+                    .with_id("bottom"),
                 ],
             )
-            .identified("body")
+            .with_id("body")
         }
         1 => panel_node(
             10,
             "body",
             "Processes",
-            vec![Node::widget(TABLE, Widget::table(process_table(state))).class("fill")],
+            vec![Node::widget(TABLE, Widget::table(process_table(state))).with_class("fill")],
         ),
         _ => panel_node(
             10,
             "body",
             "About",
-            vec![Node::rich_text(11, RichText::plain(ABOUT)).class("fill")],
+            vec![Node::rich_text(11, RichText::plain(ABOUT)).with_class("fill")],
         ),
     };
     Node::column(
         1,
         vec![
-            Node::rich_text(2, RichText::new(tab_spans)).identified("bar"),
+            Node::rich_text(2, RichText::new(tab_spans)).with_id("bar"),
             body,
-            Node::label(3, HELP).identified("help"),
+            Node::label(3, HELP).with_id("help"),
         ],
     )
 }

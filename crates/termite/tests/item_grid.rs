@@ -21,7 +21,7 @@ fn bounds(frame: &RenderedFrame, key: u64) -> [i32; 4] {
 
 fn labels(count: u64) -> Vec<Node> {
     (0..count)
-        .map(|index| Node::label(11 + index, format!("I{index}")).identified(format!("i{index}")))
+        .map(|index| Node::label(11 + index, format!("I{index}")).with_id(format!("i{index}")))
         .collect()
 }
 
@@ -139,7 +139,7 @@ fn a_scrolling_item_grid_counts_columns_inside_its_scrollbar() {
     session
         .submit(Node::column(
             1,
-            vec![Node::column(10, labels(5)).identified("g").item_grid(10)],
+            vec![Node::column(10, labels(5)).with_id("g").item_grid(10)],
         ))
         .unwrap();
     let frame = session.draw().unwrap();
@@ -157,11 +157,11 @@ fn each_layer_derives_columns_from_its_own_children() {
         .set_stylesheet("#g { layers: base top; } .top { layer: top; }")
         .unwrap();
     let mut children = labels(3);
-    children.push(Node::label(20, "T0").class("top"));
+    children.push(Node::label(20, "T0").with_class("top"));
     session
         .submit(Node::column(
             1,
-            vec![Node::column(10, children).identified("g").item_grid(10)],
+            vec![Node::column(10, children).with_id("g").item_grid(10)],
         ))
         .unwrap();
     let frame = session.draw().unwrap();

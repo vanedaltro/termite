@@ -101,7 +101,7 @@ fn latency() -> Node {
             .with_style(color(0x67e8c0)),
     );
     Node::chart_presentation(2, chart)
-        .class("chart")
+        .with_class("chart")
         .with_border_title(RichText::plain("Latency"))
 }
 
@@ -155,7 +155,7 @@ fn availability() -> Node {
             .with_style(color(0x67e8c0)),
     );
     Node::chart_presentation(3, chart)
-        .class("chart")
+        .with_class("chart")
         .with_border_title(RichText::plain("Availability"))
 }
 
@@ -167,7 +167,7 @@ fn main() -> Result<(), Error> {
         Session::live(Theme::default())?
     };
     session.set_stylesheet(CSS)?;
-    session.submit(Node::row(1, vec![latency(), availability()]).identified("board"))?;
+    session.submit(Node::row(1, vec![latency(), availability()]).with_id("board"))?;
     for key in [KeySymbol::Escape, KeySymbol::Character('q')] {
         session.bind_key(
             BindingScope::Global,

@@ -59,7 +59,7 @@ fn reactive_text_reuses_arrangement_and_invalid_batch_is_atomic() {
                     Size::new(8, 4),
                     0,
                     0,
-                    Node::label(3, "old").class("message"),
+                    Node::label(3, "old").with_class("message"),
                 ),
                 Node::button(4, "Go", 1),
             ],

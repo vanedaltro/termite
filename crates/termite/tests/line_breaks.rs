@@ -196,7 +196,7 @@ fn row(session: &mut Session, row: u16) -> String {
 fn the_stylesheet_value_turns_it_on_per_node() {
     let mut session = Session::headless(Size::new(8, 3), Theme::default()).unwrap();
     session
-        .submit(Node::label(1, "中文测试，你好！").identified("t"))
+        .submit(Node::label(1, "中文测试，你好！").with_id("t"))
         .unwrap();
     session.set_stylesheet("#t { text-wrap: wrap; }").unwrap();
     let before: Vec<_> = (0..3).map(|line| row(&mut session, line)).collect();

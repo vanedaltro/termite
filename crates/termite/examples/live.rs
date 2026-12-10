@@ -96,23 +96,23 @@ fn view(clock: &str) -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Live metrics").identified("title"),
+            Node::label(2, "Live metrics").with_id("title"),
             Node::row(
                 3,
                 vec![
-                    Node::big_text(CLOCK, BigText::new(clock)).identified("clock"),
+                    Node::big_text(CLOCK, BigText::new(clock)).with_id("clock"),
                     Node::big_text(
                         LOAD,
                         BigText::new("0%")
                             .with_font(BigTextFont::Half)
                             .with_align(TextAlign::End),
                     )
-                    .identified("load"),
+                    .with_id("load"),
                 ],
             )
-            .identified("headline"),
+            .with_id("headline"),
             Node::chart_presentation(CHART, chart())
-                .identified("chart")
+                .with_id("chart")
                 .with_border_title(RichText::plain("Load, last 30 s")),
             Node::sparkline(
                 SPARK,
@@ -123,11 +123,11 @@ fn view(clock: &str) -> Node {
                     ..Sparkline::default()
                 },
             )
-            .identified("spark"),
-            Node::label(4, "Escape or q exits").identified("hint"),
+            .with_id("spark"),
+            Node::label(4, "Escape or q exits").with_id("hint"),
         ],
     )
-    .identified("live")
+    .with_id("live")
 }
 
 /// Append one tick to every series. The payload is one point per series.
