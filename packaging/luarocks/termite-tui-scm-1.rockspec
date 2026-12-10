@@ -6,12 +6,16 @@
 -- Point LuaRocks at it with TERMITE_DIR (the directory holding include/ and
 -- lib/) or with TERMITE_INCDIR and TERMITE_LIBDIR:
 --
---   luarocks make packaging/luarocks/termite-scm-1.rockspec TERMITE_DIR=/path/to/termite
+--   luarocks make packaging/luarocks/termite-tui-scm-1.rockspec TERMITE_DIR=/path/to/termite
 --
--- packaging/render.py turns this file into termite-VERSION-1.rockspec for a
--- release, which builds from the matching `vVERSION` tag.
+-- packaging/render.py turns this file into termite-tui-VERSION-1.rockspec for
+-- a release, which builds from the matching `vVERSION` tag.
+--
+-- The rock is named termite-tui, like the crate and the Python distribution;
+-- up to 0.5 the rockspec was named termite (D-27). The Lua modules it installs
+-- are still `termite` and `termite_authoring`.
 rockspec_format = "3.0"
-package = "termite"
+package = "termite-tui"
 version = "scm-1"
 source = {
    url = "git+https://github.com/vanedaltro/termite.git",
@@ -29,7 +33,7 @@ the Termite C library, termite_ffi, at build and run time.
    license = "MIT OR Apache-2.0",
 }
 dependencies = {
-   "lua >= 5.4, < 5.5",
+   "lua >= 5.4, < 5.6",
 }
 external_dependencies = {
    TERMITE = {

@@ -24,7 +24,7 @@ static void submit(termite::Session &session, int64_t count) {
 }
 
 int main() try {
-    termite::Session session(false);
+    auto session = termite::Session::live();
     int64_t count = 0;
     submit(session, count);
     while (true) {

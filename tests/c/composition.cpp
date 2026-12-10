@@ -23,7 +23,7 @@ void expect(const std::string &reply, const std::string &needle) {
 
 int main() {
     namespace authoring = termite::authoring;
-    termite::Session session(true, 12, 2);
+    auto session = termite::Session::headless(12, 2);
     session.runtime(R"({"op":"submit","root":{"kind":"editor","key":1,"mode":"field","value":"a"}})");
     session.runtime(R"({"op":"focus","key":1})");
     const auto route = [&](const std::string &request) {

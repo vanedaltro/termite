@@ -16,7 +16,7 @@ name: Release
 #     aarch64 Windows (zip);
 #   termite-tui wheels: manylinux_2_28 x86_64 and aarch64, musllinux_1_2
 #     x86_64 and aarch64, macOS universal2, win_amd64 and win_arm64;
-#   termite.rb (Homebrew formula), termite-VERSION-1.rockspec (LuaRocks) and
+#   termite.rb (Homebrew formula), termite-tui-VERSION-1.rockspec (LuaRocks) and
 #     termite-VERSION-vcpkg-port.tar.gz (vcpkg overlay port), rendered from
 #     packaging/ with the archive checksums. None is submitted anywhere.
 # A tag release also pushes the Go submodule tag `bindings/go/vVERSION`, so
@@ -461,9 +461,9 @@ jobs:
           python3 tests/verify_packaging.py
           python3 packaging/render.py --version "$VERSION" --archives archives --out rendered --require-all
           sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
-          luarocks lint "rendered/luarocks/termite-$VERSION-1.rockspec"
+          luarocks lint "rendered/luarocks/termite-tui-$VERSION-1.rockspec"
           mkdir -p release-files
-          cp rendered/homebrew/termite.rb "rendered/luarocks/termite-$VERSION-1.rockspec" release-files/
+          cp rendered/homebrew/termite.rb "rendered/luarocks/termite-tui-$VERSION-1.rockspec" release-files/
           tar -czf "release-files/termite-$VERSION-vcpkg-port.tar.gz" -C rendered/vcpkg termite
           ls -l release-files
       - uses: actions/upload-artifact@v7
@@ -504,18 +504,24 @@ jobs:
           cc -std=c11 examples/c/counter.c "${flags[@]}" -o "$RUNNER_TEMP/counter"
           [ "$("$RUNNER_TEMP/counter" --headless | tail -n 1)" = "event 4 0" ]
           echo "The C counter ran against $(brew --prefix termite)"
-      - name: Build the LuaRocks rock against the Homebrew library
+      - name: Build the LuaRocks rock against the Homebrew library with Lua 5.4 and 5.5
         run: |
-          brew install lua@5.4 luarocks
-          lua="$(brew --prefix lua@5.4)"
-          tree="$RUNNER_TEMP/rocks"
-          # Build from a copy: `luarocks make` leaves objects in the source tree.
-          git archive HEAD | tar -xf - -C "$(mkdir -p "$RUNNER_TEMP/src" && echo "$RUNNER_TEMP/src")"
-          (cd "$RUNNER_TEMP/src" && luarocks --lua-version 5.4 --lua-dir "$lua" --tree "$tree" \
-              make packaging/luarocks/termite-scm-1.rockspec TERMITE_DIR="$(brew --prefix termite)")
-          eval "$(luarocks --lua-version 5.4 --lua-dir "$lua" --tree "$tree" path)"
-          [ "$("$lua/bin/lua" examples/lua/counter.lua --headless | tail -n 1)" = "event 4 0" ]
-          echo "The Lua counter ran with the rock built against Homebrew's termite"
+          brew install lua@5.4 lua@5.5 luarocks
+          for version in 5.4 5.5; do
+              lua="$(brew --prefix "lua@$version")"
+              tree="$RUNNER_TEMP/rocks-$version"
+              # Build from a fresh copy: `luarocks make` leaves objects in the source tree.
+              src="$RUNNER_TEMP/src-$version"
+              mkdir -p "$src"
+              git archive HEAD | tar -xf - -C "$src"
+              (cd "$src" && luarocks --lua-version "$version" --lua-dir "$lua" --tree "$tree" \
+                  make packaging/luarocks/termite-tui-scm-1.rockspec TERMITE_DIR="$(brew --prefix termite)")
+              (
+                  eval "$(luarocks --lua-version "$version" --lua-dir "$lua" --tree "$tree" path)"
+                  [ "$("$lua/bin/lua" examples/lua/counter.lua --headless | tail -n 1)" = "event 4 0" ]
+              )
+              echo "The Lua $version counter ran with the termite-tui rock built against Homebrew's termite"
+          done
       - name: Uninstall
         if: always()
         run: brew uninstall termite-test/local/termite || true
@@ -585,7 +591,7 @@ jobs:
           test -f "termite-$VERSION-vcpkg-port.tar.gz"
           gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
               termite-*.zip termite-*.zip.sha256 termite_tui-*.whl \
-              termite.rb "termite-$VERSION-1.rockspec" \
+              termite.rb "termite-tui-$VERSION-1.rockspec" \
               --title "Termite $VERSION" --notes-file notes.md --verify-tag
       - name: Tag the Go module
         # Go resolves a module in a subdirectory from tags prefixed with its
@@ -684,7 +690,7 @@ jobs:
           PUBLISH_LUAROCKS: ${{ vars.PUBLISH_LUAROCKS }}
         run: |
           if [ "$RELEASE" != true ]; then
-              echo "::notice::Dry run: not uploading termite-$VERSION-1.rockspec to luarocks.org"
+              echo "::notice::Dry run: not uploading termite-tui-$VERSION-1.rockspec to luarocks.org"
               exit 0
           fi
           if [ -z "$LUAROCKS_API_KEY" ] || [ "$PUBLISH_LUAROCKS" != true ]; then
@@ -692,4 +698,4 @@ jobs:
               exit 0
           fi
           sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
-          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-$VERSION-1.rockspec"
+          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$VERSION-1.rockspec"

@@ -67,6 +67,15 @@ int main(void) {
           "{\"name\":\"Save \\\"now\\\"\",\"description\":\"Writes\\u000athe file\",\"role\":\"img\","
           "\"live\":\"polite\",\"value_text\":\"42%\",\"role_description\":\"chart\",\"labelled_by\":3,"
           "\"described_by\":4,\"controls\":5,\"hidden\":true}");
+    /* NULL keeps the derived value; an empty string is sent (D-28). */
+    const TermiteAccessible empty = {.name = ""};
+    WRITE(termite_document_accessible(&document, &empty), "{\"name\":\"\"}");
+    /* termite_document_row and termite_document_column replace the
+     * deprecated termite_document_group. */
+    const char *const children[] = {"{\"kind\":\"label\",\"key\":2,\"text\":\"a\"}", "{}"};
+    WRITE(termite_document_row(&document, 1, children, 2),
+          "{\"kind\":\"row\",\"key\":1,\"children\":[{\"kind\":\"label\",\"key\":2,\"text\":\"a\"},{}]}");
+    WRITE(termite_document_column(&document, 1, children, 0), "{\"kind\":\"column\",\"key\":1,\"children\":[]}");
     WRITE(termite_document_button(&document, 2, "OK", 7, NULL),
           "{\"kind\":\"button\",\"key\":2,\"text\":\"OK\",\"action\":7}");
     WRITE(termite_document_announce(&document, "Saved", 1),

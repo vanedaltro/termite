@@ -18,6 +18,10 @@
 #              The `syntax` feature compiles C grammars and needs a target C
 #              compiler, so it is left out of the cross-target runs; the
 #              native lint and the CI jobs cover it.
+#   bindings   the export coverage and surfaces of the C authoring, C++ and
+#              Lua bindings: which termite.h exports each binding lacks,
+#              against tests/public-api/binding-exports.txt, and the header
+#              and Lua snapshots (tests/verify_api_drift.py bindings).
 #   mypy       mypy --strict over termite_tui (bindings/python/mypy.ini).
 #   go-vet     go vet for GOOS=windows and GOOS=linux (cgo through zig cc), for
 #              bindings/go and every Go cookbook starter.
@@ -98,19 +102,24 @@ step_c() {
     echo "native C11 and C++ ($cc_cmd, $cxx_cmd)"
     compile_c "$cc_cmd" || status=1
     compile_cpp "$cxx_cmd" || status=1
-    local lua_flags=""
-    for package in lua5.4 lua-5.4 lua; do
-        if pkg-config --exists "$package" 2>/dev/null; then lua_flags="$(pkg-config --cflags "$package")"; break; fi
-    done
-    if [ -n "$lua_flags" ]; then
-        for source in bindings/lua/termite.c tests/syntax_grammar/grammar_loader.c; do
-            # shellcheck disable=SC2086
-            "$cc_cmd" -std=c11 -Wall -Wextra -Werror -pedantic -fPIC -I crates/termite-ffi/include $lua_flags \
-                -c -o "$objects/out.o" "$source" || { echo "failed: $source"; status=1; }
+    # The Lua binding against each supported Lua (5.4 and 5.5) that has a
+    # pkg-config file; set PKG_CONFIG_PATH to reach a keg-only Lua.
+    local lua_flags lua_found=0 version package
+    for version in 5.4 5.5; do
+        for package in "lua$version" "lua-$version"; do
+            pkg-config --exists "$package" 2>/dev/null || continue
+            lua_flags="$(pkg-config --cflags "$package")"
+            lua_found=1
+            echo "Lua binding with $package"
+            for source in bindings/lua/termite.c tests/syntax_grammar/grammar_loader.c; do
+                # shellcheck disable=SC2086
+                "$cc_cmd" -std=c11 -Wall -Wextra -Werror -pedantic -fPIC -I crates/termite-ffi/include $lua_flags \
+                    -c -o "$objects/out.o" "$source" || { echo "failed: $source with $package"; status=1; }
+            done
+            break
         done
-    else
-        skip "the Lua binding (no Lua 5.4 pkg-config file)"
-    fi
+    done
+    [ "$lua_found" = 1 ] || skip "the Lua binding (no Lua 5.4 or 5.5 pkg-config file)"
     if command -v "$zig" >/dev/null 2>&1; then
         echo "glibc headers (zig cc -target x86_64-linux-gnu)"
         compile_c "$zig" cc -target x86_64-linux-gnu || status=1
@@ -178,6 +187,10 @@ step_rust() {
     return $status
 }
 
+step_bindings() {
+    python3 tests/verify_api_drift.py bindings
+}
+
 step_mypy() {
     local mypy="${MYPY:-python3 -m mypy}"
     if ! $mypy --version >/dev/null 2>&1; then
@@ -226,12 +239,12 @@ step_openspec() {
     OPENSPEC_TELEMETRY=0 openspec validate --all --strict
 }
 
-all=(c rust mypy go-vet sleeps openspec)
+all=(c bindings rust mypy go-vet sleeps openspec)
 chosen=("$@")
 [ ${#chosen[@]} -eq 0 ] && chosen=("${all[@]}")
 for step in "${chosen[@]}"; do
     case "$step" in
-        c | rust | mypy | go-vet | sleeps | openspec) ;;
+        c | bindings | rust | mypy | go-vet | sleeps | openspec) ;;
         *) echo "unknown step '$step': use ${all[*]}" >&2; exit 2 ;;
     esac
     note "$step"
