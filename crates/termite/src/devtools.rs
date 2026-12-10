@@ -371,7 +371,9 @@ impl Devtools {
     }
 }
 
-/// Inspector server threads running in this process.
+/// Inspector server threads running in this process. For tests; not part
+/// of the stable API.
+#[doc(hidden)]
 pub fn running_servers() -> usize {
     #[cfg(feature = "devtools")]
     {

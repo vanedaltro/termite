@@ -706,8 +706,25 @@ pub(crate) fn attributed_span_columns(spans: &[AttributedTextSpan]) -> u16 {
     crate::render::text_columns(&text)
 }
 
+impl LogView {
+    /// Display a JSON value as rich text, with explicit quotes for strings
+    /// and a stable key order, as [`Session::append_log_value`] writes it.
+    ///
+    /// ```
+    /// use termite::LogView;
+    ///
+    /// let text = LogView::display_value(&serde_json::json!({"ready": true}));
+    /// assert!(!text.spans.is_empty());
+    /// ```
+    ///
+    /// [`Session::append_log_value`]: crate::Session::append_log_value
+    pub fn display_value(value: &Value) -> RichText {
+        display_value(value)
+    }
+}
+
 /// Display data with explicit quotes for strings and a stable JSON key order.
-pub fn display_value(value: &Value) -> RichText {
+pub(crate) fn display_value(value: &Value) -> RichText {
     let formatted = serde_json::to_string_pretty(value).unwrap_or_else(|_| "null".into());
     let mut spans = Vec::new();
     for (line_number, line) in formatted.lines().enumerate() {

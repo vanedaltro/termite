@@ -433,7 +433,9 @@ pub(super) fn display(
             let (range, _, rtl) = &row.clusters[index];
             let glyph = editor_display_glyph(&value[range.clone()]);
             let text = match layout {
-                Some(layout) if termite_render::display_symbol(glyph).width() > layout.width => {
+                Some(layout)
+                    if termite_render::text::display_symbol(glyph).width() > layout.width =>
+                {
                     "�".to_owned()
                 }
                 _ => shown(glyph, *rtl),

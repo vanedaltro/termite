@@ -185,7 +185,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", host.url());
     if devtools {
         // The inspector serves its own page; the browser host answers its requests.
-        let status = session.start_devtools(termite::DevtoolsOptions::default())?;
+        let status = session.start_devtools(termite::devtools::DevtoolsOptions::default())?;
         println!("{}", status.url.expect("devtools server URL"));
     }
     io::stdout().flush()?;

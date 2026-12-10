@@ -7,9 +7,9 @@
 use std::{sync::Mutex, time::Duration};
 
 use termite::{
-    Color, DevtoolsEventKind, DevtoolsOptions, DiagnosticLevel, Error, Event, FramePass,
-    InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, Session,
-    Size, Theme, devtools,
+    Color, DiagnosticLevel, Error, Event, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node,
+    PointerButton, PointerKind, Session, Size, Theme, devtools,
+    devtools::{DevtoolsEventKind, DevtoolsOptions, FramePass},
 };
 
 /// Tests that count server threads must not overlap.

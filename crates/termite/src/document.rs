@@ -870,7 +870,7 @@ enum Request {
         #[serde(default)]
         since: u64,
         #[serde(default)]
-        kinds: Vec<crate::DevtoolsEventKind>,
+        kinds: Vec<crate::devtools::DevtoolsEventKind>,
     },
     DevtoolsTimings,
     DevtoolsSelect {
@@ -5627,7 +5627,7 @@ impl Request {
                 json!(headings(document.headings()))
             }
             Self::DevtoolsStart { server, event_limit } => {
-                let status = session.start_devtools(crate::DevtoolsOptions {
+                let status = session.start_devtools(crate::devtools::DevtoolsOptions {
                     server,
                     event_limit: event_limit.unwrap_or(crate::devtools::DEFAULT_EVENT_LIMIT),
                 })?;

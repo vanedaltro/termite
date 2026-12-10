@@ -3,9 +3,10 @@
 
 use serde_json::{Value, json};
 use termite::{
-    BUILT_IN_THEMES, Color, ColorDepth, ColorPolicy, DevtoolsOptions, Error, Node, PaletteHandling,
-    Session, Size, Theme, ThemeAppearance, ThemePalette,
+    BUILT_IN_THEMES, Color, ColorDepth, ColorPolicy, Error, Node, PaletteHandling, Session, Size,
+    Theme, ThemeAppearance, ThemePalette,
     contrast::{self, Level},
+    devtools::DevtoolsOptions,
     document,
 };
 

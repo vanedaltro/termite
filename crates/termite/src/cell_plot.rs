@@ -146,7 +146,7 @@ pub(crate) fn text_width(text: &str) -> u16 {
 /// Whether a marker glyph is printable and one cell wide. Markers are
 /// single-cell in every width profile, so this uses the default one.
 pub(crate) fn marker_glyph(glyph: char) -> bool {
-    crate::text::is_narrow_char(glyph, &crate::text::WidthProfile::DEFAULT)
+    crate::text::is_narrow_char(glyph, crate::text::WidthProfile::DEFAULT)
 }
 
 /// The cells of one cluster under the active width profile.
@@ -170,7 +170,7 @@ pub(crate) fn truncate(text: &str, width: u16) -> &str {
 /// A compact label for an axis value: up to two decimals with trailing
 /// zeros removed, and `k`, `M`, `G` or `T` with one decimal from ten
 /// thousand upward.
-pub fn format_plot_value(value: f64) -> String {
+pub(crate) fn format_plot_value(value: f64) -> String {
     let trim = |text: String| {
         if text.contains('.') {
             text.trim_end_matches('0').trim_end_matches('.').to_owned()

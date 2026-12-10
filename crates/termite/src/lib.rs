@@ -207,7 +207,7 @@ use std::{
 pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
-pub use cell_plot::{PlotContext, format_plot_value};
+pub use cell_plot::PlotContext;
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use chart_axes::{
     ChartAnnotation, ChartAxisSide, ChartLineStyle, ChartMark, ChartNumberFormat, ChartScale,
@@ -246,10 +246,6 @@ use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
 pub use deferred_mount::MountMode;
-pub use devtools::{
-    ComputedStyle, DevtoolsEvent, DevtoolsEventKind, DevtoolsNode, DevtoolsOptions, DevtoolsStatus,
-    FramePass, FrameTiming, PaintedCell, StyleDeclaration, StyleRule, StyleValue,
-};
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
@@ -289,7 +285,8 @@ pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use list::{ListItem, StructuredList};
 pub use loading::LoadingCover;
-pub use log_view::{LogScroll, LogView, LogWidth, WriteLogOptions, display_value};
+use log_view::display_value;
+pub use log_view::{LogScroll, LogView, LogWidth, WriteLogOptions};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
 use motion::Timeline;
@@ -308,7 +305,7 @@ pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandMatchMode, CommandQuery, fuzzy_match};
 pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
-pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment, eta_text};
+pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment};
 pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,

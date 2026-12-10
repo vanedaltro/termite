@@ -2177,7 +2177,7 @@ const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
 
 fn editor_display_glyph(grapheme: &str) -> &str {
     if grapheme == "\t" {
-        termite_render::display_symbol(grapheme)
+        termite_render::text::display_symbol(grapheme)
     } else {
         grapheme
     }
@@ -2477,9 +2477,9 @@ impl Editor {
         match self.mask {
             Some(mask) => {
                 let mut buffer = [0; 4];
-                text::cluster_width(mask.encode_utf8(&mut buffer), profile)
+                text::cluster_width(mask.encode_utf8(&mut buffer), *profile)
             }
-            None => text::cluster_width(grapheme, profile),
+            None => text::cluster_width(grapheme, *profile),
         }
     }
 
@@ -2560,12 +2560,12 @@ fn editor_gutter(gutter: usize, number: Option<usize>) -> String {
 /// Cells of one cluster under the active width profile (a cluster with a
 /// control character is drawn as one U+FFFD cell).
 fn cluster_cells(cluster: &str) -> usize {
-    text::cluster_width(cluster, &text::active_profile())
+    text::cluster_width(cluster, text::active_profile())
 }
 
 /// Cells of a string as the sum of its clusters under the active profile.
 fn text_cells(value: &str) -> usize {
-    text::str_width(value, &text::active_profile())
+    text::str_width(value, text::active_profile())
 }
 
 fn normalize(mode: EditMode, text: &str) -> String {

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use termite::{
     Color, Error, GradientStop, Node, ProgressBar, ProgressBarSegment, RenderedFrame, Session,
-    Size, TextStyle, Theme, ViewError, document, eta_text,
+    Size, TextStyle, Theme, ViewError, document,
 };
 
 fn row(frame: &RenderedFrame, row: u16) -> String {
@@ -83,17 +83,6 @@ fn totals_distinguish_unknown_zero_and_clamped_progress() {
     assert_eq!(ProgressBar::new(9.0, Some(4.0)).percentage_text(), "100%");
     assert_eq!(ProgressBar::new(1.0, Some(8.0)).percentage_text(), "12%");
     assert_eq!(ProgressBar::new(0.0, Some(1.0)).eta(Duration::ZERO), None);
-}
-
-#[test]
-fn eta_text_follows_the_upstream_status_format() {
-    assert_eq!(eta_text(None), "--:--:--");
-    assert_eq!(eta_text(Some(0)), "00:00:00");
-    assert_eq!(eta_text(Some(3_723)), "01:02:03");
-    assert_eq!(eta_text(Some(99 * 3_600 + 59 * 60 + 59)), "99:59:59");
-    assert_eq!(eta_text(Some(100 * 3_600)), "100h");
-    assert_eq!(eta_text(Some(999_999 * 3_600 + 3_599)), "999999h");
-    assert_eq!(eta_text(Some(1_000_000 * 3_600)), "+999999h");
 }
 
 #[test]

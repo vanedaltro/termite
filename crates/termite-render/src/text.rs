@@ -467,7 +467,7 @@ pub fn display_symbol(cluster: &str) -> &str {
 /// A cluster with a control character is drawn as U+FFFD and is one cell in
 /// every profile (U+FFFD is ambiguous, but Termite keeps it narrow). Hard
 /// breaks and tabs are measured by [`rendered_clusters`], not here.
-pub fn cluster_width(cluster: &str, profile: &WidthProfile) -> usize {
+pub fn cluster_width(cluster: &str, profile: WidthProfile) -> usize {
     if cluster.len() == 1 {
         // ASCII: printable characters and U+FFFD for controls are one cell.
         return 1;
@@ -550,7 +550,7 @@ fn grapheme_width(cluster: &str, ambiguous: AmbiguousWidth) -> usize {
 
 /// The width of a string as the sum of its cluster widths (no tab expansion
 /// and no line breaks).
-pub fn str_width(text: &str, profile: &WidthProfile) -> usize {
+pub fn str_width(text: &str, profile: WidthProfile) -> usize {
     if text.is_ascii() {
         return text.len();
     }
@@ -561,14 +561,14 @@ pub fn str_width(text: &str, profile: &WidthProfile) -> usize {
 
 /// Whether a symbol is exactly one printable cluster one cell wide, as
 /// markers, fills and hatches must be.
-pub fn is_narrow_symbol(symbol: &str, profile: &WidthProfile) -> bool {
+pub fn is_narrow_symbol(symbol: &str, profile: WidthProfile) -> bool {
     let mut parts = clusters(symbol);
     matches!((parts.next(), parts.next()), (Some((_, cluster)), None)
         if !cluster.chars().any(char::is_control) && cluster_width(cluster, profile) == 1)
 }
 
 /// Whether a single character is printable and one cell wide.
-pub fn is_narrow_char(character: char, profile: &WidthProfile) -> bool {
+pub fn is_narrow_char(character: char, profile: WidthProfile) -> bool {
     let mut buffer = [0; 4];
     is_narrow_symbol(character.encode_utf8(&mut buffer), profile)
 }
@@ -612,7 +612,7 @@ pub fn rendered_clusters(
             ("\n", 0, 1)
         } else {
             let symbol = display_symbol(cluster);
-            let width = cluster_width(cluster, &profile);
+            let width = cluster_width(cluster, profile);
             column += width;
             (symbol, width, 1)
         };
@@ -939,12 +939,12 @@ mod tests {
             "\u{b1}",
             "\u{2764}\u{fe0f}",
         ] {
-            assert_eq!(cluster_width(text, &profile), text.width(), "{text}");
+            assert_eq!(cluster_width(text, profile), text.width(), "{text}");
         }
         assert_eq!(
             cluster_width(
                 "\u{b1}",
-                &WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
+                WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
             ),
             2
         );
@@ -953,8 +953,8 @@ mod tests {
             WidthProfile::DEFAULT,
             WidthProfile::new(WidthBase::Codepoints, AmbiguousWidth::Wide),
         ] {
-            assert_eq!(cluster_width("\u{1b}", &profile), 1);
-            assert_eq!(cluster_width("\u{85}", &profile), 1);
+            assert_eq!(cluster_width("\u{1b}", profile), 1);
+            assert_eq!(cluster_width("\u{85}", profile), 1);
         }
     }
 
@@ -962,20 +962,20 @@ mod tests {
     fn bases_and_overrides_change_uncertain_clusters_only() {
         let family = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}\u{200d}\u{1f466}";
         let codepoints = WidthProfile::new(WidthBase::Codepoints, AmbiguousWidth::Narrow);
-        assert_eq!(cluster_width(family, &codepoints), 8);
-        assert_eq!(cluster_width("中", &codepoints), 2);
+        assert_eq!(cluster_width(family, codepoints), 8);
+        assert_eq!(cluster_width("中", codepoints), 2);
         let grapheme = WidthProfile::new(WidthBase::Grapheme, AmbiguousWidth::Narrow);
-        assert_eq!(cluster_width("\u{2764}\u{fe0f}", &grapheme), 2);
-        assert_eq!(cluster_width("\u{231a}\u{fe0e}", &grapheme), 1);
-        assert_eq!(cluster_width("\u{1f1ef}\u{1f1f5}", &grapheme), 2);
-        assert_eq!(cluster_width(family, &grapheme), 2);
+        assert_eq!(cluster_width("\u{2764}\u{fe0f}", grapheme), 2);
+        assert_eq!(cluster_width("\u{231a}\u{fe0e}", grapheme), 1);
+        assert_eq!(cluster_width("\u{1f1ef}\u{1f1f5}", grapheme), 2);
+        assert_eq!(cluster_width(family, grapheme), 2);
         let narrow_vs16 = WidthProfile::DEFAULT
             .with_override(ClusterClass::EmojiVs16, Some(ClassWidth::Cells(1)))
             .with_override(ClusterClass::EmojiZwj, Some(ClassWidth::Codepoints));
         assert!(!narrow_vs16.is_default());
-        assert_eq!(cluster_width("\u{2764}\u{fe0f}", &narrow_vs16), 1);
-        assert_eq!(cluster_width(family, &narrow_vs16), 8);
-        assert_eq!(cluster_width("中", &narrow_vs16), 2);
+        assert_eq!(cluster_width("\u{2764}\u{fe0f}", narrow_vs16), 1);
+        assert_eq!(cluster_width(family, narrow_vs16), 8);
+        assert_eq!(cluster_width("中", narrow_vs16), 2);
         assert_eq!(
             narrow_vs16.overrides().collect::<Vec<_>>(),
             [
@@ -1045,7 +1045,7 @@ mod tests {
         assert_eq!(
             str_width(
                 "中a\u{b1}",
-                &WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
+                WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
             ),
             5
         );
@@ -1054,19 +1054,19 @@ mod tests {
     #[test]
     fn narrow_symbols_are_one_printable_cell() {
         let profile = WidthProfile::DEFAULT;
-        assert!(is_narrow_symbol("x", &profile));
-        assert!(is_narrow_symbol("e\u{301}", &profile));
-        assert!(is_narrow_symbol("\u{b1}", &profile));
+        assert!(is_narrow_symbol("x", profile));
+        assert!(is_narrow_symbol("e\u{301}", profile));
+        assert!(is_narrow_symbol("\u{b1}", profile));
         assert!(!is_narrow_symbol(
             "\u{b1}",
-            &WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
+            WidthProfile::new(WidthBase::Unicode, AmbiguousWidth::Wide)
         ));
-        assert!(!is_narrow_symbol("中", &profile));
-        assert!(!is_narrow_symbol("ab", &profile));
-        assert!(!is_narrow_symbol("", &profile));
-        assert!(!is_narrow_symbol("\t", &profile));
-        assert!(is_narrow_char('•', &profile));
-        assert!(!is_narrow_char('\u{7f}', &profile));
+        assert!(!is_narrow_symbol("中", profile));
+        assert!(!is_narrow_symbol("ab", profile));
+        assert!(!is_narrow_symbol("", profile));
+        assert!(!is_narrow_symbol("\t", profile));
+        assert!(is_narrow_char('•', profile));
+        assert!(!is_narrow_char('\u{7f}', profile));
     }
 
     #[cfg(feature = "std")]
