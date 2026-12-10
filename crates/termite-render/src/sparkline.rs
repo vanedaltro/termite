@@ -131,7 +131,7 @@ impl Sparkline {
                 .chain([self.absent_symbol])
                 // Bar symbols are single-cell in every width profile.
                 .all(|symbol| {
-                    crate::text::is_narrow_char(symbol, crate::text::WidthProfile::DEFAULT)
+                    crate::text::is_narrow_char(symbol, &crate::text::WidthProfile::DEFAULT)
                 })
     }
 

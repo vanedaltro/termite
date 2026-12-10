@@ -217,7 +217,7 @@ impl CellBuffer {
         let width = if symbol.chars().any(char::is_control) {
             0
         } else {
-            text::cluster_width(symbol, text::active_profile())
+            text::cluster_width(symbol, &text::active_profile())
         };
         let Ok(width) = u16::try_from(width) else {
             return 0;
@@ -386,7 +386,7 @@ fn valid_glyph(symbol: &str, width: u16) -> bool {
     let width = usize::from(width);
     let profile = text::active_profile();
     symbol.width() == width
-        || (!profile.is_default() && text::cluster_width(symbol, profile) == width)
+        || (!profile.is_default() && text::cluster_width(symbol, &profile) == width)
 }
 
 #[cfg(test)]

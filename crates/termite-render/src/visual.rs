@@ -119,7 +119,7 @@ pub struct LineGaugeSegment {
 impl LineGaugeSegment {
     fn valid(self) -> bool {
         // Gauge symbols are single-cell in every width profile.
-        crate::text::is_narrow_char(self.symbol, crate::text::WidthProfile::DEFAULT)
+        crate::text::is_narrow_char(self.symbol, &crate::text::WidthProfile::DEFAULT)
     }
 
     fn span(self, columns: u16) -> AttributedTextSpan {

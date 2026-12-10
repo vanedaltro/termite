@@ -136,7 +136,7 @@ fn the_codepoints_base_matches_per_code_point_wcwidth() {
             continue;
         };
         let width: usize = text::clusters(&entry.text)
-            .map(|(_, cluster)| text::cluster_width(cluster, codepoints))
+            .map(|(_, cluster)| text::cluster_width(cluster, &codepoints))
             .sum();
         assert_eq!(width, expected, "{}", entry.id);
         compared += 1;

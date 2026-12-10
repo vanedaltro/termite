@@ -919,7 +919,7 @@ pub fn display_symbol(cluster: &str) -> &str {
 /// The overflow marker: `…` where it is one cell, `.` where the profile
 /// draws East Asian ambiguous characters wide.
 fn ellipsis_symbol(profile: &WidthProfile) -> &'static str {
-    if text::cluster_width("…", *profile) == 1 {
+    if text::cluster_width("…", profile) == 1 {
         "…"
     } else {
         "."

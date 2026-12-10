@@ -116,8 +116,8 @@ fn table(out: &mut String, state: &termite::TextWidthState) -> std::fmt::Result 
         writeln!(
             out,
             "| `{class}` | {cluster} | {measured} | {} | {} |",
-            text::cluster_width(cluster, row.profile),
-            text::cluster_width(cluster, WidthProfile::DEFAULT),
+            text::cluster_width(cluster, &row.profile),
+            text::cluster_width(cluster, &WidthProfile::DEFAULT),
         )?;
     }
     Ok(())

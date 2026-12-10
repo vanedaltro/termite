@@ -288,10 +288,6 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite-tui` (API-04), and `termite-tui` pins `termite-render` exactly
   (D-9); `just version-check` checks the pin. Migration:
   `TerminalInfo::fallback_row` reports the row.
-- **Breaking (Rust):** `text::cluster_width`, `text::str_width`,
-  `text::is_narrow_symbol` and `text::is_narrow_char` take `WidthProfile`
-  by value, like the rest of the text API (API-33). Migration: drop the
-  `&`.
 - **Breaking (Rust):** the accessibility `Role` variants are CamelCase
   (API-14): `AlertDialog`, `ContentInfo`, `RadioGroup`, `ComboBox`,
   `ListBox`, `ListOption` (was `Option`, which shadowed

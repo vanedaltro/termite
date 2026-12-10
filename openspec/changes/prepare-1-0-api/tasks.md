@@ -154,8 +154,13 @@ Work packages:
   canonical path. `eta_text`, `format_plot_value` and `display_value` are
   private (`LogView::display_value` is public); `AccessibilityOptions` and
   `TextDirection` keep a deliberate `#[doc(no_inline)]` root path.
-- [x] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
+- [ ] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
   root `display_symbol`, and take `WidthProfile` by value.
+  Partial in 0.6: both root helpers are deprecated. Taking `WidthProfile`
+  by value in `cluster_width`, `str_width`, `is_narrow_symbol` and
+  `is_narrow_char` is a signature change, so it waits for 0.7 with the
+  other `termite-render` changes (the Rust cookbook starters build on 0.5
+  and 0.6 alike).
 - [x] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
   `rewrite_type_selectors` through a warning `__getattr__`.
 - [x] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),

@@ -146,7 +146,7 @@ pub(crate) fn text_width(text: &str) -> u16 {
 /// Whether a marker glyph is printable and one cell wide. Markers are
 /// single-cell in every width profile, so this uses the default one.
 pub(crate) fn marker_glyph(glyph: char) -> bool {
-    crate::text::is_narrow_char(glyph, crate::text::WidthProfile::DEFAULT)
+    crate::text::is_narrow_char(glyph, &crate::text::WidthProfile::DEFAULT)
 }
 
 /// The cells of one cluster under the active width profile.

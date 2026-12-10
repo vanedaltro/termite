@@ -4931,5 +4931,5 @@ fn parse_ansi_color(name: &str) -> Option<Color> {
 /// Whether a fill or hatch glyph is one printable cluster of one cell under
 /// the active width profile (checked when the stylesheet is applied).
 fn narrow_glyph(glyph: &str) -> bool {
-    crate::text::is_narrow_symbol(glyph, crate::text::active_profile())
+    crate::text::is_narrow_symbol(glyph, &crate::text::active_profile())
 }

@@ -452,7 +452,7 @@ fn label_into(surface: &mut Raster, mut x: i32, y: i32, label: &str, style: Text
         surface.point(
             x,
             y,
-            if crate::text::is_narrow_char(glyph, crate::text::active_profile()) {
+            if crate::text::is_narrow_char(glyph, &crate::text::active_profile()) {
                 glyph
             } else {
                 '?'
