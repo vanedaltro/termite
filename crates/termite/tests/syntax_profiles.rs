@@ -337,7 +337,7 @@ mod enabled {
     fn grammar_with_an_unsupported_parser_abi_is_rejected() {
         let mut session = session();
         let language = unsafe { termite::SyntaxLanguageFn::from_raw(unsupported_abi) };
-        let message = invalid_syntax(session.register_syntax_grammar("old", language.into()));
+        let message = invalid_syntax(session.register_syntax_grammar("old", language));
         assert!(message.contains("\"old\""), "{message}");
         let catalog = session.syntax_catalog().unwrap();
         assert!(catalog.grammars.iter().all(|grammar| grammar.name != "old"));
@@ -376,14 +376,10 @@ mod enabled {
     #[test]
     fn caller_grammar_registration_lifetime_and_replacement() {
         let mut session = session();
-        invalid_syntax(
-            session.register_syntax_grammar("json", tree_sitter_powershell::LANGUAGE.into()),
-        );
-        invalid_syntax(
-            session.register_syntax_grammar("", tree_sitter_powershell::LANGUAGE.into()),
-        );
+        invalid_syntax(session.register_syntax_grammar("json", tree_sitter_powershell::LANGUAGE));
+        invalid_syntax(session.register_syntax_grammar("", tree_sitter_powershell::LANGUAGE));
         session
-            .register_syntax_grammar("pwsh", tree_sitter_powershell::LANGUAGE.into())
+            .register_syntax_grammar("pwsh", tree_sitter_powershell::LANGUAGE)
             .unwrap();
         let catalog = session.syntax_catalog().unwrap();
         let pwsh = catalog.grammars.iter().find(|g| g.name == "pwsh").unwrap();
@@ -406,13 +402,12 @@ mod enabled {
         assert_eq!(foreground(&mut session, 7, 0), Color::White);
         // Replacing the grammar recompiles its profiles' queries first.
         session
-            .register_syntax_grammar("pwsh", tree_sitter_powershell::LANGUAGE.into())
+            .register_syntax_grammar("pwsh", tree_sitter_powershell::LANGUAGE)
             .unwrap();
         assert_eq!(foreground(&mut session, 0, 0), Color::Indexed(3));
         // A replacement that would break a dependent query is rejected.
-        let message = invalid_syntax(
-            session.register_syntax_grammar("pwsh", tree_sitter_json::LANGUAGE.into()),
-        );
+        let message =
+            invalid_syntax(session.register_syntax_grammar("pwsh", tree_sitter_json::LANGUAGE));
         assert!(message.contains("\"p\""), "{message}");
         assert_eq!(foreground(&mut session, 0, 0), Color::Indexed(3));
         session

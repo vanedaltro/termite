@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let line = line?;
         let reply = match line.strip_prefix("register ") {
             Some(name) => session
-                .register_syntax_grammar(name, language.into())
+                .register_syntax_grammar(name, language)
                 .map(|()| r#"{"status":0}"#.to_owned())
                 .map_err(DocumentError::Runtime),
             None => document::execute(&mut session, &line).map(|reply| reply.to_string()),

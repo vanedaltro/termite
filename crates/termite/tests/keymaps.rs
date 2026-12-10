@@ -136,7 +136,7 @@ fn rejected_keymaps_keep_the_previous_keymap() {
     )
     .unwrap_err();
     assert_eq!(
-        error.to_string(),
+        root_cause(&error),
         "invalid binding identifier or keymap entry"
     );
     assert!(
@@ -259,4 +259,14 @@ fn keymap_outlives_component_bindings_and_applies_on_rebind() {
     let reply: Value =
         document::execute(&mut session, &json!({"op": "keymap"}).to_string()).unwrap();
     assert_eq!(reply["edit"][0]["key"], json!({"function": 2}));
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

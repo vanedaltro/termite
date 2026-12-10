@@ -367,7 +367,10 @@ pub use termite_render::{
 pub use termite_render::{BigText, BigTextFont};
 #[allow(deprecated)]
 pub use text_bidi::Direction;
-pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, TextDirection};
+pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement};
+// Also `bidi::TextDirection`; the root path is kept on purpose for the `direction` style.
+#[doc(no_inline)]
+pub use text_bidi::TextDirection;
 pub use text_width::{
     DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
     TextWidthBase, TextWidthState, WidthFallbackRow,

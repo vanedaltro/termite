@@ -18,7 +18,7 @@ fn line(session: &mut Session, row: u16) -> String {
 }
 
 fn execute(session: &mut Session, request: serde_json::Value) -> Result<serde_json::Value, String> {
-    document::execute(session, &request.to_string()).map_err(|error| error.to_string())
+    document::execute(session, &request.to_string()).map_err(|error| root_cause(&error))
 }
 
 fn pointer(session: &mut Session, column: u16, row: u16, pointer: PointerKind) {
@@ -229,4 +229,14 @@ fn heavy_strokes_follow_the_resolved_bold_style() {
     )
     .unwrap();
     assert_eq!(line(&mut session, 1), "    ┣━┫     ");
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

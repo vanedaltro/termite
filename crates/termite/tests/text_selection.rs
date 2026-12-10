@@ -103,7 +103,7 @@ fn text_selection_on_other_nodes_is_rejected() {
             .to_string(),
     )
     .unwrap_err();
-    assert!(error.to_string().contains("component 5"), "{error}");
+    assert!(root_cause(&error).contains("component 5"), "{error:?}");
     // Disabling the option is accepted on any node.
     session
         .submit(Node::button(1, "Go", 9).with_text_selection(false))
@@ -192,4 +192,14 @@ fn wide_graphemes_and_hard_breaks_use_source_offsets() {
     let selection = session.text_selection().unwrap().unwrap();
     assert_eq!((selection.start.offset, selection.end.offset), (1, 5));
     assert_eq!(selection.text, "界y\nz");
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

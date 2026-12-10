@@ -107,7 +107,7 @@ fn rejected_declarations_keep_the_previous_one() {
     )
     .unwrap_err();
     assert_eq!(
-        error.to_string(),
+        root_cause(&error),
         "breakpoint thresholds must ascend and classes must be unique identifiers"
     );
     for malformed in [
@@ -178,4 +178,14 @@ fn sizes_below_every_threshold_carry_no_class() {
     session.set_breakpoints(Breakpoints::default()).unwrap();
     assert!(session.breakpoint_classes().unwrap().is_empty());
     assert!(side_displayed(&mut session));
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

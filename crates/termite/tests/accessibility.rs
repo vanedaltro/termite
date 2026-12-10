@@ -774,7 +774,7 @@ fn invalid_overrides_are_rejected_and_keep_the_previous_scene() {
     ] {
         let request = json!({"op": "submit", "root": {"kind": "label", "key": 1, "text": "new", "accessible": accessible}});
         let error = termite::document::execute(&mut session, &request.to_string()).unwrap_err();
-        let message = error.to_string();
+        let message = root_cause(&error);
         assert!(
             message == "invalid widget configuration at component 1"
                 || message == "component 99 is not mounted",
@@ -855,7 +855,8 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
         .submit(Node::label(1, "x").with_accessible(Accessible::new().controls(42)))
         .unwrap_err();
     assert!(matches!(error, termite::Error::InvalidView(_)), "{error}");
-    assert_eq!(error.to_string(), "component 42 is not mounted");
+    assert_eq!(error.to_string(), "invalid view");
+    assert_eq!(root_cause(&error), "component 42 is not mounted");
 }
 
 #[test]
@@ -1109,4 +1110,14 @@ fn the_gallery_matches_its_semantic_snapshots() {
     }
     assert_text_snapshot("accessibility-gallery.json", &tree);
     assert_text_snapshot("accessibility-gallery.txt", &text);
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

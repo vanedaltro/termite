@@ -28,9 +28,9 @@ the release workflow refuses a tag that does not match it
 lockstep, and `termite-tui` pins `termite-render` exactly
 (`version = "=X.Y.Z"`), so a `cargo update` never pairs one release of
 `termite-tui` with another release of `termite-render`;
-`just version-check` fails when the pin differs from the version. The C ABI has its own version, reported by
-`termite_abi_version`, because the binary interface changes much less often
-than the packages. `termite-tui-ffi`, `termite-web`, `termite-bench` and
+`just version-check` fails when the pin differs from the version.
+The C ABI has its own version, reported by `termite_abi_version`, because
+the binary interface changes much less often than the packages. `termite-tui-ffi`, `termite-web`, `termite-bench` and
 `termite-ratatui-compat` are not published to crates.io and carry no
 compatibility promise of their own.
 

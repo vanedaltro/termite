@@ -233,6 +233,10 @@ operations, so clients built against an older 1.x ABI keep working.
   `ProgressBar`, `Image` (was `Img`) and `MenuItem`. The old names stay as
   deprecated constants, which still work in patterns, and the wire names
   are unchanged.
+- `termite-tui`'s dependencies use caret requirements instead of exact
+  `=` pins (API-11), so security patches reach users; `tree-sitter` stays
+  on `~0.26`, and `Cargo.lock` with `--locked` keeps CI reproducible. The
+  only exact pin left is `termite-render`.
 - `termite-render`'s serde derives are behind its new default `serde`
   feature (D-5). Types that only derived `Deserialize` (`Underline`,
   `Blink`, `BigTextFont`, `SparklineDirection`, `SparklineSummary` and
