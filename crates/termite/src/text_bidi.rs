@@ -5,14 +5,16 @@
 //! order exactly as before. [`Session::set_bidi`], the `bidi` protocol
 //! request and, for live sessions, the `TERMITE_BIDI` environment variable
 //! turn it on. Paragraph direction comes from the `direction` style
-//! property ([`Direction`]); fields and editors also follow the
+//! property ([`TextDirection`]); fields and editors also follow the
 //! `caret_movement` option ([`CaretMovement`]).
 
 use std::cell::Cell;
 
 use crate::{Error, Session};
 
-pub use termite_render::bidi::{Bidi, Direction};
+#[allow(deprecated)]
+pub use termite_render::bidi::Direction;
+pub use termite_render::bidi::{Bidi, TextDirection};
 
 /// The environment variable a live session reads its bidi setting from.
 pub const BIDI_ENV: &str = "TERMITE_BIDI";
@@ -109,7 +111,7 @@ pub(crate) fn with_session_reorders<T>(reorders: bool, scope: impl FnOnce() -> T
 }
 
 /// The bidi context of text with `direction` in the session on this thread.
-pub(crate) fn context(direction: Direction) -> Bidi {
+pub(crate) fn context(direction: TextDirection) -> Bidi {
     Bidi::new(session_reorders(), direction)
 }
 
@@ -194,7 +196,10 @@ mod tests {
         assert!(!session_reorders());
         with_session_reorders(true, || {
             assert!(session_reorders());
-            assert_eq!(context(Direction::Rtl), Bidi::new(true, Direction::Rtl));
+            assert_eq!(
+                context(TextDirection::Rtl),
+                Bidi::new(true, TextDirection::Rtl)
+            );
             with_session_reorders(false, || assert!(!session_reorders()));
             assert!(session_reorders());
         });

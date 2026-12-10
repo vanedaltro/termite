@@ -9,7 +9,7 @@ use termite::{
     BidiMode, CaretMovement, CellBuffer, Color, EditMode, Editor, InteractionInput, KeyPhase,
     KeySymbol, Modifiers, Node, PointerButton, PointerKind, Rect, RichText, Session, Size, Table,
     TableColumn, TableOptions, TableRow, Theme, Widget,
-    bidi::{Bidi, Direction, needs_bidi},
+    bidi::{Bidi, TextDirection, needs_bidi},
     document,
 };
 
@@ -268,7 +268,7 @@ fn corpus_bidi_expectations() {
             area,
             area,
             Theme::default().text,
-            Bidi::new(true, Direction::Auto),
+            Bidi::new(true, TextDirection::Auto),
         );
         let painted: String = (0..columns)
             .filter_map(|column| buffer.cell(column, 0))

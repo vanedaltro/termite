@@ -11,7 +11,7 @@
 //! default, [`Bidi::OFF`]) lays out every text exactly as before. With it
 //! on, text without right-to-left characters or explicit directional
 //! controls ([`needs_bidi`]) still skips the algorithm unless the paragraph
-//! direction is [`Direction::Rtl`].
+//! direction is [`TextDirection::Rtl`].
 //!
 //! With the `std` feature a thread can set an active context for a scope
 //! ([`with_bidi`]); rich text layout uses [`active_bidi`], which is
@@ -25,12 +25,20 @@ use unicode_bidi::{BidiClass, BidiInfo, Level, ParagraphInfo};
 
 use crate::bidi_mirroring::MIRRORS;
 
+/// The old name of [`TextDirection`].
+///
+/// Renamed in 0.6 so a glob import of `termite::*` next to
+/// `termite::immediate::*` (whose layout has its own `Direction`) is not
+/// ambiguous. Removal is planned for 0.7.
+#[deprecated(since = "0.6.0", note = "renamed to `TextDirection`")]
+pub type Direction = TextDirection;
+
 /// The paragraph direction of a text: the `direction` style property.
 #[derive(
     Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
 )]
 #[serde(rename_all = "snake_case")]
-pub enum Direction {
+pub enum TextDirection {
     /// The first strong character decides (rules P2 and P3), left to right
     /// when there is none.
     #[default]
@@ -41,7 +49,7 @@ pub enum Direction {
     Rtl,
 }
 
-impl Direction {
+impl TextDirection {
     /// The stylesheet and protocol name.
     pub const fn name(self) -> &'static str {
         match self {
@@ -64,27 +72,27 @@ impl Direction {
 pub struct Bidi {
     /// Reorder display lines into visual order.
     pub reorder: bool,
-    /// The paragraph direction. An explicit [`Direction::Rtl`] resolves
+    /// The paragraph direction. An explicit [`TextDirection::Rtl`] resolves
     /// `start` and `end` alignment to the right even without reordering.
-    pub direction: Direction,
+    pub direction: TextDirection,
 }
 
 impl Bidi {
     /// No reordering and the automatic direction: plain left-to-right layout.
     pub const OFF: Self = Self {
         reorder: false,
-        direction: Direction::Auto,
+        direction: TextDirection::Auto,
     };
 
     /// A context that reorders when `reorder` is set, with paragraph direction `direction`.
-    pub const fn new(reorder: bool, direction: Direction) -> Self {
+    pub const fn new(reorder: bool, direction: TextDirection) -> Self {
         Self { reorder, direction }
     }
 
     /// Whether laying out `text` in this context can differ from plain
     /// left-to-right layout.
     pub fn affects(&self, text: &str) -> bool {
-        self.direction == Direction::Rtl || (self.reorder && needs_bidi(text))
+        self.direction == TextDirection::Rtl || (self.reorder && needs_bidi(text))
     }
 }
 
@@ -190,11 +198,11 @@ pub fn mirror_cluster(cluster: &str) -> Option<String> {
 /// The resolved bidi levels of a text, computed once for all its lines.
 ///
 /// Hard breaks that are paragraph separators (LF, CR, NEL, U+2029) start a
-/// new paragraph, so with [`Direction::Auto`] each paragraph takes its own
+/// new paragraph, so with [`TextDirection::Auto`] each paragraph takes its own
 /// direction from its first strong character.
 pub struct BidiText<'text> {
     info: Option<BidiInfo<'text>>,
-    direction: Direction,
+    direction: TextDirection,
 }
 
 impl core::fmt::Debug for BidiText<'_> {
@@ -212,11 +220,11 @@ impl<'text> BidiText<'text> {
     /// that [`needs_bidi`] rejects in a paragraph that is not explicitly
     /// right to left, nothing is computed and every line keeps its order.
     pub fn new(text: &'text str, bidi: Bidi) -> Self {
-        let run = bidi.reorder && (bidi.direction == Direction::Rtl || needs_bidi(text));
+        let run = bidi.reorder && (bidi.direction == TextDirection::Rtl || needs_bidi(text));
         let level = match bidi.direction {
-            Direction::Auto => None,
-            Direction::Ltr => Some(Level::ltr()),
-            Direction::Rtl => Some(Level::rtl()),
+            TextDirection::Auto => None,
+            TextDirection::Ltr => Some(Level::ltr()),
+            TextDirection::Rtl => Some(Level::rtl()),
         };
         Self {
             info: run.then(|| BidiInfo::new(text, level)),
@@ -233,8 +241,10 @@ impl<'text> BidiText<'text> {
     pub fn is_rtl(&self, offset: usize) -> bool {
         match &self.info {
             Some(info) => paragraph(info, offset)
-                .map_or(self.direction == Direction::Rtl, |para| para.level.is_rtl()),
-            None => self.direction == Direction::Rtl,
+                .map_or(self.direction == TextDirection::Rtl, |para| {
+                    para.level.is_rtl()
+                }),
+            None => self.direction == TextDirection::Rtl,
         }
     }
 
@@ -385,7 +395,7 @@ mod tests {
             .collect()
     }
 
-    const ON: Bidi = Bidi::new(true, Direction::Auto);
+    const ON: Bidi = Bidi::new(true, TextDirection::Auto);
 
     #[test]
     fn prefilter_accepts_only_rtl_and_explicit_controls() {
@@ -444,7 +454,7 @@ mod tests {
     fn brackets_mirror_in_right_to_left_runs() {
         assert_eq!(visual("(שלום)", ON), "(םולש)");
         assert_eq!(
-            visual("a (b) c", Bidi::new(true, Direction::Rtl)),
+            visual("a (b) c", Bidi::new(true, TextDirection::Rtl)),
             "a (b) c"
         );
         assert_eq!(mirror('('), Some(')'));
@@ -459,7 +469,7 @@ mod tests {
         // L1: the trailing space of a right-to-left paragraph sits on the
         // left, where the line ends.
         assert_eq!(visual("שלום ", ON), " םולש");
-        assert_eq!(visual("abc ", Bidi::new(true, Direction::Rtl)), " abc");
+        assert_eq!(visual("abc ", Bidi::new(true, TextDirection::Rtl)), " abc");
     }
 
     #[test]
@@ -472,7 +482,7 @@ mod tests {
         }
         let off = BidiText::new("שלום", Bidi::OFF);
         assert!(!off.reorders() && !off.is_rtl(0));
-        let explicit = BidiText::new("שלום", Bidi::new(false, Direction::Rtl));
+        let explicit = BidiText::new("שלום", Bidi::new(false, TextDirection::Rtl));
         assert!(!explicit.reorders() && explicit.is_rtl(0));
     }
 
@@ -496,13 +506,13 @@ mod tests {
 
     #[test]
     fn direction_names_round_trip() {
-        for direction in [Direction::Auto, Direction::Ltr, Direction::Rtl] {
-            assert_eq!(Direction::from_name(direction.name()), Some(direction));
+        for direction in [TextDirection::Auto, TextDirection::Ltr, TextDirection::Rtl] {
+            assert_eq!(TextDirection::from_name(direction.name()), Some(direction));
         }
-        assert_eq!(Direction::from_name("up"), None);
-        assert!(Bidi::new(false, Direction::Rtl).affects("abc"));
-        assert!(!Bidi::new(false, Direction::Auto).affects("שלום"));
-        assert!(Bidi::new(true, Direction::Auto).affects("שלום"));
-        assert!(!Bidi::new(true, Direction::Ltr).affects("abc"));
+        assert_eq!(TextDirection::from_name("up"), None);
+        assert!(Bidi::new(false, TextDirection::Rtl).affects("abc"));
+        assert!(!Bidi::new(false, TextDirection::Auto).affects("שלום"));
+        assert!(Bidi::new(true, TextDirection::Auto).affects("שלום"));
+        assert!(!Bidi::new(true, TextDirection::Ltr).affects("abc"));
     }
 }

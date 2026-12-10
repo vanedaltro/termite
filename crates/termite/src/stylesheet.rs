@@ -1556,7 +1556,7 @@ enum Value {
     Pointer(&'static str),
     Align(TextAlign),
     Overflow(TextOverflow),
-    Direction(crate::Direction),
+    Direction(crate::TextDirection),
     ScrollOverflow(ScrollbarVisibility),
     WordWrap(bool),
     /// `text-wrap: unicode`: word wrap at UAX #14 line-break opportunities.
@@ -2688,7 +2688,7 @@ impl Styles {
         &self,
         path: &[&Node],
         context: SelectorContext<'_>,
-    ) -> Option<crate::Direction> {
+    ) -> Option<crate::TextDirection> {
         if !self.uses_direction {
             return None;
         }
@@ -4536,7 +4536,7 @@ fn parse_declaration(property: &str, value: &str) -> Option<Vec<Declaration>> {
             Property::LinePad => Value::Cells(value.parse::<std::num::NonZeroU16>().ok()?.get()),
             Property::TextWrap if value == "unicode" => Value::UnicodeWrap,
             Property::TextWrap => Value::WordWrap(keyword(value, "wrap", "nowrap")?),
-            Property::Direction => Value::Direction(crate::Direction::from_name(value)?),
+            Property::Direction => Value::Direction(crate::TextDirection::from_name(value)?),
             Property::TextOverflow => Value::Overflow(match value {
                 "fold" => TextOverflow::Wrap,
                 "clip" => TextOverflow::Clip,

@@ -6,7 +6,7 @@ extern crate alloc;
 use termite_render::{
     BigText, BigTextFont, CellBuffer, ClockFormat, Color, Progress, Rect, RichText, Size, Style,
     TextAlign, TextAttributeOverrides, TextSpan, TextStyle, WallTime,
-    bidi::{Bidi, Direction},
+    bidi::{Bidi, TextDirection},
     sparkline,
 };
 
@@ -52,7 +52,7 @@ pub fn render_clock(unix_seconds: i64, offset_seconds: i32) -> Option<CellBuffer
 pub fn render_bidi_label(label: &str, columns: u16) -> Option<CellBuffer> {
     let mut frame = CellBuffer::new(Size::new(columns, 1))?;
     let screen = Rect::new(0, 0, columns, 1);
-    let bidi = Bidi::new(true, Direction::Auto);
+    let bidi = Bidi::new(true, TextDirection::Auto);
     frame.paint_with_bidi(
         &RichText::plain(label),
         screen,

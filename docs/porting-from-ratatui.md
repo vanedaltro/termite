@@ -18,7 +18,7 @@ Termite frame.
 | `Terminal<B: Backend>` | `immediate::ImmediateTerminal` | One type; the backend and viewport are `SessionOptions` |
 | `ratatui::init()` / `restore()` | `ImmediateTerminal::live(theme)` / `close()` | Termite also restores the terminal when the session drops |
 | `Viewport::Inline(n)` | `SessionOptions { viewport: Viewport::Inline { rows: n }, .. }` | Also `Fixed`; `headless` for tests |
-| `terminal.draw(\|frame\| ...)` | `terminal.draw(\|frame\| ...)` | Returns the painted `termite::Frame` |
+| `terminal.draw(\|frame\| ...)` | `terminal.draw(\|frame\| ...)` | Returns the painted `termite::RenderedFrame` |
 | `Frame::area()` | `Frame::area()` | |
 | `Frame::render_widget` / `render_stateful_widget` | the same names | |
 | `Frame::buffer_mut()` | `Frame::buffer_mut()` | |

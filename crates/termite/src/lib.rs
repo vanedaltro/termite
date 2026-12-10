@@ -366,7 +366,9 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
-pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, Direction};
+#[allow(deprecated)]
+pub use text_bidi::Direction;
+pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, TextDirection};
 pub use text_width::{
     DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
     TextWidthBase, TextWidthState, WidthFallbackRow,
