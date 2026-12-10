@@ -49,6 +49,38 @@ var (
 	ErrUnknownID = errors.New("tui: no mounted node has this id")
 )
 
+// MinABIMinor is the oldest ABI 1 minor the tui and ui packages work with
+// (ABI 1.148 added the timer continue control). Open fails with an
+// *ABIMismatchError when the loaded library is older.
+const MinABIMinor = 148
+
+// ABIMismatchError reports a loaded library whose ABI major is not 1 or
+// whose minor is below MinABIMinor. It unwraps to termite.ErrUnsupported,
+// so errors.Is(err, termite.ErrUnsupported) holds.
+type ABIMismatchError struct {
+	// Major and Minor are the loaded library's ABI version.
+	Major, Minor uint32
+}
+
+// Error describes the mismatch.
+func (e *ABIMismatchError) Error() string {
+	return fmt.Sprintf("tui: the Termite library has ABI %d.%d; this package needs ABI 1.%d or a later 1.x",
+		e.Major, e.Minor, MinABIMinor)
+}
+
+// Unwrap returns termite.ErrUnsupported.
+func (e *ABIMismatchError) Unwrap() error { return termite.ErrUnsupported }
+
+// checkABI reports an *ABIMismatchError unless version (major in the upper
+// 16 bits) is ABI 1.MinABIMinor or a later 1.x.
+func checkABI(version uint32) error {
+	major, minor := version>>16, version&0xFFFF
+	if major != 1 || minor < MinABIMinor {
+		return &ABIMismatchError{Major: major, Minor: minor}
+	}
+	return nil
+}
+
 // bindingBase is the first action id of key bindings; node keys stay below it.
 const bindingBase = uint64(1) << 40
 
@@ -92,8 +124,12 @@ type loopState struct {
 
 // Open starts a session configured by options, enables cross-goroutine
 // wakeups, registers the theme tokens, bindings and stylesheet, and returns
-// the app. Call Close to release it.
+// the app. Call Close to release it. A library older than ABI
+// 1.MinABIMinor fails with an *ABIMismatchError before a session opens.
 func Open(options ...Option) (*App, error) {
+	if err := checkABI(termite.ABIVersion()); err != nil {
+		return nil, err
+	}
 	cfg := defaultConfig()
 	for _, option := range options {
 		if err := option(&cfg); err != nil {
@@ -144,12 +180,12 @@ func (app *App) setup() error {
 			return err
 		}
 	}
-	// DefaultTokens are fallbacks (ABI 1.137): a theme selected later
+	// The default tokens are fallbacks (ABI 1.137): a theme selected later
 	// replaces every one of them. WithToken colors are explicit overrides.
 	tokens := map[string]uint32{}
 	fallback := map[string]bool{}
 	if app.cfg.theme == "" {
-		for name, color := range DefaultTokens {
+		for name, color := range defaultTokens {
 			tokens[name] = color
 			fallback[name] = true
 		}

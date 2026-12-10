@@ -69,17 +69,39 @@ func NewReactiveFunc[T any](owner DOMNode, initial T, equal func(a, b T) bool, o
 	return r
 }
 
-// NewComputed returns a read-only reactive value computed by fn from other
-// reactive values of the same owner. It is recomputed after each of their
-// changes, and its watchers run when the result differs.
-func NewComputed[T comparable](owner DOMNode, fn func() T, options ...ReactiveOption) *Reactive[T] {
+// ReadOnly is a value that can be read but not set: a *Reactive or a
+// *Computed.
+type ReadOnly[T any] interface {
+	Get() T
+}
+
+// Computed is a read-only value computed from reactive values. It has no
+// Set, so writing to it is a compile-time error.
+type Computed[T any] struct {
+	r *Reactive[T]
+}
+
+// NewComputed returns a read-only value computed by fn from other reactive
+// values of the same owner. It is recomputed after each of their changes,
+// and its watchers run when the result differs.
+func NewComputed[T comparable](owner DOMNode, fn func() T, options ...ReactiveOption) *Computed[T] {
 	var zero T
 	r := NewReactive(owner, zero, options...)
 	r.compute = fn
-	return r
+	return &Computed[T]{r: r}
 }
 
-// Get returns the current value (a computed value is computed afresh).
+// Get computes the current value afresh.
+func (c *Computed[T]) Get() T { return c.r.Get() }
+
+// Watch adds a watcher called with the old and new values when the
+// computed result changes; it returns c.
+func (c *Computed[T]) Watch(fn func(old, new T)) *Computed[T] {
+	c.r.Watch(fn)
+	return c
+}
+
+// Get returns the current value.
 func (r *Reactive[T]) Get() T {
 	if r.compute != nil {
 		return r.compute()
@@ -87,12 +109,8 @@ func (r *Reactive[T]) Get() T {
 	return r.value
 }
 
-// Set validates and stores a new value (see Reactive). It panics on a
-// computed value, which is read-only.
+// Set validates and stores a new value (see Reactive).
 func (r *Reactive[T]) Set(value T) {
-	if r.compute != nil {
-		panic("ui: a computed reactive value is read-only")
-	}
 	if r.validate != nil {
 		value = r.validate(value)
 	}

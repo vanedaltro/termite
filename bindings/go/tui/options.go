@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -33,12 +34,21 @@ func defaultConfig() config {
 	return config{columns: 80, rows: 24, eventBuffer: 256, realTimeClock: true}
 }
 
-// DefaultTokens are the stylesheet color tokens ($accent, $primary, ...)
-// registered when no theme is chosen: Termite's dark palette, the same
+// DefaultTokens returns the stylesheet color tokens ($accent, $primary,
+// ...) registered when no theme is chosen: Termite's dark palette, the same
 // values the Python application layer registers. Colors are 0xRRGGBB.
 // They are fallback tokens, so switching to a theme later (for example
-// with the switch_theme operation) replaces all of them.
-var DefaultTokens = map[string]uint32{
+// with the switch_theme operation) replaces all of them. Each call returns
+// a new map; change the colors of an app with WithToken.
+func DefaultTokens() map[string]uint32 {
+	tokens := make(map[string]uint32, len(defaultTokens))
+	for name, color := range defaultTokens {
+		tokens[name] = color
+	}
+	return tokens
+}
+
+var defaultTokens = map[string]uint32{
 	"accent": 0x61D6CF, "primary": 0x81B6FF, "secondary": 0x93A7CC,
 	"foreground": 0xE6EDF5, "background": 0x151A22, "surface": 0x202834,
 	"panel": 0x283547, "boost": 0x36465C, "success": 0x81D697,
@@ -55,14 +65,17 @@ func WithHeadless() Option {
 	return func(c *config) error { c.headless = true; return nil }
 }
 
-// WithSize sets the headless screen size (default 80x24). Live sessions
-// use the terminal's size.
-func WithSize(columns, rows uint16) Option {
+// WithSize sets the headless screen size (default 80x24), from 1 to 65535
+// cells each way. Live sessions use the terminal's size.
+func WithSize(columns, rows int) Option {
 	return func(c *config) error {
-		if columns == 0 || rows == 0 {
+		if columns <= 0 || rows <= 0 {
 			return fmt.Errorf("tui: size %dx%d must be positive", columns, rows)
 		}
-		c.columns, c.rows = columns, rows
+		if columns > math.MaxUint16 || rows > math.MaxUint16 {
+			return fmt.Errorf("tui: size %dx%d is larger than 65535x65535", columns, rows)
+		}
+		c.columns, c.rows = uint16(columns), uint16(rows)
 		return nil
 	}
 }
@@ -101,7 +114,7 @@ func WithTitle(title string) Option {
 }
 
 // WithTheme switches to a built-in or registered theme instead of
-// registering DefaultTokens.
+// registering the DefaultTokens.
 func WithTheme(name string) Option {
 	return func(c *config) error { c.theme = name; return nil }
 }

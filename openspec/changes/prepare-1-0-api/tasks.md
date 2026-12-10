@@ -83,20 +83,20 @@ Work packages:
   everywhere.
 - [x] 1.12 [PY] API-07: make `Log.line_count` read-only and rename
   `reactive.stored` to `_stored`.
-- [ ] 1.13 [GO] API-17 and API-24: typed `Error` constants with names; the
+- [x] 1.13 [GO] API-17 and API-24: typed `Error` constants with names; the
   wrong codes at `session.go:201,355` become `ErrUnsupported`. Add
   `NodeKind`, `InputKind` and `EventKind`, and
   `Poll(timeout time.Duration)`.
-- [ ] 1.14 [GO] API-24: replace `DefaultTokens` and `Roles` with functions
+- [x] 1.14 [GO] API-24: replace `DefaultTokens` and `Roles` with functions
   that return copies, and make `NewComputed` return `*Computed[T]`.
-- [ ] 1.15 [GO] API-08: `NotifyOption` and `AnnounceOption` over
+- [x] 1.15 [GO] API-08: `NotifyOption` and `AnnounceOption` over
   unexported config structs, plus the `Severity` and `ButtonVariant`
   constants.
-- [ ] 1.16 [GO] API-07: move the parity helpers to `internal/parity`, and
+- [x] 1.16 [GO] API-07: move the parity helpers to `internal/parity`, and
   unexport `UpdateMode`, `RewriteTypeSelectors` and the `termite-install`
   helpers.
-- [ ] 1.17 [GO] API-23: `tui.WithSize(int, int)` and a consistent `Node` ID
-  getter.
+- [x] 1.17 [GO] API-23: `tui.WithSize(int, int)` and a consistent `Node` ID
+  getter. (`Node.GetID`; `IDValue` is deprecated until 0.7.)
 - [x] 1.18 [CL] API-25: make the C++ `Session(bool, ...)` constructor
   `explicit`, add `live()` and `headless()`, and make the move assignment
   `noexcept`.
@@ -129,7 +129,7 @@ Work packages:
   to do.
 - [ ] 1.25 [PY] API-29: set `requires-python >= 3.10`, test 3.10 to 3.14 in
   CI, and add the classifiers.
-- [ ] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
+- [x] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
 
 ## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)
 
@@ -176,10 +176,10 @@ Work packages:
 - [x] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),
   deprecate the `millis=` and flag keywords, and add `InputKind` (with
   `Input` deprecated).
-- [ ] 2.10 [PY] [GO] API-30: deprecate `ScrollView` in both bindings.
-  Python part done in 0.6 (`widgets.ScrollView` warns); the Go part
-  is open.
-- [ ] 2.11 [GO] API-23: forward `ui.Pilot` and `StartHeadless` from
+- [x] 2.10 [PY] [GO] API-30: deprecate `ScrollView` in both bindings.
+  Python part done in 0.6 (`widgets.ScrollView` warns); Go part done in
+  0.6 (`ui.ScrollView` and `NewScrollView` are deprecated).
+- [x] 2.11 [GO] API-23: forward `ui.Pilot` and `StartHeadless` from
   `tui/tuitest` and deprecate the `ui` copies (D-23).
 - [x] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
   add `initializer_list` overloads.
@@ -199,15 +199,17 @@ Work packages:
 - [x] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,
   `TermiteError.op`, module-level `abi_version()`/`capabilities()`, a
   cached `_load`, `Session.call`, and `__version__`.
-- [ ] 3.4 [PY] [GO] API-27: `snapshot_attributed`, the Log and Widget
+- [x] 3.4 [PY] [GO] API-27: `snapshot_attributed`, the Log and Widget
   scroll methods, `DataTable.move_cursor`/`sort`, and
   `Widget.runtime_key`. Move the tests and benchmarks off private
   attributes.
   Python part done in 0.6 (`Session.snapshot_attributed`, the Widget
   and `Log` scroll methods, `DataTable.move_cursor`/`sort`,
-  `Widget.runtime_key`; tests and benchmarks moved off `_key`/`_call`); the
-  Go part is open.
-- [ ] 3.5 [GO] API-27: `tui.MinABIMinor`, a typed `ABIMismatchError`, and
+  `Widget.runtime_key`; tests and benchmarks moved off `_key`/`_call`). Go
+  part done in 0.6 (`Session.SnapshotAttributed`, the widget and `Log`
+  scroll methods, `DataTable.MoveCursor` and `Sort`; `Widget.Key` was
+  already public).
+- [x] 3.5 [GO] API-27: `tui.MinABIMinor`, a typed `ABIMismatchError`, and
   the `OpenHeadless`/`OpenLive` aliases.
 - [x] 3.6 [CL] API-27: C++ `snapshot_attributed`,
   `event_loop_features()` and `handle()`; Lua `snapshot_attributed` and

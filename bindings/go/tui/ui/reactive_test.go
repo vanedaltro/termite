@@ -51,7 +51,7 @@ type Thermostat struct {
 	ui.App
 	Target *ui.Reactive[int]
 	Unit   *ui.Reactive[string]
-	Label  *ui.Reactive[string]
+	Label  *ui.Computed[string]
 	calls  []string
 }
 
@@ -102,14 +102,14 @@ func TestWatchValidateAndCompute(t *testing.T) {
 	if want := []string{"label 30°F"}; !reflect.DeepEqual(app.calls, want) {
 		t.Fatalf("watchers %v, want %v", app.calls, want)
 	}
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Fatal("setting a computed value must panic")
-			}
-		}()
-		app.Label.Set("x")
-	}()
+	// A computed value is read-only at compile time: it has no Set.
+	if _, ok := reflect.TypeOf(app.Label).MethodByName("Set"); ok {
+		t.Fatal("a computed value must not have a Set method")
+	}
+	readers := []ui.ReadOnly[string]{app.Label, app.Unit}
+	if readers[0].Get() != "30°F" || readers[1].Get() != "F" {
+		t.Fatalf("read-only values %q %q", readers[0].Get(), readers[1].Get())
+	}
 	pilot.Pause()
 	if got := lines(t, pilot, 2); got[0] != "30"+strings.Repeat(" ", 18) || got[1] != "30°F"+strings.Repeat(" ", 16) {
 		t.Fatalf("screen %q", got)

@@ -161,7 +161,7 @@ func tuitestClose(pilot *tuitest.AppPilot) (any, error) { return pilot.Close() }
 func TestAnUnknownBoundActionFailsTheApp(t *testing.T) {
 	app := NewEditor()
 	pilot := tuitest.RunTest(t, app, 40, 10)
-	if err := pilot.Pilot().Press("x"); !errors.Is(err, ui.ErrUnknownAction) {
+	if err := pilot.Headless().Press("x"); !errors.Is(err, ui.ErrUnknownAction) {
 		t.Fatalf("pressing x: %v", err)
 	}
 	if _, err := pilot.Close(); !errors.Is(err, ui.ErrUnknownAction) {

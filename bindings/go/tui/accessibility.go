@@ -5,9 +5,11 @@ import (
 	"fmt"
 )
 
-// Roles are the WAI-ARIA 1.2 role names an Accessibility override accepts
-// (ABI 1.140).
-var Roles = []string{
+// Roles returns the WAI-ARIA 1.2 role names an Accessibility override
+// accepts (ABI 1.140), as a new slice on each call.
+func Roles() []string { return append([]string(nil), roles...) }
+
+var roles = []string{
 	"application", "dialog", "alertdialog", "region", "group", "banner", "contentinfo",
 	"heading", "text", "paragraph", "button", "checkbox", "switch", "radio", "radiogroup",
 	"combobox", "listbox", "option", "list", "listitem", "tree", "treeitem", "table", "grid",
@@ -18,14 +20,14 @@ var Roles = []string{
 }
 
 var knownRoles = func() map[string]bool {
-	known := make(map[string]bool, len(Roles))
-	for _, role := range Roles {
+	known := make(map[string]bool, len(roles))
+	for _, role := range roles {
 		known[role] = true
 	}
 	return known
 }()
 
-// CheckRole reports an error unless role is empty or one of Roles.
+// CheckRole reports an error unless role is empty or one of Roles().
 func CheckRole(role string) error {
 	if role != "" && !knownRoles[role] {
 		return fmt.Errorf("tui: unknown accessibility role %q; use a WAI-ARIA 1.2 role such as \"button\", \"img\" or \"status\"", role)
@@ -65,7 +67,7 @@ type Accessibility struct {
 	Name string
 	// Description is read after the name.
 	Description string
-	// Role is a WAI-ARIA 1.2 role name (see Roles), such as "img".
+	// Role is a WAI-ARIA 1.2 role name (see Roles()), such as "img".
 	Role string
 	// Live announces changes of the node's name or value.
 	Live Politeness

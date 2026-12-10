@@ -57,8 +57,9 @@ at `3ce33ce`. The bare-metal consumer built at `783d95a`.
 [Local release audit](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md#isolated-consumer-installation)
 
 The Go binding also passed the staged consumer suite with Go 1.22.12,
-the minimum version series declared in its module. The source-archive
-run at `03200ae` used Go 1.27.4.
+then the minimum version series of its module; from 0.6 the module
+declares Go 1.24, the series CI builds with. The source-archive run at
+`03200ae` used Go 1.27.4.
 [Go module](../bindings/go/go.mod) · [CI toolchain](../.github/workflows/foundation.yml)
 
 | Profile | Verification on the candidate | Behavior and fallback |

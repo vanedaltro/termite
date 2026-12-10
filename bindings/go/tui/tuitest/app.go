@@ -22,7 +22,7 @@ import (
 // its workers, so a test leaks no goroutines.
 type AppPilot struct {
 	t     testing.TB
-	pilot *ui.Pilot
+	pilot *HeadlessPilot
 	done  bool
 }
 
@@ -30,7 +30,7 @@ type AppPilot struct {
 // pilot for it. Options such as ui.WithScreenReader apply to the session.
 func RunTest(t testing.TB, root ui.AppElement, columns, rows int, options ...ui.RunOption) *AppPilot {
 	t.Helper()
-	pilot, err := ui.StartHeadless(root, columns, rows, options...)
+	pilot, err := StartHeadless(root, columns, rows, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,8 +48,14 @@ func RunTest(t testing.TB, root ui.AppElement, columns, rows int, options ...ui.
 // App returns the app under test.
 func (p *AppPilot) App() *ui.App { return p.pilot.App() }
 
-// Pilot returns the underlying ui.Pilot, whose methods return errors.
-func (p *AppPilot) Pilot() *ui.Pilot { return p.pilot }
+// Headless returns the underlying HeadlessPilot, whose methods return
+// errors instead of failing the test.
+func (p *AppPilot) Headless() *HeadlessPilot { return p.pilot }
+
+// Pilot returns the underlying deprecated ui.Pilot.
+//
+// Deprecated: Use [AppPilot.Headless]. Pilot will be removed in 0.7.
+func (p *AppPilot) Pilot() *ui.Pilot { return p.pilot.legacy.(*ui.Pilot) }
 
 func (p *AppPilot) check(err error) {
 	p.t.Helper()

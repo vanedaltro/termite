@@ -39,7 +39,7 @@ func TestBuildersReturnCopies(t *testing.T) {
 	if data, _ := tui.JSON(base); string(data) != `{"key":1,"kind":"label","text":"a"}` {
 		t.Fatalf("the base node changed: %s", data)
 	}
-	if styled.IDValue() != "x" || styled.Kind() != "label" {
+	if styled.GetID() != "x" || base.GetID() != "" || styled.Kind() != "label" {
 		t.Fatalf("styled %v", styled)
 	}
 	parent := tui.Column(tui.Label("one"))

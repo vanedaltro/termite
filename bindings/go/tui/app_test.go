@@ -83,6 +83,8 @@ func TestOptionsAreValidated(t *testing.T) {
 		want   string
 	}{
 		{tui.WithSize(0, 3), "must be positive"},
+		{tui.WithSize(-1, 3), "must be positive"},
+		{tui.WithSize(70000, 3), "larger than 65535x65535"},
 		{tui.WithBinding("hyper+x", "go", ""), "unknown modifier"},
 		{tui.WithBinding("x", "", ""), "needs an action"},
 		{tui.WithEventBuffer(-1), "negative"},
@@ -483,6 +485,22 @@ func TestChartsAppendPoints(t *testing.T) {
 	}
 }
 
+func TestDefaultTokensAndRolesReturnCopies(t *testing.T) {
+	tokens := tui.DefaultTokens()
+	panel := tokens["panel"]
+	tokens["panel"] = 0
+	delete(tokens, "accent")
+	if again := tui.DefaultTokens(); again["panel"] != panel || again["accent"] == 0 {
+		t.Fatalf("changing a returned map changed the defaults: %v", again)
+	}
+	roles := tui.Roles()
+	first := roles[0]
+	roles[0] = "bogus"
+	if tui.Roles()[0] != first || tui.CheckRole("bogus") == nil {
+		t.Fatal("changing the returned roles changed the accepted roles")
+	}
+}
+
 func TestSwitchingThemeReplacesEveryDefaultToken(t *testing.T) {
 	app := open(t, tui.WithSize(12, 2),
 		tui.WithStylesheet("#p { color: $panel; }\n#a { color: $accent; }"),
@@ -492,7 +510,7 @@ func TestSwitchingThemeReplacesEveryDefaultToken(t *testing.T) {
 	}
 	pilot := tuitest.New(t, app)
 	pilot.ScreenText()
-	if got := cellForeground(t, app, 0, 0); got != 0x01000000|tui.DefaultTokens["panel"] {
+	if got := cellForeground(t, app, 0, 0); got != 0x01000000|tui.DefaultTokens()["panel"] {
 		t.Fatalf("panel before switching: %#x", got)
 	}
 	if _, err := app.Call("switch_theme", map[string]any{"name": "light"}); err != nil {

@@ -294,7 +294,7 @@ The [Python application guide](python-apps.md) describes it.
 
 ## Go
 
-Use Go 1.22 or later and a C compiler for cgo. The example uses a
+Use Go 1.24 or later and a C compiler for cgo. The example uses a
 local module replacement so the Go code and native library come from
 the same archive.
 

@@ -22,7 +22,7 @@ start from a checklist that mirrors this guide.
 ## Getting set up
 
 You need Rust 1.88 or newer. The language bindings also need a C and C++
-compiler, Python 3.9 or newer, Go 1.22 or newer and Lua 5.4 with pkg-config. The
+compiler, Python 3.9 or newer, Go 1.24 or newer and Lua 5.4 with pkg-config. The
 [installation guide](docs/install.md) lists the platform details.
 
 The [`justfile`](justfile) wraps the common commands. Install

@@ -10,15 +10,26 @@ The Go module `github.com/vanedaltro/termite/bindings/go` has three layers:
 - `tui` is the lighter layer underneath: functional options, a
   declarative node builder, `Run(ctx)` with typed events on a channel and
   goroutine-safe `Post`. [Reference below](#the-tui-package).
-- `termite` is the low-level binding. It mirrors the C ABI: `Open`,
-  `Runtime` for scene-protocol requests, `Poll`, `Waker` and the snapshot
-  calls. It stays supported and unchanged.
+- `termite` is the low-level binding. It mirrors the C ABI: `Open` (or
+  `OpenHeadless` and `OpenLive`), `Runtime` for scene-protocol requests,
+  `Poll(timeout time.Duration)`, `Waker` and the snapshot calls
+  (`Snapshot`, `SnapshotAttributed`). Node, input and event kinds are typed
+  (`NodeKind`, `InputKind`, `EventKind`, each with `String()`), and every
+  C status code has a named `Error` constant (`ErrInvalidArgument` to
+  `ErrQueueFull`), so callers test with `errors.Is(err,
+  termite.ErrUnsupported)`. A missing library feature or an ABI major
+  other than 1 is `ErrUnsupported`. The text of `Error()` is not part of
+  the compatibility promise.
 
 Both upper layers are pure Go over `termite.Session.Runtime`. They need the
 same cgo setup as the low-level binding (see the
-[installation guide](install.md#go)), Go 1.22 or later and ABI 1.136, which
-added the wakeable event loop. With a release, the installer
-command fetches the matching prebuilt library and prints that setup
+[installation guide](install.md#go)), Go 1.24 or later and ABI 1.148
+(`tui.MinABIMinor`). `tui.Open` and `ui.Run` check the loaded library
+first and fail with a `*tui.ABIMismatchError`, which matches
+`termite.ErrUnsupported`, instead of failing mid-run. A build with cgo
+disabled stops with a compiler error that names `CGO_ENABLED=1`. With a
+release, the installer command fetches the matching prebuilt library and
+prints that setup
 ([prebuilt packages](install.md#go-module-and-installer)):
 
 ```sh
@@ -150,7 +161,29 @@ before the widget mounts or call `Refresh` after.
 | `TabbedContent`, `TabPane`, `Tabs` | `panes` (tabs) | `TabActivated`, `TabsActivated` |
 | `Split` | `split` | `SplitResized` |
 | `Header`, `Footer`, `Rule`, `Placeholder`, `LoadingIndicator` | chrome | |
-| `Container`, `Vertical`, `Horizontal`, `VerticalScroll`, `ScrollView`, `HorizontalScroll`, `Grid`, `Center`, `Middle` | `column` or `row` | |
+| `Container`, `Vertical`, `Horizontal`, `VerticalScroll`, `HorizontalScroll`, `Grid`, `Center`, `Middle` | `column` or `row` | |
+
+`ScrollView` is deprecated since 0.6 and is removed in 0.7: it is the same
+as `VerticalScroll`, while Textual's `ScrollView` is a different widget.
+Use `VerticalScroll`.
+
+Scrolling and cursors have methods too. On a scrolling container,
+`ScrollTo(x, y)`, `ScrollHome()` and `ScrollEnd()` move the viewport, and
+`ScrollVisible()` on any widget scrolls its enclosing regions until it is
+in view. A `Log` has the same `ScrollTo`, `ScrollHome` and `ScrollEnd`,
+plus `ScrollOffset()`. `DataTable.MoveCursor(rowKey, columnKey)` moves the
+cursor (an empty key keeps that coordinate), and
+`DataTable.Sort(columnKeys, reverse)` orders the rows by the text of
+those columns. `Widget.Key()` is the runtime key for raw `App.Call`
+requests.
+
+`App.Notify(message, options...)` shows a toast. Its options are
+`ui.NotifyTitle`, `ui.NotifyTimeout` and
+`ui.WithSeverity(ui.SeverityWarning)` (`SeverityInformation`, the default,
+`SeverityWarning` or `SeverityError`). `ui.Variant(ui.ButtonPrimary)`
+styles a button through the class `-primary`; the constants are
+`ButtonDefault`, `ButtonPrimary`, `ButtonSuccess`, `ButtonWarning` and
+`ButtonError`.
 
 Queries take a type parameter: `ui.Query[*Task](app, "")` lists every
 task on the active screen, `ui.QueryOne[*ui.Label](node, "#status")`
@@ -195,6 +228,10 @@ target := ui.NewReactive(app, 20).
 	Watch(func(old, new int) { ui.MustQueryOne[*ui.Label](app, "#reading").Update(fmt.Sprint(new)) })
 label := ui.NewComputed(app, func() string { return fmt.Sprintf("%d°%s", target.Get(), unit.Get()) })
 ```
+
+`NewComputed` returns a `*Computed[T]`, which has `Get` and `Watch` but no
+`Set`, so writing to a computed value does not compile. Both
+`*Reactive[T]` and `*Computed[T]` satisfy `ui.ReadOnly[T]`.
 
 `Set` validates the value; when it changed and the owner is mounted, the
 watchers run with the old and new values, the owner's computed values are
@@ -297,8 +334,8 @@ c.Add(
 ```
 
 The options are `ui.AccessibleName`, `ui.AccessibleDescription`, `ui.Role`
-(a WAI-ARIA 1.2 role such as `"img"`), `ui.Live` and `ui.AccessibleHidden`,
-with getters and setters on every widget (`SetAccessibleName`, `SetRole`,
+(a WAI-ARIA 1.2 role such as `"img"`; `tui.Roles()` lists them), `ui.Live`
+and `ui.AccessibleHidden`, with getters and setters on every widget (`SetAccessibleName`, `SetRole`,
 ...); `ui.Accessible(tui.Accessibility{...})` sets the whole override,
 including relationships to other widgets by id. An unknown role or live
 value panics. Rendering never changes. `App.Announce(text)` queues a
@@ -393,12 +430,19 @@ follow the size. Its cleanup
 exits the app and waits for its workers, so a test leaks no goroutines.
 `App.LogOperations` records the protocol requests a change sends.
 
+`tuitest.StartHeadless(app, columns, rows)` returns the same pilot as a
+`*tuitest.HeadlessPilot` whose methods return errors instead of failing a
+test, for programs and benchmarks; `AppPilot.Headless()` returns the one
+under a `RunTest` pilot. `ui.StartHeadless`, `ui.Pilot` and
+`AppPilot.Pilot()` are deprecated since 0.6 and are removed in 0.7; they
+forward to the same implementation.
+
 `tests/parity/*.json` scripts drive the Python apps and their Go ports
 alike: `tests/python/test_app_parity.py` records every frame, styles
 included, in `tests/parity/<app>.frames`, and the Go example tests replay
-the scripts with `tuitest.ScriptFrames` and compare frame by frame. The
-counter, to-do and stopwatch ports draw all 12, 19 and 18 frames
-identically.
+the scripts with the module's internal `parity` helpers and compare frame
+by frame. The counter, to-do and stopwatch ports draw all 12, 19 and 18
+frames identically.
 
 ## Compared with the Python layer
 
@@ -508,7 +552,7 @@ go run ./examples/app_counter --headless  # scripted; prints the last frame
 | Option | Effect |
 | --- | --- |
 | `WithHeadless()` | An in-memory session; inputs come from `App.Inject` or `tuitest.Pilot` |
-| `WithSize(columns, rows)` | Headless screen size (default 80x24) |
+| `WithSize(columns, rows)` | Headless screen size as two `int`s, 1 to 65535 each (default 80x24) |
 | `WithTransportOptions(document)` | Open with a versioned [transport options](transport-protocol.md) document (mouse, inline viewports, backends) |
 | `WithStylesheet(css)`, `WithStylesheetFile(path)` | Append Termite stylesheet source; a parse error fails `Open` with its byte offset |
 | `WithTitle(title)` | The title a `Header` shows |
@@ -519,8 +563,8 @@ go run ./examples/app_counter --headless  # scripted; prints the last frame
 | `WithManualClock()` | Keep a headless clock still while `Run` waits |
 
 Without `WithTheme`, `Open` registers the same color tokens as the Python
-layer (`$accent`, `$primary`, `$surface`, ...; see `tui.DefaultTokens`),
-and `tui.BaseStylesheet` docks headers and footers. The default tokens are
+layer (`$accent`, `$primary`, `$surface`, ...; `tui.DefaultTokens()`
+returns a copy), and `tui.BaseStylesheet` docks headers and footers. The default tokens are
 fallbacks (ABI 1.137): switching to a theme later, for example with
 `app.Call("switch_theme", map[string]any{"name": "light"})`, replaces all
 of them, while `WithToken` colors are explicit overrides that every theme

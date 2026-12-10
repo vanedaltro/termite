@@ -29,7 +29,7 @@ func TestGoroutinesWakeAndPostToABlockingPoll(t *testing.T) {
 		}
 	}()
 	started := time.Now()
-	event, err := session.Poll(30_000)
+	event, err := session.Poll(30 * time.Second)
 	if err != nil || event.Kind != termite.Idle {
 		t.Fatalf("poll: %v %+v", err, event)
 	}

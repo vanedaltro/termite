@@ -346,11 +346,7 @@ func (a *App) builtinAction(name string) func(args ...any) {
 		return func(...any) { a.ToggleDark() }
 	case "notify":
 		return func(args ...any) {
-			severity := stringArg(args, 2)
-			if severity == "" {
-				severity = "information"
-			}
-			a.Notify(stringArg(args, 0), NotifyTitle(stringArg(args, 1)), Severity(severity))
+			a.Notify(stringArg(args, 0), NotifyTitle(stringArg(args, 1)), WithSeverity(Severity(stringArg(args, 2))))
 		}
 	case "focus":
 		return func(args ...any) {

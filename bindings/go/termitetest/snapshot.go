@@ -72,8 +72,8 @@ func (m *Mismatch) Error() string {
 		m.Name, m.Path, m.Diff, m.NewPath, m.ReportPath)
 }
 
-// UpdateMode resolves the mode from TERMITE_UPDATE_SNAPSHOTS and CI values.
-func UpdateMode(update, ci string) string {
+// updateMode resolves the mode from TERMITE_UPDATE_SNAPSHOTS and CI values.
+func updateMode(update, ci string) string {
 	switch strings.ToLower(strings.TrimSpace(update)) {
 	case "1", "true", "yes", "always":
 		return Always
@@ -150,7 +150,7 @@ func Check(session *termite.Session, name string, options Options) (string, erro
 	}
 	mode := options.Update
 	if mode == "" {
-		mode = UpdateMode(os.Getenv("TERMITE_UPDATE_SNAPSHOTS"), os.Getenv("CI"))
+		mode = updateMode(os.Getenv("TERMITE_UPDATE_SNAPSHOTS"), os.Getenv("CI"))
 	}
 	if mode != Never && mode != New && mode != Always {
 		return "", fmt.Errorf("unknown update mode %q", mode)

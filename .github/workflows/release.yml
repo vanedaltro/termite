@@ -596,6 +596,8 @@ jobs:
       - name: Tag the Go module
         # Go resolves a module in a subdirectory from tags prefixed with its
         # path, so `go get .../bindings/go@vVERSION` needs bindings/go/vVERSION.
+        # A release candidate (crate version X.Y.Z-rc.N) pushes
+        # bindings/go/vX.Y.Z-rc.N, a Go pre-release (docs/stability.md).
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |

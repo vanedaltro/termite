@@ -107,12 +107,26 @@ func NewButton(label string, options ...Option) *Button {
 	return b
 }
 
-// Variant styles a button through the class "-<name>" (such as "-primary").
-func Variant(name string) Option {
-	if name == "" || name == "default" {
+// ButtonVariant names a button style. A variant other than ButtonDefault
+// adds the class "-<variant>" (such as "-primary") for stylesheets.
+type ButtonVariant string
+
+// The built-in button variants.
+const (
+	ButtonDefault ButtonVariant = "default"
+	ButtonPrimary ButtonVariant = "primary"
+	ButtonSuccess ButtonVariant = "success"
+	ButtonWarning ButtonVariant = "warning"
+	ButtonError   ButtonVariant = "error"
+)
+
+// Variant styles a button through the class "-<variant>" (such as
+// "-primary"); ButtonDefault and "" add no class.
+func Variant(variant ButtonVariant) Option {
+	if variant == "" || variant == ButtonDefault {
 		return func(*Widget) {}
 	}
-	return Classes("-" + name)
+	return Classes("-" + string(variant))
 }
 
 // ButtonAction sets the action a Button runs when pressed.

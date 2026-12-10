@@ -42,7 +42,7 @@ prebuilt library; `eval` applies them to the shell.
 - The table gets a row per service the first time it is seen, keyed by the
   service name, and `UpdateCell` rewrites that row's cells afterwards.
 - `checkAlert` remembers whether the error rate was above `AlertErrorRate`,
-  so `Notify(..., ui.Severity("error"))` fires once per crossing rather than
+  so `Notify(..., ui.WithSeverity(ui.SeverityError))` fires once per crossing rather than
   on every sample. `Dashboard.Alerts` lists the alerts raised so far.
 - Timer callbacks, handlers and actions all run on the UI goroutine, so the
   dashboard's fields need no locks.

@@ -71,7 +71,7 @@ func TestUpdateMode(t *testing.T) {
 		{"", "", New}, {"auto", "", New}, {"", "true", Never}, {"", "false", New},
 		{"1", "true", Always}, {"new", "true", New}, {"never", "", Never},
 	} {
-		if got := UpdateMode(item.update, item.ci); got != item.mode {
+		if got := updateMode(item.update, item.ci); got != item.mode {
 			t.Errorf("%q %q: %s", item.update, item.ci, got)
 		}
 	}

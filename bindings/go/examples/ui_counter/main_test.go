@@ -5,26 +5,27 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/vanedaltro/termite/bindings/go/internal/parity"
 	"github.com/vanedaltro/termite/bindings/go/termitetest"
 	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
 	"github.com/vanedaltro/termite/bindings/go/tui/ui"
 )
 
 var (
-	parity          = filepath.Join("..", "..", "..", "..", "tests", "parity")
+	parityDir       = filepath.Join("..", "..", "..", "..", "tests", "parity")
 	pythonSnapshots = filepath.Join("..", "..", "..", "..", "tests", "python", "snapshots")
 )
 
 // The Go port draws every frame of the shared script exactly as the Python
 // counter does (tests/python/test_app_parity.py records them).
 func TestTheCounterDrawsThePythonFrames(t *testing.T) {
-	script, err := tuitest.LoadScript(filepath.Join(parity, "counter.json"))
+	script, err := parity.LoadScript(filepath.Join(parityDir, "counter.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	counter := NewCounter()
-	frames := tuitest.ScriptFrames(t, counter, script, nil)
-	tuitest.AssertFrames(t, filepath.Join(parity, "counter.frames"), frames)
+	frames := parity.ScriptFrames(t, counter, script, nil)
+	parity.AssertFrames(t, filepath.Join(parityDir, "counter.frames"), frames)
 	if got := counter.Count.Get(); got != 1 {
 		t.Fatalf("count %d after the script", got)
 	}

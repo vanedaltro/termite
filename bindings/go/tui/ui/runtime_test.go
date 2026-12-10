@@ -179,7 +179,7 @@ func TestAFailingWorkerCanEndTheApp(t *testing.T) {
 	pilot := tuitest.RunTest(t, app, 20, 3)
 	boom := errors.New("boom")
 	app.RunWorker(func(ctx context.Context, w *ui.Worker) error { return boom }, ui.ExitOnError())
-	if err := pilot.Pilot().WaitFor(10*time.Second, func() bool { return false }); !errors.Is(err, boom) {
+	if err := pilot.Headless().WaitFor(10*time.Second, func() bool { return false }); !errors.Is(err, boom) {
 		t.Fatalf("the pilot reported %v", err)
 	}
 	if !pilot.Exited() {
