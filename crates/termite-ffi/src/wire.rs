@@ -1,3 +1,6 @@
+// The basic `Input` model is deprecated in Rust since 0.6; the legacy C view (`termite_inject`, `termite_poll`) keeps it for the life of ABI 1.
+#![allow(deprecated)]
+
 use std::{slice, str};
 use termite::{Color, Event, Input, Node, Size, Style};
 

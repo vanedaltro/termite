@@ -1,5 +1,8 @@
 //! Transport-independent input for interactive workspaces.
 
+// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
+#![allow(deprecated)]
+
 use serde::{Deserialize, Serialize};
 
 use crate::{Event, Input, Key, Size};
@@ -406,6 +409,29 @@ pub enum InteractionInput {
 }
 
 impl InteractionInput {
+    /// A press of `key` without modifiers.
+    ///
+    /// ```
+    /// use termite::{InteractionInput, KeySymbol, Modifiers};
+    ///
+    /// let tab = InteractionInput::key(KeySymbol::Tab);
+    /// let back_tab = InteractionInput::key_with(KeySymbol::Tab, Modifiers::default().with_shift(true));
+    /// assert_ne!(tab, back_tab);
+    /// ```
+    pub const fn key(key: KeySymbol) -> Self {
+        Self::key_with(key, Modifiers::NONE)
+    }
+
+    /// A press of `key` with `modifiers` held.
+    pub const fn key_with(key: KeySymbol, modifiers: Modifiers) -> Self {
+        Self::Key {
+            key,
+            phase: KeyPhase::Press,
+            modifiers,
+        }
+    }
+
+    #[allow(deprecated)]
     pub(crate) fn legacy(&self) -> Input {
         match self {
             Self::Resize { columns, rows } => Input::Resize(Size::new(*columns, *rows)),
@@ -426,6 +452,7 @@ impl InteractionInput {
     }
 }
 
+#[allow(deprecated)]
 impl From<Input> for InteractionInput {
     fn from(value: Input) -> Self {
         let mut modifiers = Modifiers::default();

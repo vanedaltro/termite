@@ -3,7 +3,8 @@
 //! Termite draws declarative views in a terminal, a browser page or memory.
 //! The application owns the loop: it builds a tree of [`Node`]s, hands it to
 //! a [`Session`] with [`Session::submit`], draws with [`Session::draw`] and
-//! reads input with [`Session::poll`] or the richer event APIs. Components
+//! reads routed input with [`Session::poll_interaction`], or every kind of
+//! event with [`Session::next_event`]. Components
 //! keep their state across submissions while their [`Key`] stays mounted, so
 //! a view is cheap to rebuild after every change. The same runtime backs the
 //! C, C++, Python, Go and Lua bindings through `termite-tui-ffi`.
@@ -15,7 +16,7 @@
 //!
 //! ```
 //! use std::time::Duration;
-//! use termite::{Event, Input, Node, Session, Size, Theme};
+//! use termite::{Event, InteractionInput, KeySymbol, Node, Session, Size, Theme};
 //!
 //! fn view(count: i64) -> Node {
 //!     let buttons = vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)];
@@ -27,15 +28,16 @@
 //! let mut count = 0;
 //! session.submit(view(count))?;
 //! // Focus starts on the first button: Tab moves it to "[+]" and Enter presses it.
-//! for input in [Input::Tab, Input::Enter] {
-//!     session.inject(input)?;
+//! for key in [KeySymbol::Tab, KeySymbol::Enter] {
+//!     session.inject_interaction(InteractionInput::key(key))?;
 //! }
 //! loop {
 //!     session.draw()?;
-//!     match session.poll(Duration::ZERO)? {
-//!         Event::Action(1) => count -= 1,
-//!         Event::Action(2) => count += 1,
-//!         Event::Idle | Event::Quit => break,
+//!     let routed = session.poll_interaction(Duration::ZERO)?;
+//!     match routed.map(|routed| routed.outcome) {
+//!         Some(Event::Action(1)) => count -= 1,
+//!         Some(Event::Action(2)) => count += 1,
+//!         None | Some(Event::Quit) => break,
 //!         _ => continue,
 //!     }
 //!     session.submit(view(count))?;
@@ -54,7 +56,7 @@
 //!
 //! | Area | Where to start |
 //! | --- | --- |
-//! | Sessions and the event loop | [`Session`], [`SessionOptions`], [`Event`], [`InteractionInput`], [`Session::next_event`], [`Waker`] |
+//! | Sessions and the event loop | [`Session`], [`SessionOptions`], [`InteractionInput`], [`RoutedInput`], [`Event`], [`Session::next_event`], [`SessionEvent`], [`Waker`] |
 //! | Views and layout | [`Node`], [`Grid`], [`Dock`], [`Layer`], [`Split`], [`Pane`], [`Breakpoints`] |
 //! | Stateful widgets | [`Widget`], [`Editor`], [`Choice`], [`Table`], [`Tree`], [`Calendar`], [`LogView`], [`MarkdownView`], [`StructuredList`] |
 //! | Charts and plots | [`ChartPresentation`], [`InteractiveChart`], [`BarChart`], [`Histogram`], [`Heatmap`], [`PieChart`], [`Chart`], [`Drawing`] |
@@ -601,10 +603,20 @@ fn contextual_help<'a>(
 
 /// A key input in the basic event model that [`Session::poll`] reads.
 ///
+/// Deprecated since 0.6: inject an [`InteractionInput`] with
+/// [`Session::inject_interaction`] (for example
+/// `InteractionInput::key(KeySymbol::Tab)`) and read it with
+/// [`Session::poll_interaction`] or [`Session::next_event`]. Removal is
+/// planned for 0.7.
+///
 /// New variants may be added in a minor release, so a `match` needs a
 /// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
+#[deprecated(
+    since = "0.6.0",
+    note = "use `InteractionInput` with `Session::inject_interaction`"
+)]
 pub enum Input {
     /// Tab: focus the next component.
     Tab,
@@ -629,7 +641,8 @@ pub enum Input {
     Other,
 }
 
-/// What [`Session::poll`] returned.
+/// What a routed input did: the [`RoutedInput::outcome`] of
+/// [`Session::poll_interaction`] and [`SessionEvent::Input`].
 ///
 /// New variants may be added in a minor release, so a `match` needs a
 /// wildcard arm.
@@ -658,16 +671,17 @@ pub enum Event {
 ///
 /// ```
 /// use std::time::Duration;
-/// use termite::{Event, Input, Node, Session, Size, Theme};
+/// use termite::{Event, InteractionInput, KeySymbol, Node, Session, Size, Theme};
 ///
 /// # fn main() -> Result<(), termite::Error> {
 /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
 /// session.submit(Node::button(1, "OK", 7))?;
-/// session.inject(Input::Tab)?;
-/// session.inject(Input::Enter)?;
-/// assert_eq!(session.poll(Duration::ZERO)?, Event::Updated);
+/// session.inject_interaction(InteractionInput::key(KeySymbol::Tab))?;
+/// session.inject_interaction(InteractionInput::key(KeySymbol::Enter))?;
+/// let outcome = |session: &mut Session| session.poll_interaction(Duration::ZERO).map(|routed| routed.map(|routed| routed.outcome));
+/// assert_eq!(outcome(&mut session)?, Some(Event::Updated));
 /// assert_eq!(session.focused_key(), Some(1));
-/// assert_eq!(session.poll(Duration::ZERO)?, Event::Action(7));
+/// assert_eq!(outcome(&mut session)?, Some(Event::Action(7)));
 /// # Ok(())
 /// # }
 /// ```
@@ -1625,6 +1639,11 @@ impl Session {
     }
 
     /// Queue a basic input for the next [`Session::poll`]. Fails with [`Error::NotHeadless`] on a live session.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `inject_interaction` with an `InteractionInput`"
+    )]
+    #[allow(deprecated)]
     pub fn inject(&mut self, input: Input) -> Result<(), Error> {
         self.ensure_open()?;
         if !matches!(&self.mode, Mode::Headless) {
@@ -1638,6 +1657,14 @@ impl Session {
     /// Wait up to `timeout` for one input, route it and return what it did.
     ///
     /// Returns [`Event::Idle`] when nothing arrived in time.
+    ///
+    /// Deprecated since 0.6: [`Session::poll_interaction`] reads the same
+    /// input with its target and outcome, and [`Session::next_event`] also
+    /// reads timers, workers and posted messages. Removal is planned for 0.7.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `poll_interaction` (its `outcome` is this event) or `next_event`"
+    )]
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
         self.with_text_width(|session| session.poll_with_profile(timeout))
     }
@@ -1780,6 +1807,7 @@ impl Session {
         }
     }
 
+    #[allow(deprecated)]
     fn dispatch_legacy(&mut self, input: Input) -> Result<Event, Error> {
         match input {
             Input::Tab | Input::BackTab => {

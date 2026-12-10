@@ -1,6 +1,9 @@
 //! Cross-thread wakeups, posted messages, deadlines, the OS readiness
 //! handle and the executor-agnostic `next_event` future.
 
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use std::{
     collections::HashMap,
     future::Future,

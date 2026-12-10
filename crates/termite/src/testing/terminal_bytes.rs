@@ -70,6 +70,7 @@ pub fn without_blink(frame: &Frame) -> Frame {
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::terminal_update;
     use crate::{Input, Node, Session, Size, Theme};

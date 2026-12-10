@@ -3,6 +3,9 @@
 //! Run with `cargo run -p termite-tui --example tutorial_2`. Tab moves between
 //! tasks, Enter ticks one off, and Escape exits. `--svg` prints a fixed frame.
 
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use std::time::Duration;
 use termite::{Error, Event, Input, Node, Session, Size, Theme};
 

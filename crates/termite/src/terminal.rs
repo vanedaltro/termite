@@ -1190,6 +1190,7 @@ fn add_alternate_stack_flag(signal: libc::c_int) -> bool {
 }
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

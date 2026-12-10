@@ -1,5 +1,8 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
+// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
+#![allow(deprecated)]
+
 use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration};
 
 use serde::Deserialize;

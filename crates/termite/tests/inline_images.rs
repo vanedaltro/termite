@@ -1,6 +1,9 @@
 //! Inline images: decoding, fitting, subcell fallback, protocol encoders,
 //! scene protocol and exports.
 
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use serde_json::{Value, json};
 use termite::{
     Color, Error, Image, ImageAlign, ImageCellMode, ImageError, ImageFit, ImageFormat, ImageLayout,

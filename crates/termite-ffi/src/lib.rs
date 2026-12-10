@@ -328,6 +328,8 @@ pub unsafe extern "C" fn termite_submit(
 
 /// Queue a basic input (`TERMITE_TAB` through `TERMITE_POINTER`) on a headless session; `columns` and `rows` carry a resize size or a pointer cell.
 #[unsafe(no_mangle)]
+// The legacy C view keeps the Rust basic input model, deprecated since 0.6.
+#[allow(deprecated)]
 pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: u16) -> Status {
     boundary(|| {
         with_entry(handle, |entry| {
@@ -342,6 +344,7 @@ pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: 
 /// # Safety
 /// `output` must point to writable storage for one event.
 #[unsafe(no_mangle)]
+#[allow(deprecated)]
 pub unsafe extern "C" fn termite_poll(
     handle: Handle,
     timeout_ms: u32,

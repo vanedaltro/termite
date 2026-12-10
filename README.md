@@ -35,10 +35,11 @@ fn main() -> Result<(), Error> {
     session.submit(view(count))?;
     loop {
         session.draw()?;
-        match session.poll(Duration::from_millis(250))? {
-            Event::Action(1) => count -= 1,
-            Event::Action(2) => count += 1,
-            Event::Quit => break,
+        let routed = session.poll_interaction(Duration::from_millis(250))?;
+        match routed.map(|routed| routed.outcome) {
+            Some(Event::Action(1)) => count -= 1,
+            Some(Event::Action(2)) => count += 1,
+            Some(Event::Quit) => break,
             _ => continue,
         }
         session.submit(view(count))?;
