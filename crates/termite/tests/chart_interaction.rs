@@ -66,10 +66,7 @@ fn press(session: &mut Session, key: KeySymbol) {
 }
 
 fn shift() -> Modifiers {
-    Modifiers {
-        shift: true,
-        ..Modifiers::default()
-    }
+    Modifiers::SHIFT
 }
 
 fn wheel(session: &mut Session, column: u16, row: u16, y: i8) -> Option<u64> {
@@ -528,14 +525,7 @@ fn keys_zoom_pan_and_reset_the_view() {
     press(&mut session, KeySymbol::Home);
     assert_eq!(events(&mut session).len(), 2);
     // Modified keys are left to the application.
-    key_with(
-        &mut session,
-        KeySymbol::Character('+'),
-        Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
-    );
+    key_with(&mut session, KeySymbol::Character('+'), Modifiers::CONTROL);
     assert_eq!(events(&mut session), []);
 }
 

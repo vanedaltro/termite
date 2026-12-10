@@ -25,16 +25,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let pointer_shapes = args.next().as_deref() == Some("pointer-shapes");
     let mut session = Session::open(
-        SessionOptions {
-            backend,
-            viewport,
-            scrolling_regions: true,
-            input: InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-            ..SessionOptions::default()
-        },
+        SessionOptions::new()
+            .with_backend(backend)
+            .with_viewport(viewport)
+            .with_scrolling_regions(true)
+            .with_input(InputModes::NONE.with_mouse(true)),
         Theme::default(),
     )?;
     session.submit(Node::button(1, "Termite view", 1))?;

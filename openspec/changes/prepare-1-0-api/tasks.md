@@ -27,18 +27,24 @@ Work packages:
 
 ## 1. Breaking changes (must land before the release candidate)
 
-- [ ] 1.1 [RS-T] API-01: apply `#[non_exhaustive]` to the error, event,
+- [x] 1.1 [RS-T] API-01: apply `#[non_exhaustive]` to the error, event,
   outcome, kind and mode enums, and to the `*Options`, `*Presentation`,
   `*Capabilities` and chart structs. Add constructors and setters, and
   rewrite the doctests and examples that use functional record update.
-- [ ] 1.2 [RS-T] API-02: apply `#[non_exhaustive]` to the `termite-tui`
+  Done in 0.6 for the types listed in API-01. The setters follow the
+  `with_<field>` convention of API-15; output records
+  (`TransportCapabilities`, `TimerInfo`, `WorkerInfo`, `DevtoolsNode`)
+  have no setters. Other public-field structs (for example
+  `HeaderTitleStyles` and `TabStrip`) wait for the allowlist check (3.9).
+- [x] 1.2 [RS-T] API-02: apply `#[non_exhaustive]` to the `termite-tui`
   input types (`KeySymbol`, `PointerButton`, `PointerKind`,
   `InteractionInput`, `Modifiers`, `InputModes`) and to `CellStyle`.
-  Update the `widget_api` stability section.
+  Update the `widget_api` stability section. Also `PageResponse` with a
+  `Cow<'static, str>` message; `widget_api::CONTRACT_VERSION` is 2.
 - [ ] 1.3 [RS-T] API-02: apply `#[non_exhaustive]` and builders to the
   `termite-render` enums and option structs, make the `Cell` fields
   private, and delete the struct-literal advice at `rich_text.rs:119-121`.
-- [ ] 1.4 [RS-T] API-03: change the array consts to slices (`NAMED_FEATURES`,
+- [x] 1.4 [RS-T] API-03: change the array consts to slices (`NAMED_FEATURES`,
   `LEGACY_FEATURES`, `Backend::ALL`, `BUILT_IN_THEMES`,
   `ClusterClass::UNCERTAIN`, `Deficiency::ALL`).
 - [ ] 1.5 [RS-P] API-04: move `TerminalIdentity`, `FallbackRow`,

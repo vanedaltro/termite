@@ -20,10 +20,7 @@ fn session(columns: u16, rows: u16) -> Session {
 fn ctrl(character: char) -> Shortcut {
     Shortcut {
         key: KeySymbol::Character(character),
-        modifiers: Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
+        modifiers: Modifiers::CONTROL,
     }
 }
 

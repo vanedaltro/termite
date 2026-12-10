@@ -120,7 +120,11 @@ impl<T: SnapshotSource + ?Sized> SnapshotSource for &mut T {
 }
 
 /// What a passing snapshot check did.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SnapshotOutcome {
     /// The stored snapshot matched.
     Matched,
@@ -148,7 +152,11 @@ pub struct SnapshotMismatch {
 }
 
 /// Why a snapshot check failed.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum SnapshotError {
     /// The stored snapshot differs from the current frame.
     Mismatch(Box<SnapshotMismatch>),

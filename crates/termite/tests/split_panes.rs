@@ -280,10 +280,7 @@ fn the_focused_split_resizes_with_the_keyboard() {
         .inject_interaction(InteractionInput::Key {
             key: KeySymbol::Left,
             phase: KeyPhase::Press,
-            modifiers: Modifiers {
-                shift: true,
-                ..Modifiers::default()
-            },
+            modifiers: Modifiers::SHIFT,
         })
         .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();

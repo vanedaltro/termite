@@ -15,8 +15,12 @@ use crate::{
 };
 
 /// How a [`Choice`] presents and selects its items.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ChoiceKind {
     /// Check boxes that toggle independently.
     Checkbox,
@@ -35,8 +39,12 @@ pub enum ChoiceKind {
 }
 
 /// Where an open select menu is drawn.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum SelectPresentation {
     /// Expand the menu in place and reflow the following controls.
     #[default]
@@ -57,8 +65,12 @@ pub enum SelectAppearance {
 }
 
 /// Whether a select may hold no committed value.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum SelectValuePolicy {
     /// Start empty and keep a committed value once one is chosen.
     #[default]
@@ -70,8 +82,12 @@ pub enum SelectValuePolicy {
 }
 
 /// How a radio choice moves its cursor and commits a value.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RadioMode {
     /// Always commit an enabled item and commit on arrow movement.
     #[default]

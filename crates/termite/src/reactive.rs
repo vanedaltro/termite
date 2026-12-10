@@ -318,7 +318,11 @@ pub struct ReactiveNotification {
 }
 
 /// Why a reactive definition, edit or expression was rejected.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ReactiveError {
     /// A name was empty.
     InvalidName,

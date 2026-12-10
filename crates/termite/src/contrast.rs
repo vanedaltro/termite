@@ -127,7 +127,7 @@ pub enum Deficiency {
 
 impl Deficiency {
     /// Every simulated deficiency.
-    pub const ALL: [Self; 3] = [Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
+    pub const ALL: &[Self] = &[Self::Protanopia, Self::Deuteranopia, Self::Tritanopia];
 
     /// Machado, Oliveira and Fernandes (2009), severity 1.0, applied to
     /// linear sRGB.
@@ -324,7 +324,7 @@ fn check_palette_with(
 
 fn severity_separation(colors: &[[u8; 3]]) -> Separation {
     let mut closest: Option<Separation> = None;
-    for deficiency in Deficiency::ALL {
+    for &deficiency in Deficiency::ALL {
         for (a, b) in [(0, 1), (0, 2), (1, 2)] {
             let distance = oklab_distance(colors[a], colors[b], Some(deficiency));
             if closest.is_none_or(|closest| distance < closest.distance) {
@@ -648,7 +648,7 @@ mod tests {
             assert_eq!((closest.distance * 1000.0).round() / 1000.0, separation);
             // Every pair under every deficiency, not only the closest.
             let rgb = |name: &str| known_rgb(palette.tokens[name]).unwrap();
-            for deficiency in Deficiency::ALL {
+            for &deficiency in Deficiency::ALL {
                 for (a, b) in [
                     ("success", "warning"),
                     ("success", "error"),
@@ -674,7 +674,7 @@ mod tests {
         assert!((red[1] - 0.225).abs() < 1e-3, "{red:?}");
         assert!((red[2] - 0.126).abs() < 1e-3, "{red:?}");
         // Gray stays gray under every simulation.
-        for deficiency in Deficiency::ALL {
+        for &deficiency in Deficiency::ALL {
             assert!(oklab_distance([128, 128, 128], [128, 128, 128], Some(deficiency)) < 1e-9);
             let gray = oklab([128, 128, 128], Some(deficiency));
             assert!(

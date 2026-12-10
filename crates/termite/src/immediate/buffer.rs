@@ -17,7 +17,11 @@ use crate::{
 /// let warning = CellStyle::new().fg(Color::Rgb(255, 201, 120)).bold();
 /// # let _ = warning;
 /// ```
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CellStyle {
     /// The text color; `None` keeps the current one.
     pub foreground: Option<Color>,
@@ -58,6 +62,13 @@ impl CellStyle {
             bold: Some(false),
             attributes: TextAttributeOverrides::CLEAR,
         }
+    }
+
+    /// Set or clear the inline attributes in `attributes`, replacing the
+    /// patch's earlier attribute changes.
+    pub const fn with_attributes(mut self, attributes: TextAttributeOverrides) -> Self {
+        self.attributes = attributes;
+        self
     }
 
     /// Set the text color.

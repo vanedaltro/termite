@@ -50,10 +50,7 @@ fn workspace_view() -> Node {
             Node::chrome(8, Chrome::Footer).with_footer_palette(FooterPalette {
                 shortcut: Shortcut {
                     key: KeySymbol::Character('k'),
-                    modifiers: Modifiers {
-                        control: true,
-                        ..Modifiers::default()
-                    },
+                    modifiers: Modifiers::CONTROL,
                 },
                 label: None,
                 key_display: None,
@@ -116,10 +113,7 @@ fn initial_bindings(session: &mut Session) -> Result<(), Error> {
             KeyBinding {
                 shortcut: Shortcut {
                     key: KeySymbol::Character(key),
-                    modifiers: Modifiers {
-                        control: true,
-                        ..Modifiers::default()
-                    },
+                    modifiers: Modifiers::CONTROL,
                 },
                 action,
                 label: label.into(),

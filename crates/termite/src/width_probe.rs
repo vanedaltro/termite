@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// The classes the probe measures, in request order.
-pub(crate) const PROBED: [ClusterClass; 12] = ClusterClass::UNCERTAIN;
+pub(crate) const PROBED: &[ClusterClass] = ClusterClass::UNCERTAIN;
 
 /// The probe's write for a 1-based scratch row.
 pub(crate) fn request(row: u16) -> Vec<u8> {
@@ -115,7 +115,7 @@ impl Replies {
             timed_out,
             ..ProbeReport::default()
         };
-        for (index, class) in PROBED.into_iter().enumerate() {
+        for (index, &class) in PROBED.iter().enumerate() {
             match self.positions.get(index) {
                 Some(&column) if column >= 1 => report.widths.push((class, column - 1)),
                 _ => report.missing.push(class),

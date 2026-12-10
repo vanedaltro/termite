@@ -64,7 +64,7 @@ pub enum BindingScope {
 /// # fn main() -> Result<(), termite::Error> {
 /// let save = Shortcut {
 ///     key: KeySymbol::Character('s'),
-///     modifiers: Modifiers { control: true, ..Modifiers::default() },
+///     modifiers: Modifiers::CONTROL,
 /// };
 /// assert_eq!(save.to_string(), "Ctrl+S");
 /// let mut session = Session::headless(Size::new(20, 2), Theme::default())?;

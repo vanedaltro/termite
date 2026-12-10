@@ -108,8 +108,71 @@ operations, so clients built against an older 1.x ABI keep working.
   `target` and `offset`, `pause(delay)` and grapheme-cluster `type`. Every
   pilot has `resize_terminal` and `accessibility_tree(root=)`.
   `docs/python-apps.md` has a "Differences from Textual" table.
+- Constructors and chainable setters for the Rust option and presentation
+  structs (1.0 API review, API-01 and API-02): `SessionOptions::new()` with
+  `with_backend`, `with_viewport`, `with_input`, `with_scrolling_regions`
+  and `with_accessibility`; `TimerOptions::new(delay)` with `with_repeat`,
+  `with_ticks` and `with_paused`; `new()` and `with_<field>` setters on
+  `WorkerOptions`, `WorkerLaunch`, `TableOptions`, `TooltipOptions`,
+  `DevtoolsOptions`, `HeaderOptions`, `FooterOptions`, `FooterPresentation`,
+  `CalendarPresentation` and `ScrollOptions` (`with_force`);
+  `CellStyle::with_attributes`; `InputModes::NONE` and `with_mouse`,
+  `with_paste`, `with_focus` and `with_key_phases`; and `Modifiers::NONE`,
+  `SHIFT`, `CONTROL`, `ALT` and `SUPER` with `with_shift`, `with_control`,
+  `with_alt`, `with_super_key`, `with_hyper` and `with_meta`.
 
 ### Changed
+
+- **Breaking (Rust):** growth-prone `termite-tui` types are
+  `#[non_exhaustive]` (1.0 API review, API-01 and API-02), so later
+  releases can add variants and fields without a major version:
+  - the errors `Error`, `ViewError`, `DocumentError`, `PostError`,
+    `ReactiveError`, `ImageError`, `SnapshotError` and `StyleError`, and
+    `termite-render`'s `MarkupError`;
+  - the events and outcomes `Event`, `Input`, `WidgetOutcome`,
+    `RuntimeEvent`, `NavigationEvent`, `FocusEvent`, `MotionEvent`,
+    `EditEvent`, `CustomEvent`, `DevtoolsEventKind`, `SnapshotOutcome` and
+    `browser::PageResponse`;
+  - the kinds and modes `Widget`, `ComponentKind`, `Backend`, `Viewport`,
+    `OverlayKind`, `ChoiceKind`, `ScreenKind`, `ChartDatasetKind`,
+    `SeriesKind`, `RadioMode`, `SelectValuePolicy` and
+    `SelectPresentation`;
+  - the input types `KeySymbol`, `PointerButton`, `PointerKind`,
+    `InteractionInput`, `Modifiers` and `InputModes`, and
+    `immediate::CellStyle`;
+  - the option, presentation and capability structs `SessionOptions`,
+    `TimerOptions`, `WorkerOptions`, `WorkerLaunch`, `ScrollOptions`,
+    `HeaderOptions`, `FooterOptions`, `FooterPresentation`, `TableOptions`,
+    `TooltipOptions`, `AccessibilityOptions`, `CalendarPresentation`,
+    `DevtoolsOptions`, `TransportCapabilities`, `ChartPresentation`,
+    `ChartAxis` and `ChartDataset`;
+  - the output records `TimerInfo`, `WorkerInfo` and `DevtoolsNode`.
+
+  Migration: add a wildcard arm (`_ => ...`) to a `match` on one of these
+  enums outside the crate, and replace struct literals and functional
+  record update with the constructors and setters, for example
+  `SessionOptions { backend: Backend::Memory, ..SessionOptions::default() }`
+  becomes `SessionOptions::new().with_backend(Backend::Memory)`,
+  `Modifiers { control: true, ..Modifiers::default() }` becomes
+  `Modifiers::CONTROL`, and
+  `TableOptions { height: 8, ..TableOptions::default() }` becomes
+  `TableOptions::new().with_height(8)`. Fields stay public for reading.
+  `Rect`, `Size`, `Cursor`, `KeyPhase`, `ComposePhase`, `EventResult` and
+  `immediate::Margin` are closed and stay exhaustive. Deserialized wire
+  shapes, replies and replay fixtures are unchanged.
+- **Breaking (Rust):** `widget_api::CONTRACT_VERSION` is 2, because widget
+  crates that match `KeySymbol` or `PointerKind` exhaustively or build
+  `Modifiers` with a struct literal need the migration above.
+- **Breaking (Rust):** the public lists are slices, so a new entry is no
+  longer a type change (API-03): `document::NAMED_FEATURES` is
+  `&[(&str, u16)]`, and `document::LEGACY_FEATURES`, `BUILT_IN_THEMES`,
+  `Backend::ALL`, `contrast::Deficiency::ALL` and
+  `text::ClusterClass::UNCERTAIN` are `&[T]`. Migration: iterate with
+  `.iter()` (or `for &item in LIST`) instead of by value, and do not name
+  an array length.
+- **Breaking (Rust):** `browser::PageResponse::Rejected::message` is a
+  `Cow<'static, str>` instead of `&'static str`. Migration: use
+  `message.as_ref()` or build it with `.into()`.
 
 - Doc comments for the public Python, Go, C and C++ items that had none,
   including the C status codes, node, input and event kinds, `termite_close`,

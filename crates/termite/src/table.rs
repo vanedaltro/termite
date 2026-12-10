@@ -296,8 +296,12 @@ impl Default for TableRowLabels {
 }
 
 /// How a [`Table`] is laid out and what it selects.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct TableOptions {
     /// The height in rows, including the header and footer; at least 1. Defaults to 6.
     pub height: u16,
@@ -323,6 +327,60 @@ impl Default for TableOptions {
             footer: false,
             selection: TableSelection::Cell,
         }
+    }
+}
+
+impl TableOptions {
+    /// A six-row table with a header that selects cells, the same as
+    /// `Default`.
+    ///
+    /// ```
+    /// use termite::{TableOptions, TableSelection};
+    ///
+    /// let options = TableOptions::new()
+    ///     .with_height(10)
+    ///     .with_pinned_rows(1)
+    ///     .with_selection(TableSelection::Row);
+    /// assert_eq!(options.height, 10);
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the height in rows, including the header and footer.
+    pub fn with_height(mut self, height: u16) -> Self {
+        self.height = height;
+        self
+    }
+
+    /// Pin `rows` body rows at the top.
+    pub fn with_pinned_rows(mut self, rows: usize) -> Self {
+        self.pinned_rows = rows;
+        self
+    }
+
+    /// Pin `columns` columns at the left.
+    pub fn with_pinned_columns(mut self, columns: usize) -> Self {
+        self.pinned_columns = columns;
+        self
+    }
+
+    /// Show the header row, or not.
+    pub fn with_header(mut self, header: bool) -> Self {
+        self.header = header;
+        self
+    }
+
+    /// Show the footer row, or not.
+    pub fn with_footer(mut self, footer: bool) -> Self {
+        self.footer = footer;
+        self
+    }
+
+    /// Set what the cursor selects.
+    pub fn with_selection(mut self, selection: TableSelection) -> Self {
+        self.selection = selection;
+        self
     }
 }
 

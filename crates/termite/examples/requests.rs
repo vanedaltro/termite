@@ -305,12 +305,10 @@ fn headers_table() -> Node {
     let table = Table::new(
         columns,
         rows,
-        TableOptions {
-            height: 4,
-            header: false,
-            selection: TableSelection::Row,
-            ..TableOptions::default()
-        },
+        TableOptions::new()
+            .with_height(4)
+            .with_header(false)
+            .with_selection(TableSelection::Row),
     )
     // The first row keeps the selection colors while focus is elsewhere.
     .with_styled_cells(BTreeMap::from([
@@ -587,10 +585,7 @@ fn bind(
         KeyBinding {
             shortcut: Shortcut {
                 key: shortcut,
-                modifiers: Modifiers {
-                    control,
-                    ..Modifiers::default()
-                },
+                modifiers: Modifiers::NONE.with_control(control),
             },
             action,
             label: label.into(),
@@ -629,13 +624,7 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 40), Theme::default())?
     } else {
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
     };
     session.set_stylesheet(CSS)?;
     session.submit(view())?;

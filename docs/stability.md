@@ -90,7 +90,17 @@ rule to every public type that is likely to grow:
   methods, never a struct literal;
 - enums that may gain variants (events, errors, widget kinds, input
   modes) get `#[non_exhaustive]`, so callers keep a wildcard arm;
-- fields that only exist for the implementation are private.
+- fields that only exist for the implementation are private;
+- public lists, such as `document::NAMED_FEATURES`, `BUILT_IN_THEMES` and
+  `Backend::ALL`, are slices (`&[T]`), so their length is not part of the
+  type.
+
+0.6.0 applies the rule to `termite-tui`: its errors, events, kinds and
+modes, its input types, its option, presentation and capability structs and
+its public lists. Types that are closed by definition (`Rect`, `Size`,
+`Cursor`, `KeyPhase`, `ComposePhase`, `EventResult` and `immediate::Margin`)
+say so in their documentation and stay exhaustive. The `termite-render`
+style and cell types follow in 0.7.
 
 New public types should follow this rule from the start, even before 1.0.
 

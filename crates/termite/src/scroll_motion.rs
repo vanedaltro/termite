@@ -135,7 +135,11 @@ impl ScrollMotion {
 }
 
 /// Overflow policy and optional motion for programmatic scroll and reveal.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct ScrollOptions {
     /// Move along axes locked by stylesheet overflow.
     pub force: bool,
@@ -144,6 +148,18 @@ pub struct ScrollOptions {
 }
 
 impl ScrollOptions {
+    /// An immediate scroll that respects stylesheet overflow, the same as
+    /// `Default`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Move along axes locked by stylesheet overflow, or not.
+    pub fn with_force(mut self, force: bool) -> Self {
+        self.force = force;
+        self
+    }
+
     /// Scroll even when the target is already visible.
     pub fn forced(mut self) -> Self {
         self.force = true;

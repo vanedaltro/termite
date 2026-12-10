@@ -153,11 +153,7 @@ fn controls() -> Node {
     let table = Widget::table(Table::new(
         columns.to_vec(),
         rows,
-        TableOptions {
-            height: 4,
-            pinned_columns: 1,
-            ..TableOptions::default()
-        },
+        TableOptions::new().with_height(4).with_pinned_columns(1),
     ));
     Node::column(
         CONTROLS,
@@ -366,8 +362,8 @@ fn main() -> Result<(), Error> {
     let flag = |name: &str| arguments.iter().any(|argument| argument == name);
     let accessibility = AccessibilityOptions::from_environment();
     let mut session = Session::open(
-        SessionOptions {
-            viewport: if flag("--inline") {
+        SessionOptions::new()
+            .with_viewport(if flag("--inline") {
                 Viewport::Inline { rows: 14 }
             } else if flag("--fixed") {
                 Viewport::Fixed {
@@ -378,17 +374,18 @@ fn main() -> Result<(), Error> {
                 }
             } else {
                 Viewport::Fullscreen
-            },
-            input: InputModes {
-                mouse: true,
-                paste: true,
-                focus: true,
-                key_phases: false,
-            },
-            accessibility: accessibility
-                .with_screen_reader(accessibility.screen_reader || flag("--screen-reader")),
-            ..SessionOptions::default()
-        },
+            })
+            .with_input(
+                InputModes::NONE
+                    .with_mouse(true)
+                    .with_paste(true)
+                    .with_focus(true)
+                    .with_key_phases(false),
+            )
+            .with_accessibility(
+                accessibility
+                    .with_screen_reader(accessibility.screen_reader || flag("--screen-reader")),
+            ),
         Theme::default(),
     )?;
     session.set_title("Termite Gallery")?;

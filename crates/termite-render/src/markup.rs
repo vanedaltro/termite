@@ -20,7 +20,10 @@ pub fn escape_markup(text: &str) -> String {
 }
 
 /// Markup that could not be parsed.
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MarkupError {
     /// The byte offset of the error.
     pub offset: usize,
