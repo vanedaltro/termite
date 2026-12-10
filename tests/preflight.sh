@@ -19,7 +19,8 @@
 #              compiler, so it is left out of the cross-target runs; the
 #              native lint and the CI jobs cover it.
 #   mypy       mypy --strict over termite_tui (bindings/python/mypy.ini).
-#   go-vet     go vet for GOOS=windows and GOOS=linux (cgo through zig cc).
+#   go-vet     go vet for GOOS=windows and GOOS=linux (cgo through zig cc), for
+#              bindings/go and every Go cookbook starter.
 #   sleeps     no fixed sleeps added to tests since origin/main
 #              (tests/lint_fixed_sleeps.py).
 #   openspec   openspec validate --all --strict.
@@ -195,15 +196,19 @@ step_go_vet() {
         skip "go vet for Windows and Linux (the cgo package needs a target C compiler: install zig)"
         return 0
     fi
-    local status=0 goos triple
+    local status=0 goos triple module
     for goos in windows linux; do
         case "$goos" in windows) triple=x86_64-windows-gnu ;; linux) triple=x86_64-linux-gnu ;; esac
-        echo "go vet GOOS=$goos"
-        (
-            cd bindings/go
-            CGO_ENABLED=1 GOOS="$goos" GOARCH=amd64 CC="$zig cc -target $triple" \
-                CGO_CFLAGS="-I$root/crates/termite-ffi/include" "$go" vet ./...
-        ) || status=1
+        # The bindings module and each Go cookbook starter (its own module).
+        for module in bindings/go cookbook/go/*/; do
+            [ -f "$module/go.mod" ] || continue
+            echo "go vet GOOS=$goos ($module)"
+            (
+                cd "$module"
+                CGO_ENABLED=1 GOOS="$goos" GOARCH=amd64 CC="$zig cc -target $triple" \
+                    CGO_CFLAGS="-I$root/crates/termite-ffi/include" "$go" vet ./...
+            ) || status=1
+        done
     done
     return $status
 }
