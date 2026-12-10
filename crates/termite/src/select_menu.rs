@@ -3,8 +3,8 @@
 //! hit testing, paint and pointer routing.
 
 use crate::{
-    Color, EditEvent, Error, Frame, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol,
-    Modifiers, PointerButton, PointerKind, Rect, Session, TextStyle, Widget,
+    Color, EditEvent, Error, InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, Modifiers,
+    PointerButton, PointerKind, Rect, RenderedFrame, Session, TextStyle, Widget,
     field_suggestion_menu::MenuState, parts::PartStyle, render::SelectMenu,
 };
 
@@ -45,7 +45,7 @@ impl Session {
     /// explicit overlays so popovers, tooltips and notifications stay on top.
     pub(crate) fn compose_select_menu(
         &self,
-        frame: &mut Frame,
+        frame: &mut RenderedFrame,
         focus: Option<Key>,
         viewport: Rect,
     ) {
@@ -99,7 +99,7 @@ impl Session {
 
     /// Compose the focused field's suggestion menu below the field, or above it
     /// when the rows below would leave the viewport.
-    fn compose_field_menu(&self, frame: &mut Frame, focus: Option<Key>, viewport: Rect) {
+    fn compose_field_menu(&self, frame: &mut RenderedFrame, focus: Option<Key>, viewport: Rect) {
         let Some((key, state, candidates)) = self.field_menu(focus) else {
             return;
         };

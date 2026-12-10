@@ -47,12 +47,15 @@ Work packages:
 - [x] 1.4 [RS-T] API-03: change the array consts to slices (`NAMED_FEATURES`,
   `LEGACY_FEATURES`, `Backend::ALL`, `BUILT_IN_THEMES`,
   `ClusterClass::UNCERTAIN`, `Deficiency::ALL`).
-- [ ] 1.5 [RS-P] API-04: move `TerminalIdentity`, `FallbackRow`,
+- [x] 1.5 [RS-P] API-04: move `TerminalIdentity`, `FallbackRow`,
   `FALLBACK_TABLE` and `fallback_row` into `crates/termite/src/text_width.rs`.
   Pin `termite-render` exactly, and teach `just version-check` the pin.
-- [ ] 1.6 [RS-A] API-16: give the `Error` wrapper variants a context
+  The row is public as `WidthFallbackRow` through
+  `TerminalInfo::fallback_row`; the identity and table are private.
+- [x] 1.6 [RS-A] API-16: give the `Error` wrapper variants a context
   `Display`, add `DocumentError::source`, and use opaque `Unsupported` and
-  syntax payloads.
+  syntax payloads. The syntax payload is `SyntaxProblem`; protocol replies
+  keep their text.
 - [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
   fields, on scene nodes and on the kinds of the legacy `input` operation.
   Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
@@ -106,35 +109,58 @@ Work packages:
   accessibility helpers, and `std::optional` fields in C++.
 - [ ] 1.22 [RS-T] API-18: implement the `Theme`, `Color` and style-model
   choices from D-6, D-7 and D-8.
-- [ ] 1.23 [RS-P] API-20: add an optional `serde` feature to
-  `termite-render` and make its derives consistent.
+- [x] 1.23 [RS-P] API-20: add an optional `serde` feature to
+  `termite-render` and make its derives consistent. On by default in 0.6,
+  so it is additive.
 - [ ] 1.24 [RS-P] API-11: replace the exact pins with caret requirements,
-  and add a minimal-versions build at MSRV.
+  and add a minimal-versions build at MSRV. Partial in 0.6: the caret
+  requirements (`~0.26` for tree-sitter) landed, and each lower bound is the
+  version that was pinned and tested; the minimal-versions CI job is still
+  to do.
 - [ ] 1.25 [PY] API-29: set `requires-python >= 3.10`, test 3.10 to 3.14 in
   CI, and add the classifiers.
 - [ ] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
 
 ## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)
 
-- [ ] 2.1 [RS-A] API-12: collapse the `schedule_timer*`, `spawn_worker*`,
+- [x] 2.1 [RS-A] API-12: collapse the `schedule_timer*`, `spawn_worker*`,
   `write_log*`, `scroll_to*`, `reveal_component*`, `poll_runtime*` and
   `headless*`/`live*` chains into one short form and one `_with(options)`
-  form each, and deprecate the rest.
-- [ ] 2.2 [RS-A] API-13: `ImmediateTerminal::poll_event` and `next_event`.
-  Deprecate or move the basic `Input`/`Event` model, per D-1.
+  form each, and deprecate the rest. `poll_runtime` and
+  `poll_runtime_with_timer_tick` already are one short and one detailed
+  form; the sessions keep `headless`, `live` and `open`, with
+  `SessionOptions::headless`. Worker results stay `Result<u64, String>`
+  (D-4), documented on `spawn_worker` and in stability.md.
+- [x] 2.2 [RS-A] API-13: `ImmediateTerminal::poll_event` and `next_event`.
+  Deprecate or move the basic `Input`/`Event` model, per D-1. `Input`,
+  `Session::inject` and `Session::poll` are deprecated; `Event` stays as
+  `RoutedInput::outcome`. `ImmediateTerminal::next_event(timeout)` is
+  deprecated for `poll_event`; 0.7 gives the name to the async read.
 - [ ] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
   `From<widget_api::Accessibility> for Accessible`, `RenderedFrame` and
-  `TextDirection`, each with a deprecated alias.
-- [ ] 2.4 [RS-A] API-15: add the `with_*` builders on `Node` and deprecate
+  `TextDirection`, each with a deprecated alias. Partial in 0.6: CamelCase
+  accessibility roles with deprecated constants, the `From` impl (and
+  `with_accessibility` deprecated), `RenderedFrame` and `TextDirection`
+  landed. Folding `widget_api::Role` into it waits for 0.7: its scene
+  protocol names (`progress_bar`, `generic`, `chart`) differ from the ARIA
+  names.
+- [x] 2.4 [RS-A] API-15: add the `with_*` builders on `Node` and deprecate
   `identified`, `styled`, `class`, `focusable` and `maximizable`. Write the
   naming convention in CONTRIBUTING.md.
-- [ ] 2.5 [RS-P] API-10: make `register_syntax_grammar` take
+- [x] 2.5 [RS-P] API-10: make `register_syntax_grammar` take
   `SyntaxLanguageFn`, deprecate `SyntaxLanguage`, and wrap `regex::Error`.
-- [ ] 2.6 [RS-A] API-07: expose devtools only under `termite::devtools`,
+- [x] 2.6 [RS-A] API-07: expose devtools only under `termite::devtools`,
   mark `running_servers` `#[doc(hidden)]`, and give each item one
-  canonical path.
+  canonical path. `eta_text`, `format_plot_value` and `display_value` are
+  private (`LogView::display_value` is public); `AccessibilityOptions` and
+  `TextDirection` keep a deliberate `#[doc(no_inline)]` root path.
 - [ ] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
   root `display_symbol`, and take `WidthProfile` by value.
+  Partial in 0.6: both root helpers are deprecated. Taking `WidthProfile`
+  by value in `cluster_width`, `str_width`, `is_narrow_symbol` and
+  `is_narrow_char` is a signature change, so it waits for 0.7 with the
+  other `termite-render` changes (the Rust cookbook starters build on 0.5
+  and 0.6 alike).
 - [x] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
   `rewrite_type_selectors` through a warning `__getattr__`.
 - [x] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),

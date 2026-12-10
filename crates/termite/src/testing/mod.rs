@@ -19,7 +19,7 @@
 //! # }
 //! ```
 //!
-//! A snapshot is the frame's [`snapshot_text`](crate::Frame::snapshot_text):
+//! A snapshot is the frame's [`snapshot_text`](crate::RenderedFrame::snapshot_text):
 //! one line per row of symbols, one style letter per cell and a legend of the
 //! letters' colors and attributes. Headless sessions use a fixed size, the
 //! default theme unless the test sets another, and a virtual clock that starts
@@ -45,7 +45,7 @@ pub use pilot::Pilot;
 #[cfg(not(target_arch = "wasm32"))]
 pub use terminal_bytes::{terminal_update, without_blink};
 
-use crate::{Error, Frame, Session};
+use crate::{Error, RenderedFrame, Session};
 
 /// The environment variable that selects the [`UpdateMode`].
 pub const UPDATE_ENV: &str = "TERMITE_UPDATE_SNAPSHOTS";
@@ -98,23 +98,23 @@ impl UpdateMode {
 /// Something that can produce the frame to snapshot.
 pub trait SnapshotSource {
     /// Paint, if needed, and return the current frame.
-    fn snapshot_frame(&mut self) -> Result<Frame, Error>;
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error>;
 }
 
 impl SnapshotSource for Session {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         self.inspect_frame().cloned()
     }
 }
 
-impl SnapshotSource for Frame {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+impl SnapshotSource for RenderedFrame {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         Ok(self.clone())
     }
 }
 
 impl<T: SnapshotSource + ?Sized> SnapshotSource for &mut T {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         (**self).snapshot_frame()
     }
 }
@@ -390,7 +390,7 @@ fn remove_stale(path: &Path) -> Result<(), SnapshotError> {
 /// calling crate, and panic with a readable cell diff when they differ.
 ///
 /// The first argument is a [`Session`](crate::Session), a
-/// [`Pilot`](crate::testing::Pilot), a [`Frame`](crate::Frame) or a mutable
+/// [`Pilot`](crate::testing::Pilot), a [`RenderedFrame`](crate::RenderedFrame) or a mutable
 /// reference to one. See [`Snapshots`](crate::testing::Snapshots) for another
 /// directory, SVG companions or an explicit update mode.
 ///

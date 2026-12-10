@@ -116,6 +116,8 @@ fn key(key: KeySymbol) -> InteractionInput {
 
 /// Queue keys as the terminal would report them, run every queued event
 /// through the app as the event loop does, then draw.
+// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
+#[allow(deprecated)]
 fn send(
     terminal: &mut ImmediateTerminal,
     app: &mut App,

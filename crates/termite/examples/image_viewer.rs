@@ -90,8 +90,8 @@ fn view(image: &Image, name: &str, fit: ImageFit, fallback: ImageCellMode, proto
                     format!("{fit:?}").to_lowercase()
                 ),
             )
-            .identified("title"),
-            Node::image(3, picture).identified("picture"),
+            .with_id("title"),
+            Node::image(3, picture).with_id("picture"),
             Node::label(
                 4,
                 format!(
@@ -99,7 +99,7 @@ fn view(image: &Image, name: &str, fit: ImageFit, fallback: ImageCellMode, proto
                     format!("{fallback:?}").to_lowercase()
                 ),
             )
-            .identified("hint"),
+            .with_id("hint"),
         ],
     )
 }

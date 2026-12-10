@@ -9,7 +9,7 @@ use crossterm::{
 };
 
 use crate::{
-    Cursor, Frame, Rect, Size, Viewport,
+    Cursor, Rect, RenderedFrame, Size, Viewport,
     backend_output::{changed_cells, draw_ansi},
 };
 
@@ -18,7 +18,7 @@ pub(crate) struct Panel {
     viewport: Viewport,
     screen: Size,
     area: Rect,
-    previous: Option<Frame>,
+    previous: Option<RenderedFrame>,
 }
 
 impl Panel {
@@ -80,7 +80,7 @@ impl Panel {
         Ok(())
     }
 
-    pub fn draw(&mut self, frame: &Frame, resync: bool) -> io::Result<()> {
+    pub fn draw(&mut self, frame: &RenderedFrame, resync: bool) -> io::Result<()> {
         if self.area.empty() {
             return Ok(());
         }

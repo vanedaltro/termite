@@ -52,7 +52,8 @@ thread::spawn(move || {
 });
 loop {
     // Returns as soon as the post arrives, not after 30 seconds.
-    if session.poll(Duration::from_secs(30))? == Event::Quit {
+    let routed = session.poll_interaction(Duration::from_secs(30))?;
+    if routed.map(|routed| routed.outcome) == Some(Event::Quit) {
         break;
     }
     while let Some(message) = session.poll_posted()? {

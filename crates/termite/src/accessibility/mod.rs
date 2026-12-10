@@ -54,7 +54,8 @@ pub enum Role {
     /// A dialog over the rest of the screen.
     Dialog,
     /// A dialog that reports an alert, such as a confirmation.
-    Alertdialog,
+    #[serde(rename = "alertdialog")]
+    AlertDialog,
     /// A named region of the screen.
     Region,
     /// A group of related nodes.
@@ -62,7 +63,8 @@ pub enum Role {
     /// The application's header.
     Banner,
     /// The application's footer.
-    Contentinfo,
+    #[serde(rename = "contentinfo")]
+    ContentInfo,
     /// A heading, with its level in [`AccessibleNode::level`].
     Heading,
     /// Static text.
@@ -78,21 +80,27 @@ pub enum Role {
     /// A radio button.
     Radio,
     /// A group of radio buttons.
-    Radiogroup,
+    #[serde(rename = "radiogroup")]
+    RadioGroup,
     /// A combo box: a select or a field with a suggestion menu.
-    Combobox,
+    #[serde(rename = "combobox")]
+    ComboBox,
     /// A list box of selectable options.
-    Listbox,
+    #[serde(rename = "listbox")]
+    ListBox,
     /// One option in a list box or combo box.
-    Option,
+    #[serde(rename = "option")]
+    ListOption,
     /// A list.
     List,
     /// One item in a list.
-    Listitem,
+    #[serde(rename = "listitem")]
+    ListItem,
     /// A tree.
     Tree,
     /// One item in a tree.
-    Treeitem,
+    #[serde(rename = "treeitem")]
+    TreeItem,
     /// A table.
     Table,
     /// An interactive grid, such as a calendar or an item grid.
@@ -100,23 +108,30 @@ pub enum Role {
     /// A row in a table or grid.
     Row,
     /// A column header.
-    Columnheader,
+    #[serde(rename = "columnheader")]
+    ColumnHeader,
     /// A row header.
-    Rowheader,
+    #[serde(rename = "rowheader")]
+    RowHeader,
     /// A cell in a table.
     Cell,
     /// A cell in an interactive grid.
-    Gridcell,
+    #[serde(rename = "gridcell")]
+    GridCell,
     /// A list of tabs.
-    Tablist,
+    #[serde(rename = "tablist")]
+    TabList,
     /// One tab.
     Tab,
     /// The panel a tab shows.
-    Tabpanel,
+    #[serde(rename = "tabpanel")]
+    TabPanel,
     /// A text field or editor.
-    Textbox,
+    #[serde(rename = "textbox")]
+    TextBox,
     /// A search field.
-    Searchbox,
+    #[serde(rename = "searchbox")]
+    SearchBox,
     /// A document, such as a Markdown view.
     Document,
     /// A log whose new entries are announced.
@@ -128,13 +143,15 @@ pub enum Role {
     /// A timer or clock.
     Timer,
     /// A progress bar.
-    Progressbar,
+    #[serde(rename = "progressbar")]
+    ProgressBar,
     /// A meter: a value within a known range.
     Meter,
     /// A slider.
     Slider,
     /// An image.
-    Img,
+    #[serde(rename = "img")]
+    Image,
     /// A figure, such as a chart.
     Figure,
     /// A separator.
@@ -146,7 +163,8 @@ pub enum Role {
     /// A menu.
     Menu,
     /// One item in a menu.
-    Menuitem,
+    #[serde(rename = "menuitem")]
+    MenuItem,
     /// A tooltip.
     Tooltip,
     /// Presentational: the node is folded into its parent.
@@ -154,14 +172,104 @@ pub enum Role {
 }
 
 impl Role {
+    /// Deprecated spelling of [`Role::AlertDialog`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::AlertDialog`")]
+    #[allow(non_upper_case_globals)]
+    pub const Alertdialog: Self = Self::AlertDialog;
+
+    /// Deprecated spelling of [`Role::ContentInfo`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ContentInfo`")]
+    #[allow(non_upper_case_globals)]
+    pub const Contentinfo: Self = Self::ContentInfo;
+
+    /// Deprecated spelling of [`Role::RadioGroup`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::RadioGroup`")]
+    #[allow(non_upper_case_globals)]
+    pub const Radiogroup: Self = Self::RadioGroup;
+
+    /// Deprecated spelling of [`Role::ComboBox`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ComboBox`")]
+    #[allow(non_upper_case_globals)]
+    pub const Combobox: Self = Self::ComboBox;
+
+    /// Deprecated spelling of [`Role::ListBox`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListBox`")]
+    #[allow(non_upper_case_globals)]
+    pub const Listbox: Self = Self::ListBox;
+
+    /// Deprecated spelling of [`Role::ListOption`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListOption`")]
+    #[allow(non_upper_case_globals)]
+    pub const Option: Self = Self::ListOption;
+
+    /// Deprecated spelling of [`Role::ListItem`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListItem`")]
+    #[allow(non_upper_case_globals)]
+    pub const Listitem: Self = Self::ListItem;
+
+    /// Deprecated spelling of [`Role::TreeItem`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::TreeItem`")]
+    #[allow(non_upper_case_globals)]
+    pub const Treeitem: Self = Self::TreeItem;
+
+    /// Deprecated spelling of [`Role::ColumnHeader`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ColumnHeader`")]
+    #[allow(non_upper_case_globals)]
+    pub const Columnheader: Self = Self::ColumnHeader;
+
+    /// Deprecated spelling of [`Role::RowHeader`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::RowHeader`")]
+    #[allow(non_upper_case_globals)]
+    pub const Rowheader: Self = Self::RowHeader;
+
+    /// Deprecated spelling of [`Role::GridCell`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::GridCell`")]
+    #[allow(non_upper_case_globals)]
+    pub const Gridcell: Self = Self::GridCell;
+
+    /// Deprecated spelling of [`Role::TabList`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::TabList`")]
+    #[allow(non_upper_case_globals)]
+    pub const Tablist: Self = Self::TabList;
+
+    /// Deprecated spelling of [`Role::TabPanel`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::TabPanel`")]
+    #[allow(non_upper_case_globals)]
+    pub const Tabpanel: Self = Self::TabPanel;
+
+    /// Deprecated spelling of [`Role::TextBox`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::TextBox`")]
+    #[allow(non_upper_case_globals)]
+    pub const Textbox: Self = Self::TextBox;
+
+    /// Deprecated spelling of [`Role::SearchBox`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::SearchBox`")]
+    #[allow(non_upper_case_globals)]
+    pub const Searchbox: Self = Self::SearchBox;
+
+    /// Deprecated spelling of [`Role::ProgressBar`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::ProgressBar`")]
+    #[allow(non_upper_case_globals)]
+    pub const Progressbar: Self = Self::ProgressBar;
+
+    /// Deprecated spelling of [`Role::Image`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::Image`")]
+    #[allow(non_upper_case_globals)]
+    pub const Img: Self = Self::Image;
+
+    /// Deprecated spelling of [`Role::MenuItem`].
+    #[deprecated(since = "0.6.0", note = "renamed to `Role::MenuItem`")]
+    #[allow(non_upper_case_globals)]
+    pub const Menuitem: Self = Self::MenuItem;
+
     const ALL: [Self; 51] = [
         Self::Application,
         Self::Dialog,
-        Self::Alertdialog,
+        Self::AlertDialog,
         Self::Region,
         Self::Group,
         Self::Banner,
-        Self::Contentinfo,
+        Self::ContentInfo,
         Self::Heading,
         Self::Text,
         Self::Paragraph,
@@ -169,41 +277,41 @@ impl Role {
         Self::Checkbox,
         Self::Switch,
         Self::Radio,
-        Self::Radiogroup,
-        Self::Combobox,
-        Self::Listbox,
-        Self::Option,
+        Self::RadioGroup,
+        Self::ComboBox,
+        Self::ListBox,
+        Self::ListOption,
         Self::List,
-        Self::Listitem,
+        Self::ListItem,
         Self::Tree,
-        Self::Treeitem,
+        Self::TreeItem,
         Self::Table,
         Self::Grid,
         Self::Row,
-        Self::Columnheader,
-        Self::Rowheader,
+        Self::ColumnHeader,
+        Self::RowHeader,
         Self::Cell,
-        Self::Gridcell,
-        Self::Tablist,
+        Self::GridCell,
+        Self::TabList,
         Self::Tab,
-        Self::Tabpanel,
-        Self::Textbox,
-        Self::Searchbox,
+        Self::TabPanel,
+        Self::TextBox,
+        Self::SearchBox,
         Self::Document,
         Self::Log,
         Self::Status,
         Self::Alert,
         Self::Timer,
-        Self::Progressbar,
+        Self::ProgressBar,
         Self::Meter,
         Self::Slider,
-        Self::Img,
+        Self::Image,
         Self::Figure,
         Self::Separator,
         Self::Scrollbar,
         Self::Toolbar,
         Self::Menu,
-        Self::Menuitem,
+        Self::MenuItem,
         Self::Tooltip,
         Self::None,
     ];
@@ -213,11 +321,11 @@ impl Role {
         match self {
             Self::Application => "application",
             Self::Dialog => "dialog",
-            Self::Alertdialog => "alertdialog",
+            Self::AlertDialog => "alertdialog",
             Self::Region => "region",
             Self::Group => "group",
             Self::Banner => "banner",
-            Self::Contentinfo => "contentinfo",
+            Self::ContentInfo => "contentinfo",
             Self::Heading => "heading",
             Self::Text => "text",
             Self::Paragraph => "paragraph",
@@ -225,41 +333,41 @@ impl Role {
             Self::Checkbox => "checkbox",
             Self::Switch => "switch",
             Self::Radio => "radio",
-            Self::Radiogroup => "radiogroup",
-            Self::Combobox => "combobox",
-            Self::Listbox => "listbox",
-            Self::Option => "option",
+            Self::RadioGroup => "radiogroup",
+            Self::ComboBox => "combobox",
+            Self::ListBox => "listbox",
+            Self::ListOption => "option",
             Self::List => "list",
-            Self::Listitem => "listitem",
+            Self::ListItem => "listitem",
             Self::Tree => "tree",
-            Self::Treeitem => "treeitem",
+            Self::TreeItem => "treeitem",
             Self::Table => "table",
             Self::Grid => "grid",
             Self::Row => "row",
-            Self::Columnheader => "columnheader",
-            Self::Rowheader => "rowheader",
+            Self::ColumnHeader => "columnheader",
+            Self::RowHeader => "rowheader",
             Self::Cell => "cell",
-            Self::Gridcell => "gridcell",
-            Self::Tablist => "tablist",
+            Self::GridCell => "gridcell",
+            Self::TabList => "tablist",
             Self::Tab => "tab",
-            Self::Tabpanel => "tabpanel",
-            Self::Textbox => "textbox",
-            Self::Searchbox => "searchbox",
+            Self::TabPanel => "tabpanel",
+            Self::TextBox => "textbox",
+            Self::SearchBox => "searchbox",
             Self::Document => "document",
             Self::Log => "log",
             Self::Status => "status",
             Self::Alert => "alert",
             Self::Timer => "timer",
-            Self::Progressbar => "progressbar",
+            Self::ProgressBar => "progressbar",
             Self::Meter => "meter",
             Self::Slider => "slider",
-            Self::Img => "img",
+            Self::Image => "img",
             Self::Figure => "figure",
             Self::Separator => "separator",
             Self::Scrollbar => "scrollbar",
             Self::Toolbar => "toolbar",
             Self::Menu => "menu",
-            Self::Menuitem => "menuitem",
+            Self::MenuItem => "menuitem",
             Self::Tooltip => "tooltip",
             Self::None => "none",
         }
@@ -275,12 +383,12 @@ impl Role {
         matches!(
             self,
             Self::Banner
-                | Self::Contentinfo
+                | Self::ContentInfo
                 | Self::Region
                 | Self::Dialog
-                | Self::Alertdialog
+                | Self::AlertDialog
                 | Self::Toolbar
-                | Self::Tabpanel
+                | Self::TabPanel
                 | Self::Document
                 | Self::Log
                 | Self::Figure
@@ -737,6 +845,37 @@ pub struct Accessible {
     pub controls: Option<Key>,
     /// Remove a decorative node and its subtree from the tree.
     pub hidden: bool,
+}
+
+/// The same semantics a custom widget's [`widget_api::Accessibility`]
+/// gives its node, as an override for
+/// [`Node::with_accessible`](crate::Node::with_accessible), which works on
+/// every node.
+///
+/// ```
+/// use termite::accessibility::{Accessible, Role};
+/// use termite::widget_api::{self, Accessibility};
+///
+/// let accessible = Accessible::from(Accessibility::new(widget_api::Role::ProgressBar).label("Upload"));
+/// assert_eq!(accessible.role, Some(Role::ProgressBar));
+/// assert_eq!(accessible.name.as_deref(), Some("Upload"));
+/// ```
+///
+/// [`widget_api::Accessibility`]: crate::widget_api::Accessibility
+impl From<crate::widget_api::Accessibility> for Accessible {
+    fn from(accessibility: crate::widget_api::Accessibility) -> Self {
+        let role_description = match accessibility.role {
+            crate::widget_api::Role::Chart => Some("chart".to_owned()),
+            _ => None,
+        };
+        Self {
+            role: Some(derive::custom_role(accessibility.role)),
+            name: accessibility.label,
+            value_text: accessibility.value,
+            role_description,
+            ..Self::default()
+        }
+    }
 }
 
 impl Accessible {

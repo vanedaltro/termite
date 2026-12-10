@@ -53,7 +53,7 @@ fn key(session: &mut Session, key: KeySymbol) -> WidgetOutcome {
     session.poll_widget().unwrap().unwrap().outcome
 }
 
-fn row(frame: &termite::Frame, y: u16) -> String {
+fn row(frame: &termite::RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
         .map(|x| frame.cell(x, y).unwrap().symbol.as_str())
         .collect()
@@ -61,10 +61,10 @@ fn row(frame: &termite::Frame, y: u16) -> String {
 
 #[test]
 fn table_retains_keys_and_keeps_pinned_bands_visible_when_scrolled() {
-    let mut session = Session::headless_with_input(
-        Size::new(15, 4),
+    let mut session = Session::open(
+        termite::SessionOptions::headless(Size::new(15, 4))
+            .with_input(InputModes::NONE.with_mouse(true)),
         Theme::default(),
-        InputModes::NONE.with_mouse(true),
     )
     .unwrap();
     session

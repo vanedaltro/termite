@@ -1,3 +1,6 @@
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use std::{io, time::Duration};
 
 use termite::{

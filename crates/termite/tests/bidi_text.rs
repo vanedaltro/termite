@@ -9,7 +9,7 @@ use termite::{
     BidiMode, CaretMovement, CellBuffer, Color, EditMode, Editor, InteractionInput, KeyPhase,
     KeySymbol, Modifiers, Node, PointerButton, PointerKind, Rect, RichText, Session, Size, Table,
     TableColumn, TableOptions, TableRow, Theme, Widget,
-    bidi::{Bidi, Direction, needs_bidi},
+    bidi::{Bidi, TextDirection, needs_bidi},
     document,
 };
 
@@ -80,7 +80,7 @@ fn mount(session: &mut Session, editor: Editor, rows: u16, css: &str) {
     session
         .submit(Node::column(
             0,
-            vec![Node::widget(1, Widget::editor(editor, rows)).identified("f")],
+            vec![Node::widget(1, Widget::editor(editor, rows)).with_id("f")],
         ))
         .unwrap();
     session.set_stylesheet(css).unwrap();
@@ -116,7 +116,7 @@ fn hebrew_label_reads_right_to_left_against_the_right_edge() {
 fn rich_text_wraps_logically_then_reorders_each_line() {
     let mut session = session(10, 2, BidiMode::On);
     session
-        .submit(Node::rich_text(1, RichText::plain("אחת שתיים שלוש")).identified("t"))
+        .submit(Node::rich_text(1, RichText::plain("אחת שתיים שלוש")).with_id("t"))
         .unwrap();
     session.set_stylesheet("#t { text-wrap: wrap; }").unwrap();
     // The first line holds the first two words (logical wrapping), shown
@@ -127,7 +127,7 @@ fn rich_text_wraps_logically_then_reorders_each_line() {
     // with the ellipsis on the left.
     let mut narrow = self::session(6, 1, BidiMode::On);
     narrow
-        .submit(Node::label(1, "שלום עולם").identified("e"))
+        .submit(Node::label(1, "שלום עולם").with_id("e"))
         .unwrap();
     narrow
         .set_stylesheet("#e { text-overflow: ellipsis; }")
@@ -147,7 +147,7 @@ fn explicit_direction_aligns_and_inherits() {
     let mut session = session(12, 2, BidiMode::On);
     session
         .submit(
-            Node::column(0, vec![Node::label(1, "abc!"), Node::label(2, "שלום")]).identified("box"),
+            Node::column(0, vec![Node::label(1, "abc!"), Node::label(2, "שלום")]).with_id("box"),
         )
         .unwrap();
     // The column's direction reaches its labels: the neutral `!` takes the
@@ -268,7 +268,7 @@ fn corpus_bidi_expectations() {
             area,
             area,
             Theme::default().text,
-            Bidi::new(true, Direction::Auto),
+            Bidi::new(true, TextDirection::Auto),
         );
         let painted: String = (0..columns)
             .filter_map(|column| buffer.cell(column, 0))

@@ -15,10 +15,10 @@ pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
 };
 
 use crate::{
-    AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, Frame,
-    InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node,
-    PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
-    Tree, TreeEntry, ViewError,
+    AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, InteractionInput,
+    Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node, PointerButton,
+    PointerKind, Rect, RenderedFrame, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
+    Tree, TreeEntry, ViewError, WriteLogOptions,
     editor::{EditorCaret, EditorLayout, ScrollAnchor},
     log_view::LogWrite,
     view::Kind,
@@ -813,13 +813,13 @@ pub struct WidgetEvent {
     pub outcome: WidgetOutcome,
 }
 
-fn frame_log_width(frame: &Frame, key: Key) -> Option<NonZeroU16> {
+fn frame_log_width(frame: &RenderedFrame, key: Key) -> Option<NonZeroU16> {
     frame
         .widget_geometry(key)
         .and_then(|geometry| NonZeroU16::new(geometry.bounds.width))
 }
 
-fn allocated_log_rows(frame: &Frame, key: Key, rows: u16) -> u16 {
+fn allocated_log_rows(frame: &RenderedFrame, key: Key, rows: u16) -> u16 {
     frame
         .content_geometry(key)
         .map_or(rows, |geometry| rows.min(geometry.bounds.height))
@@ -1108,7 +1108,7 @@ impl Session {
     pub(crate) fn advance_widget_motion(&mut self, now: std::time::Duration, sample_logs: bool) {
         fn advance(
             node: &mut Node,
-            frame: Option<&Frame>,
+            frame: Option<&RenderedFrame>,
             now: std::time::Duration,
             reduced: bool,
             changed: &mut bool,
@@ -1167,10 +1167,40 @@ impl Session {
         wrap: bool,
         width: Option<NonZeroU16>,
     ) -> Result<(), Error> {
-        self.write_log_with_scroll(key, source, wrap, width, None)
+        let width = LogWidth {
+            width,
+            ..LogWidth::default()
+        };
+        self.write_log_formatted(key, source, wrap, width, LogScroll::default())
+    }
+
+    /// Write text with every option: wrapping, the width controls and the
+    /// scroll behavior.
+    ///
+    /// ```
+    /// use termite::{LogScroll, LogView, Node, Session, Size, Theme, Widget, WriteLogOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(20, 3), Theme::default())?;
+    /// session.submit(Node::widget(1, Widget::log(LogView::new(100, true), 3)))?;
+    /// let options = WriteLogOptions::new()
+    ///     .with_wrap(true)
+    ///     .with_scroll(LogScroll { scroll_end: Some(true), animate: false });
+    /// session.write_log_with(1, "[b]ready[/b]", options)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn write_log_with(
+        &mut self,
+        key: Key,
+        source: &str,
+        options: WriteLogOptions,
+    ) -> Result<(), Error> {
+        self.write_log_formatted(key, source, options.wrap, options.width, options.scroll)
     }
 
     /// Format a text write and optionally override its vertical scroll behavior.
+    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
     pub fn write_log_with_scroll(
         &mut self,
         key: Key,
@@ -1179,19 +1209,15 @@ impl Session {
         width: Option<NonZeroU16>,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
-        self.write_log_with_options(
-            key,
-            source,
-            wrap,
-            LogWidth {
-                width,
-                ..LogWidth::default()
-            },
-            scroll_end,
-        )
+        let width = LogWidth {
+            width,
+            ..LogWidth::default()
+        };
+        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
     }
 
     /// Format and append text with optional width and vertical scroll controls.
+    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
     pub fn write_log_with_options(
         &mut self,
         key: Key,
@@ -1199,6 +1225,17 @@ impl Session {
         wrap: bool,
         width: LogWidth,
         scroll_end: impl Into<LogScroll>,
+    ) -> Result<(), Error> {
+        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
+    }
+
+    fn write_log_formatted(
+        &mut self,
+        key: Key,
+        source: &str,
+        wrap: bool,
+        width: LogWidth,
+        scroll_end: LogScroll,
     ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?
@@ -1273,7 +1310,7 @@ impl Session {
     }
 
     /// Append a rendered frame as one log entry.
-    pub fn append_log_frame(&mut self, key: Key, frame: &Frame) -> Result<(), Error> {
+    pub fn append_log_frame(&mut self, key: Key, frame: &RenderedFrame) -> Result<(), Error> {
         self.append_attributed_log_entries(key, crate::log_view::frame_spans(frame), None)
     }
 
@@ -1397,7 +1434,7 @@ impl Session {
         minimum: Option<NonZeroU16>,
         rows: NonZeroU16,
         viewport: NonZeroU16,
-    ) -> Result<Frame, Error> {
+    ) -> Result<RenderedFrame, Error> {
         self.refresh_stylesheet();
         let mut snapshot = Session::headless(Size::new(viewport.get(), 1), self.theme)?;
         snapshot.styles = self.styles.clone();
@@ -1440,7 +1477,7 @@ impl Session {
     }
 
     pub(crate) fn flush_log_writes(&mut self) -> Result<(), Error> {
-        fn collect(node: &Node, frame: &Frame, ready: &mut Vec<(Key, NonZeroU16)>) {
+        fn collect(node: &Node, frame: &RenderedFrame, ready: &mut Vec<(Key, NonZeroU16)>) {
             if let Kind::Widget(Widget::Log { view, .. }) = &node.kind
                 && !view.pending.is_empty()
                 && let Some(width) = frame_log_width(frame, node.key)
@@ -1465,7 +1502,7 @@ impl Session {
                         self.queue_widget(
                             key,
                             WidgetOutcome::LogWriteFailed {
-                                message: error.to_string(),
+                                message: error.detail(),
                             },
                         );
                     }

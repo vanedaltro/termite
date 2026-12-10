@@ -223,6 +223,14 @@ impl Node {
 
     /// Attach accessibility metadata to a custom node built with
     /// [`Node::custom_drawing`]. Other nodes ignore it.
+    ///
+    /// Deprecated since 0.6: use
+    /// [`Node::with_accessible`](crate::Node::with_accessible) with
+    /// `Accessible::from(accessibility)`, which applies to every node.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `with_accessible(Accessible::from(accessibility))`"
+    )]
     pub fn with_accessibility(mut self, accessibility: Accessibility) -> Self {
         if let Kind::Custom(custom) = &mut self.kind {
             custom.accessibility = accessibility;

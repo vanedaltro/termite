@@ -10,9 +10,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use termite::{
-    Blink, Easing, Frame, Motion, MotionEvent, MotionTiming, MotionValue, Node, Notification, Pane,
-    ProgressBar, Session, Size, Style, TabStrip, TabTrack, TextAttributes, Theme, document,
-    testing::terminal_update,
+    Blink, Easing, Motion, MotionEvent, MotionTiming, MotionValue, Node, Notification, Pane,
+    ProgressBar, RenderedFrame, Session, Size, Style, TabStrip, TabTrack, TextAttributes, Theme,
+    document, testing::terminal_update,
 };
 
 fn ms(millis: u64) -> Duration {
@@ -26,7 +26,7 @@ fn request(session: &mut Session, request: Value) -> Value {
 
 type Picture = Vec<(String, Style, Option<TextAttributes>)>;
 
-fn picture(frame: &Frame) -> Picture {
+fn picture(frame: &RenderedFrame) -> Picture {
     let size = frame.size();
     (0..size.rows)
         .flat_map(|row| (0..size.columns).map(move |column| (column, row)))
@@ -99,7 +99,7 @@ fn row_01_programmatic_transitions_jump_to_the_target() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Completed {
-            id: 1,
+            id: termite::TransitionId::new(1),
             value: MotionValue::Number(100)
         })
     );
@@ -111,7 +111,7 @@ fn row_02_stylesheet_transitions_start_no_motion() {
         Size::new(6, 1),
         &|session| {
             session
-                .submit(Node::label(1, "tint").identified("tint"))
+                .submit(Node::label(1, "tint").with_id("tint"))
                 .unwrap();
             session
                 .set_stylesheet("#tint { background: #000000; transition: background 1s; }")
@@ -348,7 +348,7 @@ fn row_10_animated_components_use_the_timeline() {
     );
 }
 
-fn blinking_label(session: &mut Session) -> Frame {
+fn blinking_label(session: &mut Session) -> RenderedFrame {
     request(
         session,
         json!({"op": "submit", "root": {"kind": "rich_text", "key": 1, "spans": [

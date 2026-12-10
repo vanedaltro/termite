@@ -57,7 +57,7 @@ fn ui(frame: &mut RatatuiFrame<'_>, state: &mut ListState) {
 }
 
 /// Compare every cell of a Ratatui buffer with a Termite frame.
-fn assert_matches(expected: &RatatuiBuffer, frame: &termite::Frame) {
+fn assert_matches(expected: &RatatuiBuffer, frame: &termite::RenderedFrame) {
     let area = expected.area;
     for y in 0..area.height {
         let mut x = 0;

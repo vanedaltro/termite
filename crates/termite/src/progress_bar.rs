@@ -499,7 +499,7 @@ pub(crate) fn sample_gradient(stops: &[GradientStop], position: f64) -> Color {
 
 /// Format the ETA slot like the upstream status: `HH:MM:SS`, whole hours past 99,
 /// and a capped value past 999999 hours.
-pub fn eta_text(eta: Option<u64>) -> String {
+pub(crate) fn eta_text(eta: Option<u64>) -> String {
     let Some(eta) = eta else {
         return "--:--:--".to_owned();
     };
@@ -511,5 +511,21 @@ pub fn eta_text(eta: Option<u64>) -> String {
         format!("{hours}h")
     } else {
         format!("{hours:02}:{minutes:02}:{seconds:02}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::eta_text;
+
+    #[test]
+    fn eta_text_follows_the_upstream_status_format() {
+        assert_eq!(eta_text(None), "--:--:--");
+        assert_eq!(eta_text(Some(0)), "00:00:00");
+        assert_eq!(eta_text(Some(3_723)), "01:02:03");
+        assert_eq!(eta_text(Some(99 * 3_600 + 59 * 60 + 59)), "99:59:59");
+        assert_eq!(eta_text(Some(100 * 3_600)), "100h");
+        assert_eq!(eta_text(Some(999_999 * 3_600 + 3_599)), "999999h");
+        assert_eq!(eta_text(Some(1_000_000 * 3_600)), "+999999h");
     }
 }

@@ -250,19 +250,19 @@ fn view(calculator: &Calculator, active: Option<Op>) -> Node {
     let display = Node::column(
         2,
         vec![
-            Node::label(EXPRESSION, calculator.expression()).identified("expression"),
-            Node::formatted_digits(DISPLAY, calculator.display()).identified("value"),
+            Node::label(EXPRESSION, calculator.expression()).with_id("expression"),
+            Node::formatted_digits(DISPLAY, calculator.display()).with_id("value"),
         ],
     )
-    .identified("display");
+    .with_id("display");
     let children = KEYS
         .iter()
         .enumerate()
         .map(|(index, (label, press, column, row, span, class))| {
             let id = BUTTON + index as u64;
-            let mut button = Node::button(id, *label, id).class(*class);
+            let mut button = Node::button(id, *label, id).with_class(*class);
             if matches!(press, Press::Operator(op) if Some(*op) == active) {
-                button = button.class("active");
+                button = button.with_class("active");
             }
             GridItem {
                 column: *column,
@@ -283,8 +283,8 @@ fn view(calculator: &Calculator, active: Option<Op>) -> Node {
             children,
         },
     )
-    .identified("keys");
-    Node::column(1, vec![display, keys]).identified("calculator")
+    .with_id("keys");
+    Node::column(1, vec![display, keys]).with_id("calculator")
 }
 
 fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Result<(), Error> {
@@ -377,7 +377,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(78, 29), Theme::default())?
     } else {
-        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::NONE.with_mouse(true)),
+            Theme::default(),
+        )?
     };
     let mut app = App::default();
     if svg {

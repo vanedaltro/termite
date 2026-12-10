@@ -31,7 +31,7 @@ fn greeting(text: &str) -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Hi").styled(Style {
+            Node::label(2, "Hi").with_style(Style {
                 foreground: Color::Rgb(0x67, 0xe8, 0xc0),
                 background: Color::Default,
                 bold: true,
@@ -189,7 +189,7 @@ fn the_assertion_panics_with_the_diff() {
 #[test]
 fn style_only_changes_name_the_old_and_new_styles() {
     let mut red = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
-    red.submit(Node::label(1, "ok").styled(Style {
+    red.submit(Node::label(1, "ok").with_style(Style {
         foreground: Color::Rgb(255, 0, 0),
         ..Style::default()
     }))
@@ -448,8 +448,8 @@ fn form() -> Node {
     Node::column(
         1,
         vec![
-            Node::widget(2, Widget::editor(field, 1)).identified("name"),
-            Node::button(3, "Save", SAVE).identified("save"),
+            Node::widget(2, Widget::editor(field, 1)).with_id("name"),
+            Node::button(3, "Save", SAVE).with_id("save"),
         ],
     )
 }

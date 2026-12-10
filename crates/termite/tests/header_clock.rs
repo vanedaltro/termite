@@ -1,11 +1,11 @@
 use std::{num::NonZeroU16, time::Duration};
 
 use termite::{
-    ClockFormat, ClockFormatError, Error, Frame, HeaderAction, HeaderClock, HeaderOptions, Node,
-    Session, Size, Theme, ViewError, WallTime, document,
+    ClockFormat, ClockFormatError, Error, HeaderAction, HeaderClock, HeaderOptions, Node,
+    RenderedFrame, Session, Size, Theme, ViewError, WallTime, document,
 };
 
-fn row(frame: &Frame, row: u16) -> String {
+fn row(frame: &RenderedFrame, row: u16) -> String {
     let columns = usize::from(frame.size().columns);
     frame.cells()[usize::from(row) * columns..][..columns]
         .iter()

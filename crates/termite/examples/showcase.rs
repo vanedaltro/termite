@@ -83,12 +83,12 @@ fn shell(title: &str, body: Node, footer: &str) -> Node {
     Node::column(
         1,
         vec![
-            markup(2, title).identified("masthead"),
-            body.identified("body"),
-            Node::label(3, footer).identified("footer"),
+            markup(2, title).with_id("masthead"),
+            body.with_id("body"),
+            Node::label(3, footer).with_id("footer"),
         ],
     )
-    .identified("showcase")
+    .with_id("showcase")
 }
 
 fn field_notes(count: usize) -> Node {
@@ -97,7 +97,7 @@ fn field_notes(count: usize) -> Node {
         .take(count)
         .enumerate()
         .map(|(index, source)| {
-            markup(20 + index as u64, source).class(if index % 2 == 0 {
+            markup(20 + index as u64, source).with_class(if index % 2 == 0 {
                 "event"
             } else {
                 "event-alt"
@@ -105,8 +105,8 @@ fn field_notes(count: usize) -> Node {
         })
         .collect();
     let stream = Node::column(11, cards)
-        .identified("stream")
-        .class("panel")
+        .with_id("stream")
+        .with_class("panel")
         .with_border_title(RichText::plain(" Observation log "));
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]FIELD NOTES  /  NORTH STATION[/]",
@@ -135,15 +135,15 @@ fn workspace() -> Node {
                 &format!("[fg={color}][bold]{name:<7}[/][/] [fg=#adc4e5]{status}[/]"),
             );
             if index == 0 {
-                row.class("selected")
+                row.with_class("selected")
             } else {
                 row
             }
         })
         .collect();
     let stations = Node::column(80, stations)
-        .identified("stations")
-        .class("panel")
+        .with_id("stations")
+        .with_class("panel")
         .with_border_title(RichText::plain(" Stations "));
     let log = Node::column(
         90,
@@ -154,14 +154,14 @@ fn workspace() -> Node {
             .map(|(index, source)| markup(91 + index as u64, source))
             .collect(),
     )
-    .identified("stream")
-    .class("panel")
+    .with_id("stream")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Observation log "));
     let console = markup(
         95,
         "[fg=#8298b8]›[/] [fg=#e6eefb]calibrate --polar[/]\n[fg=#67e8c0]✓[/] [fg=#adc4e5]reference sweep queued for 10:12[/]\n[fg=#8298b8]›[/] [fg=#e6eefb]capture --window 60s[/]\n[fg=#ffc978]…[/] [fg=#adc4e5]waiting for the polar relay[/]",
     )
-    .class("panel")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Console "));
     let right = Split::vertical(vec![
         SplitPane::new(log).with_min(SplitLength::Cells(5)),
@@ -176,7 +176,7 @@ fn workspace() -> Node {
             .with_min(SplitLength::Cells(20))
             .with_max(SplitLength::Fraction(0.5))
             .collapsible(true),
-        SplitPane::new(Node::split(79, right).identified("right-panes")),
+        SplitPane::new(Node::split(79, right).with_id("right-panes")),
     ])
     .with_step(2);
     shell(
@@ -223,8 +223,8 @@ fn trace(key: u64, title: &str, color: Color, phase: f64, id: &str) -> Node {
         }),
     ];
     Node::drawing_with_steps(key, Size::new(39, 9), commands)
-        .identified(id)
-        .class("panel")
+        .with_id(id)
+        .with_class("panel")
         .with_border_title(RichText::plain(title))
 }
 
@@ -260,8 +260,8 @@ fn latency_chart() -> Node {
         },
         vec![Some(MarkerMode::Braille); 2],
     )
-    .identified("latency")
-    .class("panel")
+    .with_id("latency")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Round-trip latency "))
 }
 
@@ -273,20 +273,20 @@ fn signal_monitor() -> Node {
                 12,
                 "[fg=#adc4e5]P95 LATENCY[/]\n[fg=#67e8c0][bold]12.8 ms[/][/]",
             )
-            .class("metric"),
+            .with_class("metric"),
             markup(
                 13,
                 "[fg=#adc4e5]THROUGHPUT[/]\n[fg=#81b8ff][bold]4.2 kHz[/][/]",
             )
-            .class("metric"),
+            .with_class("metric"),
             markup(
                 14,
                 "[fg=#adc4e5]ACTIVE RECEIVERS[/]\n[fg=#ffc978][bold]06 / 06[/][/]",
             )
-            .class("metric"),
+            .with_class("metric"),
         ],
     )
-    .identified("metrics");
+    .with_id("metrics");
     let plots = Node::row(
         15,
         vec![
@@ -300,7 +300,7 @@ fn signal_monitor() -> Node {
             ),
         ],
     )
-    .identified("plots");
+    .with_id("plots");
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]SIGNAL MONITOR  /  LAST 60 SECONDS[/]",
         Node::column(10, vec![metrics, plots]),
@@ -335,17 +335,17 @@ fn controls() -> Node {
     let receiver = Node::column(
         31,
         vec![
-            Node::label(32, "Station  ·  type to search").class("caption"),
-            Node::widget(STATION, Widget::Choice(station)).identified("station"),
-            Node::label(35, "").identified("spacer"),
+            Node::label(32, "Station  ·  type to search").with_class("caption"),
+            Node::widget(STATION, Widget::Choice(station)).with_id("station"),
+            Node::label(35, "").with_id("spacer"),
             markup(
                 34,
                 "[fg=#8298b8]Gain[/]      [fg=#e6eefb]+12 dB[/]\n[fg=#8298b8]Band[/]      [fg=#e6eefb]1.42 GHz[/]\n[fg=#8298b8]Window[/]    [fg=#e6eefb]09:40 to 10:50[/]",
             ),
         ],
     )
-    .identified("receiver")
-    .class("panel")
+    .with_id("receiver")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Receiver "));
     let bar = ProgressBar::new(68.0, Some(100.0))
         .with_gradient(GradientStop::even(&[
@@ -357,16 +357,16 @@ fn controls() -> Node {
     let uplink = Node::column(
         50,
         vec![
-            Node::formatted_digits(52, "10:42:07").identified("clock"),
+            Node::formatted_digits(52, "10:42:07").with_id("clock"),
             Node::rule(53, Rule::horizontal(RuleStroke::Dashed)),
-            Node::label(54, "Uplink to polar relay").class("caption"),
+            Node::label(54, "Uplink to polar relay").with_class("caption"),
             Node::progress_bar(55, bar),
             markup(56, "[fg=#8298b8]68 of 100 frames  ·  1.8 MB/s[/]")
                 .with_tooltip(RichText::plain("Checksummed before each send")),
         ],
     )
-    .identified("uplink")
-    .class("panel")
+    .with_id("uplink")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Station time (UTC) "));
     let files = Node::column(
         ARCHIVE,
@@ -381,19 +381,19 @@ fn controls() -> Node {
             ),
         ],
     )
-    .identified("files");
+    .with_id("files");
     let archive = Node::column(39, vec![files])
-        .identified("archive")
-        .class("panel")
+        .with_id("archive")
+        .with_class("panel")
         .with_border_title(RichText::plain(" Spectra archive "));
     let columns = Node::row(
         30,
         vec![
             receiver,
-            Node::column(37, vec![uplink, archive]).identified("right"),
+            Node::column(37, vec![uplink, archive]).with_id("right"),
         ],
     )
-    .identified("columns");
+    .with_id("columns");
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]CONTROL DECK  /  UPLINK[/]",
         Node::column(10, vec![columns]),
@@ -448,7 +448,7 @@ fn start_controls(session: &mut Session, svg: bool) -> Result<(), Error> {
             Node::label(47, "Fetching spectra"),
         ],
     )
-    .identified("cover");
+    .with_id("cover");
     session.set_loading(ARCHIVE, Some(LoadingCover::Custom(Box::new(cover))))?;
     session.notify(
         Notification::new(RichText::plain("Beacon 07 spectra queued"))
@@ -540,21 +540,21 @@ fn editor_scene() -> Node {
     ))
     .expect("a plain field accepts a restriction");
     let code = Node::widget(SOURCE_EDITOR, Widget::editor(source, 14))
-        .identified("source")
-        .class("panel")
+        .with_id("source")
+        .with_class("panel")
         .with_border_title(RichText::plain(" calibrate.rs "));
     let settings = Node::column(
         62,
         vec![
-            Node::label(63, "Command  ·  Right accepts").class("caption"),
-            Node::widget(COMMAND, Widget::editor(command, 1)).class("field"),
-            Node::label(65, "Gain dB  ·  integers only").class("caption"),
-            Node::widget(GAIN, Widget::editor(gain, 1)).class("field"),
+            Node::label(63, "Command  ·  Right accepts").with_class("caption"),
+            Node::widget(COMMAND, Widget::editor(command, 1)).with_class("field"),
+            Node::label(65, "Gain dB  ·  integers only").with_class("caption"),
+            Node::widget(GAIN, Widget::editor(gain, 1)).with_class("field"),
             markup(
                 67,
                 "[fg=#8298b8]Letters and decimal points are rejected as you type.[/]",
             )
-            .identified("hint"),
+            .with_id("hint"),
             Node::rule(68, Rule::horizontal(RuleStroke::Dashed)),
             markup(
                 69,
@@ -562,12 +562,12 @@ fn editor_scene() -> Node {
             ),
         ],
     )
-    .identified("settings")
-    .class("panel")
+    .with_id("settings")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Run settings "));
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]CALIBRATION  /  SOURCE[/]",
-        Node::row(60, vec![code, settings]).identified("columns"),
+        Node::row(60, vec![code, settings]).with_id("columns"),
         "Tab  Next field     Right  Accept completion     Ctrl+Z  Undo     Esc  Exit",
     )
 }
@@ -671,8 +671,8 @@ fn explorer_chart() -> ChartPresentation {
 /// The interactive latency chart beside a readout of its cursor and view.
 fn explorer(cursor: Option<ChartCursor>, view: ChartView, zoomed: bool) -> Node {
     let chart = Node::interactive_chart(EXPLORER, explorer_chart(), ChartInteraction::default())
-        .identified("explorer")
-        .class("panel")
+        .with_id("explorer")
+        .with_class("panel")
         .with_border_title(RichText::plain(" p50 / p99 latency, ms "));
     let point = cursor.map_or_else(
         || "[fg=#8298b8]Hover or use the arrows[/]".to_owned(),
@@ -696,10 +696,10 @@ fn explorer(cursor: Option<ChartCursor>, view: ChartView, zoomed: bool) -> Node 
     let readout = Node::column(
         102,
         vec![
-            Node::label(103, "Cursor").class("caption"),
+            Node::label(103, "Cursor").with_class("caption"),
             markup(104, &point),
-            Node::label(105, "").identified("spacer-a"),
-            Node::label(106, "Visible window").class("caption"),
+            Node::label(105, "").with_id("spacer-a"),
+            Node::label(106, "Visible window").with_class("caption"),
             markup(107, &range),
             Node::label(108, ""),
             markup(
@@ -708,12 +708,12 @@ fn explorer(cursor: Option<ChartCursor>, view: ChartView, zoomed: bool) -> Node 
             ),
         ],
     )
-    .identified("readout")
-    .class("panel")
+    .with_id("readout")
+    .with_class("panel")
     .with_border_title(RichText::plain(" Readout "));
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]RECEIVER LATENCY  /  EXPLORE[/]",
-        Node::row(100, vec![chart, readout]).identified("columns"),
+        Node::row(100, vec![chart, readout]).with_id("columns"),
         "Left/Right  Points     Up/Down  Series     +/-  Zoom     0  Reset     Esc  Exit",
     )
 }
@@ -787,13 +787,18 @@ fn main() -> Result<(), Error> {
     let svg = args.iter().any(|arg| arg == "--svg");
     let mut session = if svg && scene == Scene::Explore {
         // The scene drives the chart with injected keys before the export.
-        Session::headless_with_input(Size::new(94, 24), Theme::default(), InputModes::ALL)?
+        Session::open(
+            termite::SessionOptions::headless(Size::new(94, 24)).with_input(InputModes::ALL),
+            Theme::default(),
+        )?
     } else if svg {
         Session::headless(Size::new(94, 24), Theme::default())?
     } else {
-        Session::live_with_input(
+        Session::open(
+            termite::SessionOptions::new().with_input(
+                InputModes::NONE.with_mouse(!matches!(scene, Scene::Signals | Scene::Markets)),
+            ),
             Theme::default(),
-            InputModes::NONE.with_mouse(!matches!(scene, Scene::Signals | Scene::Markets)),
         )?
     };
     if matches!(scene, Scene::Controls | Scene::Editor) {
@@ -937,20 +942,20 @@ fn markets() -> Node {
         80,
         vec![
             Node::chart_presentation(81, candles)
-                .identified("candles")
-                .class("panel")
+                .with_id("candles")
+                .with_class("panel")
                 .with_border_title(RichText::plain(" Relay credits  /  OHLC ")),
             Node::chart_presentation(82, spread)
-                .identified("spread")
-                .class("panel")
+                .with_id("spread")
+                .with_class("panel")
                 .with_border_title(RichText::plain(" Latency ms ")),
             Node::pie_chart(83, share)
-                .identified("share")
-                .class("panel")
+                .with_id("share")
+                .with_class("panel")
                 .with_border_title(RichText::plain(" Downlink share ")),
         ],
     )
-    .identified("markets");
+    .with_id("markets");
     shell(
         "[fg=#67e8c0][bold]ARRAY 07[/][/]   [fg=#adc4e5]RELAY MARKET  /  LAST 20 HOURS[/]",
         panels,

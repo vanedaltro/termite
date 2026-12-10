@@ -3,9 +3,10 @@
 
 use serde_json::{Value, json};
 use termite::{
-    BUILT_IN_THEMES, Color, ColorDepth, ColorPolicy, DevtoolsOptions, Error, Node, PaletteHandling,
-    Session, Size, Theme, ThemeAppearance, ThemePalette,
+    BUILT_IN_THEMES, Color, ColorDepth, ColorPolicy, Error, Node, PaletteHandling, Session, Size,
+    Theme, ThemeAppearance, ThemePalette,
     contrast::{self, Level},
+    devtools::DevtoolsOptions,
     document,
 };
 
@@ -290,7 +291,7 @@ fn contrast_audit_finds_a_low_contrast_label() {
 fn contrast_audit_measures_reverse_video_and_quantized_colors() {
     let mut session = session(12, 1);
     session
-        .submit(Node::label(1, "Swapped").identified("swap"))
+        .submit(Node::label(1, "Swapped").with_id("swap"))
         .unwrap();
     session
         .set_stylesheet("#swap { color: #000000; background: #ffffff; text-style: reverse; }")
@@ -323,8 +324,8 @@ fn the_inspector_overlay_marks_contrast_findings() {
         .submit(Node::column(
             1,
             vec![
-                Node::label(2, "Faint").identified("faint"),
-                Node::label(3, "Fine").identified("fine"),
+                Node::label(2, "Faint").with_id("faint"),
+                Node::label(3, "Fine").with_id("fine"),
             ],
         ))
         .unwrap();

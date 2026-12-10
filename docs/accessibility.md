@@ -203,7 +203,7 @@ unknown role, or a relationship to a widget that is not mounted, is an error.
 use termite::accessibility::{Accessible, Role};
 
 Node::drawing(7, map)
-    .with_accessible(Accessible::new().role(Role::Img).name("Network map"));
+    .with_accessible(Accessible::new().role(Role::Image).name("Network map"));
 ```
 
 ```json

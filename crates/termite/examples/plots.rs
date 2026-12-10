@@ -40,7 +40,7 @@ fn style(red: u8, green: u8, blue: u8) -> TextStyle {
 }
 
 fn panel(title: &str, body: Node) -> Node {
-    body.class("panel")
+    body.with_class("panel")
         .with_border_title(RichText::plain(title))
 }
 
@@ -176,19 +176,19 @@ fn view() -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Service report — bars, histograms and heatmaps").identified("title"),
+            Node::label(2, "Service report — bars, histograms and heatmaps").with_id("title"),
             Node::row(3, vec![regions(), latency()])
-                .identified("upper")
-                .class("band"),
+                .with_id("upper")
+                .with_class("band"),
             Node::row(4, vec![budget(), mix()])
-                .identified("middle")
-                .class("band"),
+                .with_id("middle")
+                .with_class("band"),
             Node::row(5, vec![load(), deploys()])
-                .identified("lower")
-                .class("band"),
+                .with_id("lower")
+                .with_class("band"),
         ],
     )
-    .identified("report")
+    .with_id("report")
 }
 
 fn bind(session: &mut Session, key: KeySymbol) -> Result<(), Error> {
@@ -214,7 +214,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 38), Theme::default())?
     } else {
-        Session::live_with_input(Theme::default(), InputModes::default())?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::default()),
+            Theme::default(),
+        )?
     };
     if no_color {
         session.set_color_policy(ColorPolicy::new().with_no_color(NoColorPreference::Enabled))?;

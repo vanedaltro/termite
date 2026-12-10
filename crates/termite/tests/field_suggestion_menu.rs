@@ -55,7 +55,7 @@ fn scene(editor: Editor) -> Node {
     Node::column(
         100,
         vec![
-            Node::widget(1, Widget::editor(editor, 1)).identified("field"),
+            Node::widget(1, Widget::editor(editor, 1)).with_id("field"),
             Node::label(2, "Below"),
             Node::button(3, "Next", 30),
         ],

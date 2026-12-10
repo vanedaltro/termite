@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{ComponentId, Error, Frame, Invalidation, Key, Rect, Session, Style};
+use crate::{ComponentId, Error, Invalidation, Key, Rect, RenderedFrame, Session, Style};
 
 /// What an [`Overlay`] is.
 ///
@@ -61,7 +61,7 @@ impl Overlays {
         })
     }
 
-    pub(crate) fn paint(&self, target: &mut Frame, clip: Option<Rect>) {
+    pub(crate) fn paint(&self, target: &mut RenderedFrame, clip: Option<Rect>) {
         for entry in &self.0 {
             let overlay = &entry.overlay;
             target.paint_overlay(

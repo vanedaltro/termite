@@ -57,9 +57,9 @@ pub struct LogHighlightRule {
 
 impl LogHighlightRule {
     /// Style matches of the regular expression `pattern` with `style`.
-    pub fn new(pattern: &str, style: TextStyle) -> Result<Self, regex::Error> {
+    pub fn new(pattern: &str, style: TextStyle) -> Result<Self, crate::PatternError> {
         Ok(Self {
-            pattern: Regex::new(pattern)?,
+            pattern: Regex::new(pattern).map_err(crate::PatternError::new)?,
             style,
         })
     }

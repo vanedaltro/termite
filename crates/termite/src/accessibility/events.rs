@@ -265,7 +265,7 @@ impl Consumer {
 /// Whether a value change is reported: progress bars report only when the
 /// value crosses a tenth of its range or completes.
 fn value_reported(old: &AccessibleNode, new: &AccessibleNode) -> bool {
-    if new.role != Role::Progressbar {
+    if new.role != Role::ProgressBar {
         return true;
     }
     let step = |node: &AccessibleNode| {

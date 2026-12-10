@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 pub use host::BrowserHost;
 
 use crate::{
-    Backend, Blink, Color, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol,
-    Modifiers, RoutedInput, Session, TextAttributes, Underline,
+    Backend, Blink, Color, Cursor, Error, InputModes, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, RenderedFrame, RoutedInput, Session, TextAttributes, Underline,
     accessibility::{AccessibilityTree, HostPreferences, Orientation, Role},
 };
 
@@ -345,7 +345,7 @@ impl BrowserPage {
 struct ClientState {
     connected: bool,
     sequence: u64,
-    last_view: Option<(Frame, Option<Cursor>)>,
+    last_view: Option<(RenderedFrame, Option<Cursor>)>,
     /// Image ids whose data the page already holds.
     sent_images: std::collections::HashSet<u64>,
     /// The accessibility mirror, when the client asked for it.
@@ -496,7 +496,7 @@ impl ClientState {
     fn image_layer(
         &mut self,
         session: &Session,
-        frame: &Frame,
+        frame: &RenderedFrame,
     ) -> (Vec<Value>, serde_json::Map<String, Value>) {
         let protocol = session.image_protocol();
         let mut sources = serde_json::Map::new();
@@ -690,9 +690,9 @@ fn accessibility_inputs(
             let expand = action == AccessibilityAction::Expand;
             if node.states.expanded == Some(!expand) {
                 inputs.push(press(match (node.role, expand) {
-                    (Role::Treeitem, true) => KeySymbol::Right,
-                    (Role::Treeitem, false) => KeySymbol::Left,
-                    (Role::Combobox, false) => KeySymbol::Escape,
+                    (Role::TreeItem, true) => KeySymbol::Right,
+                    (Role::TreeItem, false) => KeySymbol::Left,
+                    (Role::ComboBox, false) => KeySymbol::Escape,
                     _ => KeySymbol::Enter,
                 }));
             }

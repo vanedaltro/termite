@@ -21,7 +21,7 @@ fn mount(session: &mut Session, editor: Editor) {
             1,
             vec![
                 Node::button(2, "Go", 1),
-                Node::widget(key, Widget::editor(editor, 3)).identified("doc"),
+                Node::widget(key, Widget::editor(editor, 3)).with_id("doc"),
             ],
         ))
         .unwrap();

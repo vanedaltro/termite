@@ -1,3 +1,6 @@
+// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
+#![allow(deprecated)]
+
 use std::{
     collections::{HashSet, VecDeque},
     time::Duration,

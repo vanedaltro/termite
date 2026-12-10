@@ -155,7 +155,7 @@ impl ScrollPointer {
         }
     }
 
-    pub(crate) fn retain_visible_bars(&mut self, frame: &crate::Frame) {
+    pub(crate) fn retain_visible_bars(&mut self, frame: &crate::RenderedFrame) {
         let exists = |hit: ScrollHit| {
             let Some(bar) = frame
                 .scroll_layout(hit.owner.key)
@@ -459,6 +459,10 @@ impl Session {
     }
 
     /// Move to a clamped position even when stylesheet overflow locks an axis.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `scroll_to_with` with `ScrollOptions::default().forced()`"
+    )]
     pub fn scroll_to_forced(&mut self, key: Key, x: u16, y: u16) -> Result<(), Error> {
         self.scroll_to_with(key, Some(x), Some(y), ScrollOptions::default().forced())
     }
@@ -625,6 +629,10 @@ impl Session {
     }
 
     /// Reveal a mounted component through enclosing scroll regions, including locked axes.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `reveal_component_with` with `ScrollOptions::default().forced()`"
+    )]
     pub fn reveal_component_forced(&mut self, key: Key) -> Result<bool, Error> {
         self.reveal_component_with(
             key,

@@ -30,7 +30,7 @@ pub type ActionId = u64;
 ///
 /// # fn main() -> Result<(), termite::Error> {
 /// let view = Node::column(1, vec![
-///     Node::label(2, "Counter").class("title"),
+///     Node::label(2, "Counter").with_class("title"),
 ///     Node::row(3, vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)]),
 /// ]);
 /// let mut session = Session::headless(Size::new(20, 2), Theme::default())?;
@@ -377,7 +377,13 @@ impl Node {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
+    pub fn animated(
+        key: Key,
+        id: impl Into<TransitionId>,
+        property: MotionProperty,
+        child: Node,
+    ) -> Self {
+        let id = id.into();
         Self::new(
             key,
             Kind::Animated {
@@ -1268,21 +1274,46 @@ impl Node {
     }
 
     /// Set the node's inline style, which overrides stylesheet rules.
-    pub fn styled(mut self, style: Style) -> Self {
+    pub fn with_style(mut self, style: Style) -> Self {
         self.style = Some(style);
         self
     }
 
     /// Set the node's stylesheet id, matched by `#id` selectors.
-    pub fn identified(mut self, id: impl Into<String>) -> Self {
+    ///
+    /// ```
+    /// use termite::Node;
+    ///
+    /// let save = Node::button(1, "Save", 7).with_id("save").with_class("primary");
+    /// # let _ = save;
+    /// ```
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
         self.selector_id = Some(id.into());
         self
     }
 
     /// Add a stylesheet class, matched by `.class` selectors.
-    pub fn class(mut self, class: impl Into<String>) -> Self {
+    pub fn with_class(mut self, class: impl Into<String>) -> Self {
         self.classes.push(class.into());
         self
+    }
+
+    /// Set the node's inline style, which overrides stylesheet rules.
+    #[deprecated(since = "0.6.0", note = "renamed to `with_style`")]
+    pub fn styled(self, style: Style) -> Self {
+        self.with_style(style)
+    }
+
+    /// Set the node's stylesheet id, matched by `#id` selectors.
+    #[deprecated(since = "0.6.0", note = "renamed to `with_id`")]
+    pub fn identified(self, id: impl Into<String>) -> Self {
+        self.with_id(id)
+    }
+
+    /// Add a stylesheet class, matched by `.class` selectors.
+    #[deprecated(since = "0.6.0", note = "renamed to `with_class`")]
+    pub fn class(self, class: impl Into<String>) -> Self {
+        self.with_class(class)
     }
 
     /// Set the Markdown help shown when this node or an eligible descendant has focus.
@@ -1294,9 +1325,15 @@ impl Node {
     /// Allow or forbid maximizing this component. By default, focusable
     /// components other than scroll containers and focusable layout
     /// containers may be maximized.
-    pub fn maximizable(mut self, allowed: bool) -> Self {
+    pub fn with_maximizable(mut self, allowed: bool) -> Self {
         self.maximizable = Some(allowed);
         self
+    }
+
+    /// Allow or forbid maximizing this component.
+    #[deprecated(since = "0.6.0", note = "renamed to `with_maximizable`")]
+    pub fn maximizable(self, allowed: bool) -> Self {
+        self.with_maximizable(allowed)
     }
 
     /// Start each new mounted generation of this component behind a loading
@@ -1710,7 +1747,7 @@ impl Node {
 
     pub(crate) fn default_pointer_shape(
         &self,
-        frame: &crate::Frame,
+        frame: &crate::RenderedFrame,
         routing: &crate::routing::Routing,
         cell: Option<(u16, u16)>,
     ) -> Option<&'static str> {

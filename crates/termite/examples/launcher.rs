@@ -245,7 +245,7 @@ fn emblem() -> Node {
             ],
         })],
     )
-    .identified("emblem")
+    .with_id("emblem")
 }
 
 fn masthead() -> Node {
@@ -260,27 +260,27 @@ fn masthead() -> Node {
                         4,
                         "[fg=#67e8c0]◆[/] [bold][fg=#e6eefb]Array 07 Workbench[/][/]  [bg=#24406a][fg=#b7a4ff] v0.7.2 [/][/]",
                     )
-                    .identified("name"),
+                    .with_id("name"),
                     Node::label(5, "Every pipeline for the north station in one place")
-                        .identified("tagline"),
+                        .with_id("tagline"),
                     Node::label(6, "Maintained by the observatory operations team, North Station")
-                        .identified("credit"),
+                        .with_id("credit"),
                     text(
                         7,
                         "Report a station outage to the [underline][fg=#81b8ff]duty operator[/][/] before launching a tool.",
                     )
-                    .identified("policy"),
+                    .with_id("policy"),
                     text(
                         8,
                         "Docs: [underline][fg=#81b8ff]Handbook[/][/]   Issues: [underline][fg=#81b8ff]Tracker[/][/]",
                     )
-                    .identified("links"),
+                    .with_id("links"),
                 ],
             )
-            .identified("about"),
+            .with_id("about"),
         ],
     )
-    .identified("masthead")
+    .with_id("masthead")
 }
 
 /// Every card's key in focus order: recent, recommended, instruments.
@@ -306,7 +306,7 @@ fn recent() -> Node {
             let card = Node::row(
                 key,
                 vec![
-                    Node::formatted_digits(key + 1, (index + 1).to_string()).class("index"),
+                    Node::formatted_digits(key + 1, (index + 1).to_string()).with_class("index"),
                     Node::column(
                         key + 2,
                         vec![
@@ -315,14 +315,14 @@ fn recent() -> Node {
                             Node::label(key + 5, *description),
                         ],
                     )
-                    .class("recent-text"),
+                    .with_class("recent-text"),
                 ],
             )
-            .class("recent");
+            .with_class("recent");
             launchable(key, card)
         })
         .collect();
-    Node::row(20, cards).identified("recent")
+    Node::row(20, cards).with_id("recent")
 }
 
 /// A card title with its tag at the right, an italic subtitle and wrapped text.
@@ -331,13 +331,13 @@ fn card(key: u64, (title, team, tag, description): (&str, &str, &str, &str)) -> 
         Node::row(
             key + 1,
             vec![
-                Node::label(key + 2, title).class("title"),
-                Node::label(key + 3, tag).class("tag"),
+                Node::label(key + 2, title).with_class("title"),
+                Node::label(key + 3, tag).with_class("tag"),
             ],
         )
-        .class("card-title"),
-        text(key + 4, &format!("[italic]{team}[/]")).class("subtitle"),
-        text(key + 5, &format!("[fg=#adc4e5]{description}[/]")).class("text"),
+        .with_class("card-title"),
+        text(key + 4, &format!("[italic]{team}[/]")).with_class("subtitle"),
+        text(key + 5, &format!("[fg=#adc4e5]{description}[/]")).with_class("text"),
     ]
 }
 
@@ -347,10 +347,10 @@ fn recommended() -> Node {
         .enumerate()
         .map(|(index, entry)| {
             let key = WIDE_KEY + index as u64 * 10;
-            launchable(key, Node::column(key, card(key, *entry)).class("wide"))
+            launchable(key, Node::column(key, card(key, *entry)).with_class("wide"))
         })
         .collect();
-    Node::row(21, cards).identified("recommended")
+    Node::row(21, cards).with_id("recommended")
 }
 
 fn instruments() -> Node {
@@ -359,12 +359,12 @@ fn instruments() -> Node {
         .enumerate()
         .map(|(index, entry)| {
             let key = TOOL_KEY + index as u64 * 10;
-            launchable(key, Node::column(key, card(key, *entry)).class("tool"))
+            launchable(key, Node::column(key, card(key, *entry)).with_class("tool"))
         })
         .collect();
     Node::column(22, cards)
         .with_item_grid(ItemGrid::new(30))
-        .identified("instruments")
+        .with_id("instruments")
 }
 
 fn footer() -> Node {
@@ -399,7 +399,7 @@ fn footer() -> Node {
         key: key_style,
         description,
     })
-    .identified("footer")
+    .with_id("footer")
 }
 
 fn view() -> Node {
@@ -407,14 +407,14 @@ fn view() -> Node {
         11,
         vec![
             recent(),
-            text(12, "[underline]Recommended[/]").class("heading"),
+            text(12, "[underline]Recommended[/]").with_class("heading"),
             recommended(),
-            text(13, "[underline]Instruments[/]").class("heading"),
+            text(13, "[underline]Instruments[/]").with_class("heading"),
             instruments(),
         ],
     )
-    .identified("body");
-    Node::column(10, vec![masthead(), body, footer()]).identified("launcher")
+    .with_id("body");
+    Node::column(10, vec![masthead(), body, footer()]).with_id("launcher")
 }
 
 fn bind(session: &mut Session, key: KeySymbol, action: u64, label: &str) -> Result<(), Error> {
@@ -450,7 +450,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 40), Theme::default())?
     } else {
-        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::NONE.with_mouse(true)),
+            Theme::default(),
+        )?
     };
     session.set_stylesheet(CSS)?;
     // The first card takes focus on submit, as the first focusable component.

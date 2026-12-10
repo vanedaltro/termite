@@ -1,9 +1,7 @@
 use std::num::NonZeroU16;
 
 use serde_json::json;
-use termite::{
-    Color, Error, LogView, Node, Session, Size, TextSpan, TextStyle, Theme, Widget, display_value,
-};
+use termite::{Color, Error, LogView, Node, Session, Size, TextSpan, TextStyle, Theme, Widget};
 
 fn rows(log: &LogView) -> [String; 2] {
     let mut output = [String::new(), String::new()];
@@ -33,7 +31,7 @@ fn eviction_preserves_the_remaining_visible_history_while_tail_following_is_paus
 
 #[test]
 fn structured_values_show_escaped_keys_and_do_not_color_string_values() {
-    let text = display_value(&json!({"a\"b": [": value", 2]}));
+    let text = LogView::display_value(&json!({"a\"b": [": value", 2]}));
     assert!(
         text.spans
             .iter()

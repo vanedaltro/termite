@@ -17,12 +17,18 @@ all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
+default = ["serde"]
+# `Serialize` and `Deserialize` for the value types. Their JSON shapes follow
+# the scene protocol's additive rules; they are not a separate Rust contract
+# (docs/stability.md). Turn it off with `default-features = false`, for
+# example on `no_std` targets that never parse a scene.
+serde = ["dep:serde"]
 # A per-thread active width profile (`text::with_profile`). Without it every
 # measurement uses the default profile unless a profile is passed explicitly.
 std = []
 
 [dependencies]
-serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "1", optional = true, default-features = false, features = ["alloc", "derive"] }
 unicode-bidi = { version = "0.3.18", default-features = false, features = ["hardcoded-data"] }
 unicode-linebreak = "0.1.5"
 unicode-segmentation = "1.12"

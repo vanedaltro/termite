@@ -21,7 +21,7 @@ fn main() -> Result<(), termite::Error> {
             frame.render_widget(Paragraph::plain(format!("{presses} keys pressed")).block(block), body);
             frame.render_widget("q quits", help);
         })?;
-        match terminal.next_event(Duration::from_millis(250))? {
+        match terminal.poll_event(Duration::from_millis(250))? {
             Some(ImmediateEvent::Input(InteractionInput::Key { key: KeySymbol::Character('q'), .. })) => break,
             Some(ImmediateEvent::Input(InteractionInput::Key { .. })) => presses += 1,
             _ => {}
@@ -52,7 +52,7 @@ writes about 240 bytes against 8,000 for the first frame (the
 | `ImmediateRenderer::present(&mut session, paint)` | a session someone else drives, such as a `BrowserPage` (WebAssembly) or a browser host's dispatch callback |
 
 `draw(|frame| ...)` builds one frame and flushes it, returning the painted
-`termite::Frame` (which `snapshot_text`, `snapshot_svg` and the
+`termite::RenderedFrame` (which `snapshot_text`, `snapshot_svg` and the
 `testing::Snapshots` helpers accept). `try_draw` takes a fallible closure
 and keeps the previous frame on an error. `prepare` builds a frame without
 flushing it. `session_mut()` reaches every runtime service of the session
@@ -171,7 +171,7 @@ height. The node mounts as a `buffer` component.
 
 ## Events, wakers and async
 
-`next_event(timeout)` waits for the next `ImmediateEvent`:
+`poll_event(timeout)` waits for the next `ImmediateEvent`:
 
 | Event | When |
 | --- | --- |

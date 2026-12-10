@@ -37,7 +37,7 @@ in the application: the inspect mode banner shows the URL.
 **Rust API.**
 
 ```rust
-use termite::DevtoolsOptions;
+use termite::devtools::DevtoolsOptions;
 
 let status = session.start_devtools(DevtoolsOptions::default())?;
 eprintln!("inspector: {}", status.url.unwrap_or_default());

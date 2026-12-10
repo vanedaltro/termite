@@ -1,7 +1,7 @@
 //! Stylesheet parts for tab, tree and table cursors.
 
 use serde_json::Value;
-use termite::{Color, Frame, Session, Size, Theme, document};
+use termite::{Color, RenderedFrame, Session, Size, Theme, document};
 
 const RED: Color = Color::Rgb(255, 0, 0);
 const GREEN: Color = Color::Rgb(0, 255, 0);
@@ -11,7 +11,7 @@ fn execute(session: &mut Session, request: &str) {
     document::execute(session, request).unwrap();
 }
 
-fn row(frame: &Frame, y: u16) -> String {
+fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
         .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
         .collect()

@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use termite::{
-    Error, Frame, Lifecycle, MountMode, Node, Property, ScreenKind, Session, Size, Theme, Update,
-    ViewError, document,
+    Error, Lifecycle, MountMode, Node, Property, RenderedFrame, ScreenKind, Session, Size, Theme,
+    Update, ViewError, document,
 };
 
-fn row_text(frame: &Frame, row: u16) -> String {
+fn row_text(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
         .collect::<String>()

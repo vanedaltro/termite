@@ -14,11 +14,11 @@ use termite::immediate::{
 };
 use termite::testing::{Snapshots, compare_snapshots};
 use termite::{
-    Color, Cursor, Frame, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect, RichText,
-    Session, Size, Theme,
+    Color, Cursor, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect, RenderedFrame,
+    RichText, Session, Size, Theme,
 };
 
-fn retained_frame(state: &DemoState, size: Size) -> Frame {
+fn retained_frame(state: &DemoState, size: Size) -> RenderedFrame {
     let mut session = Session::headless(size, THEME).unwrap();
     session.set_stylesheet(RETAINED_CSS).unwrap();
     session
@@ -27,7 +27,7 @@ fn retained_frame(state: &DemoState, size: Size) -> Frame {
     session.draw().unwrap()
 }
 
-fn immediate_frame(state: &mut DemoState, size: Size) -> Frame {
+fn immediate_frame(state: &mut DemoState, size: Size) -> RenderedFrame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
     terminal
         .draw(|frame| immediate_demo::draw(frame, state))
@@ -162,7 +162,7 @@ fn a_resize_is_reported_and_the_next_frame_has_the_new_size() {
             .unwrap()
     );
     assert_eq!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Resized(Size::new(30, 7)))
     );
     assert_eq!(terminal.size().unwrap(), Size::new(30, 7));
@@ -177,16 +177,16 @@ fn keys_posts_and_wakes_reach_the_loop() {
     let mut terminal = terminal(20, 5);
     assert!(terminal.inject(key(KeySymbol::Character('q'))).unwrap());
     assert_eq!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Input(key(KeySymbol::Character('q'))))
     );
-    assert_eq!(terminal.next_event(Duration::ZERO).unwrap(), None);
+    assert_eq!(terminal.poll_event(Duration::ZERO).unwrap(), None);
 
     // A post from another thread ends a long wait with the message.
     let waker = terminal.waker();
     let sender = std::thread::spawn(move || waker.post_text(7, "done").unwrap());
     let started = std::time::Instant::now();
-    let event = terminal.next_event(Duration::from_secs(30)).unwrap();
+    let event = terminal.poll_event(Duration::from_secs(30)).unwrap();
     sender.join().unwrap();
     assert!(started.elapsed() < Duration::from_secs(10));
     match event {
@@ -200,13 +200,13 @@ fn keys_posts_and_wakes_reach_the_loop() {
     let waker = terminal.waker();
     let sender = std::thread::spawn(move || assert!(waker.wake()));
     let started = std::time::Instant::now();
-    assert_eq!(terminal.next_event(Duration::from_secs(30)).unwrap(), None);
+    assert_eq!(terminal.poll_event(Duration::from_secs(30)).unwrap(), None);
     sender.join().unwrap();
     assert!(started.elapsed() < Duration::from_secs(10));
 
     terminal.post(9, None).unwrap();
     assert!(matches!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Posted(message)) if message.tag == 9
     ));
 }
@@ -287,7 +287,7 @@ fn retained_nodes_render_into_frame_regions_with_the_stylesheet() {
             let block = Block::new().border(BorderType::Rounded);
             let inner = block.inner(frame.area());
             frame.render_widget(&block, frame.area());
-            frame.render_node(Node::label(1, "retained").identified("note"), inner);
+            frame.render_node(Node::label(1, "retained").with_id("note"), inner);
             // Immediate drawing after the node paints over it.
             frame.buffer_mut().set_string(1, 1, "R", CellStyle::new());
         })
@@ -340,10 +340,10 @@ fn an_immediate_region_paints_inside_a_retained_view() {
                                 CellStyle::new().bg(Color::Indexed(2)),
                             );
                         })
-                        .identified("canvas"),
+                        .with_id("canvas"),
                     ],
                 )
-                .identified("panel"),
+                .with_id("panel"),
                 Node::label(4, "below"),
             ],
         ))
@@ -395,7 +395,7 @@ fn a_failed_fallible_draw_keeps_the_previous_frame() {
     terminal
         .draw(|frame| frame.render_widget("kept", frame.area()))
         .unwrap();
-    let result: Result<Frame, termite::Error> = terminal.try_draw(|frame| {
+    let result: Result<RenderedFrame, termite::Error> = terminal.try_draw(|frame| {
         frame.render_widget("replaced", frame.area());
         Err(termite::Error::InvalidSize)
     });

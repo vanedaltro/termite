@@ -1,3 +1,6 @@
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use termite::{Error, Node, ScreenKind, ScrollAnchor, Session, Size, Theme, ViewError, document};
 
 fn feed(rows: u16) -> Node {

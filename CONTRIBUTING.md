@@ -142,6 +142,16 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   feature it needs. `just doc-check` builds the documentation with warnings
   as errors, with and without the optional features, and runs every
   example, as CI does.
+- **Rust builder names.** Retained-mode builders (`Node`, options and
+  presentation types) use `with_<noun>(value)` and `with_<flag>(bool)`, such
+  as `Node::with_class`, `Node::with_focusable(true)` and
+  `TimerOptions::with_missed_ticks`. A new parameter becomes a field of the
+  operation's options struct, set with a `with_*` method, never a new
+  `_with_x` method name: each `Session` operation has one short form and
+  one `_with(options)` form (`schedule_timer` and `schedule_timer_with`).
+  Immediate-mode widgets keep their Ratatui-style bare names (`block`,
+  `style`). An old name is deprecated for one minor release before it goes
+  (see the [stability policy](docs/stability.md#deprecation)).
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
 

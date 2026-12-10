@@ -38,7 +38,7 @@ fn content() -> Node {
     let mut log = LogView::new(8, true);
     log.append_plain("Gallery initialized");
     let mut value =
-        termite::display_value(&serde_json::json!({"session":{"terminal":true,"profiles":6}}));
+        LogView::display_value(&serde_json::json!({"session":{"terminal":true,"profiles":6}}));
     value.rows = Some(4);
     Node::column(
         CONTENT,

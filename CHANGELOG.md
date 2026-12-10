@@ -10,6 +10,37 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- Rust API consolidation for 1.0 (API-04, API-10, API-12 to API-16, API-33,
+  decisions D-1 to D-10):
+  - one `_with(options)` form per `Session` operation:
+    `Session::schedule_timer_with` (with `TimerOptions::with_missed_ticks`
+    and `TimerOptions::with_name`), `Session::spawn_worker_with` (with
+    `WorkerOptions::with_notify`) and `Session::write_log_with` with a new
+    `WriteLogOptions`;
+  - `SessionOptions::headless(size)` for `Session::open`;
+  - `InteractionInput::key` and `InteractionInput::key_with`, the short
+    way to inject a key press;
+  - `ImmediateTerminal::poll_event`, the blocking read;
+  - the `with_*` builders `Node::with_id`, `Node::with_style`,
+    `Node::with_class`, `Node::with_focusable` and `Node::with_maximizable`;
+  - `RenderedFrame` (the frame `Session::draw` returns) and
+    `TextDirection` (the bidi paragraph direction);
+  - `impl From<widget_api::Accessibility> for accessibility::Accessible`;
+  - `TerminalInfo::fallback_row` and `WidthFallbackRow`, the text width
+    fallback row a terminal matches;
+  - `Theme::new`, `Theme::built_in(name)`, the accessors `text`, `button`,
+    `focused_button` and `disabled_button`, and the `with_*` setters;
+  - `LogView::display_value`, `TaskId::get`, `TransitionId::new`,
+    `TransitionId::get` and `From<u64> for TransitionId`;
+  - an optional `serde` feature in `termite-render`, on by default and
+    enabled by `termite-tui`; every serde value type derives both
+    `Serialize` and `Deserialize`.
+
+  `docs/stability.md` records the rules behind them: one canonical path per
+  item, the unstable inspector records, the public dependencies, the serde
+  rule, the identifier and worker result shapes, and the lockstep release
+  of `termite-render` with an exact pin. CONTRIBUTING.md has the builder
+  naming convention.
 - Cookbook starters in Rust (Milestone 11): six `cargo generate` templates
   in `cookbook/rust` for a log viewer, a form wizard, a file manager, a
   chat client with a loopback echo server, a monitoring dashboard and a
@@ -210,6 +241,71 @@ operations, so clients built against an older 1.x ABI keep working.
   `Cow<'static, str>` instead of `&'static str`. Migration: use
   `message.as_ref()` or build it with `.into()`.
 
+- **Breaking (Rust):** `Error` and `DocumentError` print a short context
+  message for wrapped errors (`invalid view`, `invalid stylesheet or style
+  value`, `scene operation failed`, ...) and expose the wrapped error only
+  through `source()`, so `anyhow` and `eyre` print each message once
+  (API-16). `DocumentError` now implements `source()`.
+  `Error::UnsupportedOperation` holds an opaque `Unsupported` (read
+  `operation()`) and `Error::InvalidSyntax` an opaque `SyntaxProblem` (read
+  `message()`). Migration: print the error with its sources (`{:#}` in
+  `anyhow`, or walk `source()`) where you printed `Display` alone, and
+  replace `Error::InvalidSyntax(message)` with
+  `Error::InvalidSyntax(problem)` and `problem.message()`. Scene protocol
+  replies and diagnostics carry the same text as before.
+- **Breaking (Rust):** `FieldPattern::new`, `TryFrom<String> for
+  FieldPattern`, `LogHighlightRule::new` and
+  `DocumentError::InvalidLogHighlight` use a termite `PatternError` instead
+  of `regex::Error`, so `regex` is not part of the API (API-10). Migration:
+  match `PatternError` and print it as before.
+- **Breaking (Rust):** `TaskId` is an opaque newtype instead of a `u64`
+  alias (D-2): the session assigns it, and `TaskId::get` reads the number.
+  `TransitionId` is a newtype too; the methods that take one
+  (`start_transition`, `transition_value`, `cancel_transition`,
+  `Node::animated`) accept a `u64`. Migration: compare with
+  `ticket.get() == 1`, and build a `MotionEvent` id with
+  `TransitionId::new(1)`.
+- **Breaking (Rust):** `TimerOptions` gains `missed_ticks` and `name` and is
+  no longer `Copy`; `WorkerOptions` gains `notify` (API-12). Migration:
+  `.clone()` an options value you reuse.
+- **Breaking (Rust):** `Session::register_syntax_grammar` takes the
+  grammar's `SyntaxLanguageFn` (its `LANGUAGE` constant) instead of a
+  `tree_sitter::Language` (API-10, D-10). Callers that pass
+  `LANGUAGE.into()` keep compiling. Migration: pass the `LanguageFn`; the
+  deprecated `register_syntax_language` takes a `SyntaxLanguage` until 0.7.
+- **Breaking (Rust):** the inspector is reachable only through
+  `termite::devtools` (D-3, D-10): the root re-exports of `ComputedStyle`,
+  `DevtoolsEvent`, `DevtoolsEventKind`, `DevtoolsNode`, `DevtoolsOptions`,
+  `DevtoolsStatus`, `FramePass`, `FrameTiming`, `PaintedCell`,
+  `StyleDeclaration`, `StyleRule` and `StyleValue` are gone, its records
+  are declared unstable, and `devtools::running_servers` is hidden.
+  Migration: import them from `termite::devtools`.
+- **Breaking (Rust):** the internal helpers `eta_text`, `format_plot_value`
+  and `display_value` are no longer public (API-07). Migration:
+  `LogView::display_value` replaces `display_value`.
+- **Breaking (Rust):** `TerminalIdentity`, `FallbackRow`, `FALLBACK_TABLE`
+  and `fallback_row`, hidden items of `termite-render::text`, moved into
+  `termite-tui` (API-04), and `termite-tui` pins `termite-render` exactly
+  (D-9); `just version-check` checks the pin. Migration:
+  `TerminalInfo::fallback_row` reports the row.
+- **Breaking (Rust):** the accessibility `Role` variants are CamelCase
+  (API-14): `AlertDialog`, `ContentInfo`, `RadioGroup`, `ComboBox`,
+  `ListBox`, `ListOption` (was `Option`, which shadowed
+  `std::option::Option`), `ListItem`, `TreeItem`, `ColumnHeader`,
+  `RowHeader`, `GridCell`, `TabList`, `TabPanel`, `TextBox`, `SearchBox`,
+  `ProgressBar`, `Image` (was `Img`) and `MenuItem`. The old names stay as
+  deprecated constants, which still work in patterns, and the wire names
+  are unchanged.
+- `termite-tui`'s dependencies use caret requirements instead of exact
+  `=` pins (API-11), so security patches reach users; `tree-sitter` stays
+  on `~0.26`, and `Cargo.lock` with `--locked` keeps CI reproducible. The
+  only exact pin left is `termite-render`.
+- `termite-render`'s serde derives are behind its new default `serde`
+  feature (D-5). Types that only derived `Deserialize` (`Underline`,
+  `Blink`, `BigTextFont`, `SparklineDirection`, `SparklineSummary` and
+  `ProgressKind`) also derive
+  `Serialize`.
+
 - Doc comments for the public Python, Go, C and C++ items that had none,
   including the C status codes, node, input and event kinds, `termite_close`,
   `termite_inject`, `termite_poll` and `termite_draw`. Go's capability
@@ -270,6 +366,53 @@ operations, so clients built against an older 1.x ABI keep working.
   a client sends.
 - Each deprecated Python name still works and raises a
   `DeprecationWarning` that names its replacement.
+
+### Deprecated
+
+Each item below still works in 0.6 with a compiler warning and is removed
+in 0.7.
+
+- The basic Rust event model (D-1): `Input`, `Session::inject` and
+  `Session::poll`. Use `Session::inject_interaction` with an
+  `InteractionInput` (`InteractionInput::key(KeySymbol::Tab)`) and read
+  with `Session::poll_interaction`, whose `outcome` is the same `Event`, or
+  with `Session::next_event`. The C `termite_inject` and `termite_poll`
+  are not deprecated: they stay for the life of ABI 1.
+- `ImmediateTerminal::next_event(timeout)`: renamed to `poll_event`. In
+  0.7 the name `next_event` moves to the asynchronous read that is
+  `next_event_async` today, as on `Session` (API-13).
+- The `Session` telescopes (API-12): `schedule_timer_with_options`,
+  `schedule_timer_with_policy` and `schedule_timer_named` (use
+  `schedule_timer_with`); `spawn_worker_with_options`,
+  `spawn_worker_with_context` and `spawn_worker_with_notifications` (use
+  `spawn_worker_with`); `write_log_with_scroll` and
+  `write_log_with_options` (use `write_log_with`); `scroll_to_forced` and
+  `reveal_component_forced` (pass `ScrollOptions::default().forced()` to
+  the `_with` forms); `headless_with_input` (use
+  `Session::open(SessionOptions::headless(size).with_input(modes), theme)`)
+  and `live_with_input` (use
+  `Session::open(SessionOptions::new().with_input(modes), theme)`).
+- The bare `Node` builders (API-15): `identified`, `styled`, `class`,
+  `focusable` and `maximizable`. Use `with_id`, `with_style`, `with_class`,
+  `with_focusable` and `with_maximizable`.
+- `termite::Frame`, renamed to `RenderedFrame`, and `termite::Direction`
+  (`termite_render::bidi::Direction`), renamed to `TextDirection` (API-14).
+- The old accessibility `Role` variant names (see Changed).
+- `widget_api::Node::with_accessibility`: use
+  `Node::with_accessible(Accessible::from(accessibility))`, which works on
+  every node (API-14).
+- `SyntaxLanguage` and `Session::register_syntax_language`: register the
+  grammar's `SyntaxLanguageFn` (API-10).
+- `termite_render::rendered_graphemes`, which ignores the active width
+  profile (use `text::rendered_clusters`), and the root
+  `termite_render::display_symbol` (use `text::display_symbol`) (API-33).
+
+### Removed
+
+- **Breaking (Rust):** the root re-exports of the inspector records, the
+  public `eta_text`, `format_plot_value` and `display_value` helpers, and
+  the hidden `termite_render::text` fallback-table items. Changed above
+  lists each with its migration.
 
 ### Fixed
 

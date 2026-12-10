@@ -72,8 +72,10 @@ pub use image::{
 pub use markup::{MarkupError, escape_markup};
 pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
-    TextSpan, TextStyle, TextTarget, display_symbol, rendered_graphemes,
+    TextSpan, TextStyle, TextTarget,
 };
+#[allow(deprecated)]
+pub use rich_text::{display_symbol, rendered_graphemes};
 pub use sparkline::{
     Sparkline, SparklineDirection, SparklineSample, SparklineSummary, sparkline_buckets,
 };

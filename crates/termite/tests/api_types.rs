@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use termite::{
-    AccessibilityOptions, BUILT_IN_THEMES, Backend, CalendarPresentation, DevtoolsOptions,
-    FooterOptions, FooterPresentation, HeaderOptions, InputModes, Modifiers, ScrollOptions,
-    SessionOptions, TableOptions, TableSelection, TimerOptions, TooltipOptions, Viewport,
-    WorkerLaunch, WorkerOptions, contrast::Deficiency, document, immediate::CellStyle,
+    AccessibilityOptions, BUILT_IN_THEMES, Backend, CalendarPresentation, FooterOptions,
+    FooterPresentation, HeaderOptions, InputModes, Modifiers, ScrollOptions, SessionOptions,
+    TableOptions, TableSelection, TimerOptions, TooltipOptions, Viewport, WorkerLaunch,
+    WorkerOptions, contrast::Deficiency, devtools::DevtoolsOptions, document, immediate::CellStyle,
     text::ClusterClass,
 };
 

@@ -1,5 +1,8 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
+// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
+#![allow(deprecated)]
+
 use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration};
 
 use serde::Deserialize;
@@ -47,7 +50,7 @@ pub enum DocumentError {
     /// A color code does not name a color.
     InvalidColor(u32),
     /// A log highlight rule's regular expression is invalid.
-    InvalidLogHighlight(regex::Error),
+    InvalidLogHighlight(crate::PatternError),
 }
 
 impl From<Error> for DocumentError {
@@ -57,18 +60,44 @@ impl From<Error> for DocumentError {
 }
 
 impl std::fmt::Display for DocumentError {
+    /// A short context message; the wrapped error is the
+    /// [`source`](std::error::Error::source), so error reporters print each
+    /// message once.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Syntax(error) => error.fmt(formatter),
-            Self::Runtime(error) => error.fmt(formatter),
-            Self::Markup(error) => error.fmt(formatter),
+            Self::Syntax(_) => formatter.write_str("invalid scene document"),
+            Self::Runtime(_) => formatter.write_str("scene operation failed"),
+            Self::Markup(_) => formatter.write_str("invalid markup in scene document"),
             Self::InvalidColor(color) => write!(formatter, "invalid dashboard color code {color}"),
-            Self::InvalidLogHighlight(error) => error.fmt(formatter),
+            Self::InvalidLogHighlight(_) => formatter.write_str("invalid log highlight pattern"),
         }
     }
 }
 
-impl std::error::Error for DocumentError {}
+impl std::error::Error for DocumentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Syntax(error) => Some(error),
+            Self::Runtime(error) => Some(error),
+            Self::Markup(error) => Some(error),
+            Self::InvalidLogHighlight(error) => Some(error),
+            Self::InvalidColor(_) => None,
+        }
+    }
+}
+
+impl DocumentError {
+    /// The most specific message, which scene protocol replies carry.
+    pub(crate) fn detail(&self) -> String {
+        match self {
+            Self::Syntax(error) => error.to_string(),
+            Self::Runtime(error) => error.detail(),
+            Self::Markup(error) => error.to_string(),
+            Self::InvalidColor(_) => self.to_string(),
+            Self::InvalidLogHighlight(error) => error.to_string(),
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -841,7 +870,7 @@ enum Request {
         #[serde(default)]
         since: u64,
         #[serde(default)]
-        kinds: Vec<crate::DevtoolsEventKind>,
+        kinds: Vec<crate::devtools::DevtoolsEventKind>,
     },
     DevtoolsTimings,
     DevtoolsSelect {
@@ -4466,7 +4495,7 @@ pub fn feature_capabilities() -> Vec<&'static str> {
 pub fn open(request: &str) -> Result<Session, DocumentError> {
     let request: OpenRequest = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
     if request.version != 1 {
-        return Err(Error::UnsupportedOperation("session options version").into());
+        return Err(Error::unsupported("session options version").into());
     }
     Ok(Session::open(request.options, Theme::default())?)
 }
@@ -4488,7 +4517,7 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
         && let Some((op, ignored)) = ignored_fields(request)
     {
         session.record_devtools(
-            crate::DevtoolsEventKind::Protocol,
+            crate::devtools::DevtoolsEventKind::Protocol,
             None,
             || json!({ "op": op, "ignored": ignored }),
         );
@@ -4575,7 +4604,7 @@ pub(crate) fn execute_inspector(session: &mut Session, request: &str) -> (Value,
     );
     match execute(session, request) {
         Ok(reply) => (json!({ "ok": reply }), mutates),
-        Err(error) => (json!({ "error": error.to_string() }), false),
+        Err(error) => (json!({ "error": error.detail() }), false),
     }
 }
 
@@ -4660,7 +4689,7 @@ pub fn replay(
         let reply = execute(session, &request).map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("request on line {line}: {error}"),
+                format!("request on line {line}: {}", error.detail()),
             )
         })?;
         writeln!(output, "{reply}")?;
@@ -4877,7 +4906,7 @@ impl Request {
                     None => crate::DEFAULT_PROBE_TIMEOUT,
                     Some(millis @ 1..=5000) => Duration::from_millis(millis),
                     Some(_) => {
-                        return Err(Error::UnsupportedOperation("text width probe timeout").into());
+                        return Err(Error::unsupported("text width probe timeout").into());
                     }
                 };
                 let setting = crate::TextWidth {
@@ -4943,32 +4972,35 @@ impl Request {
                 action,
                 name,
             } => json!({
-                "ticket": session.schedule_timer_named(owner, crate::TimerOptions {
+                "ticket": session.schedule_timer_with(owner, crate::TimerOptions {
                     delay: Duration::from_millis(delay_ms),
                     repeat: repeat_ms.map(Duration::from_millis),
                     ticks,
                     paused,
-                }, missed_ticks, action, name)?
+                    missed_ticks,
+                    name,
+                }, action)?
             }),
-            Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
-            Self::TimerState { ticket } => json!(session.timer_info(ticket)?),
+            Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(crate::TaskId::from_raw(ticket), control)?}),
+            Self::TimerState { ticket } => json!(session.timer_info(crate::TaskId::from_raw(ticket))?),
             Self::BeginWorker { owner, group, exclusive, deferred, notify } => json!({
                 "ticket": session.register_host_worker(owner, crate::WorkerOptions {
                     group,
                     exclusive: exclusive.unwrap_or(group.is_some()),
+                    notify: false,
                 }, crate::WorkerLaunch { deferred, notify })?
             }),
-            Self::StartWorker { ticket } => json!({"started": session.start_host_worker(ticket)?}),
-            Self::WorkerState { ticket } => json!(session.worker_status(ticket)?),
+            Self::StartWorker { ticket } => json!({"started": session.start_host_worker(crate::TaskId::from_raw(ticket))?}),
+            Self::WorkerState { ticket } => json!(session.worker_status(crate::TaskId::from_raw(ticket))?),
             Self::PollWorkerState => json!(session.poll_worker_state()?),
             Self::Workers => json!({ "workers": session.workers()? }),
-            Self::WorkerProgress { ticket } => session.worker_progress(ticket)?.map_or(Value::Null, |progress| json!({
+            Self::WorkerProgress { ticket } => session.worker_progress(crate::TaskId::from_raw(ticket))?.map_or(Value::Null, |progress| json!({
                 "completed_steps": progress.completed_steps,
                 "total_steps": progress.total_steps,
                 "percent": progress.percent(),
             })),
             Self::UpdateWorkerProgress { ticket, advance, total } => json!({
-                "accepted": session.update_host_worker_progress(ticket, advance, total)?,
+                "accepted": session.update_host_worker_progress(crate::TaskId::from_raw(ticket), advance, total)?,
             }),
             Self::CancelWorkers { owner, group } => json!({ "tickets": session.cancel_workers(owner, group)? }),
             Self::FinishWorker { ticket, outcome } => {
@@ -4976,9 +5008,9 @@ impl Request {
                     WorkerOutcome::Completed { value } => WorkResult::Completed(value),
                     WorkerOutcome::Failed { message } => WorkResult::Failed(message),
                 };
-                json!({ "accepted": session.finish_host_worker(ticket, result)? })
+                json!({ "accepted": session.finish_host_worker(crate::TaskId::from_raw(ticket), result)? })
             }
-            Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(ticket)? }),
+            Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(crate::TaskId::from_raw(ticket))? }),
             Self::PollRuntime { timer_details: false } => session.poll_runtime()?.map_or(Value::Null, runtime_event),
             Self::PollRuntime { timer_details: true } => {
                 session.poll_runtime_with_timer_tick()?.map_or(Value::Null, |(event, tick)| {
@@ -5472,7 +5504,11 @@ impl Request {
                 Value::Null
             }
             Self::WriteLog { key, text, wrap, width, expand, shrink, scroll_end, animate } => {
-                session.write_log_with_options(key, &text, wrap, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
+                let options = crate::WriteLogOptions::new()
+                    .with_wrap(wrap)
+                    .with_width(LogWidth { width, expand, shrink })
+                    .with_scroll(LogScroll { scroll_end, animate });
+                session.write_log_with(key, &text, options)?;
                 Value::Null
             }
             Self::AppendLogLines { key, lines, scroll_end, animate } => {
@@ -5733,7 +5769,7 @@ impl Request {
                 json!(headings(document.headings()))
             }
             Self::DevtoolsStart { server, event_limit } => {
-                let status = session.start_devtools(crate::DevtoolsOptions {
+                let status = session.start_devtools(crate::devtools::DevtoolsOptions {
                     server,
                     event_limit: event_limit.unwrap_or(crate::devtools::DEFAULT_EVENT_LIMIT),
                 })?;
@@ -6064,7 +6100,7 @@ fn component(node: MountedComponent) -> Value {
             "kind": node.kind.as_str(), "parent": node.parent })
 }
 
-fn geometry(frame: &crate::Frame, entry: &Geometry) -> Value {
+fn geometry(frame: &crate::RenderedFrame, entry: &Geometry) -> Value {
     fn rect(rect: Rect) -> [i64; 4] {
         [
             rect.x.into(),

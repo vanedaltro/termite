@@ -31,7 +31,7 @@ fn scene() -> Node {
         1,
         vec![
             Node::label(2, "Hinted")
-                .identified("hinted")
+                .with_id("hinted")
                 .with_tooltip(RichText::plain("Hint")),
             Node::label(3, "Plain"),
         ],

@@ -12,6 +12,8 @@ use termite::widget_api::{RenderContext, dispatch};
 use termite::{InteractionInput, KeySymbol, Rect, Theme};
 use {{crate_name}}::{{widget_name | pascal_case}};
 
+// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
+#[allow(deprecated)]
 fn main() -> Result<(), termite::Error> {
     let mut widget = {{widget_name | pascal_case}}::new("Wi-Fi", false);
     let area = Rect::new(2, 1, 20, 1);

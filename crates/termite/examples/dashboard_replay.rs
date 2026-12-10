@@ -6,7 +6,7 @@ use termite::{
 };
 
 fn composed_scene() -> Node {
-    let label = Node::label(3, "TUI \"界\"").styled(Style {
+    let label = Node::label(3, "TUI \"界\"").with_style(Style {
         foreground: Color::Cyan,
         bold: true,
         ..Style::default()

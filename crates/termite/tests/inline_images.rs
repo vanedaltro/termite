@@ -1,6 +1,9 @@
 //! Inline images: decoding, fitting, subcell fallback, protocol encoders,
 //! scene protocol and exports.
 
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
+
 use serde_json::{Value, json};
 use termite::{
     Color, Error, Image, ImageAlign, ImageCellMode, ImageError, ImageFit, ImageFormat, ImageLayout,
@@ -568,8 +571,8 @@ fn scene_file_paths_need_an_opt_in_root() {
     // File access is off by default.
     let denied = submit(&mut session, "quadrants.png").unwrap_err();
     assert!(
-        denied.to_string().contains("file access is disabled"),
-        "{denied}"
+        root_cause(&denied).contains("file access is disabled"),
+        "{denied:?}"
     );
 
     let options = run(
@@ -637,4 +640,14 @@ fn session_protocol_overrides_apply_to_auto_images_only() {
         ImageProtocol::Cells
     );
     assert_eq!(session.detected_image_protocol(), ImageProtocol::Cells);
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

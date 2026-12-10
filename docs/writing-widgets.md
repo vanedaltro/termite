@@ -89,7 +89,7 @@ makes pointer positions relative to the widget's area and ignores pointer
 reports outside it:
 
 ```rust
-if let Some(ImmediateEvent::Input(input)) = terminal.next_event(timeout)? {
+if let Some(ImmediateEvent::Input(input)) = terminal.poll_event(timeout)? {
     let outcome = dispatch(&mut counter, &input, area);
     for message in outcome.messages { /* ... */ }
 }

@@ -774,7 +774,7 @@ fn invalid_overrides_are_rejected_and_keep_the_previous_scene() {
     ] {
         let request = json!({"op": "submit", "root": {"kind": "label", "key": 1, "text": "new", "accessible": accessible}});
         let error = termite::document::execute(&mut session, &request.to_string()).unwrap_err();
-        let message = error.to_string();
+        let message = root_cause(&error);
         assert!(
             message == "invalid widget configuration at component 1"
                 || message == "component 99 is not mounted",
@@ -814,7 +814,7 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
             vec![
                 Node::custom_widget(2, &dial),
                 Node::label(3, "★")
-                    .with_accessible(Accessible::new().role(Role::Img).name("Favourite")),
+                    .with_accessible(Accessible::new().role(Role::Image).name("Favourite")),
                 Node::label(4, "decoration").with_accessible(Accessible::new().hidden(true)),
                 Node::button(5, "Go", 1).with_accessible(
                     Accessible::new()
@@ -831,7 +831,7 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
     assert_eq!(meter.name.as_deref(), Some("Level"));
     assert_eq!(meter.value_text().as_deref(), Some("4"));
     assert!(meter.states.focusable);
-    assert_eq!(tree.component(3).unwrap().role, Role::Img);
+    assert_eq!(tree.component(3).unwrap().role, Role::Image);
     assert_eq!(
         tree.component(3).unwrap().name.as_deref(),
         Some("Favourite")
@@ -855,7 +855,8 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
         .submit(Node::label(1, "x").with_accessible(Accessible::new().controls(42)))
         .unwrap_err();
     assert!(matches!(error, termite::Error::InvalidView(_)), "{error}");
-    assert_eq!(error.to_string(), "component 42 is not mounted");
+    assert_eq!(error.to_string(), "invalid view");
+    assert_eq!(root_cause(&error), "component 42 is not mounted");
 }
 
 #[test]
@@ -1057,7 +1058,7 @@ fn the_inspector_may_read_the_tree_and_the_text() {
         json!({"kind": "button", "key": 1, "text": "Go", "action": 1}),
     );
     session
-        .start_devtools(termite::DevtoolsOptions::default().with_server(false))
+        .start_devtools(termite::devtools::DevtoolsOptions::default().with_server(false))
         .unwrap();
     let tree = termite::document::execute(&mut session, r#"{"op":"accessibility_tree","root":1}"#)
         .unwrap();
@@ -1132,4 +1133,14 @@ fn an_absent_override_keeps_the_derived_text_and_an_empty_one_is_sent() {
     assert_eq!(node(&tree, "3")["name"], "Save");
     assert_eq!(node(&tree, "4")["name"], "");
     assert_eq!(node(&tree, "4")["description"], "");
+}
+
+/// The innermost error of a chain: the specific message that `Display`
+/// leaves to `source()`.
+fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut cause = error;
+    while let Some(next) = cause.source() {
+        cause = next;
+    }
+    cause.to_string()
 }

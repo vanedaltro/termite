@@ -84,8 +84,8 @@ fn svg_exports_attributed_glyphs_and_keeps_hidden_backgrounds() {
         .submit(Node::column(
             1,
             vec![
-                Node::label(2, "界").identified("visible"),
-                Node::label(3, "hide").identified("concealed"),
+                Node::label(2, "界").with_id("visible"),
+                Node::label(3, "hide").with_id("concealed"),
             ],
         ))
         .unwrap();

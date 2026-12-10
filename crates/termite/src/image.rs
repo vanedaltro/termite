@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 pub use termite_render::{ImageAlign, ImageCellMode, ImageFit, ImageLayout, RgbaImage};
 use termite_render::{ImageCell, resample_region};
 
-use crate::{Color, Frame, Key, Rect, Size, raster::MarkerMode};
+use crate::{Color, Key, Rect, RenderedFrame, Size, raster::MarkerMode};
 
 /// The largest encoded image accepted, in bytes.
 pub const MAX_IMAGE_BYTES: usize = 32 * 1024 * 1024;
@@ -724,12 +724,12 @@ impl ImagePlacement {
     }
 
     /// Whether every visible cell still holds what the image painted.
-    pub fn unobstructed(&self, frame: &Frame) -> bool {
+    pub fn unobstructed(&self, frame: &RenderedFrame) -> bool {
         frame.region_hash(self.visible) == self.cells_hash
     }
 }
 
-pub(crate) fn hash_cells(frame: &Frame, rect: Rect) -> u64 {
+pub(crate) fn hash_cells(frame: &RenderedFrame, rect: Rect) -> u64 {
     let mut hasher = DefaultHasher::new();
     (rect.x, rect.y, rect.width, rect.height).hash(&mut hasher);
     for y in rect.y..rect.bottom() {
@@ -952,7 +952,7 @@ impl ProtocolImages {
     /// Sixel images never reach the last screen row, where drawing one would
     /// scroll the terminal.
     pub(crate) fn plan<'frame>(
-        frame: &'frame Frame,
+        frame: &'frame RenderedFrame,
         offset: (i32, i32),
         screen: Size,
         session: ImageProtocol,
@@ -1284,7 +1284,7 @@ mod tests {
         session
     }
 
-    fn frame(protocol: ImageProtocol, cover: bool) -> Frame {
+    fn frame(protocol: ImageProtocol, cover: bool) -> RenderedFrame {
         session(protocol, cover).draw().unwrap()
     }
 
@@ -1359,7 +1359,7 @@ mod tests {
     #[test]
     fn protocols_resolve_and_sixel_avoids_the_last_row() {
         let auto = frame(ImageProtocol::Auto, false);
-        let cells = |frame: &Frame, session, screen| {
+        let cells = |frame: &RenderedFrame, session, screen| {
             ProtocolImages::plan(frame, (0, 0), screen, session, (2, 4))
                 .wanted
                 .iter()

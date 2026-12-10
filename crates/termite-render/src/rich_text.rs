@@ -32,8 +32,9 @@ impl TextStyle {
 }
 
 /// What activating a span does.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum TextTarget {
     /// Open this URL.
     Link(String),
@@ -88,8 +89,9 @@ impl TextSpan {
 }
 
 /// How lines are aligned.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum TextAlign {
     /// At the start of the line.
     #[default]
@@ -103,8 +105,9 @@ pub enum TextAlign {
 }
 
 /// What happens to text wider than the width.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum TextOverflow {
     /// Continue on the next row.
     #[default]
@@ -890,13 +893,28 @@ fn trim_line_start<'slice, 'text, 'target>(
 ///
 /// Each tab expands to spaces sharing its source offset, up to the next
 /// multiple of 8 columns. Hard breaks (LF, CR LF, NEL, U+2028, U+2029) yield
-/// `"\n"` with zero width. [`text::rendered_clusters`] takes a profile and a
-/// tab stop.
+/// `"\n"` with zero width.
+///
+/// Deprecated since 0.6: it ignores the active width profile, so its widths
+/// can disagree with painting. Use [`text::rendered_clusters`] with
+/// [`text::active_profile`] (or another profile) and [`text::TAB_STOP`].
+/// Removal is planned for 0.7.
+#[deprecated(
+    since = "0.6.0",
+    note = "use `text::rendered_clusters(text, profile, text::TAB_STOP)`, which takes the width profile"
+)]
 pub fn rendered_graphemes(text: &str) -> impl Iterator<Item = (usize, &str, usize)> {
     text::rendered_clusters(text, WidthProfile::DEFAULT, TAB_STOP)
 }
 
-pub use text::display_symbol;
+/// The symbol a renderer writes for `cluster`.
+///
+/// Deprecated since 0.6: the same function is [`text::display_symbol`],
+/// its one canonical path. Removal is planned for 0.7.
+#[deprecated(since = "0.6.0", note = "use `text::display_symbol`")]
+pub fn display_symbol(cluster: &str) -> &str {
+    text::display_symbol(cluster)
+}
 
 /// The overflow marker: `…` where it is one cell, `.` where the profile
 /// draws East Asian ambiguous characters wide.

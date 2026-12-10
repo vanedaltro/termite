@@ -346,8 +346,8 @@ fn markup(key: u64, source: &str) -> Node {
 }
 
 fn panel(node: Node, id: &str, title: &str) -> Node {
-    node.identified(id)
-        .class("panel")
+    node.with_id(id)
+        .with_class("panel")
         .with_border_title(RichText::plain(title))
 }
 
@@ -531,9 +531,9 @@ impl App {
         let topbar = Node::row(
             101,
             vec![
-                markup(102, "[fg=#67e8c0]◆[/] [bold]termite sysmon[/]").identified("brand"),
-                Node::label(103, "devbox-01 · 8 cores · 32 GiB · simulated").identified("host"),
-                Node::label(UPTIME, self.uptime()).identified("uptime"),
+                markup(102, "[fg=#67e8c0]◆[/] [bold]termite sysmon[/]").with_id("brand"),
+                Node::label(103, "devbox-01 · 8 cores · 32 GiB · simulated").with_id("host"),
+                Node::label(UPTIME, self.uptime()).with_id("uptime"),
                 Node::label(
                     STATE,
                     if self.paused {
@@ -542,42 +542,41 @@ impl App {
                         "● LIVE"
                     },
                 )
-                .identified("state"),
+                .with_id("state"),
             ],
         )
-        .identified("topbar");
+        .with_id("topbar");
         let lower = if self.help {
-            Node::row(108, vec![self.help_panel()]).identified("lower")
+            Node::row(108, vec![self.help_panel()]).with_id("lower")
         } else {
-            Node::row(108, vec![self.processes(), self.latency(), self.spread()])
-                .identified("lower")
+            Node::row(108, vec![self.processes(), self.latency(), self.spread()]).with_id("lower")
         };
         Node::column(
             ROOT,
             vec![
                 topbar,
                 self.headline(),
-                Node::row(106, vec![self.cpu_chart(), self.net_chart()]).identified("charts"),
-                Node::row(107, vec![self.cores(), self.memory()]).identified("middle"),
+                Node::row(106, vec![self.cpu_chart(), self.net_chart()]).with_id("charts"),
+                Node::row(107, vec![self.cores(), self.memory()]).with_id("middle"),
                 lower,
                 Node::label(
                     109,
                     "Tab chart · ←→ cursor · +/- zoom · h/l pan · 0 reset · s sort · Space pause · ? help · q quit",
                 )
-                .identified("footer"),
+                .with_id("footer"),
             ],
         )
-        .identified("sysmon")
+        .with_id("sysmon")
     }
 
     fn headline(&self) -> Node {
         let metric = |key: u64, id: &str, caption: &str, big: Node| {
             Node::column(
                 key,
-                vec![Node::label(key + 1, caption).class("caption"), big],
+                vec![Node::label(key + 1, caption).with_class("caption"), big],
             )
-            .identified(id)
-            .class("metric")
+            .with_id(id)
+            .with_class("metric")
         };
         Node::row(
             160,
@@ -586,7 +585,7 @@ impl App {
                     161,
                     "time-metric",
                     "LOCAL TIME",
-                    Node::big_text(CLOCK, BigText::new(self.clock())).identified("clock"),
+                    Node::big_text(CLOCK, BigText::new(self.clock())).with_id("clock"),
                 ),
                 metric(
                     163,
@@ -596,7 +595,7 @@ impl App {
                         CPU_BIG,
                         BigText::new(self.cpu_headline()).with_align(TextAlign::End),
                     )
-                    .identified("cpu-big"),
+                    .with_id("cpu-big"),
                 ),
                 metric(
                     165,
@@ -606,7 +605,7 @@ impl App {
                         MEM_BIG,
                         BigText::new(self.memory_headline()).with_align(TextAlign::End),
                     )
-                    .identified("mem-big"),
+                    .with_id("mem-big"),
                 ),
                 metric(
                     167,
@@ -616,11 +615,11 @@ impl App {
                         NET_BIG,
                         BigText::new(self.network_headline()).with_align(TextAlign::End),
                     )
-                    .identified("net-big"),
+                    .with_id("net-big"),
                 ),
             ],
         )
-        .identified("headline")
+        .with_id("headline")
     }
 
     /// CPU over the last three minutes with a 90% alert line and the load
@@ -962,12 +961,17 @@ fn main() -> Result<(), Error> {
     let no_color = arguments.iter().any(|argument| argument == "--no-color");
     let ticks = number_after(&arguments, "--ticks");
     let mut session = if svg {
-        let mut session =
-            Session::headless_with_input(Size::new(120, 44), Theme::default(), InputModes::ALL)?;
+        let mut session = Session::open(
+            termite::SessionOptions::headless(Size::new(120, 44)).with_input(InputModes::ALL),
+            Theme::default(),
+        )?;
         session.set_wall_time(WallTime::new(FIXED_CLOCK, 0).expect("valid wall time"))?;
         session
     } else {
-        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::NONE.with_mouse(true)),
+            Theme::default(),
+        )?
     };
     if no_color {
         session.set_color_policy(ColorPolicy::new().with_no_color(NoColorPreference::Enabled))?;

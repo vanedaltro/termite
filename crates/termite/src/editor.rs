@@ -2177,7 +2177,7 @@ const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
 
 fn editor_display_glyph(grapheme: &str) -> &str {
     if grapheme == "\t" {
-        termite_render::display_symbol(grapheme)
+        termite_render::text::display_symbol(grapheme)
     } else {
         grapheme
     }

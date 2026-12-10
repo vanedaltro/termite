@@ -538,6 +538,8 @@ impl App {
 }
 
 /// The event loop: draw, wait for an event, apply it.
+// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
+#[allow(deprecated)]
 pub fn run(terminal: &mut ImmediateTerminal, app: &mut App) -> Result<(), Error> {
     loop {
         terminal.draw(|frame| app.draw(frame))?;

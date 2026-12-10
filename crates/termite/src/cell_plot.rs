@@ -170,7 +170,7 @@ pub(crate) fn truncate(text: &str, width: u16) -> &str {
 /// A compact label for an axis value: up to two decimals with trailing
 /// zeros removed, and `k`, `M`, `G` or `T` with one decimal from ten
 /// thousand upward.
-pub fn format_plot_value(value: f64) -> String {
+pub(crate) fn format_plot_value(value: f64) -> String {
     let trim = |text: String| {
         if text.contains('.') {
             text.trim_end_matches('0').trim_end_matches('.').to_owned()

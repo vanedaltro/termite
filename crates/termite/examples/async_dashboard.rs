@@ -122,15 +122,15 @@ fn view(source: &str) -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Service latency (HTTP over TCP, Tokio tasks)").identified("title"),
+            Node::label(2, "Service latency (HTTP over TCP, Tokio tasks)").with_id("title"),
             Node::chart_presentation(CHART, chart())
-                .identified("chart")
+                .with_id("chart")
                 .with_border_title(RichText::plain("Response time, last 20 s")),
-            Node::label(STATUS, "Waiting for the first responses").identified("status"),
-            Node::label(3, format!("{source}  ·  Escape or q exits")).identified("hint"),
+            Node::label(STATUS, "Waiting for the first responses").with_id("status"),
+            Node::label(3, format!("{source}  ·  Escape or q exits")).with_id("hint"),
         ],
     )
-    .identified("dashboard")
+    .with_id("dashboard")
 }
 
 // ─── The local HTTP server ───────────────────────────────────────────────────

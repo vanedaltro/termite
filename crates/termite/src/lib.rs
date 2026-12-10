@@ -3,7 +3,8 @@
 //! Termite draws declarative views in a terminal, a browser page or memory.
 //! The application owns the loop: it builds a tree of [`Node`]s, hands it to
 //! a [`Session`] with [`Session::submit`], draws with [`Session::draw`] and
-//! reads input with [`Session::poll`] or the richer event APIs. Components
+//! reads routed input with [`Session::poll_interaction`], or every kind of
+//! event with [`Session::next_event`]. Components
 //! keep their state across submissions while their [`Key`] stays mounted, so
 //! a view is cheap to rebuild after every change. The same runtime backs the
 //! C, C++, Python, Go and Lua bindings through `termite-tui-ffi`.
@@ -15,7 +16,7 @@
 //!
 //! ```
 //! use std::time::Duration;
-//! use termite::{Event, Input, Node, Session, Size, Theme};
+//! use termite::{Event, InteractionInput, KeySymbol, Node, Session, Size, Theme};
 //!
 //! fn view(count: i64) -> Node {
 //!     let buttons = vec![Node::button(4, "[-]", 1), Node::button(5, "[+]", 2)];
@@ -27,15 +28,16 @@
 //! let mut count = 0;
 //! session.submit(view(count))?;
 //! // Focus starts on the first button: Tab moves it to "[+]" and Enter presses it.
-//! for input in [Input::Tab, Input::Enter] {
-//!     session.inject(input)?;
+//! for key in [KeySymbol::Tab, KeySymbol::Enter] {
+//!     session.inject_interaction(InteractionInput::key(key))?;
 //! }
 //! loop {
 //!     session.draw()?;
-//!     match session.poll(Duration::ZERO)? {
-//!         Event::Action(1) => count -= 1,
-//!         Event::Action(2) => count += 1,
-//!         Event::Idle | Event::Quit => break,
+//!     let routed = session.poll_interaction(Duration::ZERO)?;
+//!     match routed.map(|routed| routed.outcome) {
+//!         Some(Event::Action(1)) => count -= 1,
+//!         Some(Event::Action(2)) => count += 1,
+//!         None | Some(Event::Quit) => break,
 //!         _ => continue,
 //!     }
 //!     session.submit(view(count))?;
@@ -54,7 +56,7 @@
 //!
 //! | Area | Where to start |
 //! | --- | --- |
-//! | Sessions and the event loop | [`Session`], [`SessionOptions`], [`Event`], [`InteractionInput`], [`Session::next_event`], [`Waker`] |
+//! | Sessions and the event loop | [`Session`], [`SessionOptions`], [`InteractionInput`], [`RoutedInput`], [`Event`], [`Session::next_event`], [`SessionEvent`], [`Waker`] |
 //! | Views and layout | [`Node`], [`Grid`], [`Dock`], [`Layer`], [`Split`], [`Pane`], [`Breakpoints`] |
 //! | Stateful widgets | [`Widget`], [`Editor`], [`Choice`], [`Table`], [`Tree`], [`Calendar`], [`LogView`], [`MarkdownView`], [`StructuredList`] |
 //! | Charts and plots | [`ChartPresentation`], [`InteractiveChart`], [`BarChart`], [`Histogram`], [`Heatmap`], [`PieChart`], [`Chart`], [`Drawing`] |
@@ -205,7 +207,7 @@ use std::{
 pub use authoring::{Diagnostic, DiagnosticLevel};
 pub use breakpoints::{Breakpoint, Breakpoints};
 pub use calendar::{Calendar, CalendarDate, CalendarEventStyle, CalendarPresentation};
-pub use cell_plot::{PlotContext, format_plot_value};
+pub use cell_plot::PlotContext;
 pub use chart::{Chart, ChartPoint, ChartRange, ChartSeries, SeriesKind};
 pub use chart_axes::{
     ChartAnnotation, ChartAxisSide, ChartLineStyle, ChartMark, ChartNumberFormat, ChartScale,
@@ -225,6 +227,8 @@ pub use chart_presentation::{
     ChartLegendPosition, ChartPresentation,
 };
 // Candlestick, box plot and pie charts (ABI 1.135).
+// Also `accessibility::AccessibilityOptions`; the root path is kept on purpose for `SessionOptions`.
+#[doc(no_inline)]
 pub use accessibility::AccessibilityOptions;
 pub use chart_presentation::{
     BoxStats, Candle, CandleDirection, ChartBox, ChartBoxData, ChartOrientation, PieChart, PieFill,
@@ -244,10 +248,6 @@ use component::Components;
 pub use component::{ComponentId, ComponentKind, Lifecycle, MountedComponent};
 pub use component_notifications::{ComponentNotification, MAX_COMPONENT_NOTIFICATIONS};
 pub use deferred_mount::MountMode;
-pub use devtools::{
-    ComputedStyle, DevtoolsEvent, DevtoolsEventKind, DevtoolsNode, DevtoolsOptions, DevtoolsStatus,
-    FramePass, FrameTiming, PaintedCell, StyleDeclaration, StyleRule, StyleValue,
-};
 pub use drawing::{
     Drawing, DrawingCommand, DrawingShape, DrawingStep, MarkerBatch, MarkerShape, Point,
 };
@@ -270,7 +270,7 @@ pub use field_suggestion_menu::{
 };
 pub use field_validation::{
     FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
-    FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
+    FieldValidator, NumberBound, PatternError, ValidationFailure, ValidationTrigger,
 };
 pub use heatmap::{HEATMAP_SHADES, Heatmap, HeatmapCells, HeatmapShading};
 pub use image::{
@@ -287,7 +287,8 @@ pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use list::{ListItem, StructuredList};
 pub use loading::LoadingCover;
-pub use log_view::{LogScroll, LogView, LogWidth, display_value};
+use log_view::display_value;
+pub use log_view::{LogScroll, LogView, LogWidth, WriteLogOptions};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
 use motion::Timeline;
@@ -306,13 +307,15 @@ pub use overlay::{Overlay, OverlayKind};
 use palette::Palette;
 pub use palette::{CommandEntry, CommandMatch, CommandMatchMode, CommandQuery, fuzzy_match};
 pub use panes::{CollapsibleSymbols, Pane, PaneMode, TabStrip, TabTrack};
-pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment, eta_text};
+pub use progress_bar::{GradientStop, ProgressBar, ProgressBarSegment};
 pub use raster::MarkerMode;
 pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
-pub use render::{Frame, FrameCaret};
+#[allow(deprecated)]
+pub use render::Frame;
+pub use render::{FrameCaret, RenderedFrame};
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
@@ -339,6 +342,7 @@ pub use syntax_profile::{
     syntax_highlighting_available,
 };
 #[cfg(feature = "syntax")]
+#[allow(deprecated)]
 pub use syntax_profile::{SyntaxLanguage, SyntaxLanguageFn};
 pub use system_commands::{CommandInvocation, SYSTEM_COMMAND_PROVIDER, SystemCommands};
 pub use table::{
@@ -361,10 +365,15 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
-pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, Direction};
+#[allow(deprecated)]
+pub use text_bidi::Direction;
+pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement};
+// Also `bidi::TextDirection`; the root path is kept on purpose for the `direction` style.
+#[doc(no_inline)]
+pub use text_bidi::TextDirection;
 pub use text_width::{
     DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
-    TextWidthBase, TextWidthState,
+    TextWidthBase, TextWidthState, WidthFallbackRow,
 };
 pub use theme::{BUILT_IN_THEMES, Theme, ThemeAppearance, ThemePalette, ThemeState};
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
@@ -393,8 +402,9 @@ pub enum Error {
     InvalidTheme,
     /// A size with no cells or too many cells.
     InvalidSize,
-    /// The operation is not available in this session or build; the text names it.
-    UnsupportedOperation(&'static str),
+    /// The operation is not available in this session or build;
+    /// [`Unsupported::operation`] names it.
+    UnsupportedOperation(Unsupported),
     /// An unknown timer or worker, or an owner that is not mounted.
     InvalidTask,
     /// An invalid transition value or timing.
@@ -412,7 +422,7 @@ pub enum Error {
     /// A reactive definition, edit or expression was rejected.
     InvalidReactive(ReactiveError),
     /// An invalid or rejected syntax grammar, theme, query or profile operation.
-    InvalidSyntax(String),
+    InvalidSyntax(SyntaxProblem),
     /// An image that could not be decoded, loaded or accepted.
     InvalidImage(ImageError),
     /// The session reached its worker limit.
@@ -430,36 +440,67 @@ pub enum Error {
 }
 
 impl fmt::Display for Error {
+    /// A short context message. The wrapped error of `InvalidView`,
+    /// `InvalidStyle`, `InvalidMarkup`, `InvalidReactive`, `InvalidImage` and
+    /// `Io` is not repeated here: it is the [`source`](StdError::source), so
+    /// error reporters such as `anyhow` print each message once.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidView(error) => error.fmt(f),
-            Self::InvalidStyle(error) => error.fmt(f),
-            Self::InvalidMarkup(error) => error.fmt(f),
+            Self::InvalidView(_) => f.write_str("invalid view"),
+            Self::InvalidStyle(_) => f.write_str("invalid stylesheet or style value"),
+            Self::InvalidMarkup(_) => f.write_str("invalid markup"),
+            Self::InvalidReactive(_) => f.write_str("invalid reactive definition or edit"),
+            Self::InvalidImage(_) => f.write_str("invalid image"),
+            Self::Io(_) => f.write_str("terminal or file input or output failed"),
             Self::InvalidTheme => {
                 f.write_str("invalid theme name, token name or palette selection")
             }
             Self::InvalidSize => f.write_str("invalid viewport dimensions"),
-            Self::UnsupportedOperation(operation) => {
-                write!(f, "unsupported operation: {operation}")
-            }
+            Self::UnsupportedOperation(unsupported) => unsupported.fmt(f),
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
             Self::InvalidKeymap => f.write_str("invalid binding identifier or keymap entry"),
             Self::InvalidBreakpoints => f.write_str(
                 "breakpoint thresholds must ascend and classes must be unique identifiers",
             ),
-            Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
             Self::InvalidMotion => f.write_str("invalid transition value or timing"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
-            Self::InvalidSyntax(message) => write!(f, "invalid syntax profile: {message}"),
-            Self::InvalidImage(error) => error.fmt(f),
+            Self::InvalidSyntax(problem) => problem.fmt(f),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
             Self::NotHeadless => f.write_str("input injection requires a headless session"),
             Self::TerminalInUse => f.write_str("a live session already owns the terminal"),
             Self::NoTerminal => f.write_str("live mode requires terminal input and output"),
-            Self::Io(error) => error.fmt(f),
+        }
+    }
+}
+
+impl Error {
+    /// An [`Error::UnsupportedOperation`] naming `operation`.
+    pub(crate) const fn unsupported(operation: &'static str) -> Self {
+        Self::UnsupportedOperation(Unsupported { operation })
+    }
+
+    /// An [`Error::InvalidSyntax`] with `message`.
+    pub(crate) fn invalid_syntax(message: impl Into<String>) -> Self {
+        Self::InvalidSyntax(SyntaxProblem {
+            message: message.into(),
+        })
+    }
+
+    /// The most specific message: the wrapped error's text for the wrapper
+    /// variants, otherwise the [`Display`](fmt::Display) text. Scene protocol
+    /// replies and diagnostics carry this text, which is unchanged since 0.5.
+    pub(crate) fn detail(&self) -> String {
+        match self {
+            Self::InvalidView(error) => error.to_string(),
+            Self::InvalidStyle(error) => error.to_string(),
+            Self::InvalidMarkup(error) => error.to_string(),
+            Self::InvalidReactive(error) => error.to_string(),
+            Self::InvalidImage(error) => error.to_string(),
+            Self::Io(error) => error.to_string(),
+            other => other.to_string(),
         }
     }
 }
@@ -475,6 +516,64 @@ impl StdError for Error {
             Self::Io(error) => Some(error),
             _ => None,
         }
+    }
+}
+
+/// The payload of [`Error::UnsupportedOperation`]: which operation this
+/// session or build does not support.
+///
+/// ```
+/// use termite::{Error, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), Error> {
+/// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+/// match session.suspend_terminal() {
+///     Err(Error::UnsupportedOperation(unsupported)) => {
+///         assert_eq!(unsupported.operation(), "terminal suspension");
+///         assert_eq!(unsupported.to_string(), "unsupported operation: terminal suspension");
+///     }
+///     other => panic!("{other:?}"),
+/// }
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unsupported {
+    operation: &'static str,
+}
+
+impl Unsupported {
+    /// A short name of the operation, such as `"terminal suspension"`. The
+    /// text is for people and may change in any release.
+    pub fn operation(&self) -> &str {
+        self.operation
+    }
+}
+
+impl fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unsupported operation: {}", self.operation)
+    }
+}
+
+/// The payload of [`Error::InvalidSyntax`]: why a syntax grammar, theme,
+/// query or profile operation was rejected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyntaxProblem {
+    message: String,
+}
+
+impl SyntaxProblem {
+    /// What was wrong, such as `unknown profile "x"`. The text is for people
+    /// and may change in any release.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for SyntaxProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid syntax profile: {}", self.message)
     }
 }
 
@@ -510,10 +609,20 @@ fn contextual_help<'a>(
 
 /// A key input in the basic event model that [`Session::poll`] reads.
 ///
+/// Deprecated since 0.6: inject an [`InteractionInput`] with
+/// [`Session::inject_interaction`] (for example
+/// `InteractionInput::key(KeySymbol::Tab)`) and read it with
+/// [`Session::poll_interaction`] or [`Session::next_event`]. Removal is
+/// planned for 0.7.
+///
 /// New variants may be added in a minor release, so a `match` needs a
 /// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
+#[deprecated(
+    since = "0.6.0",
+    note = "use `InteractionInput` with `Session::inject_interaction`"
+)]
 pub enum Input {
     /// Tab: focus the next component.
     Tab,
@@ -538,7 +647,8 @@ pub enum Input {
     Other,
 }
 
-/// What [`Session::poll`] returned.
+/// What a routed input did: the [`RoutedInput::outcome`] of
+/// [`Session::poll_interaction`] and [`SessionEvent::Input`].
 ///
 /// New variants may be added in a minor release, so a `match` needs a
 /// wildcard arm.
@@ -567,16 +677,17 @@ pub enum Event {
 ///
 /// ```
 /// use std::time::Duration;
-/// use termite::{Event, Input, Node, Session, Size, Theme};
+/// use termite::{Event, InteractionInput, KeySymbol, Node, Session, Size, Theme};
 ///
 /// # fn main() -> Result<(), termite::Error> {
 /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
 /// session.submit(Node::button(1, "OK", 7))?;
-/// session.inject(Input::Tab)?;
-/// session.inject(Input::Enter)?;
-/// assert_eq!(session.poll(Duration::ZERO)?, Event::Updated);
+/// session.inject_interaction(InteractionInput::key(KeySymbol::Tab))?;
+/// session.inject_interaction(InteractionInput::key(KeySymbol::Enter))?;
+/// let outcome = |session: &mut Session| session.poll_interaction(Duration::ZERO).map(|routed| routed.map(|routed| routed.outcome));
+/// assert_eq!(outcome(&mut session)?, Some(Event::Updated));
 /// assert_eq!(session.focused_key(), Some(1));
-/// assert_eq!(session.poll(Duration::ZERO)?, Event::Action(7));
+/// assert_eq!(outcome(&mut session)?, Some(Event::Action(7)));
 /// # Ok(())
 /// # }
 /// ```
@@ -587,7 +698,7 @@ pub struct Session {
     themes: BTreeMap<String, ThemePalette>,
     styles: Styles,
     root: Option<Node>,
-    frame: Option<Frame>,
+    frame: Option<RenderedFrame>,
     stream_cache: std::cell::RefCell<render::StreamCache>,
     dirty: Invalidation,
     components: Components,
@@ -686,11 +797,23 @@ impl Session {
     ///
     /// Every optional input mode is on. Headless sessions back tests, snapshots and browser hosts.
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
-        Self::headless_with_input(size, theme, InputModes::ALL)
+        Self::headless_session(size, theme, InputModes::ALL)
     }
 
     /// Open a headless session that accepts only the input reports `modes` enables.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `Session::open(SessionOptions::headless(size).with_input(modes), theme)`"
+    )]
     pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
+        Self::headless_session(size, theme, modes)
+    }
+
+    pub(crate) fn headless_session(
+        size: Size,
+        theme: Theme,
+        modes: InputModes,
+    ) -> Result<Self, Error> {
         cell_count(size)?;
         let mut session = Self::new(size, theme, Mode::Headless);
         session.headless_modes = modes;
@@ -701,22 +824,20 @@ impl Session {
     /// Open a live, full-screen session on the process's terminal with the default input modes.
     ///
     /// Fails with [`Error::NoTerminal`] without a terminal and with [`Error::TerminalInUse`] when another live session is open.
+    ///
+    /// [`Session::open`] takes the other options: the backend, an inline
+    /// viewport, the input reports and accessibility.
     pub fn live(theme: Theme) -> Result<Self, Error> {
-        Self::live_with_input(theme, InputModes::default())
+        Self::open(SessionOptions::new(), theme)
     }
 
     /// Open a live terminal, requesting only the selected optional reports.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `Session::open(SessionOptions::new().with_input(modes), theme)`"
+    )]
     pub fn live_with_input(theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        Self::open(
-            SessionOptions {
-                backend: Backend::Crossterm,
-                viewport: Viewport::Fullscreen,
-                input: modes,
-                scrolling_regions: false,
-                accessibility: AccessibilityOptions::default(),
-            },
-            theme,
-        )
+        Self::open(SessionOptions::new().with_input(modes), theme)
     }
 
     fn new(size: Size, theme: Theme, mode: Mode) -> Self {
@@ -1058,6 +1179,9 @@ impl Session {
     }
 
     /// Schedule a timer for the current generation of an owner node.
+    ///
+    /// The timer fires `action` after `delay`, then every `repeat` if given.
+    /// [`Session::schedule_timer_with`] takes the other options.
     pub fn schedule_timer(
         &mut self,
         owner: Key,
@@ -1065,28 +1189,59 @@ impl Session {
         repeat: Option<Duration>,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_with_options(
-            owner,
-            TimerOptions {
-                delay,
-                repeat,
-                ..TimerOptions::default()
-            },
-            action,
-        )
+        let mut options = TimerOptions::new(delay);
+        options.repeat = repeat;
+        self.schedule_timer_with(owner, options, action)
+    }
+
+    /// Schedule a timer with every option: an initial pause, a finite tick
+    /// count, the missed-tick policy and a diagnostic name.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use termite::{Node, Session, Size, Theme, TimerMissedTicks, TimerOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::label(1, "clock"))?;
+    /// let options = TimerOptions::new(Duration::from_secs(1))
+    ///     .with_repeat(Duration::from_secs(1))
+    ///     .with_missed_ticks(TimerMissedTicks::Skip)
+    ///     .with_name("clock");
+    /// let timer = session.schedule_timer_with(1, options, 9)?;
+    /// assert_eq!(session.timer_info(timer)?.unwrap().name.as_deref(), Some("clock"));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn schedule_timer_with(
+        &mut self,
+        owner: Key,
+        options: TimerOptions,
+        action: ActionId,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        let missed_ticks = options.missed_ticks;
+        let name = options.name.clone();
+        self.scheduler
+            .timer(owner, options, missed_ticks, action, name)
     }
 
     /// Schedule a timer with an optional initial pause and finite tick count.
+    #[deprecated(since = "0.6.0", note = "use `schedule_timer_with`")]
     pub fn schedule_timer_with_options(
         &mut self,
         owner: Key,
         options: TimerOptions,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_with_policy(owner, options, TimerMissedTicks::Coalesce, action)
+        self.schedule_timer_with(owner, options, action)
     }
 
     /// Schedule a timer with an explicit missed-tick policy.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `schedule_timer_with` and `TimerOptions::with_missed_ticks`"
+    )]
     pub fn schedule_timer_with_policy(
         &mut self,
         owner: Key,
@@ -1094,21 +1249,25 @@ impl Session {
         missed_ticks: TimerMissedTicks,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_named(owner, options, missed_ticks, action, None)
+        self.schedule_timer_with(owner, options.with_missed_ticks(missed_ticks), action)
     }
 
     /// Schedule a timer with an optional name for diagnostics.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `schedule_timer_with`, `TimerOptions::with_missed_ticks` and `TimerOptions::with_name`"
+    )]
     pub fn schedule_timer_named(
         &mut self,
         owner: Key,
-        options: TimerOptions,
+        mut options: TimerOptions,
         missed_ticks: TimerMissedTicks,
         action: ActionId,
         name: Option<String>,
     ) -> Result<TaskId, Error> {
-        let owner = self.task_owner(owner)?;
-        self.scheduler
-            .timer(owner, options, missed_ticks, action, name)
+        options.missed_ticks = missed_ticks;
+        options.name = name;
+        self.schedule_timer_with(owner, options, action)
     }
 
     /// Inspect a pending timer without consuming a runtime event.
@@ -1123,45 +1282,87 @@ impl Session {
         self.scheduler.control_timer(id, control)
     }
 
-    /// Start background work. The closure can observe cooperative cancellation.
-    /// A nonempty group replaces earlier running work in the same owner and group.
+    /// Start background work on a native thread. The closure can observe
+    /// cooperative cancellation. A nonempty group replaces earlier running
+    /// work in the same owner and group.
+    ///
+    /// The closure returns `Ok(value)` or `Err(message)`, which
+    /// [`Session::poll_runtime`] reports as [`WorkResult::Completed`] or
+    /// [`WorkResult::Failed`]. The `u64` value is a status by design: it is
+    /// the shape every binding and the C ABI share. Keep larger results on
+    /// the application side (for example behind an `Arc<Mutex<_>>` or a
+    /// channel) and use the value to find them.
     pub fn spawn_worker(
         &mut self,
         owner: Key,
         group: Option<u64>,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_options(
-            owner,
-            WorkerOptions {
-                group,
-                exclusive: group.is_some(),
-            },
-            work,
-        )
+        let mut options = WorkerOptions::new();
+        options.group = group;
+        options.exclusive = group.is_some();
+        self.spawn_worker_with(owner, options, move |context| work(context.cancellation()))
+    }
+
+    /// Start a native thread worker with every option: the group, the
+    /// replacement policy and state notifications. The closure gets a
+    /// thread-safe [`WorkerContext`] for progress and cancellation. The
+    /// result shape is described at [`Session::spawn_worker`].
+    ///
+    /// ```
+    /// use termite::{Node, Session, Size, Theme, WorkerOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::label(1, "busy"))?;
+    /// let options = WorkerOptions::new().with_group(2).with_exclusive(true);
+    /// let worker = session.spawn_worker_with(1, options, |context| {
+    ///     if context.cancellation().is_cancelled() {
+    ///         return Err("cancelled".into());
+    ///     }
+    ///     Ok(42)
+    /// })?;
+    /// assert_eq!(worker.get(), 1);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn spawn_worker_with(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        self.scheduler.worker(owner, options, options.notify, work)
     }
 
     /// Start a native thread worker with an explicit group replacement policy.
+    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
     pub fn spawn_worker_with_options(
         &mut self,
         owner: Key,
         options: WorkerOptions,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_context(owner, options, move |context| work(context.cancellation()))
+        self.spawn_worker_with(owner, options, move |context| work(context.cancellation()))
     }
 
     /// Start a native worker with a thread-safe progress and cancellation context.
+    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
     pub fn spawn_worker_with_context(
         &mut self,
         owner: Key,
         options: WorkerOptions,
         work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_notifications(owner, options, false, work)
+        self.spawn_worker_with(owner, options, work)
     }
 
     /// Spawn a worker and optionally publish status changes to the session queue.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `spawn_worker_with` and `WorkerOptions::with_notify`"
+    )]
     pub fn spawn_worker_with_notifications(
         &mut self,
         owner: Key,
@@ -1169,19 +1370,15 @@ impl Session {
         notify: bool,
         work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        let owner = self.task_owner(owner)?;
-        self.scheduler.worker(owner, options, notify, work)
+        self.spawn_worker_with(owner, options.with_notify(notify), work)
     }
 
     /// Register work performed by the host and return its generation-scoped ticket.
     pub fn begin_host_worker(&mut self, owner: Key, group: Option<u64>) -> Result<TaskId, Error> {
-        self.begin_host_worker_with_options(
-            owner,
-            WorkerOptions {
-                group,
-                exclusive: group.is_some(),
-            },
-        )
+        let mut options = WorkerOptions::new();
+        options.group = group;
+        options.exclusive = group.is_some();
+        self.begin_host_worker_with_options(owner, options)
     }
 
     /// Track a worker run by the host with an explicit group replacement policy.
@@ -1311,7 +1508,7 @@ impl Session {
     ///
     /// # fn main() -> Result<(), termite::Error> {
     /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
-    /// session.submit(Node::label(1, "Saved").class("ok"))?;
+    /// session.submit(Node::label(1, "Saved").with_class("ok"))?;
     /// session.set_stylesheet(".ok { color: #00ff00; text-style: bold; }")?;
     /// let frame = session.draw()?;
     /// let cell = frame.cell(0, 0).unwrap();
@@ -1448,6 +1645,11 @@ impl Session {
     }
 
     /// Queue a basic input for the next [`Session::poll`]. Fails with [`Error::NotHeadless`] on a live session.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `inject_interaction` with an `InteractionInput`"
+    )]
+    #[allow(deprecated)]
     pub fn inject(&mut self, input: Input) -> Result<(), Error> {
         self.ensure_open()?;
         if !matches!(&self.mode, Mode::Headless) {
@@ -1461,6 +1663,14 @@ impl Session {
     /// Wait up to `timeout` for one input, route it and return what it did.
     ///
     /// Returns [`Event::Idle`] when nothing arrived in time.
+    ///
+    /// Deprecated since 0.6: [`Session::poll_interaction`] reads the same
+    /// input with its target and outcome, and [`Session::next_event`] also
+    /// reads timers, workers and posted messages. Removal is planned for 0.7.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `poll_interaction` (its `outcome` is this event) or `next_event`"
+    )]
     pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
         self.with_text_width(|session| session.poll_with_profile(timeout))
     }
@@ -1603,6 +1813,7 @@ impl Session {
         }
     }
 
+    #[allow(deprecated)]
     fn dispatch_legacy(&mut self, input: Input) -> Result<Event, Error> {
         match input {
             Input::Tab | Input::BackTab => {
@@ -1692,7 +1903,7 @@ impl Session {
         Ok(())
     }
 
-    fn refresh_frame(&mut self) -> Result<&Frame, Error> {
+    fn refresh_frame(&mut self) -> Result<&RenderedFrame, Error> {
         let mut painted = self.paint_frame_cache()?;
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
@@ -1945,7 +2156,7 @@ impl Session {
         Ok(self.pointer_shape_for(self.frame.as_ref().expect("frame refreshed")))
     }
 
-    fn pointer_shape_for(&self, frame: &Frame) -> Option<&'static str> {
+    fn pointer_shape_for(&self, frame: &RenderedFrame) -> Option<&'static str> {
         if !self.input_modes().ok()?.mouse {
             return None;
         }
@@ -1979,7 +2190,7 @@ impl Session {
     }
 
     /// Lay out and paint the view, write the changes to a live terminal, and return the painted frame.
-    pub fn draw(&mut self) -> Result<Frame, Error> {
+    pub fn draw(&mut self) -> Result<RenderedFrame, Error> {
         self.ensure_open()?;
         if self.devtools.is_some() {
             self.service_devtools()?;

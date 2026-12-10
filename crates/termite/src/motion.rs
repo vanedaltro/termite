@@ -8,7 +8,47 @@ use std::{
 use crate::{Error, Session};
 
 /// Identifies a transition within its session.
-pub type TransitionId = u64;
+///
+/// The application chooses the number: the same id ties
+/// [`Session::start_transition`] to the [`Node::animated`](crate::Node::animated)
+/// wrappers it drives. The methods that take one accept a plain `u64` too.
+///
+/// ```
+/// use termite::TransitionId;
+///
+/// let fade = TransitionId::new(3);
+/// assert_eq!(fade.get(), 3);
+/// assert_eq!(TransitionId::from(3), fade);
+/// ```
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize, serde::Serialize,
+)]
+#[serde(transparent)]
+pub struct TransitionId(u64);
+
+impl TransitionId {
+    /// The transition with number `id`, as the scene protocol names it.
+    pub const fn new(id: u64) -> Self {
+        Self(id)
+    }
+
+    /// The id's number.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl From<u64> for TransitionId {
+    fn from(id: u64) -> Self {
+        Self(id)
+    }
+}
+
+impl std::fmt::Display for TransitionId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
 
 /// A value a transition moves through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
@@ -349,7 +389,12 @@ impl Timeline {
 
 impl Session {
     /// Start or interrupt a transition on the same clock used by timers.
-    pub fn start_transition(&mut self, id: TransitionId, motion: Motion) -> Result<(), Error> {
+    pub fn start_transition(
+        &mut self,
+        id: impl Into<TransitionId>,
+        motion: Motion,
+    ) -> Result<(), Error> {
+        let id = id.into();
         self.ensure_open()?;
         self.timeline.start(id, motion, self.scheduler.now())?;
         self.invalidate(crate::Invalidation::Layout);
@@ -357,7 +402,11 @@ impl Session {
     }
 
     /// The transition's current value, or its last value after it finished. `None` for an unknown id.
-    pub fn transition_value(&mut self, id: TransitionId) -> Result<Option<MotionValue>, Error> {
+    pub fn transition_value(
+        &mut self,
+        id: impl Into<TransitionId>,
+    ) -> Result<Option<MotionValue>, Error> {
+        let id = id.into();
         self.ensure_open()?;
         let now = self.scheduler.now();
         if self.timeline.settle(now) {
@@ -367,7 +416,8 @@ impl Session {
     }
 
     /// Cancel a running transition, keeping its current value. Returns whether one was running.
-    pub fn cancel_transition(&mut self, id: TransitionId) -> Result<bool, Error> {
+    pub fn cancel_transition(&mut self, id: impl Into<TransitionId>) -> Result<bool, Error> {
+        let id = id.into();
         self.ensure_open()?;
         let now = self.scheduler.now();
         let settled = self.timeline.settle(now);

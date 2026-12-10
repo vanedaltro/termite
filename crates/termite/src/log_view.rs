@@ -5,8 +5,8 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range, time::Duration};
 use serde_json::Value;
 
 use crate::{
-    AttributedRichText, AttributedTextSpan, Color, EditorSyntax, Frame, LogHighlight,
-    LogHighlightRule, MarkupError, Node, RichText, TextOverflow, TextSpan, TextStyle,
+    AttributedRichText, AttributedTextSpan, Color, EditorSyntax, LogHighlight, LogHighlightRule,
+    MarkupError, Node, RenderedFrame, RichText, TextOverflow, TextSpan, TextStyle,
     syntax::{highlight_spans, rule_highlights},
 };
 
@@ -52,6 +52,57 @@ pub(crate) enum LogWrite {
     Entries(Vec<Vec<AttributedTextSpan>>),
     Wrapped(Vec<AttributedTextSpan>, LogWidth, Option<NonZeroU16>),
     Node(Node, LogWidth, Option<NonZeroU16>, NonZeroU16),
+}
+
+/// The options of [`Session::write_log_with`](crate::Session::write_log_with).
+///
+/// New fields may be added in a minor release, so build it with
+/// [`WriteLogOptions::new`] and the setters rather than a struct literal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WriteLogOptions {
+    /// Wrap the text to the log's width. A width in `width` also wraps.
+    pub wrap: bool,
+    /// The width controls of the written entry.
+    pub width: LogWidth,
+    /// The vertical scroll behavior after the write.
+    pub scroll: LogScroll,
+}
+
+impl WriteLogOptions {
+    /// No wrapping, the viewport width and the default scroll behavior.
+    pub const fn new() -> Self {
+        Self {
+            wrap: false,
+            width: LogWidth {
+                width: None,
+                expand: None,
+                shrink: None,
+            },
+            scroll: LogScroll {
+                scroll_end: None,
+                animate: false,
+            },
+        }
+    }
+
+    /// Wrap the text, or not.
+    pub const fn with_wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
+
+    /// Use the width controls `width`.
+    pub const fn with_width(mut self, width: LogWidth) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Scroll as `scroll` says after the write.
+    pub fn with_scroll(mut self, scroll: impl Into<LogScroll>) -> Self {
+        self.scroll = scroll.into();
+        self
+    }
 }
 
 /// Vertical scroll behavior for an individual log write.
@@ -431,7 +482,7 @@ impl LogView {
     }
 
     /// Retain the styled cells and inline targets of a rendered frame.
-    pub fn append_frame(&mut self, frame: &Frame) {
+    pub fn append_frame(&mut self, frame: &RenderedFrame) {
         self.append_entries_at(
             frame_spans(frame),
             LogScroll::default(),
@@ -562,7 +613,7 @@ impl LogView {
     }
 }
 
-pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<AttributedTextSpan>> {
+pub(crate) fn frame_spans(frame: &RenderedFrame) -> Option<Vec<AttributedTextSpan>> {
     let size = frame.size();
     if frame.cells().is_empty() {
         return None;
@@ -655,8 +706,25 @@ pub(crate) fn attributed_span_columns(spans: &[AttributedTextSpan]) -> u16 {
     crate::render::text_columns(&text)
 }
 
+impl LogView {
+    /// Display a JSON value as rich text, with explicit quotes for strings
+    /// and a stable key order, as [`Session::append_log_value`] writes it.
+    ///
+    /// ```
+    /// use termite::LogView;
+    ///
+    /// let text = LogView::display_value(&serde_json::json!({"ready": true}));
+    /// assert!(!text.spans.is_empty());
+    /// ```
+    ///
+    /// [`Session::append_log_value`]: crate::Session::append_log_value
+    pub fn display_value(value: &Value) -> RichText {
+        display_value(value)
+    }
+}
+
 /// Display data with explicit quotes for strings and a stable JSON key order.
-pub fn display_value(value: &Value) -> RichText {
+pub(crate) fn display_value(value: &Value) -> RichText {
     let formatted = serde_json::to_string_pretty(value).unwrap_or_else(|_| "null".into());
     let mut spans = Vec::new();
     for (line_number, line) in formatted.lines().enumerate() {

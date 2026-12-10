@@ -26,7 +26,7 @@ use std::{
     time::Duration,
 };
 
-use termite::{Error, Frame, Session, Size, Theme};
+use termite::{Error, RenderedFrame, Session, Size, Theme};
 pub use wire::{TermiteEvent, TermiteNode, TermiteStyle};
 
 type Handle = u64;
@@ -68,7 +68,7 @@ thread_local! {
 struct Entry {
     session: Session,
     snapshot: Vec<u8>,
-    drawn_frame: Option<Frame>,
+    drawn_frame: Option<RenderedFrame>,
     attributed_snapshot: Option<Vec<u8>>,
     runtime_reply: Vec<u8>,
     close_only: bool,
@@ -328,6 +328,8 @@ pub unsafe extern "C" fn termite_submit(
 
 /// Queue a basic input (`TERMITE_TAB` through `TERMITE_POINTER`) on a headless session; `columns` and `rows` carry a resize size or a pointer cell.
 #[unsafe(no_mangle)]
+// The legacy C view keeps the Rust basic input model, deprecated since 0.6.
+#[allow(deprecated)]
 pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: u16) -> Status {
     boundary(|| {
         with_entry(handle, |entry| {
@@ -342,6 +344,7 @@ pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: 
 /// # Safety
 /// `output` must point to writable storage for one event.
 #[unsafe(no_mangle)]
+#[allow(deprecated)]
 pub unsafe extern "C" fn termite_poll(
     handle: Handle,
     timeout_ms: u32,
@@ -560,7 +563,7 @@ pub unsafe extern "C" fn termite_snapshot_attributed(
                 entry
                     .drawn_frame
                     .as_ref()
-                    .map(Frame::snapshot_attributed_bytes)
+                    .map(RenderedFrame::snapshot_attributed_bytes)
                     .unwrap_or_default()
             });
             unsafe { copy_output(bytes, output, capacity, required) }
@@ -604,7 +607,7 @@ fn register_grammar(
     // SAFETY: the caller guarantees a generated parser entry point.
     let language = unsafe { termite::SyntaxLanguageFn::from_raw(language) };
     session
-        .register_syntax_grammar(name, language.into())
+        .register_syntax_grammar(name, language)
         .map_err(map_error)
 }
 

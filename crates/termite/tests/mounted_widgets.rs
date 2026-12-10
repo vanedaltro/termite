@@ -8,13 +8,13 @@ use termite::{
 };
 
 fn session() -> Session {
-    Session::headless_with_input(
-        Size {
+    Session::open(
+        termite::SessionOptions::headless(Size {
             columns: 24,
             rows: 8,
-        },
+        })
+        .with_input(InputModes::NONE.with_mouse(true).with_paste(true)),
         Theme::default(),
-        InputModes::NONE.with_mouse(true).with_paste(true),
     )
     .unwrap()
 }

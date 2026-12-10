@@ -183,7 +183,7 @@ fn the_rust_setting_applies_layers_in_order() {
 fn stylesheet_glyphs_must_be_one_cell_in_the_active_profile() {
     let css = "#a { hatch: \"±\" red; }";
     let mut session = session(10);
-    session.submit(Node::label(1, "x").identified("a")).unwrap();
+    session.submit(Node::label(1, "x").with_id("a")).unwrap();
     assert!(session.set_stylesheet(css).is_ok());
     session
         .set_text_width(TextWidth {

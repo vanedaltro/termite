@@ -1,5 +1,8 @@
 //! The `tokio` feature: `AsyncSession`, spawned tasks that post back to the
 //! UI loop, and the `Stream` of session events.
+
+// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
+#![allow(deprecated)]
 #![cfg(feature = "tokio")]
 
 use std::{collections::HashMap, future::poll_fn, pin::Pin, time::Duration};

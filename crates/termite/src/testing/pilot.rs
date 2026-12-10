@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    Error, Frame, InteractionInput, Key, KeyPhase, KeySymbol, Modifiers, PointerButton,
-    PointerKind, RoutedInput, Session, Size, Theme, ViewError,
+    Error, InteractionInput, Key, KeyPhase, KeySymbol, Modifiers, PointerButton, PointerKind,
+    RenderedFrame, RoutedInput, Session, Size, Theme, ViewError,
 };
 
 use super::SnapshotSource;
@@ -175,7 +175,7 @@ impl Pilot {
     }
 
     /// Paint and return the current frame.
-    pub fn frame(&mut self) -> Result<Frame, Error> {
+    pub fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.session.inspect_frame().cloned()
     }
 
@@ -211,7 +211,7 @@ impl DerefMut for Pilot {
 }
 
 impl SnapshotSource for Pilot {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         self.frame()
     }
 }
