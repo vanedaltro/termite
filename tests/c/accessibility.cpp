@@ -34,6 +34,8 @@ int main() {
     same(authoring::accessible({}), "{}");
     same(authoring::accessible(authoring::Accessible().with_role("img").with_described_by(4).with_hidden()),
          R"({"role":"img","described_by":4,"hidden":true})");
+    // std::nullopt keeps the derived value; an empty string is sent (D-28).
+    same(authoring::accessible(authoring::Accessible().with_name("").with_controls(0)), R"({"name":""})");
     same(authoring::announce("Saved"), R"({"op":"announce","text":"Saved","politeness":"polite"})");
     same(authoring::accessibility_tree(), R"({"op":"accessibility_tree"})");
     same(authoring::accessibility_tree(3, false), R"({"op":"accessibility_tree","root":3,"bounds":false})");
@@ -41,7 +43,7 @@ int main() {
     same(authoring::reduced_motion(true), R"({"op":"reduced_motion","enabled":true})");
     same(authoring::screen_reader(), R"({"op":"screen_reader"})");
 
-    termite::Session session(true, 20, 2);
+    auto session = termite::Session::headless(20, 2);
     const auto close = authoring::Accessible().with_name("Close").with_description("Closes the dialog");
     session.runtime(authoring::submit(authoring::button(1, "✕", 1, &close)));
     const std::string node = session.runtime(authoring::accessibility_tree(1, false));

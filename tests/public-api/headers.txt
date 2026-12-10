@@ -1,0 +1,235 @@
+## termite_authoring.h
+struct termite_authoring.h::TermiteDocument
+    typedef struct {
+        char *buffer;
+        size_t capacity;
+        size_t length;
+    } TermiteDocument;
+struct termite_authoring.h::TermiteTableCell
+    typedef struct {
+        uint64_t column;
+        const char *text;
+    } TermiteTableCell;
+function termite_authoring.h::termite_document_append
+    void termite_document_append(TermiteDocument *doc, const char *text, size_t length);
+function termite_authoring.h::termite_document_literal
+    void termite_document_literal(TermiteDocument *doc, const char *text);
+function termite_authoring.h::termite_document_integer
+    void termite_document_integer(TermiteDocument *doc, uint64_t value);
+function termite_authoring.h::termite_document_string
+    void termite_document_string(TermiteDocument *doc, const char *text);
+function termite_authoring.h::termite_document_finish
+    int termite_document_finish(TermiteDocument *doc);
+function termite_authoring.h::termite_document_style
+    void termite_document_style(TermiteDocument *doc, TermiteStyle style);
+function termite_authoring.h::termite_document_label
+    void termite_document_label(TermiteDocument *doc, uint64_t key, const char *text, const TermiteStyle *style);
+function termite_authoring.h::termite_document_row
+    void termite_document_row(TermiteDocument *doc, uint64_t key, const char *const *children, size_t count);
+function termite_authoring.h::termite_document_column
+    void termite_document_column(TermiteDocument *doc, uint64_t key, const char *const *children, size_t count);
+function termite_authoring.h::termite_document_group
+    TERMITE_AUTHORING_DEPRECATED("use termite_document_row or termite_document_column") void termite_document_group(TermiteDocument *doc, uint64_t key, int vertical, const char *const *children, size_t count);
+function termite_authoring.h::termite_document_table_row
+    void termite_document_table_row(TermiteDocument *doc, uint64_t key, const TermiteTableCell *cells, size_t count);
+function termite_authoring.h::termite_document_write_output
+    void termite_document_write_output(TermiteDocument *doc, const char *stream, const char *text);
+function termite_authoring.h::termite_document_text_input
+    void termite_document_text_input(TermiteDocument *doc, const char *text);
+function termite_authoring.h::termite_document_compose
+    void termite_document_compose(TermiteDocument *doc, const char *phase, const char *text, int64_t caret);
+function termite_authoring.h::termite_document_submit
+    void termite_document_submit(TermiteDocument *doc, const char *root);
+struct termite_authoring.h::TermiteAccessible
+    typedef struct {
+        const char *name;
+        const char *description;
+        const char *role;
+        const char *live;
+        const char *value_text;
+        const char *role_description;
+        uint64_t labelled_by;
+        uint64_t described_by;
+        uint64_t controls;
+        int hidden;
+    } TermiteAccessible;
+function termite_authoring.h::termite_document_member
+    void termite_document_member(TermiteDocument *doc, int *first, const char *name);
+function termite_authoring.h::termite_document_text_member
+    void termite_document_text_member(TermiteDocument *doc, int *first, const char *name, const char *text);
+function termite_authoring.h::termite_document_key_member
+    void termite_document_key_member(TermiteDocument *doc, int *first, const char *name, uint64_t key);
+function termite_authoring.h::termite_document_accessible
+    void termite_document_accessible(TermiteDocument *doc, const TermiteAccessible *accessible);
+function termite_authoring.h::termite_document_button
+    void termite_document_button(TermiteDocument *doc, uint64_t key, const char *text, uint64_t action, const TermiteAccessible *accessible);
+function termite_authoring.h::termite_document_announce
+    void termite_document_announce(TermiteDocument *doc, const char *text, int assertive);
+function termite_authoring.h::termite_document_accessibility_tree
+    void termite_document_accessibility_tree(TermiteDocument *doc, uint64_t root, int bounds);
+function termite_authoring.h::termite_document_accessibility_text
+    void termite_document_accessibility_text(TermiteDocument *doc, uint16_t width);
+function termite_authoring.h::termite_document_accessibility_events
+    void termite_document_accessibility_events(TermiteDocument *doc);
+function termite_authoring.h::termite_document_reduced_motion
+    void termite_document_reduced_motion(TermiteDocument *doc, int enabled);
+function termite_authoring.h::termite_document_screen_reader
+    void termite_document_screen_reader(TermiteDocument *doc, int enabled);
+function termite_authoring.h::termite_document_screen_reader_transcript
+    void termite_document_screen_reader_transcript(TermiteDocument *doc);
+## termite.hpp
+function termite.hpp::status_name
+    constexpr std::string_view status_name(TermiteStatus status) noexcept;
+class termite.hpp::Error
+    class Error : public std::runtime_error
+constructor termite.hpp::Error::Error
+    explicit Error(TermiteStatus value);
+    Error(TermiteStatus value, std::string_view message);
+field termite.hpp::Error::status
+    TermiteStatus status;
+class termite.hpp::Waker
+    class Waker
+method termite.hpp::Waker::wake
+    void wake() const;
+method termite.hpp::Waker::post
+    void post(uint64_t tag) const;
+    void post(uint64_t tag, std::string_view payload) const;
+method termite.hpp::Waker::id
+    TermiteWaker id() const;
+class termite.hpp::Session
+    class Session
+static method termite.hpp::Session::live
+    static Session live();
+static method termite.hpp::Session::headless
+    static Session headless(uint16_t columns, uint16_t rows);
+constructor termite.hpp::Session::Session
+    [[deprecated("use termite::Session::live() or termite::Session::headless(columns, rows)")]] explicit Session(bool headless_session, uint16_t columns = 0, uint16_t rows = 0);
+    Session(const Session &) = delete;
+    Session(Session &&other) noexcept;
+static method termite.hpp::Session::with_options
+    static Session with_options(std::string_view document);
+destructor termite.hpp::Session::~Session
+    ~Session();
+method termite.hpp::Session::operator=
+    Session &operator=(const Session &) = delete;
+    Session &operator=(Session &&other) noexcept;
+method termite.hpp::Session::handle
+    TermiteHandle handle() const noexcept;
+method termite.hpp::Session::close
+    void close();
+method termite.hpp::Session::submit
+    void submit(std::span<const TermiteNode> nodes);
+method termite.hpp::Session::inject
+    void inject(uint32_t kind, uint16_t columns = 0, uint16_t rows = 0);
+method termite.hpp::Session::poll
+    TermiteEvent poll(std::chrono::milliseconds timeout);
+method termite.hpp::Session::draw
+    void draw();
+method termite.hpp::Session::snapshot
+    std::vector<uint8_t> snapshot();
+method termite.hpp::Session::snapshot_attributed
+    std::vector<uint8_t> snapshot_attributed();
+static method termite.hpp::Session::capabilities
+    static uint64_t capabilities();
+static method termite.hpp::Session::abi_version
+    static uint32_t abi_version();
+static method termite.hpp::Session::event_loop_features
+    static uint64_t event_loop_features();
+method termite.hpp::Session::runtime
+    std::string runtime(std::string_view request);
+method termite.hpp::Session::waker
+    Waker waker();
+method termite.hpp::Session::wait_handle
+    intptr_t wait_handle();
+method termite.hpp::Session::next_deadline
+    std::optional<std::chrono::milliseconds> next_deadline();
+method termite.hpp::Session::register_syntax_grammar
+    void register_syntax_grammar(std::string_view name, TermiteSyntaxLanguage language);
+## termite_authoring.hpp
+function termite_authoring.hpp::authoring::label
+    std::string label(uint64_t key, const std::string &text, const TermiteStyle *style = nullptr);
+function termite_authoring.hpp::authoring::row
+    std::string row(uint64_t key, std::span<const std::string> nodes);
+    std::string row(uint64_t key, std::initializer_list<std::string> nodes);
+function termite_authoring.hpp::authoring::column
+    std::string column(uint64_t key, std::span<const std::string> nodes);
+    std::string column(uint64_t key, std::initializer_list<std::string> nodes);
+function termite_authoring.hpp::authoring::group
+    [[deprecated("use termite::authoring::row or termite::authoring::column")]] std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes);
+function termite_authoring.hpp::authoring::table_row
+    std::string table_row(uint64_t key, std::span<const TermiteTableCell> cells);
+    std::string table_row(uint64_t key, std::initializer_list<TermiteTableCell> cells);
+function termite_authoring.hpp::authoring::submit
+    std::string submit(const std::string &root);
+function termite_authoring.hpp::authoring::write_output
+    std::string write_output(const std::string &stream, const std::string &text);
+function termite_authoring.hpp::authoring::text_input
+    std::string text_input(const std::string &text);
+function termite_authoring.hpp::authoring::compose
+    std::string compose(const std::string &phase, const std::string &text = "", int64_t caret = -1);
+struct termite_authoring.hpp::authoring::Accessible
+    struct Accessible
+field termite_authoring.hpp::authoring::Accessible::name
+    std::optional<std::string> name;
+field termite_authoring.hpp::authoring::Accessible::description
+    std::optional<std::string> description;
+field termite_authoring.hpp::authoring::Accessible::role
+    std::optional<std::string> role;
+field termite_authoring.hpp::authoring::Accessible::live
+    std::optional<std::string> live;
+field termite_authoring.hpp::authoring::Accessible::value_text
+    std::optional<std::string> value_text;
+field termite_authoring.hpp::authoring::Accessible::role_description
+    std::optional<std::string> role_description;
+field termite_authoring.hpp::authoring::Accessible::labelled_by
+    uint64_t labelled_by = 0;
+field termite_authoring.hpp::authoring::Accessible::described_by
+    uint64_t described_by = 0;
+field termite_authoring.hpp::authoring::Accessible::controls
+    uint64_t controls = 0;
+field termite_authoring.hpp::authoring::Accessible::hidden
+    bool hidden = false;
+method termite_authoring.hpp::authoring::Accessible::with_name
+    Accessible &with_name(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_description
+    Accessible &with_description(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_role
+    Accessible &with_role(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_live
+    Accessible &with_live(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_value_text
+    Accessible &with_value_text(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_role_description
+    Accessible &with_role_description(std::string value);
+method termite_authoring.hpp::authoring::Accessible::with_labelled_by
+    Accessible &with_labelled_by(uint64_t key);
+method termite_authoring.hpp::authoring::Accessible::with_described_by
+    Accessible &with_described_by(uint64_t key);
+method termite_authoring.hpp::authoring::Accessible::with_controls
+    Accessible &with_controls(uint64_t key);
+method termite_authoring.hpp::authoring::Accessible::with_hidden
+    Accessible &with_hidden(bool value = true);
+function termite_authoring.hpp::authoring::accessible
+    std::string accessible(const Accessible &accessible);
+function termite_authoring.hpp::authoring::button
+    std::string button(uint64_t key, const std::string &text, uint64_t action, const Accessible *accessible = nullptr);
+function termite_authoring.hpp::authoring::announce
+    std::string announce(const std::string &text, bool assertive = false);
+function termite_authoring.hpp::authoring::accessibility_tree
+    std::string accessibility_tree(uint64_t root = 0, bool bounds = true);
+function termite_authoring.hpp::authoring::accessibility_text
+    std::string accessibility_text(uint16_t width = 0);
+function termite_authoring.hpp::authoring::accessibility_events
+    std::string accessibility_events();
+function termite_authoring.hpp::authoring::reduced_motion
+    std::string reduced_motion(std::optional<bool> enabled = std::nullopt);
+function termite_authoring.hpp::authoring::screen_reader
+    std::string screen_reader(std::optional<bool> enabled = std::nullopt);
+function termite_authoring.hpp::authoring::screen_reader_transcript
+    std::string screen_reader_transcript();
+class termite_authoring.hpp::authoring::OutputBuffer
+    class OutputBuffer : public std::streambuf
+constructor termite_authoring.hpp::authoring::OutputBuffer::OutputBuffer
+    OutputBuffer(std::string stream, std::function<void(const std::string &)> sink);
+destructor termite_authoring.hpp::authoring::OutputBuffer::~OutputBuffer
+    ~OutputBuffer() override;

@@ -6,10 +6,9 @@ local loader = require("termite_grammar_loader")
 local entry = loader.open(arg[1], arg[2])
 local session <close> = termite.open(true, 20, 2)
 
-local function status(message)
-    local code = tostring(message):match("Termite error (%d+)")
-    if not code then error(message, 0) end
-    return ('{"status":%s}'):format(code)
+local function status(failure)
+    if type(failure) ~= "table" or not failure.status then error(failure, 0) end
+    return ('{"status":%d}'):format(failure.status)
 end
 
 for line in io.lines() do

@@ -6,6 +6,18 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Marks a helper that is deprecated and names its replacement, so the
+ * compiler warns where it is used. */
+#if defined(__cplusplus)
+#define TERMITE_AUTHORING_DEPRECATED(message) [[deprecated(message)]]
+#elif defined(__GNUC__) || defined(__clang__)
+#define TERMITE_AUTHORING_DEPRECATED(message) __attribute__((deprecated(message)))
+#elif defined(_MSC_VER)
+#define TERMITE_AUTHORING_DEPRECATED(message) __declspec(deprecated(message))
+#else
+#define TERMITE_AUTHORING_DEPRECATED(message)
+#endif
+
 /* Caller-owned writer for the document protocol. A null buffer measures the
  * output, and length excludes the NUL. A failed finish clears the buffer. */
 typedef struct {
@@ -97,10 +109,13 @@ static inline void termite_document_label(TermiteDocument *doc, uint64_t key, co
     termite_document_literal(doc, "}");
 }
 
-/* Child entries are finished node documents returned by authoring helpers. */
-static inline void termite_document_group(TermiteDocument *doc, uint64_t key, int vertical,
-                                           const char *const *children, size_t count) {
-    termite_document_literal(doc, vertical ? "{\"kind\":\"column\",\"key\":" : "{\"kind\":\"row\",\"key\":");
+/* A row or column node with count children. Child entries are finished
+ * node documents returned by authoring helpers. */
+static inline void termite_document_children_(TermiteDocument *doc, const char *kind, uint64_t key,
+                                               const char *const *children, size_t count) {
+    termite_document_literal(doc, "{\"kind\":\"");
+    termite_document_literal(doc, kind);
+    termite_document_literal(doc, "\",\"key\":");
     termite_document_integer(doc, key);
     termite_document_literal(doc, ",\"children\":[");
     for (size_t index = 0; index < count; ++index) {
@@ -108,6 +123,28 @@ static inline void termite_document_group(TermiteDocument *doc, uint64_t key, in
         termite_document_literal(doc, children[index]);
     }
     termite_document_literal(doc, "]}");
+}
+
+/* A row node: count children laid out side by side. Child entries are
+ * finished node documents returned by authoring helpers. */
+static inline void termite_document_row(TermiteDocument *doc, uint64_t key,
+                                        const char *const *children, size_t count) {
+    termite_document_children_(doc, "row", key, children, count);
+}
+
+/* A column node: count children stacked top to bottom. Child entries are
+ * finished node documents returned by authoring helpers. */
+static inline void termite_document_column(TermiteDocument *doc, uint64_t key,
+                                           const char *const *children, size_t count) {
+    termite_document_children_(doc, "column", key, children, count);
+}
+
+/* Deprecated since 0.6: use termite_document_column when vertical is
+ * nonzero and termite_document_row otherwise. Removed in 0.7. */
+TERMITE_AUTHORING_DEPRECATED("use termite_document_row or termite_document_column")
+static inline void termite_document_group(TermiteDocument *doc, uint64_t key, int vertical,
+                                           const char *const *children, size_t count) {
+    termite_document_children_(doc, vertical ? "column" : "row", key, children, count);
 }
 
 /* A table row with key and count cells, keyed by column. */
@@ -170,9 +207,12 @@ static inline void termite_document_submit(TermiteDocument *doc, const char *roo
 }
 
 /* ABI 1.140: how assistive technology sees a node, on top of the built-in
- * mapping. NULL strings and zero keys keep the derived values; role is a
- * WAI-ARIA 1.2 role name such as "img" and live is "off", "polite" or
- * "assertive". The relationships name other mounted nodes by key. */
+ * mapping. A NULL string keeps the derived value and any other string is
+ * sent as it is, even when empty; a zero key keeps the derived
+ * relationship. role is a WAI-ARIA 1.2 role name such as "img" and live is
+ * "off", "polite" or "assertive". The relationships name other mounted
+ * nodes by key. The struct only grows at the end: zero-initialize it
+ * (= {0}) or use designated initializers. */
 typedef struct {
     const char *name;
     const char *description;

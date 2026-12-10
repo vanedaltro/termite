@@ -12,7 +12,7 @@ SHA-256 (Homebrew) and SHA-512 (vcpkg) checksums, and writes:
 
     OUT/homebrew/termite.rb
     OUT/vcpkg/termite/{vcpkg.json,portfile.cmake,usage}
-    OUT/luarocks/termite-VERSION-1.rockspec
+    OUT/luarocks/termite-tui-VERSION-1.rockspec
 
 --base-url is where the archives are downloaded from; it defaults to the
 GitHub release for the version. CI renders against a local web server to
@@ -90,11 +90,11 @@ def substitute(text, version, base_url, digests):
 
 def release_rockspec(version):
     """The scm rockspec, pinned to the release version and its tag."""
-    text = (ROOT / "luarocks" / "termite-scm-1.rockspec").read_text()
+    text = (ROOT / "luarocks" / "termite-tui-scm-1.rockspec").read_text()
     pinned = text.replace('version = "scm-1"', f'version = "{version}-1"')
     pinned = pinned.replace('   branch = "main",', f'   tag = "v{version}",')
     if pinned.count(f"{version}-1") != 1 or f'tag = "v{version}"' not in pinned:
-        raise SystemExit("termite-scm-1.rockspec no longer has the expected version and branch lines")
+        raise SystemExit("termite-tui-scm-1.rockspec no longer has the expected version and branch lines")
     return pinned
 
 
@@ -118,7 +118,7 @@ def render(version, archives, out, base_url=None, require_all=False):
         shutil.rmtree(port)
     for name in ("vcpkg.json", "portfile.cmake", "usage"):
         write(port / name, substitute((ROOT / "vcpkg" / "termite" / name).read_text(), version, base_url, digests))
-    write(out / "luarocks" / f"termite-{version}-1.rockspec", release_rockspec(version))
+    write(out / "luarocks" / f"termite-tui-{version}-1.rockspec", release_rockspec(version))
     return written
 
 

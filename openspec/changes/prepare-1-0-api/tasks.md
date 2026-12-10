@@ -97,16 +97,26 @@ Work packages:
   helpers.
 - [ ] 1.17 [GO] API-23: `tui.WithSize(int, int)` and a consistent `Node` ID
   getter.
-- [ ] 1.18 [CL] API-25: make the C++ `Session(bool, ...)` constructor
+- [x] 1.18 [CL] API-25: make the C++ `Session(bool, ...)` constructor
   `explicit`, add `live()` and `headless()`, and make the move assignment
   `noexcept`.
-- [ ] 1.19 [CL] API-17: Lua raises `{status, message}` error tables and
+  The `bool` constructor is also `[[deprecated]]` until 0.7 (2.12 and
+  the deprecation plan).
+- [x] 1.19 [CL] API-17: Lua raises `{status, message}` error tables and
   exports the status constants. C++ reports "feature missing" and an ABI
   mismatch as `TERMITE_UNSUPPORTED`.
+  Also `termite::status_name` and the `Termite error 3 (wrong thread)`
+  message text in both. Argument errors stay Lua error strings.
 - [ ] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
   `open` optional sizes. Update `examples/lua` and `tests/lua`.
-- [ ] 1.21 [CL] API-28: one rule for empty strings and key 0 in the
+  Partial in 0.6: `open` (and `inject`) take optional sizes, and the
+  0-based `parent` carries its deprecation notice (docs, changelog and a
+  one-time Lua `warn` notice). The 1-based switch is scheduled for 0.7.
+- [x] 1.21 [CL] API-28: one rule for empty strings and key 0 in the
   accessibility helpers, and `std::optional` fields in C++.
+  Done for C, C++ and Lua: absent means derived, an empty string is
+  sent, and a key of 0 is absent. The Python and Go helpers are checked
+  against the rule in their packages.
 - [ ] 1.22 [RS-T] API-18: implement the `Theme`, `Color` and style-model
   choices from D-6, D-7 and D-8.
 - [x] 1.23 [RS-P] API-20: add an optional `serde` feature to
@@ -171,8 +181,10 @@ Work packages:
   is open.
 - [ ] 2.11 [GO] API-23: forward `ui.Pilot` and `StartHeadless` from
   `tui/tuitest` and deprecate the `ui` copies (D-23).
-- [ ] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
+- [x] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
   add `initializer_list` overloads.
+  The C `termite_document_group` is marked `TERMITE_AUTHORING_DEPRECATED`;
+  `table_row` has an `initializer_list` overload too.
 - [x] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
@@ -197,11 +209,18 @@ Work packages:
   Go part is open.
 - [ ] 3.5 [GO] API-27: `tui.MinABIMinor`, a typed `ABIMismatchError`, and
   the `OpenHeadless`/`OpenLive` aliases.
-- [ ] 3.6 [CL] API-27: C++ `snapshot_attributed`,
+- [x] 3.6 [CL] API-27: C++ `snapshot_attributed`,
   `event_loop_features()` and `handle()`; Lua `snapshot_attributed` and
   constants generated from a table; and the export-coverage preflight.
-- [ ] 3.7 [CL] API-29: publish the rock as `termite-tui`, allow Lua
+  The coverage check is the `bindings` surface of
+  `tests/verify_api_drift.py` (`just preflight bindings` and the
+  `api-drift` job), with `tests/public-api/binding-exports.txt` as the
+  allowlist; it also snapshots the C authoring, C++ and Lua surfaces.
+  `tests/verify_capabilities.py` checks every Lua constant.
+- [x] 3.7 [CL] API-29: publish the rock as `termite-tui`, allow Lua
   `< 5.6`, and add a Lua 5.5 CI job.
+  The `lua` job runs `tests/verify-lua.sh` with Lua 5.4 and 5.5.1; the
+  release dry run builds the rock with both.
 - [x] 3.8 [CI] API-19: the `semver` job, the `cargo public-api` snapshots,
   the Python and Go surface snapshots, the `wire.rs` and C static
   assertions, the old-header client job, `termite.symbols`, and the

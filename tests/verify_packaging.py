@@ -152,7 +152,8 @@ class RenderTest(unittest.TestCase):
 
     def test_rockspec_is_pinned_to_the_release_tag(self):
         self.render()
-        rockspec = (self.work / "out" / "luarocks" / "termite-9.8.7-1.rockspec").read_text()
+        rockspec = (self.work / "out" / "luarocks" / "termite-tui-9.8.7-1.rockspec").read_text()
+        self.assertIn('package = "termite-tui"', rockspec)
         self.assertIn('version = "9.8.7-1"', rockspec)
         self.assertIn('tag = "v9.8.7"', rockspec)
         self.assertNotIn("branch", rockspec)
@@ -180,12 +181,24 @@ class RenderTest(unittest.TestCase):
 
 class RockspecTest(unittest.TestCase):
     def test_scm_rockspec_builds_the_binding_sources(self):
-        text = (ROOT / "packaging" / "luarocks" / "termite-scm-1.rockspec").read_text()
+        text = (ROOT / "packaging" / "luarocks" / "termite-tui-scm-1.rockspec").read_text()
         for source in re.findall(r'"(bindings/lua/[^"]+)"', text):
             self.assertTrue((ROOT / source).is_file(), source)
         self.assertIn('"bindings/lua/termite.c"', text)
         self.assertIn('termite_authoring = "bindings/lua/termite_authoring.lua"', text)
         self.assertIn('header = "termite.h"', text)
+
+    def test_rock_is_named_termite_tui_for_lua_5_4_and_5_5(self):
+        # D-27: the rock shares the termite-tui name, and the module names stay.
+        self.assertEqual(sorted(path.name for path in (ROOT / "packaging" / "luarocks").iterdir()),
+                         ["termite-tui-scm-1.rockspec"])
+        text = (ROOT / "packaging" / "luarocks" / "termite-tui-scm-1.rockspec").read_text()
+        self.assertIn('package = "termite-tui"', text)
+        self.assertIn('"lua >= 5.4, < 5.6"', text)
+        self.assertIn("      termite = {", text)
+        workflow = RELEASE.read_text()
+        self.assertNotRegex(workflow, r"termite-(scm|\$VERSION)-1\.rockspec")
+        self.assertIn('termite-tui-$VERSION-1.rockspec', workflow)
 
 
 def jobs(workflow):

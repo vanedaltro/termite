@@ -1,0 +1,3 @@
+# The termite.h exports each binding does not wrap. A new export appears here
+# for every binding until it is wrapped, so a gap is a reviewed decision.
+go termite_snapshot_attributed

@@ -37,8 +37,8 @@ end
 while true do
     session:draw()
     local event, action = session:poll(250)
-    if event == 4 then break end
-    if event == 3 then
+    if event == termite.QUIT then break end
+    if event == termite.ACTION then
         session:runtime(authoring.announce(action == 1 and "Playing" or "Added to favourites"))
     end
 end

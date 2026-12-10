@@ -74,6 +74,13 @@ accessibility="$(mktemp -d)"
     -I bindings/cpp tests/c/accessibility.cpp -L "$target" -ltermite_ffi -Wl,-rpath,"$target" \
     -o "$accessibility/cpp"
 "$accessibility/cpp"
+# The C++ session and authoring surface: status names, Session::live and
+# headless, the explicit and deprecated bool constructor, the noexcept move,
+# handle(), the attributed snapshot, row and column (API-17, -25, -27, -28).
+"${CXX:-c++}" -std=c++20 -Wall -Wextra -Werror -I crates/termite-ffi/include -I bindings/c \
+    -I bindings/cpp tests/c/session.cpp -L "$target" -ltermite_ffi -Wl,-rpath,"$target" \
+    -o "$accessibility/session"
+"$accessibility/session"
 rm -rf "$accessibility"
 if command -v "$lua" >/dev/null 2>&1; then
     LUA_PATH="$root/bindings/lua/?.lua" "$lua" tests/lua/accessibility.lua

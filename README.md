@@ -207,7 +207,7 @@ static void submit(termite::Session &session, int64_t count) {
 }
 
 int main() try {
-    termite::Session session(false);
+    auto session = termite::Session::live();
     int64_t count = 0;
     submit(session, count);
     while (true) {
@@ -246,16 +246,17 @@ To install it from a source archive, see the
 <!-- snippet: examples/lua/quickstart.lua -->
 ```lua
 local termite = require("termite")
-local session <close> = termite.open(false, 0, 0)
+local session <close> = termite.open(false)
 local count = 0
 
 local function submit()
+    -- parent is the 0-based index of the parent node; 0.7 makes it 1-based.
     session:submit({
-        {key = 1, kind = 2},
-        {key = 2, kind = 3, parent = 0, text = "Count: " .. count},
-        {key = 3, kind = 1, parent = 0},
-        {key = 4, kind = 4, parent = 2, text = "[-]", action = 1},
-        {key = 5, kind = 4, parent = 2, text = "[+]", action = 2},
+        {key = 1, kind = termite.COLUMN},
+        {key = 2, kind = termite.LABEL, parent = 0, text = "Count: " .. count},
+        {key = 3, kind = termite.ROW, parent = 0},
+        {key = 4, kind = termite.BUTTON, parent = 2, text = "[-]", action = 1},
+        {key = 5, kind = termite.BUTTON, parent = 2, text = "[+]", action = 2},
     })
 end
 
@@ -263,8 +264,8 @@ submit()
 while true do
     session:draw()
     local event, action = session:poll(250)
-    if event == 4 then break end -- quit
-    if event == 3 then -- a button was pressed
+    if event == termite.QUIT then break end
+    if event == termite.ACTION then -- a button was pressed
         if action == 1 then count = count - 1 end
         if action == 2 then count = count + 1 end
         submit()
@@ -279,7 +280,8 @@ cc -std=c11 -shared -fPIC -I crates/termite-ffi/include $(pkg-config --cflags "$
     && LUA_CPATH='target/debug/?.so' "${LUA:-lua5.4}" examples/lua/quickstart.lua
 ```
 
-The `termite` module is [a C extension](bindings/lua/termite.c) for Lua 5.4.
+The `termite` module is [a C extension](bindings/lua/termite.c) for Lua 5.4 and 5.5,
+published as the `termite-tui` rock.
 With Homebrew Lua, set `LUA` and `LUA_PKG_CONFIG` as the guide describes.
 To install it from a source archive, see the
 [Lua installation guide](docs/install.md#lua).

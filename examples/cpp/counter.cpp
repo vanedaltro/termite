@@ -26,7 +26,7 @@ static void submit(termite::Session &session, int64_t count) {
 
 int main(int argc, char **argv) try {
     const bool headless = argc == 2 && std::string_view(argv[1]) == "--headless";
-    termite::Session session(headless, 16, 3);
+    auto session = headless ? termite::Session::headless(16, 3) : termite::Session::live();
     auto draw = [&] {
         session.draw();
         if (headless) {

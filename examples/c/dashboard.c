@@ -48,7 +48,7 @@ static TermiteStatus compose(TermiteHandle session) {
     if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
     const char *row_children[] = {label};
     document = (TermiteDocument){row, sizeof row, 0};
-    termite_document_group(&document, 2, 0, row_children, 1);
+    termite_document_row(&document, 2, row_children, 1);
     if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
     TermiteTableCell values[] = {{1, "a\\b"}};
     document = (TermiteDocument){table_row, sizeof table_row, 0};
@@ -60,7 +60,7 @@ static TermiteStatus compose(TermiteHandle session) {
     if (length < 0 || (size_t)length >= sizeof table) return TERMITE_INVALID_ARGUMENT;
     const char *children[] = {row, table};
     document = (TermiteDocument){column, sizeof column, 0};
-    termite_document_group(&document, 1, 1, children, 2);
+    termite_document_column(&document, 1, children, 2);
     if (!termite_document_finish(&document)) return TERMITE_INVALID_ARGUMENT;
     document = (TermiteDocument){submit, sizeof submit, 0};
     termite_document_submit(&document, column);

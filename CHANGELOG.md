@@ -227,7 +227,81 @@ operations, so clients built against an older 1.x ABI keep working.
   down: an absent or `null` field is derived, and an empty string is sent
   as empty text (D-28).
 
+- C++ (API-25, API-27, API-28): `Session::live()` and
+  `Session::headless(columns, rows)`, `Session::handle()`,
+  `Session::snapshot_attributed()` (`termite_snapshot_attributed`, throwing
+  `TERMITE_UNSUPPORTED` without the capability) and
+  `Session::event_loop_features()`; `termite::status_name`, which names a
+  status code, and an `Error(status, detail)` constructor; the authoring
+  helpers `row` and `column`, with `std::initializer_list` overloads for
+  them and for `table_row`, so `column(1, {label(2, "a"), label(3, "b")})`
+  compiles.
+- C authoring header: `termite_document_row` and `termite_document_column`
+  (API-28), and the `TERMITE_AUTHORING_DEPRECATED` marker.
+- Lua (API-17, API-25, API-27): every constant of `termite.h` under its C
+  name without the prefix, generated from one table: the status codes
+  (`termite.OK` to `termite.QUEUE_FULL`), node kinds and flags, inputs,
+  events and `termite.LOOP_*` bits, next to the existing `termite.CAP_*`;
+  `session:snapshot_attributed()`; optional sizes in
+  `termite.open(headless[, columns, rows])` and
+  `session:inject(kind[, columns, rows])`. Lua 5.5 is supported.
+- Binding checks: the `bindings` surface of `tests/verify_api_drift.py`
+  (`just api-snapshots bindings`, `just preflight bindings`, and the
+  `api-drift` job) snapshots `termite_authoring.h`, `termite.hpp` and
+  `termite_authoring.hpp` (`tests/public-api/headers.txt`) and the Lua
+  module and `termite_authoring` (`lua.txt`), and lists the `termite.h`
+  exports each binding does not wrap (`binding-exports.txt`; today only
+  Go's `termite_snapshot_attributed`). `tests/verify_capabilities.py`
+  compares every Lua constant with the header. A new `lua` CI job runs
+  `tests/verify-lua.sh` (`just lua`) with Lua 5.4 and Lua 5.5: the Lua
+  tests with the native module, the counter, the `parent` notice and every
+  fixture through Lua. The release dry run builds the rock with both.
+- `docs/stability.md` defines the C authoring, C++ and Lua surfaces: the
+  names each header and module exports, the error shape, the constants,
+  the accessibility override rule and the C++20 minimum (D-25).
+
 ### Changed
+
+- **Breaking (C++):** the `Session(bool, uint16_t, uint16_t)` constructor
+  is `explicit`, so `termite::Session s = true;` no longer compiles (it
+  opened a terminal), and it is deprecated (see Deprecated). The move
+  assignment is `noexcept`: it closes the old session the way the
+  destructor does, ignoring errors, instead of throwing. Migration: write
+  `auto session = termite::Session::live();` or
+  `termite::Session::headless(columns, rows)`, and call `close()` before
+  assigning when you need its errors.
+- **Breaking (C++):** an ABI major mismatch and `runtime()` on a library
+  without dashboard documents throw `termite::Error` with
+  `TERMITE_UNSUPPORTED` instead of `TERMITE_INVALID_ARGUMENT`, as in
+  Python (API-17). `what()` now reads `Termite error 3 (wrong thread)`,
+  with a detail after a colon when there is one; compare `Error::status`,
+  not the text.
+- **Breaking (C++):** the string fields of
+  `termite::authoring::Accessible` are `std::optional<std::string>`
+  (D-28, API-28). `std::nullopt` keeps the derived value and an empty
+  string is now sent as empty text; before, an empty string was left out.
+  Migration: leave a field unset instead of assigning `""`, and read a
+  field with `.value_or("")` where code read it as a string. Assignments
+  and the `with_*` setters compile unchanged.
+- **Breaking (Lua):** a failed call raises an error table
+  `{status = code, message = text}` instead of the string
+  `Termite error N` (API-17). `tostring(err)` returns the message, so
+  printing an error is unchanged. A missing feature and an ABI major
+  mismatch raise `termite.UNSUPPORTED`. Migration: compare `err.status`
+  with the `termite.*` constants instead of matching the text. Argument
+  errors stay ordinary Lua error strings.
+- **Breaking (Lua):** `termite_authoring.accessible` leaves out a
+  relationship key of 0, like the C and C++ helpers (D-28).
+- **Breaking (packaging):** the LuaRocks rock is named `termite-tui`
+  (D-27): `luarocks install termite-tui`, built from
+  `packaging/luarocks/termite-tui-scm-1.rockspec`, with the release asset
+  `termite-tui-VERSION-1.rockspec`. It allows `lua >= 5.4, < 5.6`. The
+  installed modules are still `termite` and `termite_authoring`; remove an
+  older `termite` rock from the same tree first.
+- The Lua examples and quick start use the new constants
+  (`termite.COLUMN`, `termite.QUIT`) instead of numbers, and the C and
+  C++ examples use `row` and `column`, `Session::live()` and
+  `Session::headless()`.
 
 - **Breaking (Rust):** growth-prone `termite-tui` types are
   `#[non_exhaustive]` (1.0 API review, API-01 and API-02), so later
@@ -454,6 +528,19 @@ in 0.7.
 - `termite_render::rendered_graphemes`, which ignores the active width
   profile (use `text::rendered_clusters`), and the root
   `termite_render::display_symbol` (use `text::display_symbol`) (API-33).
+
+- C++: the `termite::Session(bool, uint16_t, uint16_t)` constructor
+  (`[[deprecated]]`): use `Session::live()` or
+  `Session::headless(columns, rows)` (API-25).
+- C++: `termite::authoring::group(key, vertical, nodes)`: use `row` or
+  `column`. C: `termite_document_group`, marked with
+  `TERMITE_AUTHORING_DEPRECATED`: use `termite_document_row` or
+  `termite_document_column` (API-28).
+- Lua: the 0-based `parent` field of `session:submit` nodes (D-26). In 0.7
+  `parent` becomes the 1-based Lua index of the parent node, so
+  `parent = 1` names the first node. 0.6 has no other spelling: the
+  notice is documentation plus a one-time warning that Lua prints when
+  warnings are on (`lua -W` or `warn("@on")`).
 
 ### Removed
 

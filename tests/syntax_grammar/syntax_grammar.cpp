@@ -20,7 +20,7 @@ int main(int argc, char **argv) try {
     TermiteSyntaxLanguage language;
     std::memcpy(&language, &symbol, sizeof language);
     {
-        termite::Session session(true, 20, 2);
+        auto session = termite::Session::headless(20, 2);
         for (std::string line; std::getline(std::cin, line);) {
             try {
                 if (line.rfind("register ", 0) == 0) {

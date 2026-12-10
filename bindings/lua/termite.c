@@ -5,9 +5,100 @@
 #include <string.h>
 
 #define SESSION "termite.session"
+#define ERROR_METATABLE "termite.error"
+#define PARENT_NOTICE "termite.parent_notice"
+
+/* The module's constants: every status code, node kind and flag, input kind,
+ * event kind, TERMITE_LOOP_* bit and TERMITE_CAP_* bit of termite.h, under
+ * its C name without the TERMITE_ prefix. tests/verify_capabilities.py
+ * compares them with the header. */
+#define CONSTANT(name) {#name, (lua_Integer)TERMITE_##name}
+static const struct {
+    const char *name;
+    lua_Integer value;
+} constants[] = {
+    CONSTANT(OK), CONSTANT(INVALID_ARGUMENT), CONSTANT(INVALID_HANDLE), CONSTANT(WRONG_THREAD),
+    CONSTANT(BUFFER_TOO_SMALL), CONSTANT(INVALID_VIEW), CONSTANT(TERMINAL_ERROR), CONSTANT(PANIC),
+    CONSTANT(CLOSED), CONSTANT(INVALID_UTF8), CONSTANT(UNSUPPORTED), CONSTANT(QUEUE_FULL),
+    CONSTANT(ROW), CONSTANT(COLUMN), CONSTANT(LABEL), CONSTANT(BUTTON),
+    CONSTANT(DISABLED), CONSTANT(STYLED),
+    CONSTANT(TAB), CONSTANT(BACK_TAB), CONSTANT(ENTER), CONSTANT(ESCAPE), CONSTANT(INTERRUPT),
+    CONSTANT(RESIZE), CONSTANT(POINTER),
+    CONSTANT(IDLE), CONSTANT(UPDATED), CONSTANT(RESIZED), CONSTANT(ACTION), CONSTANT(QUIT),
+    CONSTANT(TARGETED),
+    CONSTANT(LOOP_WAKE), CONSTANT(LOOP_POST), CONSTANT(LOOP_WAIT_FD), CONSTANT(LOOP_WAIT_HANDLE),
+    CONSTANT(LOOP_NEXT_DEADLINE),
+    CONSTANT(CAP_DASHBOARD_DOCUMENT), CONSTANT(CAP_INTERACTION_DOCUMENT),
+    CONSTANT(CAP_CONTENT_DOCUMENT), CONSTANT(CAP_TRANSPORT_OPTIONS),
+    CONSTANT(CAP_POINTER_BOUNDARIES), CONSTANT(CAP_FOCUS_EVENTS), CONSTANT(CAP_SCREEN_MODES),
+    CONSTANT(CAP_HELP_PANELS), CONSTANT(CAP_MESSAGE_ROUTING), CONSTANT(CAP_REACTIVE_STATE),
+    CONSTANT(CAP_SCROLL_REGIONS), CONSTANT(CAP_SCROLLBARS), CONSTANT(CAP_SCROLLBAR_INTERACTION),
+    CONSTANT(CAP_SCROLLBAR_STYLESHEET), CONSTANT(CAP_THEME_PALETTES),
+    CONSTANT(CAP_BORDER_CAPTIONS), CONSTANT(CAP_POINTER_SHAPES), CONSTANT(CAP_FORCE_SCROLL),
+    CONSTANT(CAP_SESSION_SUBTITLE), CONSTANT(CAP_TERMINAL_SUSPENSION),
+    CONSTANT(CAP_OUTPUT_ROUTING), CONSTANT(CAP_TIMER_CONTROL), CONSTANT(CAP_WORKER_GROUPS),
+    CONSTANT(CAP_WORKER_PROGRESS), CONSTANT(CAP_TABLE_LABELS), CONSTANT(CAP_STYLED_TABLE_CELLS),
+    CONSTANT(CAP_TABLE_ROW_HEIGHTS), CONSTANT(CAP_TABLE_ROW_STYLES),
+    CONSTANT(CAP_TABLE_SORT_AND_WIDTHS), CONSTANT(CAP_FIELD_VALIDATORS),
+    CONSTANT(CAP_INPUT_TEMPLATES), CONSTANT(CAP_VALIDATION_EVENTS),
+    CONSTANT(CAP_PATTERN_VALIDATORS), CONSTANT(CAP_HOST_VALIDATORS), CONSTANT(CAP_LOG_OPERATIONS),
+    CONSTANT(CAP_LOG_WRAP), CONSTANT(CAP_LOG_LINE_LIMIT), CONSTANT(CAP_LOG_TEXT_FORMAT),
+    CONSTANT(CAP_LOG_REPR_HIGHLIGHT), CONSTANT(CAP_LOG_HIGHLIGHT_RULES),
+    CONSTANT(CAP_LOG_RENDERABLE), CONSTANT(CAP_LOG_WRITE_SCROLL), CONSTANT(CAP_LOG_WIDTH_OPTIONS),
+    CONSTANT(CAP_LOG_DEFERRED_WRITES), CONSTANT(CAP_LOG_ANIMATED_SCROLL),
+    CONSTANT(CAP_COMPONENT_QUERIES), CONSTANT(CAP_TIMER_MISSED_TICKS),
+    CONSTANT(CAP_TIMER_DIAGNOSTICS), CONSTANT(CAP_WORKER_STATES), CONSTANT(CAP_REACTIVE_REFRESH),
+    CONSTANT(CAP_TABLE_CELL_GEOMETRY), CONSTANT(CAP_TABLE_CURSOR_STYLE),
+    CONSTANT(CAP_TABLE_CURSOR_MOVEMENT), CONSTANT(CAP_TABLE_CLICK_ACTIVATION),
+    CONSTANT(CAP_TABLE_ANIMATED_REVEAL), CONSTANT(CAP_ATTRIBUTED_SNAPSHOT),
+    CONSTANT(CAP_ATTRIBUTED_TEXT), CONSTANT(CAP_TAB_STRIP), CONSTANT(CAP_CALENDAR_EVENTS),
+    CONSTANT(CAP_CALENDAR_PRESENTATION), CONSTANT(CAP_LINE_GAUGE),
+    CONSTANT(CAP_SPARKLINE_PRESENTATION), CONSTANT(CAP_FOOTER_ACTIONS),
+};
+#undef CONSTANT
+
+static const char *status_text(TermiteStatus status) {
+    switch (status) {
+    case TERMITE_OK: return "ok";
+    case TERMITE_INVALID_ARGUMENT: return "invalid argument";
+    case TERMITE_INVALID_HANDLE: return "invalid handle";
+    case TERMITE_WRONG_THREAD: return "wrong thread";
+    case TERMITE_BUFFER_TOO_SMALL: return "buffer too small";
+    case TERMITE_INVALID_VIEW: return "invalid view";
+    case TERMITE_TERMINAL_ERROR: return "terminal error";
+    case TERMITE_PANIC: return "panic";
+    case TERMITE_CLOSED: return "closed";
+    case TERMITE_INVALID_UTF8: return "invalid utf8";
+    case TERMITE_UNSUPPORTED: return "unsupported";
+    case TERMITE_QUEUE_FULL: return "queue full";
+    default: return "unknown status";
+    }
+}
+
+/* Raise the error table {status = code, message = text}, whose __tostring
+ * returns the message: "Termite error 3 (wrong thread)", plus ": detail"
+ * when detail is not NULL. The message text is not part of the contract. */
+static int raise_status(lua_State *lua, TermiteStatus status, const char *detail) {
+    lua_createtable(lua, 0, 2);
+    lua_pushinteger(lua, status);
+    lua_setfield(lua, -2, "status");
+    if (detail)
+        lua_pushfstring(lua, "Termite error %d (%s): %s", (int)status, status_text(status), detail);
+    else
+        lua_pushfstring(lua, "Termite error %d (%s)", (int)status, status_text(status));
+    lua_setfield(lua, -2, "message");
+    luaL_setmetatable(lua, ERROR_METATABLE);
+    return lua_error(lua);
+}
 
 static int check(lua_State *lua, TermiteStatus status) {
-    return status == TERMITE_OK ? 0 : luaL_error(lua, "Termite error %d", (int)status);
+    return status == TERMITE_OK ? 0 : raise_status(lua, status, NULL);
+}
+
+static int error_string(lua_State *lua) {
+    luaL_checktype(lua, 1, LUA_TTABLE);
+    lua_getfield(lua, 1, "message");
+    return 1;
 }
 
 static lua_Integer unsigned_arg(lua_State *lua, int index, lua_Integer maximum) {
@@ -20,11 +111,18 @@ static TermiteHandle *session(lua_State *lua) {
     return luaL_checkudata(lua, 1, SESSION);
 }
 
+/* An optional unsigned argument: 0 when it is absent or nil. */
+static lua_Integer optional_unsigned_arg(lua_State *lua, int index, lua_Integer maximum) {
+    return lua_isnoneornil(lua, index) ? 0 : unsigned_arg(lua, index, maximum);
+}
+
+/* termite.open(headless[, columns, rows]): the size defaults to 0 by 0,
+ * which a live session ignores. */
 static int open_session(lua_State *lua) {
     luaL_checktype(lua, 1, LUA_TBOOLEAN);
     uint32_t headless = (uint32_t)lua_toboolean(lua, 1);
-    uint16_t columns = (uint16_t)unsigned_arg(lua, 2, UINT16_MAX);
-    uint16_t rows = (uint16_t)unsigned_arg(lua, 3, UINT16_MAX);
+    uint16_t columns = (uint16_t)optional_unsigned_arg(lua, 2, UINT16_MAX);
+    uint16_t rows = (uint16_t)optional_unsigned_arg(lua, 3, UINT16_MAX);
     TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
     *handle = 0;
     luaL_setmetatable(lua, SESSION);
@@ -36,7 +134,7 @@ static int open_options(lua_State *lua) {
     size_t length;
     const char *input = luaL_checklstring(lua, 1, &length);
     if ((termite_capabilities() & TERMITE_CAP_TRANSPORT_OPTIONS) == 0)
-        return luaL_error(lua, "Termite library lacks transport options");
+        return raise_status(lua, TERMITE_UNSUPPORTED, "Termite library lacks transport options");
     TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
     *handle = 0;
     luaL_setmetatable(lua, SESSION);
@@ -68,6 +166,21 @@ static lua_Integer field_int(lua_State *lua, int table, const char *field,
     return value;
 }
 
+/* Deprecated since 0.6: parent is a 0-based index into the node array. In
+ * 0.7 it becomes the 1-based Lua index of the parent node. With warnings on
+ * (lua -W, or warn("@on")) the first node with a parent field in a Lua state
+ * issues this notice once. */
+static void parent_notice(lua_State *lua) {
+    if (lua_getfield(lua, LUA_REGISTRYINDEX, PARENT_NOTICE) == LUA_TNIL) {
+        lua_pushboolean(lua, 1);
+        lua_setfield(lua, LUA_REGISTRYINDEX, PARENT_NOTICE);
+        lua_warning(lua, "termite: the submit node field 'parent' is a 0-based index; "
+                         "Termite 0.7 makes it the 1-based Lua index of the parent node "
+                         "(see docs/stability.md)", 0);
+    }
+    lua_pop(lua, 1);
+}
+
 static void read_node(lua_State *lua, TermiteNode *node) {
     int table = lua_absindex(lua, -1);
     luaL_checktype(lua, table, LUA_TTABLE);
@@ -75,6 +188,7 @@ static void read_node(lua_State *lua, TermiteNode *node) {
     node->action = (uint64_t)field_int(lua, table, "action", 0, LUA_MAXINTEGER);
     node->kind = (uint32_t)field_int(lua, table, "kind", 0, UINT32_MAX);
     node->parent = (uint32_t)field_int(lua, table, "parent", UINT32_MAX, UINT32_MAX);
+    if (node->parent != UINT32_MAX) parent_notice(lua);
     node->flags = (uint32_t)field_int(lua, table, "flags", 0, UINT32_MAX);
     node->style.foreground = (uint32_t)field_int(lua, table, "foreground", 0, UINT32_MAX);
     node->style.background = (uint32_t)field_int(lua, table, "background", 0, UINT32_MAX);
@@ -110,11 +224,12 @@ static int submit(lua_State *lua) {
     return check(lua, termite_submit(handle, nodes, (uint32_t)length));
 }
 
+/* session:inject(kind[, columns, rows]): the size defaults to 0 by 0. */
 static int inject(lua_State *lua) {
     TermiteHandle handle = *session(lua);
     uint32_t kind = (uint32_t)unsigned_arg(lua, 2, UINT32_MAX);
-    uint16_t columns = (uint16_t)unsigned_arg(lua, 3, UINT16_MAX);
-    uint16_t rows = (uint16_t)unsigned_arg(lua, 4, UINT16_MAX);
+    uint16_t columns = (uint16_t)optional_unsigned_arg(lua, 3, UINT16_MAX);
+    uint16_t rows = (uint16_t)optional_unsigned_arg(lua, 4, UINT16_MAX);
     return check(lua, termite_inject(handle, kind, columns, rows));
 }
 
@@ -143,12 +258,27 @@ static int snapshot(lua_State *lua) {
     return 1;
 }
 
+/* ABI 1.56: the last draw with text attributes, in the attributed snapshot
+ * format of docs/transport-protocol.md. */
+static int snapshot_attributed(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    if ((termite_capabilities() & TERMITE_CAP_ATTRIBUTED_SNAPSHOT) == 0)
+        return raise_status(lua, TERMITE_UNSUPPORTED, "Termite library lacks attributed snapshots");
+    size_t length = 0;
+    check(lua, termite_snapshot_attributed(handle, NULL, 0, &length));
+    luaL_Buffer buffer;
+    char *data = luaL_buffinitsize(lua, &buffer, length);
+    check(lua, termite_snapshot_attributed(handle, (uint8_t *)data, length, &length));
+    luaL_pushresultsize(&buffer, length);
+    return 1;
+}
+
 static int runtime_document(lua_State *lua) {
     TermiteHandle handle = *session(lua);
     size_t length;
     const char *input = luaL_checklstring(lua, 2, &length);
     if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
-        return luaL_error(lua, "Termite library lacks dashboard document support");
+        return raise_status(lua, TERMITE_UNSUPPORTED, "Termite library lacks dashboard document support");
     check(lua, termite_runtime(handle, (const uint8_t *)input, length));
     check(lua, termite_runtime_reply(handle, NULL, 0, &length));
     luaL_Buffer buffer;
@@ -240,10 +370,16 @@ static int abi_version(lua_State *lua) {
 }
 
 int luaopen_termite(lua_State *lua) {
-    if (termite_abi_version() >> 16 != 1) return luaL_error(lua, "Termite ABI major version must be 1");
+    luaL_newmetatable(lua, ERROR_METATABLE);
+    lua_pushcfunction(lua, error_string);
+    lua_setfield(lua, -2, "__tostring");
+    lua_pop(lua, 1);
+    if (termite_abi_version() >> 16 != TERMITE_ABI_MAJOR)
+        return raise_status(lua, TERMITE_UNSUPPORTED, "Termite ABI major version must be 1");
     const luaL_Reg methods[] = {
         {"close", close_session}, {"submit", submit}, {"inject", inject},
         {"poll", poll}, {"draw", draw}, {"snapshot", snapshot},
+        {"snapshot_attributed", snapshot_attributed},
         {"runtime", runtime_document}, {"register_syntax_grammar", register_syntax_grammar},
         {"waker", waker}, {"wake", session_wake}, {"post", session_post},
         {"wait_handle", wait_handle}, {"next_deadline", next_deadline},
@@ -264,131 +400,9 @@ int luaopen_termite(lua_State *lua) {
         {NULL, NULL},
     };
     luaL_newlib(lua, module);
-    lua_pushinteger(lua, TERMITE_CAP_DASHBOARD_DOCUMENT);
-    lua_setfield(lua, -2, "CAP_DASHBOARD_DOCUMENT");
-    lua_pushinteger(lua, TERMITE_CAP_INTERACTION_DOCUMENT);
-    lua_setfield(lua, -2, "CAP_INTERACTION_DOCUMENT");
-    lua_pushinteger(lua, TERMITE_CAP_CONTENT_DOCUMENT);
-    lua_setfield(lua, -2, "CAP_CONTENT_DOCUMENT");
-    lua_pushinteger(lua, TERMITE_CAP_TRANSPORT_OPTIONS);
-    lua_setfield(lua, -2, "CAP_TRANSPORT_OPTIONS");
-    lua_pushinteger(lua, TERMITE_CAP_POINTER_BOUNDARIES);
-    lua_setfield(lua, -2, "CAP_POINTER_BOUNDARIES");
-    lua_pushinteger(lua, TERMITE_CAP_FOCUS_EVENTS);
-    lua_setfield(lua, -2, "CAP_FOCUS_EVENTS");
-    lua_pushinteger(lua, TERMITE_CAP_SCREEN_MODES);
-    lua_setfield(lua, -2, "CAP_SCREEN_MODES");
-    lua_pushinteger(lua, TERMITE_CAP_HELP_PANELS);
-    lua_setfield(lua, -2, "CAP_HELP_PANELS");
-    lua_pushinteger(lua, TERMITE_CAP_MESSAGE_ROUTING);
-    lua_setfield(lua, -2, "CAP_MESSAGE_ROUTING");
-    lua_pushinteger(lua, TERMITE_CAP_REACTIVE_STATE);
-    lua_setfield(lua, -2, "CAP_REACTIVE_STATE");
-    lua_pushinteger(lua, TERMITE_CAP_SCROLL_REGIONS);
-    lua_setfield(lua, -2, "CAP_SCROLL_REGIONS");
-    lua_pushinteger(lua, TERMITE_CAP_SCROLLBARS);
-    lua_setfield(lua, -2, "CAP_SCROLLBARS");
-    lua_pushinteger(lua, TERMITE_CAP_SCROLLBAR_INTERACTION);
-    lua_setfield(lua, -2, "CAP_SCROLLBAR_INTERACTION");
-    lua_pushinteger(lua, TERMITE_CAP_SCROLLBAR_STYLESHEET);
-    lua_setfield(lua, -2, "CAP_SCROLLBAR_STYLESHEET");
-    lua_pushinteger(lua, TERMITE_CAP_THEME_PALETTES);
-    lua_setfield(lua, -2, "CAP_THEME_PALETTES");
-    lua_pushinteger(lua, TERMITE_CAP_BORDER_CAPTIONS);
-    lua_setfield(lua, -2, "CAP_BORDER_CAPTIONS");
-    lua_pushinteger(lua, TERMITE_CAP_POINTER_SHAPES);
-    lua_setfield(lua, -2, "CAP_POINTER_SHAPES");
-    lua_pushinteger(lua, TERMITE_CAP_FORCE_SCROLL);
-    lua_setfield(lua, -2, "CAP_FORCE_SCROLL");
-    lua_pushinteger(lua, TERMITE_CAP_SESSION_SUBTITLE);
-    lua_setfield(lua, -2, "CAP_SESSION_SUBTITLE");
-    lua_pushinteger(lua, TERMITE_CAP_TERMINAL_SUSPENSION);
-    lua_setfield(lua, -2, "CAP_TERMINAL_SUSPENSION");
-    lua_pushinteger(lua, TERMITE_CAP_OUTPUT_ROUTING);
-    lua_setfield(lua, -2, "CAP_OUTPUT_ROUTING");
-    lua_pushinteger(lua, TERMITE_CAP_TIMER_CONTROL);
-    lua_setfield(lua, -2, "CAP_TIMER_CONTROL");
-    lua_pushinteger(lua, TERMITE_CAP_WORKER_GROUPS);
-    lua_setfield(lua, -2, "CAP_WORKER_GROUPS");
-    lua_pushinteger(lua, TERMITE_CAP_WORKER_PROGRESS);
-    lua_setfield(lua, -2, "CAP_WORKER_PROGRESS");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_LABELS);
-    lua_setfield(lua, -2, "CAP_TABLE_LABELS");
-    lua_pushinteger(lua, TERMITE_CAP_STYLED_TABLE_CELLS);
-    lua_setfield(lua, -2, "CAP_STYLED_TABLE_CELLS");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_ROW_HEIGHTS);
-    lua_setfield(lua, -2, "CAP_TABLE_ROW_HEIGHTS");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_ROW_STYLES);
-    lua_setfield(lua, -2, "CAP_TABLE_ROW_STYLES");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_SORT_AND_WIDTHS);
-    lua_setfield(lua, -2, "CAP_TABLE_SORT_AND_WIDTHS");
-    lua_pushinteger(lua, TERMITE_CAP_FIELD_VALIDATORS);
-    lua_setfield(lua, -2, "CAP_FIELD_VALIDATORS");
-    lua_pushinteger(lua, TERMITE_CAP_INPUT_TEMPLATES);
-    lua_setfield(lua, -2, "CAP_INPUT_TEMPLATES");
-    lua_pushinteger(lua, TERMITE_CAP_VALIDATION_EVENTS);
-    lua_setfield(lua, -2, "CAP_VALIDATION_EVENTS");
-    lua_pushinteger(lua, TERMITE_CAP_PATTERN_VALIDATORS);
-    lua_setfield(lua, -2, "CAP_PATTERN_VALIDATORS");
-    lua_pushinteger(lua, TERMITE_CAP_HOST_VALIDATORS);
-    lua_setfield(lua, -2, "CAP_HOST_VALIDATORS");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_OPERATIONS);
-    lua_setfield(lua, -2, "CAP_LOG_OPERATIONS");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_WRAP);
-    lua_setfield(lua, -2, "CAP_LOG_WRAP");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_LINE_LIMIT);
-    lua_setfield(lua, -2, "CAP_LOG_LINE_LIMIT");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_TEXT_FORMAT);
-    lua_setfield(lua, -2, "CAP_LOG_TEXT_FORMAT");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_REPR_HIGHLIGHT);
-    lua_setfield(lua, -2, "CAP_LOG_REPR_HIGHLIGHT");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_HIGHLIGHT_RULES);
-    lua_setfield(lua, -2, "CAP_LOG_HIGHLIGHT_RULES");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_RENDERABLE);
-    lua_setfield(lua, -2, "CAP_LOG_RENDERABLE");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_WRITE_SCROLL);
-    lua_setfield(lua, -2, "CAP_LOG_WRITE_SCROLL");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_WIDTH_OPTIONS);
-    lua_setfield(lua, -2, "CAP_LOG_WIDTH_OPTIONS");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_DEFERRED_WRITES);
-    lua_setfield(lua, -2, "CAP_LOG_DEFERRED_WRITES");
-    lua_pushinteger(lua, TERMITE_CAP_LOG_ANIMATED_SCROLL);
-    lua_setfield(lua, -2, "CAP_LOG_ANIMATED_SCROLL");
-    lua_pushinteger(lua, TERMITE_CAP_COMPONENT_QUERIES);
-    lua_setfield(lua, -2, "CAP_COMPONENT_QUERIES");
-    lua_pushinteger(lua, TERMITE_CAP_TIMER_MISSED_TICKS);
-    lua_setfield(lua, -2, "CAP_TIMER_MISSED_TICKS");
-    lua_pushinteger(lua, TERMITE_CAP_TIMER_DIAGNOSTICS);
-    lua_setfield(lua, -2, "CAP_TIMER_DIAGNOSTICS");
-    lua_pushinteger(lua, TERMITE_CAP_WORKER_STATES);
-    lua_setfield(lua, -2, "CAP_WORKER_STATES");
-    lua_pushinteger(lua, TERMITE_CAP_REACTIVE_REFRESH);
-    lua_setfield(lua, -2, "CAP_REACTIVE_REFRESH");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_CELL_GEOMETRY);
-    lua_setfield(lua, -2, "CAP_TABLE_CELL_GEOMETRY");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_CURSOR_STYLE);
-    lua_setfield(lua, -2, "CAP_TABLE_CURSOR_STYLE");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_CURSOR_MOVEMENT);
-    lua_setfield(lua, -2, "CAP_TABLE_CURSOR_MOVEMENT");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_CLICK_ACTIVATION);
-    lua_setfield(lua, -2, "CAP_TABLE_CLICK_ACTIVATION");
-    lua_pushinteger(lua, TERMITE_CAP_TABLE_ANIMATED_REVEAL);
-    lua_setfield(lua, -2, "CAP_TABLE_ANIMATED_REVEAL");
-    lua_pushinteger(lua, TERMITE_CAP_ATTRIBUTED_SNAPSHOT);
-    lua_setfield(lua, -2, "CAP_ATTRIBUTED_SNAPSHOT");
-    lua_pushinteger(lua, TERMITE_CAP_ATTRIBUTED_TEXT);
-    lua_setfield(lua, -2, "CAP_ATTRIBUTED_TEXT");
-    lua_pushinteger(lua, TERMITE_CAP_TAB_STRIP);
-    lua_setfield(lua, -2, "CAP_TAB_STRIP");
-    lua_pushinteger(lua, TERMITE_CAP_CALENDAR_EVENTS);
-    lua_setfield(lua, -2, "CAP_CALENDAR_EVENTS");
-    lua_pushinteger(lua, TERMITE_CAP_CALENDAR_PRESENTATION);
-    lua_setfield(lua, -2, "CAP_CALENDAR_PRESENTATION");
-    lua_pushinteger(lua, TERMITE_CAP_LINE_GAUGE);
-    lua_setfield(lua, -2, "CAP_LINE_GAUGE");
-    lua_pushinteger(lua, TERMITE_CAP_SPARKLINE_PRESENTATION);
-    lua_setfield(lua, -2, "CAP_SPARKLINE_PRESENTATION");
-    lua_pushinteger(lua, TERMITE_CAP_FOOTER_ACTIONS);
-    lua_setfield(lua, -2, "CAP_FOOTER_ACTIONS");
+    for (size_t index = 0; index < sizeof constants / sizeof constants[0]; ++index) {
+        lua_pushinteger(lua, constants[index].value);
+        lua_setfield(lua, -2, constants[index].name);
+    }
     return 1;
 }
