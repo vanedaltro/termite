@@ -177,6 +177,42 @@ def test_status_codes_and_errors_name_the_failure() -> None:
             raise AssertionError("a log operation on a missing key must fail")
 
 
+def test_errors_carry_the_library_detail() -> None:
+    # ABI 1.150: termite_last_error explains the failure.
+    assert termite_tui.abi_version() & 0xFFFF >= 150
+    with Session(headless=True, columns=10, rows=2) as session:
+        try:
+            session.runtime('{"op": "submit", "root": {"kind": "lable", "key": 1}}')
+        except TermiteError as failure:
+            assert failure.status == Status.INVALID_ARGUMENT
+            assert failure.details is not None, "the library sent no detail"
+            assert failure.details["kind"] == "invalid_request", failure.details
+            assert failure.op == "submit" and failure.details["op"] == "submit"
+            assert failure.message and "lable" in failure.message, failure.message
+            assert str(failure).startswith("Termite error 1 (invalid argument) in submit: ")
+        else:
+            raise AssertionError("an unknown node kind must fail")
+        try:
+            session.call("focus", key=404)
+        except TermiteError as failure:
+            assert failure.details is not None and failure.details["kind"] == "invalid_focus"
+            assert failure.op == "focus" and failure.message
+        else:
+            raise AssertionError("focusing a missing key must fail")
+        session.draw()
+    try:
+        Session(options={"backend": "telepathy"})
+    except TermiteError as failure:
+        assert failure.details is not None and failure.details["kind"] == "invalid_request"
+        assert failure.op == "termite_open_with_options"
+        assert failure.message and "telepathy" in failure.message, failure.message
+    else:
+        raise AssertionError("an unknown backend must fail")
+    # A detail for another status is not this failure's.
+    stale = TermiteError(2, details={"status": 1, "kind": "x", "op": "y", "message": "z"})
+    assert stale.details is None and stale.message is None and stale.op is None
+
+
 def test_discovery_works_before_a_session_opens() -> None:
     assert termite_tui._load() is termite_tui._load(), "the library is loaded once"
     version = termite_tui.abi_version()

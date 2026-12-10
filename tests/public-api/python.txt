@@ -185,6 +185,7 @@ exception termite_tui::TermiteError
         status: int,
         op: Optional[str] = None,
         message: Optional[str] = None,
+        details: Optional[Dict[str, Any]] = None,
     ) -> None
 exception termite_tui::UnsupportedError
     class UnsupportedError(TermiteError)

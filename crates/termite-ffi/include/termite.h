@@ -19,6 +19,7 @@ extern "C" {
  *   - capability mask bits 0 to 62, with bit 63 reserved and always zero;
  *   - the TERMITE_LOOP_* bits;
  *   - the handle, waker, thread-ownership and reply-lifetime rules;
+ *   - the status, kind and op of a termite_last_error detail (ABI 1.150);
  *   - the snapshot encodings (termite_snapshot, the attributed snapshot and
  *     snapshot text version 1) and the transport options document version 1;
  *   - every document operation name, request field, enum value and reply key
@@ -33,7 +34,7 @@ extern "C" {
  * describes. Compare them with termite_abi_version() at run time: the
  * library may be older or newer than the header. */
 #define TERMITE_ABI_MAJOR 1
-#define TERMITE_ABI_MINOR 149
+#define TERMITE_ABI_MINOR 150
 
 /* A session handle written by termite_open or termite_open_with_options.
  * Zero is never a valid handle. */
@@ -232,6 +233,43 @@ TermiteStatus termite_open_with_options(const uint8_t *input, size_t length,
  * still open when its owner thread exits is closed then, and its handle
  * and waker are released. */
 TermiteStatus termite_close(TermiteHandle handle);
+
+/* ABI 1.150 (feature name error_details). Copy the detail of a failed call
+ * as one UTF-8 JSON object, with the same buffer and size-query rules as
+ * termite_snapshot:
+ *
+ *   {"status":1,"kind":"invalid_request","op":"submit","message":"..."}
+ *
+ * status is the code the call returned. kind names the cause: a status name
+ * in lowercase (such as "invalid_argument" or "panic"), the snake_case name
+ * of a runtime error (such as "invalid_view" or "unsupported_operation") or
+ * a document error ("invalid_request", "invalid_markup", "invalid_color" or
+ * "invalid_pattern"); docs/dashboard-protocol.md#error-details lists them.
+ * op is the document operation of a failed termite_runtime request when the
+ * request names one, otherwise the C function, such as "termite_draw".
+ * status, kind and op are frozen, and later minors may add kinds; the
+ * message text is not frozen, and later minors may add keys.
+ *
+ * With a session handle: owner thread only. It reports the last call on
+ * that session that names it, other than termite_last_error itself. Each
+ * such call replaces the detail: a failure records it and a success clears
+ * it, so after a successful call required is 0 and nothing is written.
+ * Calls from another thread (TERMITE_WRONG_THREAD), calls with a handle no
+ * session has, and termite_wake and termite_post record nothing. A session
+ * that is close-only after TERMITE_PANIC still reports the panic.
+ *
+ * With handle 0: any thread. It reports the calling thread's last
+ * termite_open, termite_open_with_options or termite_close call, replaced
+ * the same way; termite_close is here because it releases the handle even
+ * when it fails.
+ *
+ * Read the detail right after the failed call. Copying it changes nothing,
+ * so it can be read twice. It stays until the next call it reports on, or
+ * until termite_close releases the session. Returns TERMITE_OK,
+ * TERMITE_INVALID_ARGUMENT, TERMITE_INVALID_HANDLE, TERMITE_WRONG_THREAD or
+ * TERMITE_BUFFER_TOO_SMALL. */
+TermiteStatus termite_last_error(TermiteHandle handle, uint8_t *output, size_t capacity,
+                                 size_t *required);
 
 /* Legacy (ABI 1.0): prefer the submit document operation through
  * termite_runtime. termite_submit, termite_inject, termite_poll and

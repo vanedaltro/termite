@@ -9,6 +9,7 @@ package termite
 import "C"
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"runtime"
@@ -198,7 +199,9 @@ type Event struct {
 //
 // A code added in ABI 1.N is returned only by calls added in 1.N or later;
 // treat any other nonzero code as a failure. The text of Error() is not
-// part of the compatibility promise; compare codes, not messages.
+// part of the compatibility promise; compare codes, not messages. When the
+// library explains a failure (ABI 1.150), the call returns an *ErrorDetail,
+// which wraps the Error.
 type Error int32
 
 // The status codes of the C ABI, under their C names without the
@@ -246,11 +249,81 @@ func (status Error) Error() string {
 	return fmt.Sprintf("Termite error %d", int32(status))
 }
 
+// ErrorDetail is a failed call that the library explained (ABI 1.150,
+// termite_last_error). It wraps the status code, so errors.Is(err,
+// ErrInvalidArgument) and errors.As with a termite.Error still work:
+//
+//	var detail *termite.ErrorDetail
+//	if errors.As(err, &detail) { log.Print(detail.Kind, detail.Message) }
+//
+// Status, Kind and Op are stable; the Message text is not part of the
+// compatibility promise.
+type ErrorDetail struct {
+	// Status is the code the call returned.
+	Status Error `json:"status"`
+	// Kind names the cause, such as "invalid_request" or "invalid_view";
+	// docs/dashboard-protocol.md lists the kinds.
+	Kind string `json:"kind"`
+	// Op is the failed document operation, or the C function, such as
+	// "termite_draw".
+	Op string `json:"op"`
+	// Message describes the failure.
+	Message string `json:"message"`
+}
+
+// Error reads like "Termite error 1 (invalid argument) in submit: ...".
+func (detail *ErrorDetail) Error() string {
+	text := detail.Status.Error()
+	if detail.Op != "" {
+		text += " in " + detail.Op
+	}
+	if detail.Message != "" {
+		text += ": " + detail.Message
+	}
+	return text
+}
+
+// Unwrap returns the status code.
+func (detail *ErrorDetail) Unwrap() error { return detail.Status }
+
 func check(status C.TermiteStatus) error {
 	if status != C.TERMITE_OK {
 		return Error(status)
 	}
 	return nil
+}
+
+// checkOn is check with the library's detail of the failure: the last call
+// on the session handle, or this thread's last open or close for handle 0.
+// Call it on the thread that made the call.
+func checkOn(handle C.TermiteHandle, status C.TermiteStatus) error {
+	if status == C.TERMITE_OK {
+		return nil
+	}
+	if detail := lastError(handle); detail != nil && detail.Status == Error(status) {
+		return detail
+	}
+	return Error(status)
+}
+
+// lastError reads termite_last_error, or returns nil when there is no detail.
+func lastError(handle C.TermiteHandle) *ErrorDetail {
+	if C.termite_abi_version()&0xFFFF < 150 {
+		return nil
+	}
+	var size C.size_t
+	if C.termite_last_error(handle, nil, 0, &size) != C.TERMITE_OK || size == 0 {
+		return nil
+	}
+	bytes := make([]byte, int(size))
+	if C.termite_last_error(handle, (*C.uint8_t)(&bytes[0]), size, &size) != C.TERMITE_OK {
+		return nil
+	}
+	var detail ErrorDetail
+	if json.Unmarshal(bytes, &detail) != nil {
+		return nil
+	}
+	return &detail
 }
 
 type request struct {
@@ -307,7 +380,8 @@ func openOnOwner(open func(*C.TermiteHandle) C.TermiteStatus) (*Session, error) 
 			return
 		}
 		var handle C.TermiteHandle
-		err := check(open(&handle))
+		// A failed open leaves no handle; its detail is the thread's.
+		err := checkOn(0, open(&handle))
 		opening <- err
 		if err != nil {
 			return
@@ -346,7 +420,8 @@ func (session *Session) Close() error {
 		return nil
 	}
 	err := session.send(func(handle C.TermiteHandle) error {
-		return check(C.termite_close(handle))
+		// Close releases the handle even when it fails.
+		return checkOn(0, C.termite_close(handle))
 	})
 	close(session.work)
 	session.work = nil
@@ -394,7 +469,7 @@ func (session *Session) Submit(nodes []Node) error {
 				}
 			}
 		}
-		return check(C.termite_submit(handle, &records[0], C.uint32_t(len(records))))
+		return checkOn(handle, C.termite_submit(handle, &records[0], C.uint32_t(len(records))))
 	})
 }
 
@@ -406,7 +481,7 @@ func (session *Session) Submit(nodes []Node) error {
 // operation.
 func (session *Session) Inject(kind InputKind, columns, rows uint16) error {
 	return session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
+		return checkOn(handle, C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
 	})
 }
 
@@ -420,7 +495,7 @@ func (session *Session) Poll(timeout time.Duration) (Event, error) {
 	var event C.TermiteEvent
 	milliseconds := pollMillis(timeout)
 	err := session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_poll(handle, C.uint32_t(milliseconds), &event))
+		return checkOn(handle, C.termite_poll(handle, C.uint32_t(milliseconds), &event))
 	})
 	return Event{EventKind(event.kind), uint64(event.action), uint16(event.columns), uint16(event.rows)}, err
 }
@@ -444,7 +519,7 @@ func pollMillis(timeout time.Duration) uint32 {
 // Draw lays out and paints the submitted tree and keeps the frame for
 // Snapshot.
 func (session *Session) Draw() error {
-	return session.call(func(handle C.TermiteHandle) error { return check(C.termite_draw(handle)) })
+	return session.call(func(handle C.TermiteHandle) error { return checkOn(handle, C.termite_draw(handle)) })
 }
 
 // Snapshot returns the last drawn frame in the termite_snapshot encoding
@@ -456,14 +531,14 @@ func (session *Session) Snapshot() ([]byte, error) {
 	var bytes []byte
 	err := session.call(func(handle C.TermiteHandle) error {
 		var size C.size_t
-		if err := check(C.termite_snapshot(handle, nil, 0, &size)); err != nil {
+		if err := checkOn(handle, C.termite_snapshot(handle, nil, 0, &size)); err != nil {
 			return err
 		}
 		bytes = make([]byte, int(size))
 		if len(bytes) == 0 {
 			return nil
 		}
-		return check(C.termite_snapshot(handle, (*C.uint8_t)(&bytes[0]), size, &size))
+		return checkOn(handle, C.termite_snapshot(handle, (*C.uint8_t)(&bytes[0]), size, &size))
 	})
 	return bytes, err
 }
@@ -479,14 +554,14 @@ func (session *Session) SnapshotAttributed() ([]byte, error) {
 	var bytes []byte
 	err := session.call(func(handle C.TermiteHandle) error {
 		var size C.size_t
-		if err := check(C.termite_snapshot_attributed(handle, nil, 0, &size)); err != nil {
+		if err := checkOn(handle, C.termite_snapshot_attributed(handle, nil, 0, &size)); err != nil {
 			return err
 		}
 		bytes = make([]byte, int(size))
 		if len(bytes) == 0 {
 			return nil
 		}
-		return check(C.termite_snapshot_attributed(handle, (*C.uint8_t)(&bytes[0]), size, &size))
+		return checkOn(handle, C.termite_snapshot_attributed(handle, (*C.uint8_t)(&bytes[0]), size, &size))
 	})
 	return bytes, err
 }
@@ -500,7 +575,7 @@ func (session *Session) RegisterSyntaxGrammar(name string, language unsafe.Point
 	}
 	bytes := []byte(name)
 	return session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_register_syntax_grammar(handle, (*C.uint8_t)(&bytes[0]),
+		return checkOn(handle, C.termite_register_syntax_grammar(handle, (*C.uint8_t)(&bytes[0]),
 			C.size_t(len(bytes)), C.TermiteSyntaxLanguage(language)))
 	})
 }
@@ -515,18 +590,18 @@ func (session *Session) Runtime(request []byte) ([]byte, error) {
 		if C.termite_capabilities()&C.TERMITE_CAP_DASHBOARD_DOCUMENT == 0 {
 			return ErrUnsupported
 		}
-		if err := check(C.termite_runtime(handle, (*C.uint8_t)(&request[0]), C.size_t(len(request)))); err != nil {
+		if err := checkOn(handle, C.termite_runtime(handle, (*C.uint8_t)(&request[0]), C.size_t(len(request)))); err != nil {
 			return err
 		}
 		var size C.size_t
-		if err := check(C.termite_runtime_reply(handle, nil, 0, &size)); err != nil {
+		if err := checkOn(handle, C.termite_runtime_reply(handle, nil, 0, &size)); err != nil {
 			return err
 		}
 		if size == 0 {
 			return nil
 		}
 		reply = make([]byte, int(size))
-		return check(C.termite_runtime_reply(handle, (*C.uint8_t)(&reply[0]), size, &size))
+		return checkOn(handle, C.termite_runtime_reply(handle, (*C.uint8_t)(&reply[0]), size, &size))
 	})
 	return reply, err
 }

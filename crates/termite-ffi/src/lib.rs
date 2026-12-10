@@ -14,6 +14,8 @@
 mod wire;
 
 use std::{
+    any::Any,
+    borrow::Cow,
     cell::RefCell,
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -26,12 +28,15 @@ use std::{
     time::Duration,
 };
 
-use termite::{Error, RenderedFrame, Session, Size, Theme};
+use termite::{Error, RenderedFrame, Session, Size, Theme, document::DocumentError};
 pub use wire::{TermiteEvent, TermiteNode, TermiteStyle};
 
 type Handle = u64;
 type Status = i32;
 type Fallible<T> = Result<T, Status>;
+/// The result of an exported call: a status with the detail that
+/// `termite_last_error` reports.
+type Outcome<T = ()> = Result<T, Failure>;
 
 const INVALID_ARGUMENT: Status = 1;
 const INVALID_HANDLE: Status = 2;
@@ -63,6 +68,9 @@ const LOOP_NEXT_DEADLINE: u64 = 1 << 4;
 
 thread_local! {
     static SESSIONS: RefCell<Registry> = RefCell::new(Registry(HashMap::new()));
+    /// The detail of this thread's last failed open or close, which
+    /// `termite_last_error` reports for handle 0; empty after a success.
+    static THREAD_ERROR: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
 struct Entry {
@@ -71,7 +79,76 @@ struct Entry {
     drawn_frame: Option<RenderedFrame>,
     attributed_snapshot: Option<Vec<u8>>,
     runtime_reply: Vec<u8>,
+    /// The detail of the last failed call on the session; empty after a
+    /// success.
+    last_error: Vec<u8>,
     close_only: bool,
+}
+
+/// Why a call failed: the status it returns, a frozen kind, the document
+/// operation when one failed, and a message whose text is not frozen.
+#[derive(Debug)]
+struct Failure {
+    status: Status,
+    kind: &'static str,
+    op: Option<String>,
+    message: Cow<'static, str>,
+}
+
+impl Failure {
+    fn new(status: Status, kind: &'static str, message: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            status,
+            kind,
+            op: None,
+            message: message.into(),
+        }
+    }
+
+    fn panic(payload: &(dyn Any + Send)) -> Self {
+        let text = payload
+            .downcast_ref::<&str>()
+            .map(|text| (*text).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned());
+        let message = match text {
+            Some(text) => format!("the runtime panicked: {text}"),
+            None => "the runtime panicked".to_owned(),
+        };
+        Self::new(PANIC, "panic", message)
+    }
+
+    /// The `termite_last_error` object of a failure in the C function `op`.
+    fn encode(&self, op: &str) -> Vec<u8> {
+        serde_json::json!({
+            "status": self.status,
+            "kind": self.kind,
+            "op": self.op.as_deref().unwrap_or(op),
+            "message": self.message,
+        })
+        .to_string()
+        .into_bytes()
+    }
+}
+
+impl From<Status> for Failure {
+    /// A failure with no more to say than its status.
+    fn from(status: Status) -> Self {
+        let (kind, message) = match status {
+            INVALID_ARGUMENT => ("invalid_argument", "invalid argument"),
+            INVALID_HANDLE => ("invalid_handle", "no open session has this handle"),
+            WRONG_THREAD => ("wrong_thread", "the session belongs to another thread"),
+            BUFFER_TOO_SMALL => ("buffer_too_small", "the output buffer is too small"),
+            INVALID_VIEW => ("invalid_view", "invalid node tree or style"),
+            TERMINAL_ERROR => ("terminal_error", "terminal error"),
+            PANIC => ("panic", "the runtime panicked"),
+            CLOSED => ("closed", "the session is closed"),
+            INVALID_UTF8 => ("invalid_utf8", "the text is not UTF-8"),
+            UNSUPPORTED => ("unsupported", "unsupported"),
+            QUEUE_FULL => ("queue_full", "the message queue is full"),
+            _ => ("unknown", "failed"),
+        };
+        Self::new(status, kind, message)
+    }
 }
 
 struct Registry(HashMap<Handle, Entry>);
@@ -111,34 +188,71 @@ fn owner_check(handle: Handle) -> Fallible<()> {
     }
 }
 
-fn with_entry(handle: Handle, run: impl FnOnce(&mut Entry) -> Fallible<()>) -> Fallible<()> {
+fn with_entry(handle: Handle, run: impl FnOnce(&mut Entry) -> Outcome) -> Outcome {
     owner_check(handle)?;
     SESSIONS.with(|sessions| {
         let mut sessions = sessions.borrow_mut();
         let entry = sessions.0.get_mut(&handle).ok_or(INVALID_HANDLE)?;
         if entry.close_only {
-            return Err(CLOSED);
+            return Err(Failure::new(
+                CLOSED,
+                "closed",
+                "the session panicked earlier and accepts only termite_close",
+            ));
         }
         match catch_unwind(AssertUnwindSafe(|| run(entry))) {
             Ok(result) => result,
-            Err(_) => {
+            Err(payload) => {
                 entry.close_only = true;
-                Err(PANIC)
+                Err(Failure::panic(payload.as_ref()))
             }
         }
     })
 }
 
-fn boundary(run: impl FnOnce() -> Fallible<()>) -> Status {
-    match catch_unwind(AssertUnwindSafe(run)) {
-        Ok(Ok(())) => 0,
-        Ok(Err(error)) => error,
-        Err(_) => PANIC,
+fn outcome_status(outcome: thread::Result<Outcome>) -> (Status, Option<Failure>) {
+    match outcome {
+        Ok(Ok(())) => (0, None),
+        Ok(Err(failure)) => (failure.status, Some(failure)),
+        Err(payload) => (PANIC, Some(Failure::panic(payload.as_ref()))),
     }
 }
 
-fn map_error(error: Error) -> Status {
-    match error {
+/// Run a call that keeps no error detail.
+fn boundary(run: impl FnOnce() -> Outcome) -> Status {
+    outcome_status(catch_unwind(AssertUnwindSafe(run))).0
+}
+
+/// Run a call on the session `handle` (the C function `op`) and replace the
+/// session's error detail with its outcome. A call from a thread that does
+/// not own the session, or with a handle no session has, finds no entry in
+/// this thread's registry and records nothing.
+fn session_boundary(handle: Handle, op: &str, run: impl FnOnce() -> Outcome) -> Status {
+    let (status, failure) = outcome_status(catch_unwind(AssertUnwindSafe(run)));
+    SESSIONS.with(|sessions| {
+        if let Some(entry) = sessions.borrow_mut().0.get_mut(&handle) {
+            entry.last_error = failure
+                .as_ref()
+                .map_or_else(Vec::new, |failure| failure.encode(op));
+        }
+    });
+    status
+}
+
+/// Run an open or close call (the C function `op`) and replace the calling
+/// thread's error detail, which `termite_last_error` reports for handle 0.
+fn thread_boundary(op: &str, run: impl FnOnce() -> Outcome) -> Status {
+    let (status, failure) = outcome_status(catch_unwind(AssertUnwindSafe(run)));
+    let detail = failure
+        .as_ref()
+        .map_or_else(Vec::new, |failure| failure.encode(op));
+    // While the thread exits the slot may be gone; nothing can read it then.
+    let _ = THREAD_ERROR.try_with(|slot| *slot.borrow_mut() = detail);
+    status
+}
+
+fn map_error(error: Error) -> Failure {
+    let status = match &error {
         Error::InvalidSize
         | Error::InvalidMarkup(_)
         | Error::NotHeadless
@@ -158,13 +272,89 @@ fn map_error(error: Error) -> Status {
         Error::Closed => CLOSED,
         Error::UnsupportedOperation(_) => UNSUPPORTED,
         _ => TERMINAL_ERROR,
+    };
+    // The kind is the snake_case name of the variant, and is frozen.
+    let kind = match &error {
+        Error::InvalidView(_) => "invalid_view",
+        Error::InvalidStyle(_) => "invalid_style",
+        Error::InvalidMarkup(_) => "invalid_markup",
+        Error::InvalidTheme => "invalid_theme",
+        Error::InvalidSize => "invalid_size",
+        Error::UnsupportedOperation(_) => "unsupported_operation",
+        Error::InvalidTask => "invalid_task",
+        Error::InvalidMotion => "invalid_motion",
+        Error::InvalidFocus(_) => "invalid_focus",
+        Error::InvalidScreen => "invalid_screen",
+        Error::InvalidCommand => "invalid_command",
+        Error::InvalidKeymap => "invalid_keymap",
+        Error::InvalidBreakpoints => "invalid_breakpoints",
+        Error::InvalidReactive(_) => "invalid_reactive",
+        Error::InvalidSyntax(_) => "invalid_syntax",
+        Error::InvalidImage(_) => "invalid_image",
+        Error::WorkerLimit => "worker_limit",
+        Error::Closed => "closed",
+        Error::NotHeadless => "not_headless",
+        Error::TerminalInUse => "terminal_in_use",
+        Error::NoTerminal => "no_terminal",
+        Error::Io(_) => "io",
+        _ => "terminal_error",
+    };
+    Failure::new(status, kind, most_specific(&error))
+}
+
+/// The wrapped error's text, or the error's own: the text scene protocol
+/// replies carry.
+fn most_specific(error: &dyn std::error::Error) -> String {
+    error
+        .source()
+        .map_or_else(|| error.to_string(), ToString::to_string)
+}
+
+fn map_document_error(error: DocumentError) -> Failure {
+    let kind = match error {
+        DocumentError::Runtime(error) => return map_error(error),
+        DocumentError::Syntax(_) => "invalid_request",
+        DocumentError::Markup(_) => "invalid_markup",
+        DocumentError::InvalidColor(_) => "invalid_color",
+        DocumentError::InvalidLogHighlight(_) => "invalid_pattern",
+        _ => "invalid_request",
+    };
+    Failure::new(INVALID_ARGUMENT, kind, most_specific(&error))
+}
+
+/// Check a request document's length and decode it as UTF-8.
+unsafe fn document<'a>(input: *const u8, length: usize) -> Outcome<&'a str> {
+    if input.is_null() || length == 0 || length > MAX_DOCUMENT_BYTES {
+        return Err(Failure::new(
+            INVALID_ARGUMENT,
+            "invalid_argument",
+            "a document has 1 to 1,048,576 bytes",
+        ));
+    }
+    str::from_utf8(unsafe { slice::from_raw_parts(input, length) }).map_err(|error| {
+        Failure::new(
+            INVALID_UTF8,
+            "invalid_utf8",
+            format!("the document is not UTF-8: {error}"),
+        )
+    })
+}
+
+/// The `op` of a request that is a JSON object with a string `op`.
+fn request_op(request: &str) -> Option<String> {
+    match serde_json::from_str::<serde_json::Value>(request).ok()? {
+        serde_json::Value::Object(mut fields) => match fields.remove("op")? {
+            serde_json::Value::String(op) => Some(op),
+            _ => None,
+        },
+        _ => None,
     }
 }
 
 /// The C ABI version: the major version in the high 16 bits and the minor version in the low 16 bits.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 149
+    (1 << 16) | 150
 }
 
 /// The capability bits this library supports (`TERMITE_CAP_*` in `termite.h`).
@@ -181,20 +371,16 @@ pub unsafe extern "C" fn termite_runtime(
     input: *const u8,
     length: usize,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_runtime", || {
         with_entry(handle, |entry| {
             entry.runtime_reply.clear();
-            if input.is_null() || length == 0 || length > MAX_DOCUMENT_BYTES {
-                return Err(INVALID_ARGUMENT);
-            }
-            let request = str::from_utf8(unsafe { slice::from_raw_parts(input, length) })
-                .map_err(|_| INVALID_UTF8)?;
-            let reply = termite::document::execute(&mut entry.session, request).map_err(
-                |error| match error {
-                    termite::document::DocumentError::Runtime(error) => map_error(error),
-                    _ => INVALID_ARGUMENT,
-                },
-            )?;
+            let request = unsafe { document(input, length) }?;
+            let reply =
+                termite::document::execute(&mut entry.session, request).map_err(|error| {
+                    let mut failure = map_document_error(error);
+                    failure.op = request_op(request);
+                    failure
+                })?;
             entry.runtime_reply = reply.to_string().into_bytes();
             Ok(())
         })
@@ -210,9 +396,14 @@ pub unsafe extern "C" fn termite_runtime_reply(
     capacity: usize,
     required: *mut usize,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_runtime_reply", || {
         with_entry(handle, |entry| unsafe {
-            copy_output(&entry.runtime_reply, output, capacity, required)
+            Ok(copy_output(
+                &entry.runtime_reply,
+                output,
+                capacity,
+                required,
+            )?)
         })
     })
 }
@@ -226,15 +417,21 @@ pub unsafe extern "C" fn termite_open(
     rows: u16,
     output: *mut Handle,
 ) -> Status {
-    boundary(|| {
+    thread_boundary("termite_open", || {
         if output.is_null() {
-            return Err(INVALID_ARGUMENT);
+            return Err(INVALID_ARGUMENT.into());
         }
         unsafe { output.write(0) };
         let session = match headless {
             0 => Session::live(Theme::default()),
             1 => Session::headless(Size::new(columns, rows), Theme::default()),
-            _ => return Err(INVALID_ARGUMENT),
+            _ => {
+                return Err(Failure::new(
+                    INVALID_ARGUMENT,
+                    "invalid_argument",
+                    "headless is 0 or 1",
+                ));
+            }
         }
         .map_err(map_error)?;
         unsafe { output.write(register_session(session)?) };
@@ -250,20 +447,13 @@ pub unsafe extern "C" fn termite_open_with_options(
     length: usize,
     output: *mut Handle,
 ) -> Status {
-    boundary(|| {
+    thread_boundary("termite_open_with_options", || {
         if output.is_null() {
-            return Err(INVALID_ARGUMENT);
+            return Err(INVALID_ARGUMENT.into());
         }
         unsafe { output.write(0) };
-        if input.is_null() || length == 0 || length > MAX_DOCUMENT_BYTES {
-            return Err(INVALID_ARGUMENT);
-        }
-        let request = str::from_utf8(unsafe { slice::from_raw_parts(input, length) })
-            .map_err(|_| INVALID_UTF8)?;
-        let session = termite::document::open(request).map_err(|error| match error {
-            termite::document::DocumentError::Runtime(error) => map_error(error),
-            _ => INVALID_ARGUMENT,
-        })?;
+        let request = unsafe { document(input, length) }?;
+        let session = termite::document::open(request).map_err(map_document_error)?;
         unsafe { output.write(register_session(session)?) };
         Ok(())
     })
@@ -286,6 +476,7 @@ fn register_session(session: Session) -> Fallible<Handle> {
                 drawn_frame: None,
                 attributed_snapshot: None,
                 runtime_reply: Vec::new(),
+                last_error: Vec::new(),
                 close_only: false,
             },
         );
@@ -297,7 +488,7 @@ fn register_session(session: Session) -> Fallible<Handle> {
 /// Close the session `handle` and restore its terminal. Call it on the thread that opened the session.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_close(handle: Handle) -> Status {
-    boundary(|| {
+    thread_boundary("termite_close", || {
         owner_check(handle)?;
         let entry = SESSIONS.with(|sessions| sessions.borrow_mut().0.remove(&handle));
         owners().remove(&handle);
@@ -318,7 +509,7 @@ pub unsafe extern "C" fn termite_submit(
     nodes: *const TermiteNode,
     count: u32,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_submit", || {
         with_entry(handle, |entry| {
             let tree = unsafe { wire::tree(nodes, count) }?;
             entry.session.submit(tree).map_err(map_error)
@@ -331,7 +522,7 @@ pub unsafe extern "C" fn termite_submit(
 // The legacy C view keeps the Rust basic input model, deprecated since 0.6.
 #[allow(deprecated)]
 pub extern "C" fn termite_inject(handle: Handle, kind: u32, columns: u16, rows: u16) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_inject", || {
         with_entry(handle, |entry| {
             entry
                 .session
@@ -350,10 +541,10 @@ pub unsafe extern "C" fn termite_poll(
     timeout_ms: u32,
     output: *mut TermiteEvent,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_poll", || {
         with_entry(handle, |entry| {
             if output.is_null() {
-                return Err(INVALID_ARGUMENT);
+                return Err(INVALID_ARGUMENT.into());
             }
             let event = entry
                 .session
@@ -373,9 +564,9 @@ pub unsafe extern "C" fn termite_poll(
 /// `output` must point to writable storage for one waker id.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn termite_waker(handle: Handle, output: *mut Handle) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_waker", || {
         if output.is_null() {
-            return Err(INVALID_ARGUMENT);
+            return Err(INVALID_ARGUMENT.into());
         }
         unsafe { output.write(0) };
         with_entry(handle, |entry| {
@@ -395,7 +586,7 @@ pub extern "C" fn termite_wake(waker: Handle) -> Status {
         if lookup_waker(waker)?.wake() {
             Ok(())
         } else {
-            Err(CLOSED)
+            Err(CLOSED.into())
         }
     })
 }
@@ -415,25 +606,25 @@ pub unsafe extern "C" fn termite_post(
     boundary(|| {
         let text = if payload.is_null() {
             if length != 0 {
-                return Err(INVALID_ARGUMENT);
+                return Err(INVALID_ARGUMENT.into());
             }
             None
         } else {
             if length > termite::MAX_POSTED_PAYLOAD {
-                return Err(INVALID_ARGUMENT);
+                return Err(INVALID_ARGUMENT.into());
             }
             let bytes = unsafe { slice::from_raw_parts(payload, length) };
             Some(str::from_utf8(bytes).map_err(|_| INVALID_UTF8)?.to_owned())
         };
-        lookup_waker(waker)?
-            .post(tag, text)
-            .map_err(|error| match error {
+        lookup_waker(waker)?.post(tag, text).map_err(|error| {
+            Failure::from(match error {
                 termite::PostError::Closed => CLOSED,
                 termite::PostError::Full => QUEUE_FULL,
                 termite::PostError::TooLarge => INVALID_ARGUMENT,
                 // A refusal newer than this library's ABI minor.
                 _ => UNSUPPORTED,
             })
+        })
     })
 }
 
@@ -444,9 +635,9 @@ pub unsafe extern "C" fn termite_post(
 /// `output` must point to writable storage for one `intptr_t`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn termite_wait_handle(handle: Handle, output: *mut isize) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_wait_handle", || {
         if output.is_null() {
-            return Err(INVALID_ARGUMENT);
+            return Err(INVALID_ARGUMENT.into());
         }
         unsafe { output.write(-1) };
         with_entry(handle, |entry| {
@@ -458,7 +649,7 @@ pub unsafe extern "C" fn termite_wait_handle(handle: Handle, output: *mut isize)
 }
 
 #[cfg(unix)]
-fn wait_handle(session: &mut Session) -> Fallible<isize> {
+fn wait_handle(session: &mut Session) -> Outcome<isize> {
     session
         .wait_handle()
         .map(|fd| fd as isize)
@@ -466,7 +657,7 @@ fn wait_handle(session: &mut Session) -> Fallible<isize> {
 }
 
 #[cfg(windows)]
-fn wait_handle(session: &mut Session) -> Fallible<isize> {
+fn wait_handle(session: &mut Session) -> Outcome<isize> {
     session
         .wait_handle()
         .map(|handle| handle as isize)
@@ -474,8 +665,12 @@ fn wait_handle(session: &mut Session) -> Fallible<isize> {
 }
 
 #[cfg(not(any(unix, windows)))]
-fn wait_handle(_: &mut Session) -> Fallible<isize> {
-    Err(UNSUPPORTED)
+fn wait_handle(_: &mut Session) -> Outcome<isize> {
+    Err(Failure::new(
+        UNSUPPORTED,
+        "unsupported",
+        "this platform has no wait handles",
+    ))
 }
 
 /// ABI 1.136. Owner thread: write the milliseconds (rounded up) until the
@@ -485,9 +680,9 @@ fn wait_handle(_: &mut Session) -> Fallible<isize> {
 /// `output` must point to writable storage for one `int64_t`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn termite_next_deadline_ms(handle: Handle, output: *mut i64) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_next_deadline_ms", || {
         if output.is_null() {
-            return Err(INVALID_ARGUMENT);
+            return Err(INVALID_ARGUMENT.into());
         }
         unsafe { output.write(-1) };
         with_entry(handle, |entry| {
@@ -519,7 +714,7 @@ pub extern "C" fn termite_event_loop_features() -> u64 {
 /// Lay out and paint the view, writing it to a live terminal.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_draw(handle: Handle) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_draw", || {
         with_entry(handle, |entry| {
             let frame = entry.session.draw().map_err(map_error)?;
             entry.snapshot = frame.snapshot_bytes();
@@ -540,9 +735,9 @@ pub unsafe extern "C" fn termite_snapshot(
     capacity: usize,
     required: *mut usize,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_snapshot", || {
         with_entry(handle, |entry| unsafe {
-            copy_output(&entry.snapshot, output, capacity, required)
+            Ok(copy_output(&entry.snapshot, output, capacity, required)?)
         })
     })
 }
@@ -557,7 +752,7 @@ pub unsafe extern "C" fn termite_snapshot_attributed(
     capacity: usize,
     required: *mut usize,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_snapshot_attributed", || {
         with_entry(handle, |entry| {
             let bytes = entry.attributed_snapshot.get_or_insert_with(|| {
                 entry
@@ -566,7 +761,7 @@ pub unsafe extern "C" fn termite_snapshot_attributed(
                     .map(RenderedFrame::snapshot_attributed_bytes)
                     .unwrap_or_default()
             });
-            unsafe { copy_output(bytes, output, capacity, required) }
+            Ok(unsafe { copy_output(bytes, output, capacity, required) }?)
         })
     })
 }
@@ -585,10 +780,14 @@ pub unsafe extern "C" fn termite_register_syntax_grammar(
     length: usize,
     language: Option<SyntaxLanguageEntry>,
 ) -> Status {
-    boundary(|| {
+    session_boundary(handle, "termite_register_syntax_grammar", || {
         with_entry(handle, |entry| {
             if name.is_null() || length == 0 || length > 64 {
-                return Err(INVALID_ARGUMENT);
+                return Err(Failure::new(
+                    INVALID_ARGUMENT,
+                    "invalid_argument",
+                    "a grammar name has 1 to 64 bytes",
+                ));
             }
             let name = str::from_utf8(unsafe { slice::from_raw_parts(name, length) })
                 .map_err(|_| INVALID_UTF8)?;
@@ -599,11 +798,7 @@ pub unsafe extern "C" fn termite_register_syntax_grammar(
 }
 
 #[cfg(feature = "syntax")]
-fn register_grammar(
-    session: &mut Session,
-    name: &str,
-    language: SyntaxLanguageEntry,
-) -> Fallible<()> {
+fn register_grammar(session: &mut Session, name: &str, language: SyntaxLanguageEntry) -> Outcome {
     // SAFETY: the caller guarantees a generated parser entry point.
     let language = unsafe { termite::SyntaxLanguageFn::from_raw(language) };
     session
@@ -612,8 +807,44 @@ fn register_grammar(
 }
 
 #[cfg(not(feature = "syntax"))]
-fn register_grammar(_: &mut Session, _: &str, _: SyntaxLanguageEntry) -> Fallible<()> {
-    Err(UNSUPPORTED)
+fn register_grammar(_: &mut Session, _: &str, _: SyntaxLanguageEntry) -> Outcome {
+    Err(Failure::new(
+        UNSUPPORTED,
+        "unsupported",
+        "this library was built without the syntax feature",
+    ))
+}
+
+/// ABI 1.150. Copy the detail of the last call on the session `handle`
+/// (owner thread), or of the calling thread's last open or close when
+/// `handle` is 0: a JSON object with `status`, `kind`, `op` and `message`.
+/// After a successful call there is no detail and `required` is 0.
+///
+/// # Safety
+/// Same output pointer and size-query contract as termite_snapshot.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn termite_last_error(
+    handle: Handle,
+    output: *mut u8,
+    capacity: usize,
+    required: *mut usize,
+) -> Status {
+    boundary(|| {
+        if handle == 0 {
+            let copy = THREAD_ERROR.with(|detail| unsafe {
+                copy_output(&detail.borrow(), output, capacity, required)
+            });
+            return Ok(copy?);
+        }
+        owner_check(handle)?;
+        // A close-only session still reports the detail of its panic.
+        let copy = SESSIONS.with(|sessions| {
+            let sessions = sessions.borrow();
+            let entry = sessions.0.get(&handle).ok_or(INVALID_HANDLE)?;
+            unsafe { copy_output(&entry.last_error, output, capacity, required) }
+        });
+        Ok(copy?)
+    })
 }
 
 unsafe fn copy_output(
@@ -987,5 +1218,196 @@ mod tests {
         assert_eq!(termite_draw(handle), CLOSED);
         assert_eq!(termite_close(handle), 0);
         assert_eq!(termite_draw(handle), INVALID_HANDLE);
+    }
+
+    /// The detail `termite_last_error` reports, read in two passes, or
+    /// `None` when there is none.
+    fn last_error(handle: Handle) -> Result<Option<serde_json::Value>, Status> {
+        let mut length = usize::MAX;
+        let query = unsafe { termite_last_error(handle, ptr::null_mut(), 0, &mut length) };
+        if query != 0 {
+            return Err(query);
+        }
+        if length == 0 {
+            return Ok(None);
+        }
+        let mut bytes = vec![0; length];
+        let copy =
+            unsafe { termite_last_error(handle, bytes.as_mut_ptr(), bytes.len(), &mut length) };
+        assert_eq!(copy, 0);
+        assert_eq!(length, bytes.len());
+        Ok(Some(serde_json::from_slice(&bytes).unwrap()))
+    }
+
+    fn detail(handle: Handle) -> serde_json::Value {
+        last_error(handle).unwrap().expect("a detail")
+    }
+
+    #[test]
+    fn last_error_explains_a_rejected_request_until_the_next_call() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 8, 1, &mut handle) }, 0);
+        assert_eq!(last_error(handle), Ok(None));
+        assert_eq!(
+            runtime_reply(handle, r#"{"op":"submit","root":{"kind":"lable","key":1}}"#),
+            Err(INVALID_ARGUMENT)
+        );
+        let rejected = detail(handle);
+        assert_eq!(rejected["status"], INVALID_ARGUMENT);
+        assert_eq!(rejected["kind"], "invalid_request");
+        assert_eq!(rejected["op"], "submit");
+        let message = rejected["message"].as_str().unwrap();
+        assert!(message.contains("lable"), "{message}");
+        assert_eq!(rejected.as_object().unwrap().len(), 4);
+
+        // Reading changes nothing; the size query and a short buffer follow
+        // the two-pass contract.
+        assert_eq!(detail(handle), rejected);
+        let mut length = 0;
+        let mut short = vec![0xff; 4];
+        assert_eq!(
+            unsafe { termite_last_error(handle, short.as_mut_ptr(), short.len(), &mut length) },
+            BUFFER_TOO_SMALL
+        );
+        assert!(length > short.len());
+        assert!(short.iter().all(|&byte| byte == 0xff));
+        assert_eq!(
+            unsafe { termite_last_error(handle, ptr::null_mut(), 1, &mut length) },
+            INVALID_ARGUMENT
+        );
+        assert_eq!(
+            unsafe { termite_last_error(handle, ptr::null_mut(), 0, ptr::null_mut()) },
+            INVALID_ARGUMENT
+        );
+
+        // A runtime error names its variant; a request without an op names
+        // the C function.
+        assert_eq!(
+            runtime_reply(handle, r#"{"op":"focus","key":404}"#),
+            Err(INVALID_ARGUMENT)
+        );
+        let runtime = detail(handle);
+        assert_eq!(
+            (&runtime["kind"], &runtime["op"]),
+            (&"invalid_focus".into(), &"focus".into())
+        );
+        assert_eq!(runtime_reply(handle, "[1]"), Err(INVALID_ARGUMENT));
+        assert_eq!(detail(handle)["op"], "termite_runtime");
+        let invalid = [0xff_u8];
+        assert_eq!(
+            unsafe { termite_runtime(handle, invalid.as_ptr(), 1) },
+            INVALID_UTF8
+        );
+        assert_eq!(detail(handle)["kind"], "invalid_utf8");
+
+        // Every other call on the session replaces the detail, and a
+        // success clears it.
+        assert_eq!(
+            unsafe { termite_waker(handle, ptr::null_mut()) },
+            INVALID_ARGUMENT
+        );
+        let waker = detail(handle);
+        assert_eq!(
+            (&waker["kind"], &waker["op"]),
+            (&"invalid_argument".into(), &"termite_waker".into())
+        );
+        assert_eq!(termite_inject(handle, 99, 0, 0), INVALID_ARGUMENT);
+        assert_eq!(detail(handle)["op"], "termite_inject");
+        assert_eq!(termite_draw(handle), 0);
+        assert_eq!(last_error(handle), Ok(None));
+
+        // Another thread can neither read nor change the detail.
+        assert_eq!(termite_inject(handle, 99, 0, 0), INVALID_ARGUMENT);
+        let before = detail(handle);
+        let other = thread::spawn(move || {
+            (
+                last_error(handle),
+                termite_draw(handle),
+                last_error(0).unwrap(),
+            )
+        });
+        assert_eq!(
+            other.join().unwrap(),
+            (Err(WRONG_THREAD), WRONG_THREAD, None)
+        );
+        assert_eq!(detail(handle), before);
+
+        assert_eq!(termite_close(handle), 0);
+        assert_eq!(last_error(handle), Err(INVALID_HANDLE));
+    }
+
+    #[test]
+    fn last_error_of_handle_zero_reports_the_threads_open_and_close() {
+        let mut handle = 0;
+        assert_eq!(
+            unsafe { termite_open(2, 4, 1, &mut handle) },
+            INVALID_ARGUMENT
+        );
+        assert_eq!(handle, 0);
+        let open = detail(0);
+        assert_eq!(open["op"], "termite_open");
+        assert_eq!(open["kind"], "invalid_argument");
+        assert_eq!(open["message"], "headless is 0 or 1");
+        // The detail is per thread.
+        assert_eq!(thread::spawn(|| last_error(0)).join().unwrap(), Ok(None));
+
+        let options = br#"{"version":1,"options":{"backend":"telepathy"}}"#;
+        assert_eq!(
+            unsafe { termite_open_with_options(options.as_ptr(), options.len(), &mut handle) },
+            INVALID_ARGUMENT
+        );
+        let rejected = detail(0);
+        assert_eq!(rejected["op"], "termite_open_with_options");
+        assert_eq!(rejected["kind"], "invalid_request");
+        assert!(
+            rejected["message"].as_str().unwrap().contains("telepathy"),
+            "{rejected}"
+        );
+
+        assert_eq!(unsafe { termite_open(1, 4, 1, &mut handle) }, 0);
+        assert_eq!(last_error(0), Ok(None));
+        // Session calls keep their detail on the session, not the thread.
+        assert_eq!(termite_inject(handle, 99, 0, 0), INVALID_ARGUMENT);
+        assert_eq!(last_error(0), Ok(None));
+        assert_eq!(termite_close(handle), 0);
+        assert_eq!(termite_close(handle), INVALID_HANDLE);
+        let close = detail(0);
+        assert_eq!(
+            (&close["status"], &close["kind"], &close["op"]),
+            (
+                &INVALID_HANDLE.into(),
+                &"invalid_handle".into(),
+                &"termite_close".into()
+            )
+        );
+    }
+
+    #[test]
+    fn last_error_names_the_panic_of_a_close_only_session() {
+        let mut handle = 0;
+        assert_eq!(unsafe { termite_open(1, 1, 1, &mut handle) }, 0);
+        let status = session_boundary(handle, "termite_draw", || {
+            with_entry(handle, |_| panic!("test unwind"))
+        });
+        assert_eq!(status, PANIC);
+        let panic = detail(handle);
+        assert_eq!(
+            (&panic["status"], &panic["kind"], &panic["op"]),
+            (&PANIC.into(), &"panic".into(), &"termite_draw".into())
+        );
+        assert!(
+            panic["message"].as_str().unwrap().contains("test unwind"),
+            "{panic}"
+        );
+        assert_eq!(termite_draw(handle), CLOSED);
+        let closed = detail(handle);
+        assert_eq!(closed["kind"], "closed");
+        assert!(
+            closed["message"]
+                .as_str()
+                .unwrap()
+                .contains("termite_close")
+        );
+        assert_eq!(termite_close(handle), 0);
     }
 }

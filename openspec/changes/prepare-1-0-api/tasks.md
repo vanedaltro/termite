@@ -192,8 +192,9 @@ Work packages:
 
 ## 3. Additive work
 
-- [ ] 3.1 [PROTO] API-17: `termite_last_error` in ABI 1.149, plus the
-  `error_details` feature name. Bindings fill the error detail from it.
+- [x] 3.1 [PROTO] API-17: `termite_last_error` in ABI 1.150 (1.149 went to
+  the D-11 names), plus the `error_details` feature name. Bindings fill the
+  error detail from it.
 - [x] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
   1.64 to 1.140 (D-11), and add the `verify_docs.py` rule.
 - [x] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,

@@ -91,7 +91,7 @@ fn every_minor_after_the_mask_names_a_feature() {
     // ABI 1.64 to 1.140 were backfilled (D-11); 1.100 added the catalog
     // operation itself, which a client cannot discover by name.
     let last = document::NAMED_FEATURES.last().unwrap().1;
-    assert!(last >= 149);
+    assert!(last >= 150);
     for minor in 64..=last {
         let named = document::NAMED_FEATURES
             .iter()
@@ -102,6 +102,7 @@ fn every_minor_after_the_mask_names_a_feature() {
     assert!(document::NAMED_FEATURES.contains(&("event_loop", 136)));
     assert!(document::NAMED_FEATURES.contains(&("contrast_checks", 139)));
     assert!(document::NAMED_FEATURES.contains(&("accessibility_tree", 140)));
+    assert!(document::NAMED_FEATURES.contains(&("error_details", 150)));
 }
 
 #[test]

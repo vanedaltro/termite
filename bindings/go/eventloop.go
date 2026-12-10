@@ -35,7 +35,7 @@ type Waker struct {
 func (session *Session) Waker() (*Waker, error) {
 	var id C.TermiteWaker
 	err := session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_waker(handle, &id))
+		return checkOn(handle, C.termite_waker(handle, &id))
 	})
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func (session *Session) PollPosted() (*Posted, error) {
 func (session *Session) WaitHandle() (uintptr, error) {
 	var raw C.intptr_t
 	err := session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_wait_handle(handle, &raw))
+		return checkOn(handle, C.termite_wait_handle(handle, &raw))
 	})
 	return uintptr(raw), err
 }
@@ -92,7 +92,7 @@ func (session *Session) WaitHandle() (uintptr, error) {
 func (session *Session) NextDeadline() (time.Duration, bool, error) {
 	var milliseconds C.int64_t
 	err := session.call(func(handle C.TermiteHandle) error {
-		return check(C.termite_next_deadline_ms(handle, &milliseconds))
+		return checkOn(handle, C.termite_next_deadline_ms(handle, &milliseconds))
 	})
 	if err != nil || milliseconds < 0 {
 		return 0, false, err

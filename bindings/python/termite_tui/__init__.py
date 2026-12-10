@@ -230,12 +230,22 @@ class TermiteError(RuntimeError):
     """A failed call: the C ABI status code in :attr:`status`.
 
     :attr:`op` names the document operation when the failure came from one,
-    and :attr:`message` carries the detail when one is known. The text of
-    the message is not part of the API; test :attr:`status` instead.
+    and :attr:`message` carries the detail when one is known. From ABI
+    1.150 the library explains a failed call (``termite_last_error``):
+    :attr:`details` is that object, with ``status``, ``kind``, ``op`` and
+    ``message`` keys, and fills :attr:`message` and a missing :attr:`op`.
+    ``kind`` is stable; the text of the message is not part of the API, so
+    test :attr:`status` or ``details["kind"]`` instead.
     """
 
     def __init__(self, status: int, op: Optional[str] = None,
-                 message: Optional[str] = None) -> None:
+                 message: Optional[str] = None,
+                 details: Optional[Dict[str, Any]] = None) -> None:
+        if details is not None and details.get("status") != status:
+            details = None
+        if details is not None:
+            op = op or details.get("op")
+            message = message or details.get("message")
         text = f"Termite error {status} ({_status_name(status)})"
         if op:
             text += f" in {op}"
@@ -245,6 +255,9 @@ class TermiteError(RuntimeError):
         self.status = status
         self.op = op
         self.message = message
+        #: The ``termite_last_error`` object, or None before ABI 1.150 and
+        #: for failures the library does not explain.
+        self.details = details
 
 
 class UnsupportedError(TermiteError):
@@ -357,6 +370,10 @@ def _open_library(path: str) -> Any:
         lib.termite_open_with_options.argtypes = [
             ct.c_char_p, ct.c_size_t, ct.POINTER(ct.c_uint64)]
         lib.termite_open_with_options.restype = ct.c_int32
+    if hasattr(lib, "termite_last_error"):
+        lib.termite_last_error.argtypes = [
+            ct.c_uint64, ct.c_void_p, ct.c_size_t, ct.POINTER(ct.c_size_t)]
+        lib.termite_last_error.restype = ct.c_int32
     if hasattr(lib, "termite_snapshot_attributed"):
         lib.termite_snapshot_attributed.argtypes = [
             ct.c_uint64, ct.c_void_p, ct.c_size_t, ct.POINTER(ct.c_size_t)]
@@ -398,9 +415,32 @@ def capabilities() -> int:
     return int(query()) if query is not None else 0
 
 
-def _check(status: int, op: Optional[str] = None) -> None:
+def _last_error(lib: Any, handle: int) -> Optional[Dict[str, Any]]:
+    """The detail of the last failed call on ``handle``, or of this thread's open or close for 0.
+
+    None before ABI 1.150 or when the library has no detail.
+    """
+    query = getattr(lib, "termite_last_error", None)
+    if query is None:
+        return None
+    length = ct.c_size_t()
+    if query(handle, None, 0, ct.byref(length)) or not length.value:
+        return None
+    data = (ct.c_uint8 * length.value)()
+    if query(handle, data, length, ct.byref(length)):
+        return None
+    try:
+        details = json.loads(bytes(data).decode("utf-8"))
+    except ValueError:
+        return None
+    return details if isinstance(details, dict) else None
+
+
+def _check(status: int, op: Optional[str] = None, lib: Any = None, handle: int = 0) -> None:
+    """Raise TermiteError for a failed status, with the library's detail when ``lib`` is given."""
     if status:
-        raise TermiteError(status, op)
+        details = None if lib is None else _last_error(lib, handle)
+        raise TermiteError(status, op, details=details)
 
 
 def _unsigned(value: int, bits: int) -> int:
@@ -454,20 +494,24 @@ class Session:
         handle = ct.c_uint64()
         if options is None:
             _check(self._lib.termite_open(headless, _unsigned(columns, 16),
-                                         _unsigned(rows, 16), ct.byref(handle)))
+                                         _unsigned(rows, 16), ct.byref(handle)), lib=self._lib)
         else:
             if headless or columns or rows:
                 raise ValueError("pass session options or the legacy arguments")
             if not self.capabilities & CAP_TRANSPORT_OPTIONS:
                 raise UnsupportedError("Termite library lacks transport options")
             data = json.dumps({"version": 1, "options": options}).encode("utf-8")
-            _check(self._lib.termite_open_with_options(data, len(data), ct.byref(handle)))
+            _check(self._lib.termite_open_with_options(data, len(data), ct.byref(handle)),
+                   lib=self._lib)
         self._handle = handle.value
         self._waker: Optional[Waker] = None
         self._waker_lock = threading.Lock()
 
     def __enter__(self) -> "Session":
         return self
+
+    def _check(self, status: int, op: Optional[str] = None) -> None:
+        _check(status, op, self._lib, self._handle)
 
     def __exit__(self, *_: object) -> None:
         self.close()
@@ -482,7 +526,8 @@ class Session:
             status = self._lib.termite_close(self._handle)
             if status != 3:
                 self._handle = 0
-            _check(status)
+            # A released handle's detail is the thread's (handle 0).
+            self._check(status)
 
     def submit(self, nodes: Sequence[Node]) -> None:
         """Replace the view with ``nodes``: the root first, then each node after its parent.
@@ -500,7 +545,7 @@ class Session:
                 text, _unsigned(len(text), 32), _unsigned(node.parent, 32),
                 node.kind, flags, _Style(_unsigned(style.foreground, 32),
                                          _unsigned(style.background, 32), style.bold))
-        _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
+        self._check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
 
     def inject(self, kind: InputKind, columns: int = 0, rows: int = 0) -> None:
         """Handle one input as if the terminal had sent it; read the outcome with :meth:`poll`.
@@ -508,8 +553,8 @@ class Session:
         Legacy (ABI 1.0), frozen but supported: prefer the
         ``inject_interaction`` operation.
         """
-        _check(self._lib.termite_inject(self._handle, kind,
-                                       _unsigned(columns, 16), _unsigned(rows, 16)))
+        self._check(self._lib.termite_inject(self._handle, kind,
+                                            _unsigned(columns, 16), _unsigned(rows, 16)))
 
     def poll(self, timeout_ms: int = 0) -> Event:
         """Wait up to ``timeout_ms`` for the next input and handle it; nothing to handle is ``IDLE``.
@@ -518,13 +563,13 @@ class Session:
         ``poll_interaction`` operation with ``pointer_boundaries: true``.
         """
         native = _Event()
-        _check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
-                                      ct.byref(native)))
+        self._check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
+                                           ct.byref(native)))
         return Event(EventKind(native.kind), native.action, native.columns, native.rows)
 
     def draw(self) -> None:
         """Lay out and paint the submitted tree, keeping the frame for :meth:`snapshot`."""
-        _check(self._lib.termite_draw(self._handle))
+        self._check(self._lib.termite_draw(self._handle))
 
     def snapshot(self) -> bytes:
         """The last drawn frame in the ``termite_snapshot`` encoding (empty before the first draw).
@@ -533,9 +578,9 @@ class Session:
         snapshot or the ``snapshot_text`` operation.
         """
         length = ct.c_size_t()
-        _check(self._lib.termite_snapshot(self._handle, None, 0, ct.byref(length)))
+        self._check(self._lib.termite_snapshot(self._handle, None, 0, ct.byref(length)))
         data = (ct.c_uint8 * length.value)()
-        _check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
+        self._check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
         return bytes(data)
 
     def snapshot_attributed(self) -> bytes:
@@ -549,9 +594,9 @@ class Session:
         if query is None:
             raise UnsupportedError("Termite library lacks attributed snapshots")
         length = ct.c_size_t()
-        _check(query(self._handle, None, 0, ct.byref(length)))
+        self._check(query(self._handle, None, 0, ct.byref(length)))
         data = (ct.c_uint8 * length.value)()
-        _check(query(self._handle, data, length, ct.byref(length)))
+        self._check(query(self._handle, data, length, ct.byref(length)))
         return bytes(data)
 
     @property
@@ -573,12 +618,12 @@ class Session:
         if not self.capabilities & CAP_DASHBOARD_DOCUMENT:
             raise UnsupportedError("Termite library lacks dashboard document support", op)
         data = request.encode("utf-8")
-        _check(self._lib.termite_runtime(self._handle, data, len(data)), op)
+        self._check(self._lib.termite_runtime(self._handle, data, len(data)), op)
         length = ct.c_size_t()
-        _check(self._lib.termite_runtime_reply(self._handle, None, 0, ct.byref(length)), op)
+        self._check(self._lib.termite_runtime_reply(self._handle, None, 0, ct.byref(length)), op)
         reply = (ct.c_uint8 * length.value)()
-        _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)),
-               op)
+        self._check(
+            self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)), op)
         return bytes(reply).decode("utf-8")
 
     def call(self, op: str, **fields: Any) -> Any:
@@ -665,7 +710,7 @@ class Session:
                 if waker is None:
                     raise UnsupportedError("Termite library lacks cross-thread wakeups")
                 output = ct.c_uint64()
-                _check(waker(self._handle, ct.byref(output)))
+                self._check(waker(self._handle, ct.byref(output)))
                 self._waker = Waker(self._lib, output.value)
             return self._waker
 
@@ -697,7 +742,7 @@ class Session:
         if query is None:
             raise UnsupportedError("Termite library lacks wait handles")
         output = ct.c_ssize_t()
-        _check(query(self._handle, ct.byref(output)))
+        self._check(query(self._handle, ct.byref(output)))
         return int(output.value)
 
     def next_deadline(self) -> Optional[float]:
@@ -710,7 +755,7 @@ class Session:
         if query is None:
             raise UnsupportedError("Termite library lacks deadlines")
         output = ct.c_int64()
-        _check(query(self._handle, ct.byref(output)))
+        self._check(query(self._handle, ct.byref(output)))
         return None if output.value < 0 else output.value / 1000.0
 
     def register_syntax_grammar(self, name: str, language: Any) -> None:
@@ -729,7 +774,7 @@ class Session:
         if not address:
             raise ValueError("expected a grammar entry point")
         data = name.encode("utf-8")
-        _check(register(self._handle, data, len(data), address))
+        self._check(register(self._handle, data, len(data), address))
 
 
 from .capture import OutputCapture, capture_output  # noqa: E402

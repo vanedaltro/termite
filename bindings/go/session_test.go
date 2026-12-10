@@ -3,6 +3,7 @@ package termite
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,6 +53,45 @@ func TestErrorsCompareWithErrorsIs(t *testing.T) {
 	}
 	if err := session.Draw(); !errors.Is(err, ErrClosed) {
 		t.Fatalf("a closed session reported %v", err)
+	}
+}
+
+func TestErrorsCarryTheLibraryDetail(t *testing.T) {
+	session, err := OpenHeadless(10, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	_, err = session.Runtime([]byte(`{"op":"submit","root":{"kind":"lable","key":1}}`))
+	var detail *ErrorDetail
+	if !errors.As(err, &detail) {
+		t.Fatalf("a rejected request reported %T %v without a detail", err, err)
+	}
+	if !errors.Is(err, ErrInvalidArgument) || detail.Status != ErrInvalidArgument {
+		t.Fatalf("the detail wraps %v", detail.Status)
+	}
+	var code Error
+	if !errors.As(err, &code) || code != ErrInvalidArgument {
+		t.Fatalf("errors.As found code %v", code)
+	}
+	if detail.Kind != "invalid_request" || detail.Op != "submit" || !strings.Contains(detail.Message, "lable") {
+		t.Fatalf("detail %+v", *detail)
+	}
+	if want := "Termite error 1 (invalid argument) in submit: "; !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("Error() = %q", err.Error())
+	}
+	_, err = session.Runtime([]byte(`{"op":"focus","key":404}`))
+	if !errors.As(err, &detail) || detail.Kind != "invalid_focus" || detail.Op != "focus" {
+		t.Fatalf("a runtime failure reported %v", err)
+	}
+	if err := session.Draw(); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = OpenWithOptions([]byte(`{"version":1,"options":{"backend":"telepathy"}}`))
+	if !errors.As(err, &detail) || detail.Op != "termite_open_with_options" ||
+		detail.Kind != "invalid_request" || !strings.Contains(detail.Message, "telepathy") {
+		t.Fatalf("a rejected open reported %v", err)
 	}
 }
 

@@ -89,6 +89,30 @@ int main() {
     } catch (const termite::Error &error) {
         expect(error.status == TERMITE_INVALID_ARGUMENT, "status of a malformed request");
     }
+    // ABI 1.150: the library's detail fills op, detail and what().
+    try {
+        session.runtime(R"({"op":"submit","root":{"kind":"lable","key":1}})");
+        expect(false, "an unknown node kind was accepted");
+    } catch (const termite::Error &error) {
+        same(error.op, "submit");
+        expect(error.detail.find("lable") != std::string::npos, "detail names the bad kind");
+        same(error.what(), "Termite error 1 (invalid argument) in submit: " + error.detail);
+    }
+    try {
+        termite::Session::with_options(R"({"version":1,"options":{"backend":"telepathy"}})");
+        expect(false, "an unknown backend was accepted");
+    } catch (const termite::Error &error) {
+        same(error.op, "termite_open_with_options");
+        expect(error.detail.find("telepathy") != std::string::npos, "detail of a failed open");
+    }
+    same(termite::Error(TERMITE_INVALID_VIEW, "draw", "why").what(),
+         "Termite error 5 (invalid view) in draw: why");
+    // Escapes decode to UTF-8, and a malformed object yields no detail.
+    auto parsed = termite::detail::parse_last_error(
+        R"({"status":1,"kind":"x","op":"a\"b","message":"é😀\n"})");
+    expect(parsed && parsed->op == "a\"b" && parsed->message == "\xc3\xa9\xf0\x9f\x98\x80\n",
+           "JSON string escapes");
+    expect(!termite::detail::parse_last_error(R"({"op":"unterminated})"), "malformed detail");
 
     // Move assignment closes the target without throwing and takes over.
     auto other = termite::Session::headless(4, 1);

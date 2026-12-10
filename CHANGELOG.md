@@ -212,6 +212,24 @@ operations, so clients built against an older 1.x ABI keep working.
   fields) is logged with the operation and the `ignored` keys. Termite 0.7
   rejects those keys (decision D-12), so this finds a client's stray keys
   first. Rust exposes `DevtoolsEventKind::Protocol`.
+- Error details (C ABI 1.150, feature name `error_details`, API-17):
+  `termite_last_error(handle, output, capacity, required)` copies why the
+  last call on a session failed, with the two-pass buffer contract, as
+  `{"status","kind","op","message"}`: for example `kind`
+  `"invalid_request"`, `op` `"submit"` and serde's message naming the
+  unknown node kind. Handle 0 reports the calling thread's last
+  `termite_open`, `termite_open_with_options` or `termite_close`. A
+  successful call clears the detail; `status`, `kind` and `op` are frozen
+  and the message text is not. The protocol page's
+  [error details](docs/dashboard-protocol.md#error-details) section lists
+  the kinds. Every binding now reports the detail: Python fills
+  `TermiteError.message` and the new `TermiteError.details`; Go returns the
+  new `*termite.ErrorDetail`, which wraps the `termite.Error` code so
+  `errors.Is` and `errors.As` keep working; C++ fills `what()` and the new
+  `termite::Error::op` and `termite::Error::detail`; Lua adds the detail to
+  the error table's `message` and sets its `op` and `detail` fields. A
+  rejected request now reads, for example, `Termite error 1 (invalid
+  argument) in submit: unknown variant ...` instead of `Termite error 1`.
 - `TERMITE_ABI_MAJOR` and `TERMITE_ABI_MINOR` macros in `termite.h`
   (decision D-29), checked against `termite_abi_version()` by a test and by
   `tests/verify_docs.py`.

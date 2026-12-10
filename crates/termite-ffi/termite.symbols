@@ -1,6 +1,7 @@
 TermiteStatus termite_close(TermiteHandle handle)
 TermiteStatus termite_draw(TermiteHandle handle)
 TermiteStatus termite_inject(TermiteHandle handle, uint32_t kind, uint16_t columns, uint16_t rows)
+TermiteStatus termite_last_error(TermiteHandle handle, uint8_t *output, size_t capacity, size_t *required)
 TermiteStatus termite_next_deadline_ms(TermiteHandle handle, int64_t *output)
 TermiteStatus termite_open(uint32_t headless, uint16_t columns, uint16_t rows, TermiteHandle *output)
 TermiteStatus termite_open_with_options(const uint8_t *input, size_t length, TermiteHandle *output)

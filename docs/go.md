@@ -18,8 +18,11 @@ The Go module `github.com/vanedaltro/termite/bindings/go` has three layers:
   C status code has a named `Error` constant (`ErrInvalidArgument` to
   `ErrQueueFull`), so callers test with `errors.Is(err,
   termite.ErrUnsupported)`. A missing library feature or an ABI major
-  other than 1 is `ErrUnsupported`. The text of `Error()` is not part of
-  the compatibility promise.
+  other than 1 is `ErrUnsupported`. From ABI 1.150 a failed call that the
+  library explains returns a `*termite.ErrorDetail` with the stable `Kind`
+  and `Op` and a `Message`; it wraps the `Error` code, so `errors.Is` and
+  `errors.As` still find it. The text of `Error()` is not part of the
+  compatibility promise.
 
 Both upper layers are pure Go over `termite.Session.Runtime`. They need the
 same cgo setup as the low-level binding (see the

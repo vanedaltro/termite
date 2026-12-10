@@ -45,7 +45,9 @@ Tab moves focus, Enter presses a button, and Escape exits.
 `session.call("query", selector=".error")` sends any operation of the
 [scene protocol](https://github.com/vanedaltro/termite/blob/main/docs/dashboard-protocol.md)
 and returns the decoded reply. A failed call raises `TermiteError` with the
-C ABI `status` (a `Status` value) and, from `call`, the `op` it ran. A
+C ABI `status` (a `Status` value) and, from `call`, the `op` it ran. From
+ABI 1.150 the library explains the failure: `message` says why, and
+`details` holds its `status`, stable `kind`, `op` and `message`. A
 missing feature raises `UnsupportedError`, which is a `TermiteError`. The
 public names of each module are listed in its `__all__`; the others are
 private.
