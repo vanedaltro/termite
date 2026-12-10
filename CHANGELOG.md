@@ -61,6 +61,14 @@ operations, so clients built against an older 1.x ABI keep working.
 - A `rustdoc` CI job and `just doc-check`: the documentation builds with
   warnings as errors, with every feature and with the default features of
   the published crates, and the documentation examples run.
+- A documentation reference check, `tests/verify_docs.py` (`just
+  docs-check`, part of `just verify` and the website CI job). It fails when
+  README.md, CONTRIBUTING.md, GOVERNANCE.md, SECURITY.md, a page in `docs/`
+  or a website page names a `just` recipe, a `TERMITE_*` variable or
+  constant, a repository path, a link or heading anchor, or a `cargo run`
+  example or package that does not exist, an ABI minor newer than the
+  library's, a stale "current" ABI, or a named-feature table that differs
+  from the runtime's list.
 
 ### Changed
 
@@ -76,6 +84,19 @@ operations, so clients built against an older 1.x ABI keep working.
   reported a broken link.
 - The documentation of `Node::with_tooltip` had attached to
   `Node::with_accessible`, which showed both descriptions.
+- Documentation checked against the 0.5.0 release (Milestone 11). The
+  stability policy states ABI 1.147 as current (it said 1.137), says each
+  release pushes the Go module tag `bindings/go/vX.Y.Z` and uploads the
+  LuaRocks rockspec, counts Lua among the Windows CI checks, and lists Intel
+  macOS, Linux arm64 and musl, and Windows on Arm as release-built tier 2
+  platforms. The widget guide no longer calls the screen-reader mode and the
+  browser ARIA mirror planned, the graphics roadmap is marked historical, and
+  the support matrix is no longer titled as Milestone 6's. The README and
+  the website's start page list every showcase scene and the system
+  monitor, the README lists the system monitor among the playground demos,
+  CONTRIBUTING names the Windows CI job, the guides index says the guides
+  follow the main branch, and SECURITY.md lists 0.5.x as the supported
+  release line.
 
 ## [0.5.0] - 2026-12-09
 

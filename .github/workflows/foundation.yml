@@ -39,6 +39,8 @@ jobs:
           node-version: '22'
       - name: Build the site and check its links
         run: python3 site/build.py --out "$RUNNER_TEMP/site"
+      - name: Check the recipes, paths, links, variables and ABI versions the docs name
+        run: python3 tests/verify_docs.py
       - name: Check the API references and the search index
         run: python3 tests/verify_site.py "$RUNNER_TEMP/site"
       - name: Drive the search in Chromium

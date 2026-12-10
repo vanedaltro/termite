@@ -356,7 +356,7 @@ and [Go](bindings/go/examples/counter/main.go). The
 
 ## Python apps with `termite_tui.app`
 
-Milestone 8 adds an idiomatic Python layer on top of the same runtime:
+An idiomatic Python layer (since 0.4.0) sits on top of the same runtime:
 compose widget classes, style them with stylesheets, react to typed
 messages and let `run()` own the loop. Reactive changes reach the runtime as
 keyed updates, so incrementing this counter repaints one cell.
@@ -632,10 +632,10 @@ just test             # run every Rust test
 just snapshot-bindings # run the Python and Go snapshot tests
 just replay           # replay all shared fixtures natively
 just bench            # run the criterion frame benchmarks
-just verify           # format check, tests, replay, specs and README snippets
+just verify           # format check, tests, replay, specs, README snippets and docs references
 just ci               # everything CI runs, including all six installed APIs
 just gallery          # run the widget gallery
-just app monitor      # run an example app: launcher, requests, monitor, calculator
+just app monitor      # run an example app: launcher, requests, monitor, system_monitor, calculator
 just showcase editor  # run a showcase scene: notes, signals, controls, editor, split, explore, markets
 just quickstart go    # run the quick start in rust, python, go, c, cpp or lua
 just debug gallery    # run an example with full backtraces
@@ -688,6 +688,7 @@ cargo run --locked -p termite-tui --example showcase -- signals
 cargo run --locked -p termite-tui --example showcase -- controls
 cargo run --locked -p termite-tui --example showcase -- editor
 cargo run --locked -p termite-tui --example showcase -- split
+cargo run --locked -p termite-tui --example showcase -- explore
 cargo run --locked -p termite-tui --example showcase -- markets
 ```
 
@@ -753,7 +754,8 @@ feature, `termite::browser::BrowserPage` answers the browser transport's
 packets inside the page, so the same page painter shows a session that runs
 entirely in the browser, with no server. The
 [playground](https://vanedaltro.github.io/termite/playground.html) runs the
-calculator, the quick-start counter and the tutorial to-do list this way.
+system monitor, the calculator, the quick-start counter and the tutorial
+to-do list this way.
 Try them locally:
 
 ```sh
@@ -904,9 +906,9 @@ CI.
 
 The native API is in `crates/termite`. The foreign ABI and snapshot format are documented in [termite.h](crates/termite-ffi/include/termite.h). All bindings use the same ABI and require explicit or scoped session close. The C++, Python and Lua session APIs must run on their opening OS thread. The Go binding owns a dedicated thread.
 
-Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text. Cargo metadata records dependency licenses.
+Termite owns its terminal cell diffs and output adapters. It uses Crossterm for terminal I/O and supports optional Termina, Termion, and Termwiz profiles. The rendering crates use unicode-segmentation and unicode-width to measure text, and unicode-bidi and unicode-linebreak for bidirectional reordering and line breaking. Cargo metadata records dependency licenses.
 
-Milestone 6 requires a Ratatui-free dependency graph and verification of the complete terminal UI feature catalog of Textual 8.2.8. The [support matrix](docs/support-matrix.md) links verified behavior to its checks and records platform coverage. The [OpenSpec release plan](openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) tracks acceptance.
+The workspace's dependency graph contains no Ratatui crate: the optional `termite-ratatui-compat` adapter and the benchmark harness sit outside it. Milestone 6 verified the complete terminal UI feature catalog of Textual 8.2.8. The [support matrix](docs/support-matrix.md) links verified behavior to its checks and records platform coverage. The [OpenSpec release plan](openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) tracks acceptance.
 
 ## License
 

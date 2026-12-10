@@ -1,12 +1,15 @@
-# Termite Milestone 6 support matrix
+# Termite support matrix
 
-This review records verified behavior against the pinned Textual 8.2.8 and
+This page records verified behavior against the pinned Textual 8.2.8 and
 Ratatui 0.30.2 inventory. Each case establishes the behavior it exercises.
-The [OpenSpec release audit](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md)
-tracks the remaining checks, and the
+The first section records the Milestone 6 release audit at the commits it
+names; the later sections and the capability rows cover the features added
+up to 0.5.0. The
+[OpenSpec release audit](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md)
+has the Milestone 6 evidence, and the
 [widget and style index](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/catalog-evidence.md)
-lists finer-grained catalog cases. The final release claim depends on
-closing those gaps and verifying the release commit on the declared hosts.
+lists finer-grained catalog cases. The [stability policy](stability.md#supported-platforms)
+sets the support tier of each platform.
 
 ## Verified candidate and runtime profiles
 
@@ -213,7 +216,7 @@ and macOS jobs. [Dependency profile verifier](../tests/verify_dependency_profile
 
 | Area | Verified behavior | Evidence |
 | --- | --- | --- |
-| Frame benchmarks | Eleven `criterion` scenarios (full redraws of the system monitor and gallery at 120x40 and 300x100, a label update, 100,000-row table and log scrolling, 1- and 1,000-point live chart pushes, a 500-rule stylesheet swap, a dashboard scene sent as JSON) report median frame time, allocations per frame through a counting allocator, and terminal bytes per frame through `testing::terminal_update`, which reuses the live adapter's diff and writer | [Benchmark crate](../crates/termite-bench) · [Scenario tests](../crates/termite-bench/tests/scenarios.rs) · [Byte count tests](../crates/termite/src/testing/terminal_bytes.rs) · [Results](benchmarks.md#termite-frame-benchmarks) |
+| Frame benchmarks | Seventeen `criterion` scenarios (full redraws of the system monitor and gallery at 120x40 and 300x100, a label update, 100,000-row table and log scrolling, 1- and 1,000-point live chart pushes, a 500-rule stylesheet swap, a dashboard scene sent as JSON, ASCII and mixed-script text wrapping, ASCII and CJK typing into an editor, emoji and bidirectional label updates) report median frame time, allocations per frame through a counting allocator, and terminal bytes per frame through `testing::terminal_update`, which reuses the live adapter's diff and writer | [Benchmark crate](../crates/termite-bench) · [Scenario tests](../crates/termite-bench/tests/scenarios.rs) · [Byte count tests](../crates/termite/src/testing/terminal_bytes.rs) · [Results](benchmarks.md#termite-frame-benchmarks) |
 | Regression gate | Every pull request measures its benchmarks against the base branch in three interleaved rounds on one Ubuntu runner and fails when a gated benchmark is more than 15% slower in the median and more than 7.5% slower in every round | [Performance workflow](../.github/workflows/perf.yml) · [Gate and self-test](../tests/verify_benchmarks.py) · [Method](benchmarks.md#the-regression-gate) |
 | Ratatui and Textual comparison | The same dashboard, 10,000-line log and counter for Ratatui 0.30.2, Termite in Rust and Python, and Textual 8.2.8, driven through a pseudo-terminal for time per frame, bytes per frame and peak memory. The Ratatui app builds from its own lockfile outside the workspace, so the dependency profile check still passes. Unix only; run by hand or through `workflow_dispatch` | [Harness](../benchmarks/compare) · [Runner self-test](../benchmarks/compare/run.py) · [Results and method](benchmarks.md#comparison-with-ratatui-and-textual) |
 
@@ -233,4 +236,4 @@ The installed cases refer to the candidate above. [Pinned Textual app and widget
 | Ratatui composition macros, default and calendar features, cache and serialization flags | Use language view builders, the built-in calendar widget, and named palette data. Layout allocation and backend dependencies follow Termite's own profile. | All six APIs exercise composition, date/event styling, and palette data. Rust macro syntax, layout cache tuning, and third-party palette conversions belong to the host or upstream API. [Composition](transport-protocol.md#compose-a-view) · [Calendar replay](../tests/fixtures/calendar-events.ndjson) · [Palette replay](../tests/fixtures/theme-palettes.ndjson) |
 | Ratatui backend dependency selectors, scrolling regions, and unstable backend writer | Termite selects its own backend independently of upstream crate flags. Use capability negotiation, inline scrollback insertion, or scoped suspension to hand the terminal temporarily to an external process. | Fixed, inline and fullscreen PTYs exercise supported operations and mode restoration. Access to the runtime's private writer and upstream dependency version toggles is outside this profile. [Cargo profiles](../crates/termite/Cargo.toml) · [Terminal lifecycle](transport-protocol.md) · [PTY verifier](../tests/verify_transport.py) |
 | Ratatui portable atomic feature and alloc-only rendering | A Rust host provides an allocator and device I/O and emits Termite logical cells to its output device. | The declared embedded build targets `thumbv7em-none-eabihf`. A different target or atomic configuration requires separate verification. [Alloc-only guide](alloc-rendering.md) · [Embedded consumer](../examples/embedded) |
-| Textual and Ratatui branding, artwork and showcases | Termite's dashboard, workspace and widget gallery show original Termite scenes. Applications use rich text, drawing and cell buffers for their own logo and mascot artwork. | The README includes ten screenshots and example commands. Installed gallery replays exercise rendering and input. [Screenshot gallery](../README.md#screenshot-gallery) · [Gallery replay](../tests/fixtures/gallery-content.ndjson) |
+| Textual and Ratatui branding, artwork and showcases | Termite's dashboard, workspace and widget gallery show original Termite scenes. Applications use rich text, drawing and cell buffers for their own logo and mascot artwork. | The README includes screenshots and example commands. Installed gallery replays exercise rendering and input. [Screenshot gallery](../README.md#screenshot-gallery) · [Gallery replay](../tests/fixtures/gallery-content.ndjson) |

@@ -115,7 +115,8 @@ go build ./...
 It prints `CGO_CFLAGS`, `CGO_LDFLAGS` (with an rpath to the library) and
 `PKG_CONFIG_PATH`. Options: `-sha256` pins the expected checksum,
 `-dir` chooses the directory, `-target` another platform, `-version`
-another release, `-force` reinstalls and `-format json` prints JSON.
+another release, `-base-url` another download location, `-force`
+reinstalls and `-format json` prints JSON.
 On Windows it prints flags for MinGW-w64 cgo; put the archive's `bin`
 directory on `PATH` or copy `termite_ffi.dll` next to the program.
 
@@ -335,7 +336,7 @@ LUA_CPATH="$termite_prefix/lib/lua/5.4/?.so" \
 The headless counters emit styled frames and action outcomes. Use the
 [consumer verification script](../tests/verify-consumers.sh) for the
 full comparison and live terminal checks. The
-[dashboard protocol](dashboard-protocol.md) shows how to submit a view
+[document protocol](dashboard-protocol.md) shows how to submit a view
 through the installed bindings.
 
 ## Windows

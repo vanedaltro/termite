@@ -1,10 +1,15 @@
 # Termite graphical feature roadmap
 
+> **Status:** historical. This page is the plan written before the first
+> milestone. Every capability in the table below was delivered by Milestone 6
+> (0.1.0), and later milestones added more. The current plan is the
+> [development roadmap](../openspec/roadmap.md).
+
 Termite aims to offer the graphical breadth of Textual in a terminal, through native Rust, C, C++, Python, Go, and Lua APIs. Visual behavior should stay consistent across languages. The [confirmed upstream feature inventory](https://textual.textualize.io/widget_gallery/) and the [source review](research/termite-tui-architecture.md) guide the roadmap.
 
 The [pinned OpenSpec feature inventory](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) also covers Ratatui rendering primitives, terminal profiles and Textual application features.
 
-## Proposed OpenSpec sequence
+## The original OpenSpec sequence
 
 | Capability | Target features | Proof application |
 | --- | --- | --- |
@@ -18,7 +23,7 @@ The [pinned OpenSpec feature inventory](../openspec/changes/archive/2026-12-02-s
 
 ## Cross-language acceptance
 
-The [Milestone 6 release gates](../openspec/roadmap.md#development-milestones) require complete behavioral coverage of the pinned Textual terminal UI catalog and Termite-owned terminal rendering with a Ratatui-free dependency graph.
+The [Milestone 6 release gates](../openspec/roadmap.md#development-milestones) required complete behavioral coverage of the pinned Textual terminal UI catalog and Termite-owned terminal rendering with a Ratatui-free dependency graph.
 
 Each capability should define semantic events, input and focus behavior, headless fixtures, and terminal capability fallbacks. Add the runtime feature in Rust and expose it through the versioned ABI where it is part of the shared UI surface. Verify the same behavior through the six language APIs before calling that capability complete.
 

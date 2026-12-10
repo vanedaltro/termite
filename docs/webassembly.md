@@ -82,7 +82,7 @@ let reply = page.handle(packet_bytes, page_time, |session, routed| {
 `PageResponse::Frame` holds the JSON body to hand back to the painter.
 `PageResponse::Rejected` carries the status and message for a refused packet,
 and `PageResponse::Closed` reports that the client disconnected.
-`crates/termite-web/src/lib.rs` is a complete host in about 250 lines,
+`crates/termite-web/src/lib.rs` is a complete host in under 300 lines,
 including the exported functions, and `site/demo/termite-web.js` is the
 matching JavaScript.
 
