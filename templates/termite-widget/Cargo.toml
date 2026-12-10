@@ -10,4 +10,4 @@ categories = ["command-line-interface"]
 
 [dependencies]
 # The widget contract (termite::widget_api) arrived in termite-tui 0.5.
-termite-tui = "0.5"
+termite-tui = "0.6"

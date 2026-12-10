@@ -15,4 +15,4 @@ name = "monitoring_dashboard"
 path = "src/lib.rs"
 
 [dependencies]
-termite-tui = "0.5"
+termite-tui = "0.6"

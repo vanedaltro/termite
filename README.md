@@ -447,6 +447,8 @@ viewer, a form wizard and a monitoring dashboard, as single-file
 
 ## What's new
 
+**0.6.0: ready for 1.0.** The API is prepared for the 1.0 freeze: growable Rust types are `#[non_exhaustive]`, every language has a defined public surface checked in CI, errors carry details in every language, and deprecated APIs warn before 0.7 removes them. Upgrading from 0.5 needs small changes, each listed with its migration in the [changelog](CHANGELOG.md). New [cookbook starters](docs/cookbook.md) in Rust, Python and Go, and the website has API references for every language with search. See the [stability policy](docs/stability.md) for the road to 1.0.
+
 **Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
 
 - Unicode text: grapheme clusters everywhere text is measured, wrapped or edited, width profiles with a terminal probe and fallback table, cluster-aware editing with opt-in word movement, and opt-in UAX #14 line breaking ([text handling guide](docs/text-handling.md)).
