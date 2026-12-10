@@ -96,6 +96,10 @@ class EventDriver(ABC):
 
     def call(self, op: str, **fields: Any) -> Any:
         """Send one document request and decode its reply."""
+        call = getattr(self.session, "call", None)
+        if call is not None:
+            # termite_tui.Session.call names the operation in its errors.
+            return call(op, **fields)
         return json.loads(self.session.runtime(json.dumps({"op": op, **fields})))
 
     @abstractmethod

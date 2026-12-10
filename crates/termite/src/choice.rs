@@ -72,9 +72,12 @@ pub enum SelectAppearance {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum SelectValuePolicy {
-    /// Start empty and keep a committed value once one is chosen.
+    /// Start empty and keep a committed value once one is chosen. The
+    /// default. The wire name is `sticky`; `legacy` is still accepted as an
+    /// alias until 0.7.
     #[default]
-    Legacy,
+    #[serde(alias = "legacy")]
+    Sticky,
     /// Offer a first menu row that clears the committed value.
     Clearable,
     /// Always commit an enabled option.
@@ -89,9 +92,12 @@ pub enum SelectValuePolicy {
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum RadioMode {
-    /// Always commit an enabled item and commit on arrow movement.
+    /// Always commit an enabled item and commit on arrow movement. The
+    /// default. The wire name is `commit_on_move`; `legacy` is still accepted
+    /// as an alias until 0.7.
     #[default]
-    Legacy,
+    #[serde(alias = "legacy")]
+    CommitOnMove,
     /// One item that Space, Enter and clicks toggle between checked and unchecked.
     Standalone,
     /// Arrow keys move a cursor and Space, Enter or a click commits it.
@@ -225,7 +231,7 @@ impl Choice {
             button_first: true,
             presentation: SelectPresentation::Inline,
             appearance: SelectAppearance::Compact,
-            value_policy: SelectValuePolicy::Legacy,
+            value_policy: SelectValuePolicy::Sticky,
             search: false,
             prompt: "Choose".to_owned(),
             styled_prompt: None,
@@ -233,7 +239,7 @@ impl Choice {
             blank_cursor: false,
             query: String::new(),
             query_at: None,
-            radio_mode: RadioMode::Legacy,
+            radio_mode: RadioMode::CommitOnMove,
             auto_selected,
         }
     }
@@ -242,7 +248,7 @@ impl Choice {
     /// Both opt-in modes start unchecked unless keys are selected.
     pub fn with_radio_mode(mut self, mode: RadioMode) -> Self {
         self.radio_mode = mode;
-        if mode != RadioMode::Legacy && self.auto_selected {
+        if mode != RadioMode::CommitOnMove && self.auto_selected {
             self.selected.clear();
             self.auto_selected = false;
         }
@@ -256,7 +262,7 @@ impl Choice {
     }
 
     fn radio_opt_in(&self) -> bool {
-        self.kind == ChoiceKind::Radio && self.radio_mode != RadioMode::Legacy
+        self.kind == ChoiceKind::Radio && self.radio_mode != RadioMode::CommitOnMove
     }
 
     fn contains(&self, key: Key) -> bool {
@@ -395,7 +401,7 @@ impl Choice {
     fn select_options_default(&self) -> bool {
         self.presentation == SelectPresentation::Inline
             && self.appearance == SelectAppearance::Compact
-            && self.value_policy == SelectValuePolicy::Legacy
+            && self.value_policy == SelectValuePolicy::Sticky
             && !self.search
             && self.prompt == "Choose"
             && self.styled_prompt.is_none()
@@ -639,7 +645,7 @@ impl Choice {
                 || opt_in
                 || !self.enabled()
                 || !self.selected.is_empty())
-            && (self.radio_mode == RadioMode::Legacy || self.kind == ChoiceKind::Radio)
+            && (self.radio_mode == RadioMode::CommitOnMove || self.kind == ChoiceKind::Radio)
             && (self.radio_mode != RadioMode::Standalone || self.items.len() == 1)
             && (!matches!(self.kind, ChoiceKind::Checkbox | ChoiceKind::Switch)
                 || self.items.len() == 1)
@@ -758,7 +764,7 @@ impl Choice {
                 self.query = old.query.clone();
                 self.query_at = old.query_at;
             }
-            let opted_in = self.floating() || self.value_policy != SelectValuePolicy::Legacy;
+            let opted_in = self.floating() || self.value_policy != SelectValuePolicy::Sticky;
             if opted_in && (!self.expanded || self.selected.is_empty()) {
                 self.normalize_value();
             }
@@ -928,7 +934,7 @@ impl Choice {
         self.set_cursor(enabled[next]);
         self.scroll = self.revealed_offset(rows);
         match (self.kind, self.radio_mode) {
-            (ChoiceKind::Radio, RadioMode::Legacy) => self.activate_cursor(),
+            (ChoiceKind::Radio, RadioMode::CommitOnMove) => self.activate_cursor(),
             // A radio set reports cursor movement and commits only on activation.
             (ChoiceKind::Radio, _) => moved.then_some(WidgetOutcome::Cursor { item: self.cursor }),
             _ => Some(WidgetOutcome::Cursor { item: self.cursor }),

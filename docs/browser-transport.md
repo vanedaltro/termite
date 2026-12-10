@@ -30,7 +30,11 @@ deployments can provide their own transport and access policy.
 
 The version 1 JSON protocol accepts `connect`, `input`, `refresh`,
 `preferences`, `accessibility_action` and `disconnect` messages on
-`POST /session` (see [accessibility](#accessibility) for the second pair). Each successful connection,
+`POST /session`. Version 1 is frozen for the life of ABI 1: an
+incompatible change would add version 2 beside it. The live inspector's
+`{"ok": ...}`/`{"error": ...}` envelope is internal to `termite-web` and
+not part of this protocol. [Accessibility](#accessibility) describes
+`preferences` and `accessibility_action`. Each successful connection,
 input, or refresh reply includes an ordered sequence number, effective
 input modes, the routed result, the current frame if it changed, and the resolved
 `pointer` cursor name or null. A pointer change can arrive without a new frame.

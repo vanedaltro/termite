@@ -16,7 +16,7 @@ a long-term commitment.
 | --- | --- | --- |
 | `termite-tui` (the runtime crate, imported as `termite`) | crates.io | Package version |
 | `termite-render` (the `no_std` alloc-only renderer) | crates.io | Package version, same as `termite-tui` |
-| `termite-tui` Python package (`termite_tui`, `termite_tui.app`) | PyPI | Package version, same as the crates |
+| `termite-tui` Python package (`termite_tui` and its `app`, `widgets`, `testing`, `authoring` and `capture` modules) | PyPI | Package version, same as the crates |
 | Go module `github.com/vanedaltro/termite/bindings/go` | Source tree, resolved by `go get` | Module tag `bindings/go/vX.Y.Z`, same as the crates |
 | C library and headers (`libtermite_ffi`, `termite.h`, `termite.hpp`) | Release archives | Package version and a separate ABI version |
 | Lua module | Source tree and a LuaRocks rockspec on each release | Package version and the ABI version |
@@ -161,10 +161,14 @@ These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
 
 ### Python: what counts as breaking
 
-The public Python API is every name exported from `termite_tui` and
-`termite_tui.app` that does not start with an underscore, together with its
-type hints. The package is checked with `mypy --strict`, so its annotations
-are part of the contract:
+The public Python API is the names in `__all__` of `termite_tui`,
+`termite_tui.app`, `termite_tui.widgets`, `termite_tui.testing`,
+`termite_tui.authoring` and `termite_tui.capture`, with their type hints,
+and the exception classes with their bases. Names that start with an
+underscore and modules not listed here are private. Message text and the
+shape of `Dict[str, Any]` replies are not covered: replies follow the
+protocol rules. The package is checked with `mypy --strict`, so its
+annotations are part of the contract:
 
 - removing or renaming a public class, function, method, attribute,
   message type or keyword argument, or reordering positional parameters,
@@ -173,6 +177,11 @@ are part of the contract:
   correct, type-checked code fail is breaking;
 - adding a keyword argument with a default, a new message type, a new
   widget or a new method is not breaking.
+
+A documented `str` parameter may be narrowed to a `Literal` of its
+documented values in a minor release. The common ones are already
+`Literal` aliases: `Severity`, `ButtonVariant`, `InputType`, `Orientation`,
+`UpdateMode` and `ComposePhase`.
 
 The Python package supports Python 3.9 and later (`requires-python` in
 `bindings/python/pyproject.toml`). Support for a Python version is dropped
@@ -199,7 +208,7 @@ adds the operation.
 
 `termite_abi_version()` returns the ABI version packed into 32 bits: the
 major version in the high 16 bits and the minor version in the low 16
-bits. The current library reports **ABI 1.148**. C++, Python, Go and Lua
+bits. The current library reports **ABI 1.149**. C++, Python, Go and Lua
 expose the same value through `Session::abi_version()`,
 `Session.abi_version`, `ABIVersion()` and `termite.abi_version()`.
 
@@ -229,7 +238,8 @@ run time instead of assuming a package version:
    supports.
 2. For the features that have a bit, test the mask from
    `termite_capabilities()` (for example `TERMITE_CAP_DASHBOARD_DOCUMENT`).
-   The mask keeps its values for the life of ABI 1.
+   The mask is complete. Bits 0 to 62 keep their meaning for the life of
+   ABI 1. Bit 63 is reserved and always zero, and no bit is added.
 3. With ABI 1.100 or later, send the `feature_capabilities` document
    operation. It lists every supported feature by name, including the ones
    added without a mask bit, and the
@@ -257,6 +267,12 @@ runtime, so it follows the ABI rules:
 - requests with unknown operations or extra fields are rejected rather than
   ignored, so a client checks the ABI version or `feature_capabilities`
   before it sends something new;
+- replies may gain keys in a later minor, and clients ignore keys they do
+  not know. Whether an existing key is omitted or `null` does not change.
+  Error message text and key order are not part of the contract. The
+  [protocol page](dashboard-protocol.md#what-abi-1-freezes) lists what
+  ABI 1 freezes, the legacy surface and the request keys that 0.6 still
+  ignores;
 - every registered replay fixture in `tests/fixtures/` must replay through
   Rust, C, C++, Go, Lua and Python with identical replies, release after
   release. That is the regression test for this policy;
@@ -357,8 +373,9 @@ policy for 1.x lines will be set with the 1.0 release.
 
 **Cutting a release.**
 
-1. Bump every published crate and `bindings/python/pyproject.toml` to the new
-   version (`just version-check` fails when they differ), and add a
+1. Bump every published crate, `bindings/python/pyproject.toml` and
+   `termite_tui.__version__` to the new version (`just version-check` fails
+   when they differ), and add a
    `## [X.Y.Z]` section to `CHANGELOG.md` that credits the contributors.
 2. Run the release workflow by hand on the branch (`workflow_dispatch`).
    That is a dry run: it builds the C library archives and the wheels,

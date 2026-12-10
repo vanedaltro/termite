@@ -83,11 +83,9 @@ class LogApp(App[None]):
         yield log
 
     def action_down(self) -> None:
-        # The Python Log has no scroll method yet (docs/benchmarks.md lists
-        # the gap), so this sends the protocol's scroll_log request.
         log = self.query_one("#log", Log)
         self.top = min(self.top + 1, LOG_LINES - 1)
-        log._call("scroll_log", key=log._key, x=0, y=self.top)
+        log.scroll_to(y=self.top)
 
 
 class Counter(App[None]):

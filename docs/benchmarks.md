@@ -309,8 +309,8 @@ same time, which mostly widens the 95th percentiles.
 
 ### Known gaps found while writing the apps
 
-- The Python `Log` widget has no scroll method yet. The benchmark app sends
-  the protocol's `scroll_log` request through the widget's private `_call`.
+- The Python `Log` widget had no scroll method when the apps were written.
+  Since 0.6 the benchmark app scrolls with `Log.scroll_to`.
 - Termite's Rust API has no call to change one table cell in place, so the
   Rust dashboard resubmits its scene each step. The Python `DataTable`
   offers `update_cell`.

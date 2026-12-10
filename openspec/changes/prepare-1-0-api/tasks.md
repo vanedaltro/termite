@@ -59,20 +59,29 @@ Work packages:
 - [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
   fields, on scene nodes and on the kinds of the legacy `input` operation.
   Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
-  sends a stray key.
-- [ ] 1.8 [PROTO] API-22: rename `RadioMode::Legacy` and
+  sends a stray key. Scheduled for 0.7 (D-12). 0.6 groundwork done: ABI
+  1.149 logs ignored keys of no-field operations and `input` kinds as a
+  `protocol` inspector event, and the protocol page documents the rule.
+- [x] 1.8 [PROTO] API-22: rename `RadioMode::Legacy` and
   `SelectValuePolicy::Legacy` to descriptive names, keeping `legacy` as a
   serde alias. Per D-15, report the defaults in `widget_state`.
-- [ ] 1.9 [PY] API-06: add `__all__` to `termite_tui`, `testing`,
+  Done in ABI 1.149: `commit_on_move` and `sticky`, with the
+  `choice-mode-names` replay.
+- [x] 1.9 [PY] API-06: add `__all__` to `termite_tui`, `testing`,
   `authoring` and `capture`, plus the test that compares each module's
   `dir()` with its `__all__`.
-- [ ] 1.10 [PY] API-08: add the `Literal` aliases, `SessionOptions`
+- [x] 1.10 [PY] API-08: add the `Literal` aliases, `SessionOptions`
   (`TypedDict`) and `SupportsRuntime` (Protocol), and use them in the
   signatures.
-- [ ] 1.11 [PY] API-23: `testing.Pilot.advance(seconds)`, Textual key names
+  Done in 0.6: `Severity`, `ButtonVariant`, `InputType`, `Orientation`,
+  `UpdateMode`, `ComposePhase`, `SessionOptions` and `SupportsRuntime`.
+- [x] 1.11 [PY] API-23: `testing.Pilot.advance(seconds)`, Textual key names
   in `press(*keys)`, one `bounds` default and the docstring fix at
   `_app.py:871`.
-- [ ] 1.12 [PY] API-07: make `Log.line_count` read-only and rename
+  Done in 0.6 on `testing.SessionPilot`. The deprecated `testing.Pilot`
+  keeps its millisecond `advance` until 0.7. `bounds` defaults to `False`
+  everywhere.
+- [x] 1.12 [PY] API-07: make `Log.line_count` read-only and rename
   `reactive.stored` to `_stored`.
 - [ ] 1.13 [GO] API-17 and API-24: typed `Error` constants with names; the
   wrong codes at `session.go:201,355` become `ErrUnsupported`. Add
@@ -147,17 +156,19 @@ Work packages:
   `TextDirection` keep a deliberate `#[doc(no_inline)]` root path.
 - [x] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
   root `display_symbol`, and take `WidthProfile` by value.
-- [ ] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
+- [x] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
   `rewrite_type_selectors` through a warning `__getattr__`.
-- [ ] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),
+- [x] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),
   deprecate the `millis=` and flag keywords, and add `InputKind` (with
   `Input` deprecated).
 - [ ] 2.10 [PY] [GO] API-30: deprecate `ScrollView` in both bindings.
+  Python part done in 0.6 (`widgets.ScrollView` warns); the Go part
+  is open.
 - [ ] 2.11 [GO] API-23: forward `ui.Pilot` and `StartHeadless` from
   `tui/tuitest` and deprecate the `ui` copies (D-23).
 - [ ] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
   add `initializer_list` overloads.
-- [ ] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
+- [x] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
@@ -166,15 +177,19 @@ Work packages:
 
 - [ ] 3.1 [PROTO] API-17: `termite_last_error` in ABI 1.149, plus the
   `error_details` feature name. Bindings fill the error detail from it.
-- [ ] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
+- [x] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
   1.64 to 1.140 (D-11), and add the `verify_docs.py` rule.
-- [ ] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,
+- [x] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,
   `TermiteError.op`, module-level `abi_version()`/`capabilities()`, a
   cached `_load`, `Session.call`, and `__version__`.
 - [ ] 3.4 [PY] [GO] API-27: `snapshot_attributed`, the Log and Widget
   scroll methods, `DataTable.move_cursor`/`sort`, and
   `Widget.runtime_key`. Move the tests and benchmarks off private
   attributes.
+  Python part done in 0.6 (`Session.snapshot_attributed`, the Widget
+  and `Log` scroll methods, `DataTable.move_cursor`/`sort`,
+  `Widget.runtime_key`; tests and benchmarks moved off `_key`/`_call`); the
+  Go part is open.
 - [ ] 3.5 [GO] API-27: `tui.MinABIMinor`, a typed `ABIMismatchError`, and
   the `OpenHeadless`/`OpenLive` aliases.
 - [ ] 3.6 [CL] API-27: C++ `snapshot_attributed`,
@@ -204,8 +219,9 @@ Work packages:
 - [ ] 4.5 [DOC] API-22: the "Legacy surface" section, and the protocol
   naming paragraph in `docs/dashboard-protocol.md`. Document
   `set_headless_input_modes`.
-- [ ] 4.6 [DOC] API-30: the "Differences from Textual" table in
+- [x] 4.6 [DOC] API-30: the "Differences from Textual" table in
   `docs/python-apps.md`.
+  Done with the Python package in 0.6.
 - [ ] 4.7 [DOC] Write the 1.0 freeze scope from design.md into
   `docs/stability.md`, and replace the "legacy ABI tests" sentence with
   the real CI job.

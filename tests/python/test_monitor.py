@@ -13,7 +13,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from termite_tui.testing import Pilot
+from termite_tui.testing import SessionPilot
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "examples" / "python"))
@@ -29,7 +29,7 @@ def rust_screen(name):
 
 
 def mounted(columns, rows):
-    pilot = Pilot(columns=columns, rows=rows)
+    pilot = SessionPilot(columns=columns, rows=rows)
     pilot.call("set_wall_time", time=datetime.fromtimestamp(monitor.FIXED_CLOCK, timezone.utc).isoformat())
     app = monitor.Monitor(pilot.call)
     app.mount()
@@ -50,7 +50,7 @@ def test_new_seconds_are_appended_with_the_live_push_op():
         assert [dataset["points"] for dataset in state["datasets"]] == [62, 62, 62], state
         assert state["datasets"][0]["newest"][0] == 0.0, state
         # The next second appends one point per series; the window keeps 62.
-        pilot.advance(1000)
+        pilot.advance(1)
         assert app.tick()
         state = pilot.call("widget_state", key=monitor.NET_CHART)
         assert [dataset["newest"][0] for dataset in state["datasets"]] == [1.0, 1.0, 1.0], state
@@ -58,7 +58,7 @@ def test_new_seconds_are_appended_with_the_live_push_op():
         assert "up 3d 04:12:01" in pilot.screen_text()
         assert not app.tick()
         # The second after that rebuilds the dashboard from the simulation.
-        pilot.advance(1000)
+        pilot.advance(1)
         assert app.tick()
         assert pilot.call("widget_state", key=monitor.NET_CHART)["datasets"][0]["newest"][0] == 2.0
 
@@ -72,7 +72,7 @@ def test_keys_toggle_help_sort_and_pause():
             assert not app.act(action)
         screen = pilot.screen_text()
         assert "close this help" in screen and "PAUSED" in screen, screen
-        pilot.advance(5000)
+        pilot.advance(5)
         assert not app.tick()
         assert app.act(monitor.QUIT)
 

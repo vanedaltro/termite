@@ -18,7 +18,7 @@ from typing import Any, Awaitable, Callable, Dict, Iterator, List, Optional
 
 from termite_tui import Session
 from termite_tui.app import Accessible, App, ComposeResult
-from termite_tui.testing import NEVER, Pilot, SnapshotMismatch, assert_accessibility_snapshot
+from termite_tui.testing import NEVER, SessionPilot, SnapshotMismatch, assert_accessibility_snapshot
 from termite_tui.widgets import Button, Checkbox, Label, Sparkline, Static
 
 SNAPSHOTS = Path(__file__).resolve().parent / "snapshots"
@@ -60,8 +60,8 @@ def test_keyword_arguments_name_and_describe_icon_buttons() -> None:
         level = pilot.accessible("#level")
         assert (level["role"], level["name"]) == ("img", "Input level"), level
         divider = app.query_one("#divider")
-        assert divider.accessible_hidden and divider._key is not None
-        assert str(divider._key) not in nodes_by_id(pilot.accessibility_tree())
+        assert divider.accessible_hidden and divider.runtime_key is not None
+        assert str(divider.runtime_key) not in nodes_by_id(pilot.accessibility_tree())
         assert pilot.accessibility_text() == (
             "Screen: Player\nbutton Play\nbutton Add to favourites\n"
             "Focus: button Play, 1 of 2 controls\n"), pilot.accessibility_text()
@@ -89,7 +89,7 @@ def test_properties_update_the_mounted_tree() -> None:
             ("status", "assertive")
         button.accessible_hidden = True
         pilot.pause()
-        assert str(button._key) not in nodes_by_id(pilot.accessibility_tree())
+        assert str(button.runtime_key) not in nodes_by_id(pilot.accessibility_tree())
         button.accessible = Accessible()
         pilot.pause()
         assert pilot.accessible(button)["name"] == "★"
@@ -112,7 +112,7 @@ def test_relations_and_the_full_override() -> None:
     with app.headless((40, 4)) as pilot:
         hint = app.query_one("#hint")
         node = pilot.accessible("#save")
-        assert node["relations"] == {"described_by": [str(hint._key)]}, node
+        assert node["relations"] == {"described_by": [str(hint.runtime_key)]}, node
         assert node["role_description"] == "toolbar button", node
         assert node["name"] == "Save", node
 
@@ -261,7 +261,7 @@ def test_run_test_pilot_snapshots_and_screen_reader() -> None:
 
 
 def test_accessibility_snapshot_mismatches_and_records() -> None:
-    with tempfile.TemporaryDirectory() as folder, Pilot(columns=20, rows=2) as pilot:
+    with tempfile.TemporaryDirectory() as folder, SessionPilot(columns=20, rows=2) as pilot:
         pilot.call("set_title", title="Snap")
         pilot.call("submit", root={"kind": "button", "key": 1, "text": "★", "action": 1,
                                    "accessible": {"name": "Star"}})
@@ -296,7 +296,9 @@ def test_low_level_session_helpers() -> None:
                         '"action":1,"accessible":{"name":"Close"}}}')
         tree = session.accessibility_tree(bounds=False)
         assert tree["focus"] == 7 and tree["nodes"][1]["name"] == "Close", tree
-        assert session.accessibility_tree(root=7)["nodes"][0]["bounds"] == [0, 0, 20, 3]
+        assert "bounds" not in session.accessibility_tree(root=7)["nodes"][0]
+        tree = session.accessibility_tree(root=7, bounds=True)
+        assert tree["nodes"][0]["bounds"] == [0, 0, 20, 3]
         assert session.accessibility_text(width=12).startswith("Screen:\nTermite\nbutton Close\n")
         assert session.accessibility_text().startswith("Screen: Termite\nbutton Close\n")
         assert session.accessibility_events()["announcements"] == []

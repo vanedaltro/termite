@@ -255,12 +255,12 @@ def test_radio_set_shows_every_option_and_presses_one() -> None:
         assert "(*) medium" in screen and "( ) small" in screen and "( ) large" in screen, screen
         # A click presses the clicked option.
         column, row = row_of(screen, "large")
-        pilot._pilot.click_at(column, row)
+        pilot.click(offset=(column, row))
         pilot.pause()
         assert app.log == [(1, "medium"), (2, "large")], app.log
         assert sizes.pressed_index == 2 and "(*) large" in pilot.screen_text()
         # Pressing the pressed option again changes nothing.
-        pilot._pilot.click_at(column, row)
+        pilot.click(offset=(column, row))
         pilot.pause()
         assert app.log == [(1, "medium"), (2, "large")], app.log
 

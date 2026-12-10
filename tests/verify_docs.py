@@ -12,7 +12,12 @@ when one of them mentions:
 - an ABI minor version newer than the library's, or a "current" ABI that is
   not the library's;
 - a named document feature, in the protocol page's feature table, that
-  differs from `NAMED_FEATURES` in crates/termite/src/document.rs.
+  differs from `NAMED_FEATURES` in crates/termite/src/document.rs;
+- an ABI minor after 1.63 (the last capability mask bit) that a page names
+  but that no `NAMED_FEATURES` entry gives as its first minor, so every
+  feature added without a mask bit is discoverable by name (decision D-11);
+- a `TERMITE_ABI_MAJOR` or `TERMITE_ABI_MINOR` macro in termite.h that
+  differs from the library's ABI version.
 
 Paths that are generated, belong to another project or hold a placeholder
 are skipped (see SKIP_PATHS and PLACEHOLDER). The checks only read files, so
@@ -151,6 +156,7 @@ def check(root):
     identifiers = source_identifiers(root)
     packages, examples = packages_and_examples(root)
     minor = abi_minor(root)
+    mentioned = {}
 
     bases = list(BASES) + sorted(
         starter.relative_to(root).as_posix() + "/"
@@ -216,6 +222,8 @@ def check(root):
                 fail(f"GitHub link to a missing path: {path}", match.start())
 
         for match in re.finditer(r"\bABI (?:version )?1\.(\d+)", text):
+            line = text.count("\n", 0, match.start()) + 1
+            mentioned.setdefault(int(match.group(1)), f"{name}:{line}")
             if int(match.group(1)) > minor:
                 fail(f"ABI 1.{match.group(1)} is newer than the library's ABI 1.{minor}", match.start())
         for match in re.finditer(r"current library reports \*\*ABI 1\.(\d+)\*\*", text):
@@ -223,16 +231,61 @@ def check(root):
                 fail(f"states ABI 1.{match.group(1)} as current; the library reports ABI 1.{minor}",
                      match.start())
     failures += check_feature_table(root)
+    failures += check_minor_names(root, mentioned)
+    failures += check_header_version(root, minor)
     return failures
+
+
+# The last ABI minor that assigned a capability mask bit. Later features are
+# discoverable only through the `feature_capabilities` names.
+LAST_MASK_MINOR = 63
+
+# ABI minors after the mask that add no feature to name, with the reason.
+UNNAMED_MINORS = {
+    100: "added the feature_capabilities operation itself",
+}
+
+
+def named_features(root):
+    """NAMED_FEATURES as {name: first minor}, or None when it is missing."""
+    source = (root / "crates/termite/src/document.rs").read_text(encoding="utf-8")
+    block = re.search(r"pub const NAMED_FEATURES: (?:\[\(&str, u16\); \d+\]|&\[\(&str, u16\)\]) = &?\[(.*?)\];",
+                      source, re.DOTALL)
+    if not block:
+        return None
+    return {name: int(minor) for name, minor in re.findall(r'\("([a-z0-9_]+)", (\d+)\)', block.group(1))}
+
+
+def check_minor_names(root, mentioned):
+    """Every ABI minor after the mask that a page names has a feature name."""
+    code = named_features(root)
+    if code is None:
+        return []
+    named = set(code.values())
+    failures = []
+    for minor, place in sorted(mentioned.items()):
+        if minor > LAST_MASK_MINOR and minor not in named and minor not in UNNAMED_MINORS:
+            failures.append(f"{place}: ABI 1.{minor} has no NAMED_FEATURES entry; name its feature "
+                            "in crates/termite/src/document.rs and the protocol page's table")
+    return failures
+
+
+def check_header_version(root, minor):
+    """termite.h's version macros match termite_abi_version."""
+    header = (root / "crates/termite-ffi/include/termite.h").read_text(encoding="utf-8")
+    found = dict(re.findall(r"^#define TERMITE_ABI_(MAJOR|MINOR) (\d+)$", header, re.MULTILINE))
+    expected = {"MAJOR": "1", "MINOR": str(minor)}
+    if found != expected:
+        return [f"crates/termite-ffi/include/termite.h: TERMITE_ABI_MAJOR/MINOR are {found}, "
+                f"but the library reports ABI 1.{minor}"]
+    return []
 
 
 def check_feature_table(root):
     """The protocol page's named-feature table matches NAMED_FEATURES."""
-    source = (root / "crates/termite/src/document.rs").read_text(encoding="utf-8")
-    block = re.search(r"pub const NAMED_FEATURES: (?:&\[\(&str, u16\)\]|\[\(&str, u16\); \d+\]) = &?\[(.*?)\];", source, re.DOTALL)
-    if not block:
+    code = named_features(root)
+    if code is None:
         return ["crates/termite/src/document.rs: NAMED_FEATURES not found"]
-    code = {name: int(minor) for name, minor in re.findall(r'\("([a-z0-9_]+)", (\d+)\)', block.group(1))}
     page = (root / "docs/dashboard-protocol.md").read_text(encoding="utf-8")
     start = page.find("## Discover document features")
     end = page.find("\n## ", start + 1)

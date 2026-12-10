@@ -1,7 +1,8 @@
 """Check that the published packages share one version and print it.
 
-The published crates (termite-render, termite-tui, termite-tui-ffi) and the
-Python package (bindings/python/pyproject.toml) must all carry the same
+The published crates (termite-render, termite-tui, termite-tui-ffi), the
+Python package (bindings/python/pyproject.toml) and its `__version__`
+(bindings/python/termite_tui/__init__.py) must all carry the same
 version. Exits non-zero, naming each version, when they differ.
 
 termite-render and termite-tui release in lockstep, so termite-tui must pin
@@ -13,6 +14,7 @@ Usage: python3 tests/verify_versions.py [repository root]
 
 from pathlib import Path
 import json
+import re
 import subprocess
 import sys
 
@@ -46,6 +48,11 @@ def main():
     versions = {package["name"]: package["version"] for package in metadata["packages"]
                 if package["name"] in CRATES}
     versions["termite-tui (PyPI)"] = python_version(root / "bindings/python/pyproject.toml")
+    module = (root / "bindings/python/termite_tui/__init__.py").read_text(encoding="utf-8")
+    match = re.search(r'^__version__ = "([^"]+)"$', module, re.M)
+    if match is None:
+        raise SystemExit("bindings/python/termite_tui/__init__.py: no __version__")
+    versions["termite_tui.__version__"] = match.group(1)
     if len(set(versions.values())) != 1:
         listing = ", ".join(f"{name} {version}" for name, version in versions.items())
         print(f"package versions differ: {listing}", file=sys.stderr)

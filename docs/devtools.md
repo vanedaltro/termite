@@ -161,8 +161,13 @@ operations return an error until `devtools_start` runs.
 | `devtools_stylesheet` | | `{"css": source}` |
 | `devtools_apply_stylesheet` | `css` | `applied`, and a `diagnostic` with `message`, `line` and `column` when the edit was rejected |
 
-Event kinds are `input`, `action`, `focus`, `widget`, `inspect` and
-`stylesheet`. `time_ms` uses the session clock, so a headless replay
+Event kinds are `input`, `action`, `focus`, `widget`, `inspect`,
+`stylesheet` and, from ABI 1.149, `protocol`. A `protocol` event has a null
+`key` and a `detail` with the `op` and the `ignored` request keys: keys
+that Termite 0.6 accepts but ignores on an operation, or a legacy `input`
+kind, that takes no fields. Termite 0.7 rejects such keys, so the event
+finds a client's stray keys first (see
+[what ABI 1 freezes](dashboard-protocol.md#what-abi-1-freezes)). `time_ms` uses the session clock, so a headless replay
 reports the same times on every run. When the log is full, the oldest event
 leaves it and `dropped` increases.
 

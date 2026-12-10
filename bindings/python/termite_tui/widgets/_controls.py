@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from typing import (
-    TYPE_CHECKING, Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar, Union,
+    TYPE_CHECKING, Any, ClassVar, Dict, Generic, Iterable, List, Literal, Optional, Sequence, Tuple,
+    TypeVar, Union,
 )
 
 from ..app._message import Message
@@ -15,6 +16,12 @@ if TYPE_CHECKING:
     from ..app._accessibility import AccessibleOptions
 
 V = TypeVar("V")
+
+#: The ``variant`` of :class:`Button`; it adds the class ``-<variant>``.
+ButtonVariant = Literal["default", "primary", "success", "warning", "error"]
+
+#: The ``type`` of :class:`Input`: what text it accepts.
+InputType = Literal["text", "integer", "number"]
 
 
 class _Stateful(Widget):
@@ -98,7 +105,8 @@ class Button(Widget):
             super().__init__()
             self.button = button
 
-    def __init__(self, label: str = "", variant: str = "default", *, name: Optional[str] = None,
+    def __init__(self, label: str = "", variant: ButtonVariant = "default", *,
+                 name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,
                  disabled: bool = False, action: Optional[str] = None,
                  **accessibility: Unpack[AccessibleOptions]) -> None:
@@ -164,7 +172,7 @@ class Input(_Stateful):
             self.value = value
 
     def __init__(self, value: str = "", placeholder: str = "", *, password: bool = False,
-                 restrict: Optional[str] = None, type: str = "text",
+                 restrict: Optional[str] = None, type: InputType = "text",
                  max_length: int = 0, suggestions: Sequence[str] = (),
                  name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None, disabled: bool = False,

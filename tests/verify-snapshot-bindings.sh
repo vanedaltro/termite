@@ -34,6 +34,9 @@ TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
     "${PYTHON:-python3}" tests/python/test_monitor.py
 TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
     "${PYTHON:-python3}" tests/python/test_event_loop.py
+# The public surface: __all__, deprecation warnings and the 0.6 additions.
+TERMITE_LIBRARY="$library" PYTHONPATH="$root/bindings/python" \
+    "${PYTHON:-python3}" -W error::DeprecationWarning tests/python/test_public_api.py
 
 # A C thread wakes a blocking termite_poll and posts messages to it.
 wake_poll="$(mktemp -d)/wake-poll"

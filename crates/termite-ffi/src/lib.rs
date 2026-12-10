@@ -164,7 +164,7 @@ fn map_error(error: Error) -> Status {
 /// The C ABI version: the major version in the high 16 bits and the minor version in the low 16 bits.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 148
+    (1 << 16) | 149
 }
 
 /// The capability bits this library supports (`TERMITE_CAP_*` in `termite.h`).
@@ -805,6 +805,25 @@ mod tests {
             legacy.len() + termite::document::NAMED_FEATURES.len()
         );
         assert_eq!(termite_close(handle), 0);
+    }
+
+    #[test]
+    fn header_version_macros_match_the_library() {
+        let header = include_str!("../include/termite.h");
+        let define = |name: &str| -> u32 {
+            let prefix = format!("#define {name} ");
+            let line = header.lines().find_map(|line| line.strip_prefix(&prefix));
+            line.unwrap_or_else(|| panic!("{name} missing"))
+                .trim()
+                .parse()
+                .unwrap()
+        };
+        let version = termite_abi_version();
+        assert_eq!(define("TERMITE_ABI_MAJOR"), version >> 16);
+        assert_eq!(define("TERMITE_ABI_MINOR"), version & 0xFFFF);
+        // The mask is complete: bit 63 stays reserved and zero for ABI 1.
+        assert_eq!(termite_capabilities() >> 63, 0);
+        assert!(!header.contains("UINT64_C(9223372036854775808)"));
     }
 
     #[test]

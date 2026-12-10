@@ -9,7 +9,7 @@ build with the Rust API, so both APIs must draw the same cells (ABI 1.134).
 """
 
 from termite_tui import TermiteError
-from termite_tui.testing import Pilot
+from termite_tui.testing import SessionPilot
 
 ANNOTATED = {
     "kind": "chart", "key": 1,
@@ -42,13 +42,13 @@ EXPECTED = "\n".join([
 
 
 def test_annotations_draw_the_rust_cells():
-    with Pilot(columns=24, rows=8) as pilot:
+    with SessionPilot(columns=24, rows=8) as pilot:
         pilot.call("submit", root=ANNOTATED)
         assert pilot.screen_text() == EXPECTED, pilot.screen_text()
 
 
 def test_widget_state_reports_ticks_and_annotations():
-    with Pilot(columns=24, rows=8) as pilot:
+    with SessionPilot(columns=24, rows=8) as pilot:
         pilot.call("submit", root=ANNOTATED)
         pilot.call("draw")
         state = pilot.call("widget_state", key=1)
@@ -71,7 +71,7 @@ def test_log_second_axis_and_rejections():
                           "points": [{"x": 1, "y": 1000}, {"x": 0, "y": 0}]}],
         },
     }
-    with Pilot(columns=18, rows=8) as pilot:
+    with SessionPilot(columns=18, rows=8) as pilot:
         pilot.call("submit", root=scene)
         lines = pilot.screen_text().split("\n")
         assert lines[0].endswith("●├1k/s "), lines

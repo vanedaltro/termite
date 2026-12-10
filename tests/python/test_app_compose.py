@@ -15,8 +15,9 @@ from pathlib import Path
 
 from termite_tui.app import (
     App, ComposeResult, MountError, NoMatches, StylesheetError, Widget, WrongType,
-    match_selector, rewrite_type_selectors,
+    match_selector,
 )
+from termite_tui.app._css import rewrite_type_selectors
 from termite_tui.widgets import Button, Footer, Horizontal, Input, Label, Vertical
 
 
@@ -88,7 +89,7 @@ def test_compose_builds_the_scene_json() -> None:
 
 def test_queries_match_ids_classes_and_types() -> None:
     app = Composed()
-    with app.headless(size=(40, 8)):
+    with app.headless(size=(40, 8)) as pilot:
         assert app.query_one("#greeting", Label).renderable == "Hello"
         assert [b.id for b in app.query(".choice")] == ["a", "b"]
         assert [b.id for b in app.query("Button")] == ["a", "b", "open"]
@@ -112,8 +113,8 @@ def test_queries_match_ids_classes_and_types() -> None:
         else:
             raise AssertionError("a wrong type must raise WrongType")
         # The protocol's own query sees the same ids and the Python type classes.
-        labels = [label._key for label in app.query(Label)]
-        assert len(labels) == 2 and app._call("query", selector=".Label")["keys"] == labels
+        labels = [label.runtime_key for label in app.query(Label)]
+        assert len(labels) == 2 and pilot.call("query", selector=".Label")["keys"] == labels
 
 
 def test_classes_change_with_a_keyed_resubmission() -> None:
@@ -121,17 +122,17 @@ def test_classes_change_with_a_keyed_resubmission() -> None:
     app.operation_log = []
     with app.headless(size=(40, 8)) as pilot:
         button = app.query_one("#a", Button)
-        key = button._key
+        key = button.runtime_key
         app.operation_log.clear()
         button.add_class("selected")
         pilot.pause()
         submits = [op for op in app.operation_log if op["op"] == "submit"]
         assert len(submits) == 1, app.operation_log
-        assert button._key == key, "keys stay stable across re-renders"
-        assert key in app._call("query", selector=".selected")["keys"]
+        assert button.runtime_key == key, "keys stay stable across re-renders"
+        assert key in pilot.call("query", selector=".selected")["keys"]
         button.toggle_class("selected")
         pilot.pause()
-        assert app._call("query", selector=".selected")["keys"] == []
+        assert pilot.call("query", selector=".selected")["keys"] == []
         assert not button.has_class("selected")
         button.display = False
         pilot.pause()
@@ -173,7 +174,7 @@ label { content: "Input"; }
         assert ".Card .Label { color: #ff0000; }" in css, css
         title = app.query_one(".title")
         cell = pilot.call("inspect_cell", column=0, row=1)
-        assert cell["owner"] == title._key and cell["foreground"] == 0x01FF0000, cell
+        assert cell["owner"] == title.runtime_key and cell["foreground"] == 0x01FF0000, cell
 
 
 def test_invalid_input_is_reported() -> None:
