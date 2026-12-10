@@ -23,6 +23,15 @@ from typing import (
     TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Sequence, TypedDict, Union,
 )
 
+if sys.version_info < (3, 11):
+    warnings.warn(
+        "termite-tui 0.7 drops Python %d.%d, which no longer receives security fixes "
+        "upstream; termite-tui 0.7 and 1.0 need Python 3.11 or later"
+        % sys.version_info[:2],
+        FutureWarning,
+        stacklevel=2,
+    )
+
 #: The package version; the crates and the C library of a release share it.
 __version__ = "0.6.0"
 

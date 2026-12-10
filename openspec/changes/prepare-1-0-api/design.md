@@ -1532,6 +1532,10 @@ every decision, D-1 to D-30. Where a recommendation depends on a condition:
 30. **Python 3.9.** (API-29)
     - **Recommendation:** drop it in 0.7, so that 1.0 starts at Python
       3.10.
+    - **Answer (revised 2026-12-10):** Python 3.10 also reached its end of
+      life in October 2026, and 3.15 is out, so 0.7 raises the floor to
+      **Python 3.11** and CI tests 3.11 to 3.15. 0.6 keeps 3.9 and 3.10
+      working, warns about them on import, and adds 3.14 and 3.15 to CI.
 
 ## Post-1.0 additive backlog
 

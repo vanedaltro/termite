@@ -580,11 +580,12 @@ operations, so clients built against an older 1.x ABI keep working.
   and `tui.Node.IDValue` (use `Node.GetID`). The deprecated identifiers
   forward to their replacements and carry `Deprecated:` comments, so
   `staticcheck` and `gopls` flag their uses.
+- Python 3.9 and 3.10, which no longer receive security fixes upstream.
+  Importing `termite_tui` on them raises a `FutureWarning`; 0.7 requires
+  Python 3.11 or later. CI now also tests Python 3.14 and 3.15.
 
-### Deprecated
-
-Each item below still works in 0.6 with a compiler warning and is removed
-in 0.7.
+The Rust items below still work in 0.6 with a compiler warning and are
+removed in 0.7.
 
 - The basic Rust event model (D-1): `Input`, `Session::inject` and
   `Session::poll`. Use `Session::inject_interaction` with an
