@@ -88,17 +88,21 @@ public:
     }
 
     // Replace the view with a node tree (termite_submit).
+    // Legacy (ABI 1.0), frozen but supported: prefer runtime() with submit.
     void submit(std::span<const TermiteNode> nodes) {
         if (nodes.size() > UINT32_MAX) throw Error(TERMITE_INVALID_ARGUMENT);
         check(termite_submit(handle_, nodes.data(), static_cast<uint32_t>(nodes.size())));
     }
 
     // Handle one input as if the terminal had sent it (termite_inject).
+    // Legacy (ABI 1.0), frozen but supported: prefer inject_interaction.
     void inject(uint32_t kind, uint16_t columns = 0, uint16_t rows = 0) {
         check(termite_inject(handle_, kind, columns, rows));
     }
 
     // Wait up to timeout for the next input and handle it (termite_poll).
+    // Legacy (ABI 1.0), frozen but supported: prefer poll_interaction with
+    // pointer_boundaries.
     TermiteEvent poll(std::chrono::milliseconds timeout) {
         if (timeout.count() < 0 || timeout.count() > UINT32_MAX)
             throw Error(TERMITE_INVALID_ARGUMENT);
@@ -111,6 +115,8 @@ public:
     void draw() { check(termite_draw(handle_)); }
 
     // The bytes of the last draw in the termite_snapshot encoding.
+    // Legacy (ABI 1.0), frozen but supported: prefer the attributed
+    // snapshot or snapshot_text.
     std::vector<uint8_t> snapshot() {
         size_t size = 0;
         check(termite_snapshot(handle_, nullptr, 0, &size));

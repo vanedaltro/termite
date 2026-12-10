@@ -48,10 +48,12 @@ def main():
     assert all(bit > 0 and bit & (bit - 1) == 0 for bit in declared.values())
     assert len(set(declared.values())) == len(declared)
     expected = dict(declared, mask=sum(declared.values()))
+    # The mask is complete: bit 63 is reserved and zero for the life of ABI 1.
+    assert expected["mask"] >> 63 == 0 and expected["mask"] == (1 << 63) - 1
 
     api = termite_tui._load()
     version = api.termite_abi_version()
-    assert version >> 16 == 1 and (version & 0xFFFF) >= 148
+    assert version >> 16 == 1 and (version & 0xFFFF) >= 149
     python = {name: value for name, value in vars(termite_tui).items() if name.startswith("CAP_")}
     compare("Python", expected, dict(python, mask=api.termite_capabilities()))
 

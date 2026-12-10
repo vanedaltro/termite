@@ -251,6 +251,9 @@ func (session *Session) Close() error {
 
 // Submit replaces the view with a tree of 1 to 65,536 nodes in parent
 // order, whose texts total at most 1 MiB.
+//
+// Legacy (ABI 1.0), frozen but supported: prefer Runtime with the submit
+// operation.
 func (session *Session) Submit(nodes []Node) error {
 	if len(nodes) == 0 || len(nodes) > 65536 {
 		return Error(C.TERMITE_INVALID_ARGUMENT)
@@ -294,6 +297,9 @@ func (session *Session) Submit(nodes []Node) error {
 // Inject handles one input (Tab, BackTab, Enter, Escape, Interrupt, Resize
 // or Pointer) as if the terminal had sent it. Resize takes the new size and
 // Pointer the clicked cell. Read the outcome with Poll.
+//
+// Legacy (ABI 1.0), frozen but supported: prefer the inject_interaction
+// operation.
 func (session *Session) Inject(kind uint32, columns, rows uint16) error {
 	return session.call(func(handle C.TermiteHandle) error {
 		return check(C.termite_inject(handle, C.uint32_t(kind), C.uint16_t(columns), C.uint16_t(rows)))
@@ -302,6 +308,9 @@ func (session *Session) Inject(kind uint32, columns, rows uint16) error {
 
 // Poll waits up to timeoutMs milliseconds for the next input and handles it.
 // With nothing to handle it reports an Idle event.
+//
+// Legacy (ABI 1.0), frozen but supported: prefer the poll_interaction
+// operation with pointer_boundaries set.
 func (session *Session) Poll(timeoutMs uint32) (Event, error) {
 	var event C.TermiteEvent
 	err := session.call(func(handle C.TermiteHandle) error {
@@ -318,6 +327,9 @@ func (session *Session) Draw() error {
 
 // Snapshot returns the last drawn frame in the termite_snapshot encoding
 // (see termite.h); it is empty before the first Draw.
+//
+// Legacy (ABI 1.0), frozen but supported: prefer the attributed snapshot or
+// the snapshot_text operation.
 func (session *Session) Snapshot() ([]byte, error) {
 	var bytes []byte
 	err := session.call(func(handle C.TermiteHandle) error {

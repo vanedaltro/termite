@@ -1110,3 +1110,26 @@ fn the_gallery_matches_its_semantic_snapshots() {
     assert_text_snapshot("accessibility-gallery.json", &tree);
     assert_text_snapshot("accessibility-gallery.txt", &text);
 }
+
+#[test]
+fn an_absent_override_keeps_the_derived_text_and_an_empty_one_is_sent() {
+    // D-28: absent or null means derived; an empty string replaces the
+    // derived text with an empty one.
+    let mut session = session(20, 4);
+    submit(
+        &mut session,
+        json!({"kind": "column", "key": 1, "children": [
+            {"kind": "button", "key": 2, "text": "Save", "action": 1,
+             "accessible": {"description": "Writes the file"}},
+            {"kind": "button", "key": 3, "text": "Save", "action": 1,
+             "accessible": {"name": null}},
+            {"kind": "button", "key": 4, "text": "Save", "action": 1,
+             "accessible": {"name": "", "description": ""}}]}),
+    );
+    let tree = tree(&mut session);
+    assert_eq!(node(&tree, "2")["name"], "Save");
+    assert_eq!(node(&tree, "2")["description"], "Writes the file");
+    assert_eq!(node(&tree, "3")["name"], "Save");
+    assert_eq!(node(&tree, "4")["name"], "");
+    assert_eq!(node(&tree, "4")["description"], "");
+}

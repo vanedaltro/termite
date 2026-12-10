@@ -91,6 +91,10 @@ static void read_node(lua_State *lua, TermiteNode *node) {
     lua_pop(lua, 1);
 }
 
+/* session:submit, session:inject, session:poll and session:snapshot wrap the
+ * legacy ABI 1.0 calls: frozen and supported, but new code uses
+ * session:runtime with submit, inject_interaction, poll_interaction and
+ * snapshot_text. */
 static int submit(lua_State *lua) {
     TermiteHandle handle = *session(lua);
     luaL_checktype(lua, 2, LUA_TTABLE);
