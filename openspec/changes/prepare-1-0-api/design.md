@@ -1370,6 +1370,15 @@ they keep working forever.
 
 The tasks refer to these as D-1 to D-30.
 
+**Answers (2026-12-10).** The maintainer accepted the recommendation for
+every decision, D-1 to D-30. Where a recommendation depends on a condition:
+
+- D-22: no vanity domain has been named, so option (b) applies:
+  `github.com/vanedaltro/termite/bindings/go` is the permanent import path,
+  unless a domain is chosen before the release candidate.
+- D-8: the opaque `Cell` and non-exhaustive `Style` land in 0.7; the full
+  style merge only if there is capacity, as recommended.
+
 1. **Does the basic `Input`/`Event`/`Session::poll`/`inject(Input)` model
    survive 1.0?** (API-13)
    - Options:
