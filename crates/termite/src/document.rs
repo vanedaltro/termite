@@ -4517,7 +4517,7 @@ pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentEr
         && let Some((op, ignored)) = ignored_fields(request)
     {
         session.record_devtools(
-            crate::DevtoolsEventKind::Protocol,
+            crate::devtools::DevtoolsEventKind::Protocol,
             None,
             || json!({ "op": op, "ignored": ignored }),
         );
@@ -6100,7 +6100,7 @@ fn component(node: MountedComponent) -> Value {
             "kind": node.kind.as_str(), "parent": node.parent })
 }
 
-fn geometry(frame: &crate::Frame, entry: &Geometry) -> Value {
+fn geometry(frame: &crate::RenderedFrame, entry: &Geometry) -> Value {
     fn rect(rect: Rect) -> [i64; 4] {
         [
             rect.x.into(),

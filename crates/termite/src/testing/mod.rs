@@ -19,7 +19,7 @@
 //! # }
 //! ```
 //!
-//! A snapshot is the frame's [`snapshot_text`](crate::Frame::snapshot_text):
+//! A snapshot is the frame's [`snapshot_text`](crate::RenderedFrame::snapshot_text):
 //! one line per row of symbols, one style letter per cell and a legend of the
 //! letters' colors and attributes. Headless sessions use a fixed size, the
 //! default theme unless the test sets another, and a virtual clock that starts
@@ -390,7 +390,7 @@ fn remove_stale(path: &Path) -> Result<(), SnapshotError> {
 /// calling crate, and panic with a readable cell diff when they differ.
 ///
 /// The first argument is a [`Session`](crate::Session), a
-/// [`Pilot`](crate::testing::Pilot), a [`Frame`](crate::Frame) or a mutable
+/// [`Pilot`](crate::testing::Pilot), a [`RenderedFrame`](crate::RenderedFrame) or a mutable
 /// reference to one. See [`Snapshots`](crate::testing::Snapshots) for another
 /// directory, SVG companions or an explicit update mode.
 ///

@@ -75,7 +75,7 @@ mod tests {
     use super::terminal_update;
     use crate::{Input, Node, Session, Size, Theme};
 
-    fn frame(session: &mut Session, text: &str) -> crate::Frame {
+    fn frame(session: &mut Session, text: &str) -> crate::RenderedFrame {
         session.submit(Node::label(1, text)).unwrap();
         session.draw().unwrap()
     }
