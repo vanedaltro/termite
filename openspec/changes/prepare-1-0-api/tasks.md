@@ -22,7 +22,7 @@ Work packages:
 
 ## 0. Decisions
 
-- [ ] 0.1 Record an answer to each of decisions D-1 to D-30 in design.md,
+- [x] 0.1 Record an answer to each of decisions D-1 to D-30 in design.md,
   and change the tasks below that depend on an answer.
 
 ## 1. Breaking changes (must land before the release candidate)
