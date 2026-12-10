@@ -10,6 +10,45 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Added
 
+- API drift checks for 1.0 (API-19, API-01): a new `api-drift` CI job
+  compares the public API of every language with committed baselines and
+  fails with the diff and the command that regenerates it:
+  - `cargo public-api` snapshots of `termite-tui` and `termite-render`,
+    with default and with all features, under `tests/public-api` (tool
+    0.53.0 and the nightly toolchain pinned);
+  - the non_exhaustive rule: every public enum, and every public struct
+    with a public field, is `#[non_exhaustive]` or listed with its reason
+    in `tests/public-api/exhaustive.txt`;
+  - `cargo semver-checks check-release` (0.52.0) against the last release
+    tag;
+  - Python (`__all__` with signatures) and Go (exported declarations)
+    surface snapshots, read the way the website's API reference reads them;
+  - `crates/termite-ffi/termite.symbols`, the 20 exported C functions,
+    compared with `termite.h`, the Rust exports and, in the `consumers`
+    job, the built library's symbols.
+
+  `just api-check` runs them locally, `just api-snapshots` regenerates the
+  baselines after an intended change, and `just semver` runs
+  cargo-semver-checks.
+- ABI 1 struct layouts are asserted: compile-time size and offset checks of
+  `TermiteNode`, `TermiteStyle` and `TermiteEvent` in
+  `crates/termite-ffi/src/wire.rs` and in `tests/c/abi_layout.c`, which the
+  `consumers` job builds against the current and the ABI 1.0 `termite.h`,
+  and a `ctypes` size test in the Python public API tests.
+- `tests/verify_docs.py` checks that every scene protocol operation is
+  named in `docs/`, and that the new release-to-ABI table in
+  `docs/stability.md` matches the library and the release tags.
+- `docs/stability.md` writes down the 1.0 freeze scope for every language,
+  the API checks, the C status-code table and its rule, the release-to-ABI
+  table, the legacy surface, a "Header-only C and C++" section, the Go
+  module path and major-version model (decisions D-21 and D-22) with
+  release candidate tags, the Lua surface, the version floor of each
+  language, the deprecation schedule to 1.0, the release candidate steps
+  and the outcome of decisions D-1 to D-30. `CONTRIBUTING.md` gains the
+  matching rules for API changes, new public types, deprecations and
+  protocol naming. The protocol page gains a naming rule for operations,
+  and `set_headless_input_modes` is documented.
+
 - Rust API consolidation for 1.0 (API-04, API-10, API-12 to API-16, API-33,
   decisions D-1 to D-10):
   - one `_with(options)` form per `Session` operation:
@@ -342,6 +381,15 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite_snapshot` in `termite.h`, and the matching `submit`, `inject`,
   `poll` and `snapshot` wrappers of Python, Go, C++ and Lua, point to their
   replacements. They keep working for the life of ABI 1.
+
+- `termite.h` comments (API-32): `termite_capabilities` describes the mask
+  instead of carrying `termite_runtime`'s request rules, `TermiteStyle.bold`
+  says that only 0 and 1 are accepted, `termite_close` says that a session
+  still open at owner-thread exit is closed then, and `termite_waker` says
+  not to rely on the waker id equaling the handle. No declaration changed.
+- The protocol page's legacy table names the real replacement for
+  `termite_poll`: `poll_interaction`, or
+  `poll_interaction_with_pointer_boundaries` for hover enter and leave.
 
 ### Deprecated
 

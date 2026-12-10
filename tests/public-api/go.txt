@@ -1,0 +1,2442 @@
+## github.com/vanedaltro/termite/bindings/go
+const github.com/vanedaltro/termite/bindings/go::LoopWake, … LoopNextDeadline
+    const (
+        LoopWake = uint64(C.TERMITE_LOOP_WAKE)
+        LoopPost = uint64(C.TERMITE_LOOP_POST)
+        LoopWaitFD = uint64(C.TERMITE_LOOP_WAIT_FD)
+        LoopWaitHandle = uint64(C.TERMITE_LOOP_WAIT_HANDLE)
+        LoopNextDeadline = uint64(C.TERMITE_LOOP_NEXT_DEADLINE)
+    )
+const github.com/vanedaltro/termite/bindings/go::Row, … Targeted
+    const (
+        Row = C.TERMITE_ROW
+        Column = C.TERMITE_COLUMN
+        Label = C.TERMITE_LABEL
+        Button = C.TERMITE_BUTTON
+        Root = ^uint32(0)
+        Tab = C.TERMITE_TAB
+        BackTab = C.TERMITE_BACK_TAB
+        Enter = C.TERMITE_ENTER
+        Resize = C.TERMITE_RESIZE
+        Pointer = C.TERMITE_POINTER
+        Escape = C.TERMITE_ESCAPE
+        Interrupt = C.TERMITE_INTERRUPT
+        Idle = C.TERMITE_IDLE
+        Updated = C.TERMITE_UPDATED
+        Resized = C.TERMITE_RESIZED
+        Action = C.TERMITE_ACTION
+        Quit = C.TERMITE_QUIT
+        Targeted = C.TERMITE_TARGETED
+    )
+const github.com/vanedaltro/termite/bindings/go::CapabilityDashboardDocument, … CapabilityFooterActions
+    const (
+        CapabilityDashboardDocument = C.TERMITE_CAP_DASHBOARD_DOCUMENT
+        CapabilityInteractionDocument = C.TERMITE_CAP_INTERACTION_DOCUMENT
+        CapabilityContentDocument = C.TERMITE_CAP_CONTENT_DOCUMENT
+        CapabilityTransportOptions = C.TERMITE_CAP_TRANSPORT_OPTIONS
+        CapabilityPointerBoundaries = C.TERMITE_CAP_POINTER_BOUNDARIES
+        CapabilityFocusEvents = C.TERMITE_CAP_FOCUS_EVENTS
+        CapabilityScreenModes = C.TERMITE_CAP_SCREEN_MODES
+        CapabilityHelpPanels = C.TERMITE_CAP_HELP_PANELS
+        CapabilityMessageRouting = C.TERMITE_CAP_MESSAGE_ROUTING
+        CapabilityReactiveState = C.TERMITE_CAP_REACTIVE_STATE
+        CapabilityScrollRegions = C.TERMITE_CAP_SCROLL_REGIONS
+        CapabilityScrollbars = C.TERMITE_CAP_SCROLLBARS
+        CapabilityScrollbarInteraction = C.TERMITE_CAP_SCROLLBAR_INTERACTION
+        CapabilityScrollbarStylesheet = C.TERMITE_CAP_SCROLLBAR_STYLESHEET
+        CapabilityThemePalettes = C.TERMITE_CAP_THEME_PALETTES
+        CapabilityBorderCaptions = C.TERMITE_CAP_BORDER_CAPTIONS
+        CapabilityPointerShapes = C.TERMITE_CAP_POINTER_SHAPES
+        CapabilityForceScroll = C.TERMITE_CAP_FORCE_SCROLL
+        CapabilitySessionSubtitle = C.TERMITE_CAP_SESSION_SUBTITLE
+        CapabilityTerminalSuspension = C.TERMITE_CAP_TERMINAL_SUSPENSION
+        CapabilityOutputRouting = C.TERMITE_CAP_OUTPUT_ROUTING
+        CapabilityTimerControl = C.TERMITE_CAP_TIMER_CONTROL
+        CapabilityWorkerGroups = C.TERMITE_CAP_WORKER_GROUPS
+        CapabilityWorkerProgress = C.TERMITE_CAP_WORKER_PROGRESS
+        CapabilityTableLabels = C.TERMITE_CAP_TABLE_LABELS
+        CapabilityStyledTableCells = C.TERMITE_CAP_STYLED_TABLE_CELLS
+        CapabilityTableRowHeights = C.TERMITE_CAP_TABLE_ROW_HEIGHTS
+        CapabilityTableRowStyles = C.TERMITE_CAP_TABLE_ROW_STYLES
+        CapabilityTableSortAndWidths = C.TERMITE_CAP_TABLE_SORT_AND_WIDTHS
+        CapabilityFieldValidators = C.TERMITE_CAP_FIELD_VALIDATORS
+        CapabilityInputTemplates = C.TERMITE_CAP_INPUT_TEMPLATES
+        CapabilityValidationEvents = C.TERMITE_CAP_VALIDATION_EVENTS
+        CapabilityPatternValidators = C.TERMITE_CAP_PATTERN_VALIDATORS
+        CapabilityHostValidators = C.TERMITE_CAP_HOST_VALIDATORS
+        CapabilityLogOperations = C.TERMITE_CAP_LOG_OPERATIONS
+        CapabilityLogWrap = C.TERMITE_CAP_LOG_WRAP
+        CapabilityLogLineLimit = C.TERMITE_CAP_LOG_LINE_LIMIT
+        CapabilityLogTextFormat = C.TERMITE_CAP_LOG_TEXT_FORMAT
+        CapabilityLogReprHighlight = C.TERMITE_CAP_LOG_REPR_HIGHLIGHT
+        CapabilityLogHighlightRules = C.TERMITE_CAP_LOG_HIGHLIGHT_RULES
+        CapabilityLogRenderable = C.TERMITE_CAP_LOG_RENDERABLE
+        CapabilityLogWriteScroll = C.TERMITE_CAP_LOG_WRITE_SCROLL
+        CapabilityLogWidthOptions = C.TERMITE_CAP_LOG_WIDTH_OPTIONS
+        CapabilityLogDeferredWrites = C.TERMITE_CAP_LOG_DEFERRED_WRITES
+        CapabilityLogAnimatedScroll = C.TERMITE_CAP_LOG_ANIMATED_SCROLL
+        CapabilityComponentQueries = C.TERMITE_CAP_COMPONENT_QUERIES
+        CapabilityTimerMissedTicks = C.TERMITE_CAP_TIMER_MISSED_TICKS
+        CapabilityTimerDiagnostics = C.TERMITE_CAP_TIMER_DIAGNOSTICS
+        CapabilityWorkerStates = C.TERMITE_CAP_WORKER_STATES
+        CapabilityReactiveRefresh = C.TERMITE_CAP_REACTIVE_REFRESH
+        CapabilityTableCellGeometry = C.TERMITE_CAP_TABLE_CELL_GEOMETRY
+        CapabilityTableCursorStyle = C.TERMITE_CAP_TABLE_CURSOR_STYLE
+        CapabilityTableCursorMovement = C.TERMITE_CAP_TABLE_CURSOR_MOVEMENT
+        CapabilityTableClickActivation = C.TERMITE_CAP_TABLE_CLICK_ACTIVATION
+        CapabilityTableAnimatedReveal = C.TERMITE_CAP_TABLE_ANIMATED_REVEAL
+        CapabilityAttributedSnapshot = C.TERMITE_CAP_ATTRIBUTED_SNAPSHOT
+        CapabilityAttributedText = C.TERMITE_CAP_ATTRIBUTED_TEXT
+        CapabilityTabStrip = C.TERMITE_CAP_TAB_STRIP
+        CapabilityCalendarEvents = C.TERMITE_CAP_CALENDAR_EVENTS
+        CapabilityCalendarPresentation = C.TERMITE_CAP_CALENDAR_PRESENTATION
+        CapabilityLineGauge = C.TERMITE_CAP_LINE_GAUGE
+        CapabilitySparklinePresentation = C.TERMITE_CAP_SPARKLINE_PRESENTATION
+        CapabilityFooterActions = C.TERMITE_CAP_FOOTER_ACTIONS
+    )
+var github.com/vanedaltro/termite/bindings/go::ErrInvalidOutput
+    var ErrInvalidOutput = errors.New("termite: output is not valid UTF-8")
+func github.com/vanedaltro/termite/bindings/go::ABIVersion
+    func ABIVersion() uint32
+func github.com/vanedaltro/termite/bindings/go::Capabilities
+    func Capabilities() uint64
+func github.com/vanedaltro/termite/bindings/go::EventLoopFeatures
+    func EventLoopFeatures() uint64
+type github.com/vanedaltro/termite/bindings/go::Error
+    type Error int32
+method github.com/vanedaltro/termite/bindings/go::Error.Error
+    func (status Error) Error() string
+type github.com/vanedaltro/termite/bindings/go::Event
+    type Event struct {
+        Kind uint32
+        Action uint64
+        Columns, Rows uint16
+    }
+type github.com/vanedaltro/termite/bindings/go::Node
+    type Node struct {
+        Key, Action uint64
+        Kind, Parent uint32
+        Text string
+        Disabled bool
+        Style *Style
+    }
+type github.com/vanedaltro/termite/bindings/go::OutputWriter
+    type OutputWriter struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go::NewOutputWriter
+    func NewOutputWriter(session *Session, stream string) *OutputWriter
+method github.com/vanedaltro/termite/bindings/go::OutputWriter.Write
+    func (writer *OutputWriter) Write(data []byte) (int, error)
+type github.com/vanedaltro/termite/bindings/go::Posted
+    type Posted struct {
+        Tag uint64 `json:"tag"`
+        Payload *string `json:"payload"`
+    }
+type github.com/vanedaltro/termite/bindings/go::Scene
+    type Scene map[string]any
+func github.com/vanedaltro/termite/bindings/go::ColumnNode
+    func ColumnNode(key uint64, children ...Scene) Scene
+func github.com/vanedaltro/termite/bindings/go::LabelNode
+    func LabelNode(key uint64, text string, style *Style) Scene
+func github.com/vanedaltro/termite/bindings/go::RowNode
+    func RowNode(key uint64, children ...Scene) Scene
+func github.com/vanedaltro/termite/bindings/go::TableRow
+    func TableRow(key uint64, cells map[uint64]string) Scene
+type github.com/vanedaltro/termite/bindings/go::Session
+    type Session struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go::Open
+    func Open(headless bool, columns, rows uint16) (*Session, error)
+func github.com/vanedaltro/termite/bindings/go::OpenWithOptions
+    func OpenWithOptions(document []byte) (*Session, error)
+method github.com/vanedaltro/termite/bindings/go::Session.Close
+    func (session *Session) Close() error
+method github.com/vanedaltro/termite/bindings/go::Session.Draw
+    func (session *Session) Draw() error
+method github.com/vanedaltro/termite/bindings/go::Session.Inject
+    func (session *Session) Inject(kind uint32, columns, rows uint16) error
+method github.com/vanedaltro/termite/bindings/go::Session.NextDeadline
+    func (session *Session) NextDeadline() (time.Duration, bool, error)
+method github.com/vanedaltro/termite/bindings/go::Session.Poll
+    func (session *Session) Poll(timeoutMs uint32) (Event, error)
+method github.com/vanedaltro/termite/bindings/go::Session.PollPosted
+    func (session *Session) PollPosted() (*Posted, error)
+method github.com/vanedaltro/termite/bindings/go::Session.RegisterSyntaxGrammar
+    func (session *Session) RegisterSyntaxGrammar(name string, language unsafe.Pointer) error
+method github.com/vanedaltro/termite/bindings/go::Session.Runtime
+    func (session *Session) Runtime(request []byte) ([]byte, error)
+method github.com/vanedaltro/termite/bindings/go::Session.Snapshot
+    func (session *Session) Snapshot() ([]byte, error)
+method github.com/vanedaltro/termite/bindings/go::Session.Submit
+    func (session *Session) Submit(nodes []Node) error
+method github.com/vanedaltro/termite/bindings/go::Session.WaitHandle
+    func (session *Session) WaitHandle() (uintptr, error)
+method github.com/vanedaltro/termite/bindings/go::Session.Waker
+    func (session *Session) Waker() (*Waker, error)
+type github.com/vanedaltro/termite/bindings/go::Style
+    type Style struct {
+        Foreground, Background uint32
+        Bold bool
+    }
+type github.com/vanedaltro/termite/bindings/go::Waker
+    type Waker struct {
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go::Waker.Post
+    func (waker *Waker) Post(tag uint64, payload []byte) error
+method github.com/vanedaltro/termite/bindings/go::Waker.Wake
+    func (waker *Waker) Wake() error
+## github.com/vanedaltro/termite/bindings/go/tui
+const github.com/vanedaltro/termite/bindings/go/tui::BaseStylesheet
+    const BaseStylesheet = "header { dock: top; }\nfooter { dock: bottom; }\n"
+var github.com/vanedaltro/termite/bindings/go/tui::ErrClosed, … ErrUnknownID
+    var (
+        ErrClosed = errors.New("tui: the app is closed")
+        ErrRunning = errors.New("tui: Run owns the event loop")
+        ErrAlreadyRan = errors.New("tui: Run was already called on this app")
+        ErrUnknownID = errors.New("tui: no mounted node has this id")
+    )
+var github.com/vanedaltro/termite/bindings/go/tui::DefaultTokens
+    var DefaultTokens = map[string]uint32{
+        "accent": 0x61D6CF, "primary": 0x81B6FF, "secondary": 0x93A7CC,
+        "foreground": 0xE6EDF5, "background": 0x151A22, "surface": 0x202834,
+        "panel": 0x283547, "boost": 0x36465C, "success": 0x81D697,
+        "warning": 0xF2C36E, "error": 0xFF8F92, "muted": 0x9AA8B8,
+    }
+var github.com/vanedaltro/termite/bindings/go/tui::Roles
+    var Roles = []string{
+        "application", "dialog", "alertdialog", "region", "group", "banner", "contentinfo",
+        "heading", "text", "paragraph", "button", "checkbox", "switch", "radio", "radiogroup",
+        "combobox", "listbox", "option", "list", "listitem", "tree", "treeitem", "table", "grid",
+        "row", "columnheader", "rowheader", "cell", "gridcell", "tablist", "tab", "tabpanel",
+        "textbox", "searchbox", "document", "log", "status", "alert", "timer", "progressbar",
+        "meter", "slider", "img", "figure", "separator", "scrollbar", "toolbar", "menu", "menuitem",
+        "tooltip", "none",
+    }
+func github.com/vanedaltro/termite/bindings/go/tui::CheckLive
+    func CheckLive(live Politeness) error
+func github.com/vanedaltro/termite/bindings/go/tui::CheckRole
+    func CheckRole(role string) error
+func github.com/vanedaltro/termite/bindings/go/tui::Compose
+    func Compose(phase ComposePhase, text string, caret int) map[string]any
+func github.com/vanedaltro/termite/bindings/go/tui::Float
+    func Float(v float64) *float64
+func github.com/vanedaltro/termite/bindings/go/tui::JSON
+    func JSON(root Node) ([]byte, error)
+func github.com/vanedaltro/termite/bindings/go/tui::ParseKey
+    func ParseKey(name string) (map[string]any, error)
+func github.com/vanedaltro/termite/bindings/go/tui::Text
+    func Text(text string) map[string]any
+type github.com/vanedaltro/termite/bindings/go/tui::Accessibility
+    type Accessibility struct {
+        Name string
+        Description string
+        Role string
+        Live Politeness
+        Hidden bool
+        ValueText string
+        RoleDescription string
+        LabelledBy, DescribedBy, Controls string
+    }
+method github.com/vanedaltro/termite/bindings/go/tui::Accessibility.Check
+    func (a Accessibility) Check() error
+method github.com/vanedaltro/termite/bindings/go/tui::Accessibility.Field
+    func (a Accessibility) Field(keyOf func(id string) (uint64, bool)) map[string]any
+method github.com/vanedaltro/termite/bindings/go/tui::Accessibility.IsZero
+    func (a Accessibility) IsZero() bool
+type github.com/vanedaltro/termite/bindings/go/tui::AccessibilityEvent
+    type AccessibilityEvent struct {
+        Kind string `json:"kind"`
+        ID string `json:"id"`
+        Role string `json:"role,omitempty"`
+        Name string `json:"name,omitempty"`
+        From any `json:"from,omitempty"`
+        To any `json:"to,omitempty"`
+        State string `json:"state,omitempty"`
+        Value any `json:"value,omitempty"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::AccessibilityEvents
+    type AccessibilityEvents struct {
+        Events []AccessibilityEvent `json:"events"`
+        Announcements []Announcement `json:"announcements"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::AccessibilityTree
+    type AccessibilityTree struct {
+        Focus uint64 `json:"focus"`
+        Active string `json:"active"`
+        Nodes []AccessibleNode `json:"nodes"`
+    }
+method github.com/vanedaltro/termite/bindings/go/tui::AccessibilityTree.Node
+    func (tree AccessibilityTree) Node(id string) (AccessibleNode, bool)
+type github.com/vanedaltro/termite/bindings/go/tui::AccessibleNode
+    type AccessibleNode struct {
+        ID string `json:"id"`
+        Key uint64 `json:"key,omitempty"`
+        Role string `json:"role"`
+        Name string `json:"name,omitempty"`
+        Description string `json:"description,omitempty"`
+        RoleDescription string `json:"role_description,omitempty"`
+        Value *AccessibleValue `json:"value,omitempty"`
+        States map[string]any `json:"states,omitempty"`
+        Level int `json:"level,omitempty"`
+        Position []int `json:"position,omitempty"`
+        Orientation string `json:"orientation,omitempty"`
+        Live Politeness `json:"live,omitempty"`
+        Relations map[string][]string `json:"relations,omitempty"`
+        Bounds []int `json:"bounds,omitempty"`
+        Parent *string `json:"parent"`
+        Depth int `json:"depth"`
+    }
+method github.com/vanedaltro/termite/bindings/go/tui::AccessibleNode.State
+    func (node AccessibleNode) State(name string) bool
+type github.com/vanedaltro/termite/bindings/go/tui::AccessibleValue
+    type AccessibleValue struct {
+        Text string `json:"text,omitempty"`
+        Now *float64 `json:"now,omitempty"`
+        Min *float64 `json:"min,omitempty"`
+        Max *float64 `json:"max,omitempty"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Action
+    type Action struct {
+        Name string
+        Code uint64
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Announcement
+    type Announcement struct {
+        Text string `json:"text"`
+        Politeness Politeness `json:"politeness"`
+        TimeMS int64 `json:"time_ms"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::App
+    type App struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui::Open
+    func Open(options ...Option) (*App, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.AccessibilityEvents
+    func (app *App) AccessibilityEvents() (AccessibilityEvents, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.AccessibilityText
+    func (app *App) AccessibilityText(width int) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.AccessibilityTree
+    func (app *App) AccessibilityTree(bounds bool) (AccessibilityTree, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Accessible
+    func (app *App) Accessible(id string) (AccessibleNode, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Announce
+    func (app *App) Announce(text string, politeness Politeness) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.AppendPoints
+    func (app *App) AppendPoints(id string, dataset any, points ...Point) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Call
+    func (app *App) Call(op string, fields map[string]any) (json.RawMessage, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Close
+    func (app *App) Close() error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Events
+    func (app *App) Events() <-chan Event
+method github.com/vanedaltro/termite/bindings/go/tui::App.Focus
+    func (app *App) Focus(id string) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Headless
+    func (app *App) Headless() bool
+method github.com/vanedaltro/termite/bindings/go/tui::App.Inject
+    func (app *App) Inject(input map[string]any) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Key
+    func (app *App) Key(id string) (uint64, bool)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Mount
+    func (app *App) Mount(root Node) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Post
+    func (app *App) Post(message any) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Preedit
+    func (app *App) Preedit(id string) (preedit Preedit, ok bool, err error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Quit
+    func (app *App) Quit()
+method github.com/vanedaltro/termite/bindings/go/tui::App.ReducedMotion
+    func (app *App) ReducedMotion() (bool, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Run
+    func (app *App) Run(ctx context.Context) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.ScreenReader
+    func (app *App) ScreenReader() (bool, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.ScreenReaderTranscript
+    func (app *App) ScreenReaderTranscript() ([]TranscriptLine, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Session
+    func (app *App) Session() *termite.Session
+method github.com/vanedaltro/termite/bindings/go/tui::App.SetBigText
+    func (app *App) SetBigText(id, text string) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.SetReducedMotion
+    func (app *App) SetReducedMotion(enabled bool) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.SetStylesheet
+    func (app *App) SetStylesheet(css string) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.SetText
+    func (app *App) SetText(id, text string) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.SnapshotText
+    func (app *App) SnapshotText() (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Step
+    func (app *App) Step(timeout time.Duration) ([]Event, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Update
+    func (app *App) Update(changes ...Change) error
+method github.com/vanedaltro/termite/bindings/go/tui::App.Value
+    func (app *App) Value(id string) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui::App.Wake
+    func (app *App) Wake() error
+type github.com/vanedaltro/termite/bindings/go/tui::ButtonPressed
+    type ButtonPressed struct {
+        ID string
+        Key uint64
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Change
+    type Change struct {
+        ID string
+        Property string
+        Value any
+    }
+func github.com/vanedaltro/termite/bindings/go/tui::SetBorderTitle
+    func SetBorderTitle(id, text string) Change
+func github.com/vanedaltro/termite/bindings/go/tui::SetText
+    func SetText(id, text string) Change
+func github.com/vanedaltro/termite/bindings/go/tui::SetTooltip
+    func SetTooltip(id, text string) Change
+type github.com/vanedaltro/termite/bindings/go/tui::ChartCursorMoved
+    type ChartCursorMoved struct {
+        ID string
+        Key uint64
+        Cursor json.RawMessage
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::ChartOptions
+    type ChartOptions struct {
+        Rows int
+        XMin, XMax, YMin, YMax *float64
+        Capacity int
+        Follow bool
+        TimeLabels string
+        Interactive bool
+        Extra map[string]any
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::ComposePhase
+    type ComposePhase string
+const github.com/vanedaltro/termite/bindings/go/tui::ComposeStart, … ComposeCancel
+    const (
+        ComposeStart ComposePhase = "start"
+        ComposeUpdate ComposePhase = "update"
+        ComposeCommit ComposePhase = "commit"
+        ComposeCancel ComposePhase = "cancel"
+    )
+type github.com/vanedaltro/termite/bindings/go/tui::Dataset
+    type Dataset struct {
+        Name string
+        Kind string
+        Points []Point
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Event
+    type Event interface {
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::InputChanged
+    type InputChanged struct {
+        ID string
+        Key uint64
+        Value string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::InputSubmitted
+    type InputSubmitted struct {
+        ID string
+        Key uint64
+        Value string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::KeyPressed
+    type KeyPressed struct {
+        Key string
+        Modifiers Modifiers
+        Target string
+    }
+method github.com/vanedaltro/termite/bindings/go/tui::KeyPressed.String
+    func (event KeyPressed) String() string
+type github.com/vanedaltro/termite/bindings/go/tui::Modifiers
+    type Modifiers struct {
+        Shift, Control, Alt, Super bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Node
+    type Node struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui::BigText
+    func BigText(text string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Button
+    func Button(text string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Chart
+    func Chart(datasets []Dataset, options ChartOptions) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Checkbox
+    func Checkbox(label string, checked bool) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Column
+    func Column(children ...Node) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Custom
+    func Custom(kind string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Footer
+    func Footer() Node
+func github.com/vanedaltro/termite/bindings/go/tui::Header
+    func Header() Node
+func github.com/vanedaltro/termite/bindings/go/tui::Input
+    func Input(value string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Label
+    func Label(text string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::ProgressBar
+    func ProgressBar(progress, total float64) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Row
+    func Row(children ...Node) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Rule
+    func Rule() Node
+func github.com/vanedaltro/termite/bindings/go/tui::Sparkline
+    func Sparkline(samples []int, columns int) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Static
+    func Static(text string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::Table
+    func Table(columns []TableColumn, rows [][]string) Node
+func github.com/vanedaltro/termite/bindings/go/tui::TextArea
+    func TextArea(text string, rows int) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Accessible
+    func (node Node) Accessible(a Accessibility) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.AccessibleName
+    func (node Node) AccessibleName(name string) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Append
+    func (node Node) Append(children ...Node) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.BorderTitle
+    func (node Node) BorderTitle(text string) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Children
+    func (node Node) Children() []Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Class
+    func (node Node) Class(classes ...string) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Disabled
+    func (node Node) Disabled() Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.ID
+    func (node Node) ID(id string) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.IDValue
+    func (node Node) IDValue() string
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Kind
+    func (node Node) Kind() string
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Password
+    func (node Node) Password() Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Placeholder
+    func (node Node) Placeholder(text string) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Set
+    func (node Node) Set(name string, value any) Node
+method github.com/vanedaltro/termite/bindings/go/tui::Node.Tooltip
+    func (node Node) Tooltip(text string) Node
+type github.com/vanedaltro/termite/bindings/go/tui::Option
+    type Option func(*config) error
+func github.com/vanedaltro/termite/bindings/go/tui::WithBinding
+    func WithBinding(key, action, label string) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithEventBuffer
+    func WithEventBuffer(size int) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithHeadless
+    func WithHeadless() Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithHostPreferences
+    func WithHostPreferences() Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithManualClock
+    func WithManualClock() Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithReducedMotion
+    func WithReducedMotion() Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithScreenReader
+    func WithScreenReader() Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithSize
+    func WithSize(columns, rows uint16) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithStylesheet
+    func WithStylesheet(css string) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithStylesheetFile
+    func WithStylesheetFile(path string) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithTheme
+    func WithTheme(name string) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithTitle
+    func WithTitle(title string) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithToken
+    func WithToken(name string, color uint32) Option
+func github.com/vanedaltro/termite/bindings/go/tui::WithTransportOptions
+    func WithTransportOptions(document []byte) Option
+type github.com/vanedaltro/termite/bindings/go/tui::Point
+    type Point struct {
+        X float64 `json:"x"`
+        Y float64 `json:"y"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Politeness
+    type Politeness string
+const github.com/vanedaltro/termite/bindings/go/tui::LiveOff, Polite, Assertive
+    const (
+        LiveOff Politeness = "off"
+        Polite Politeness = "polite"
+        Assertive Politeness = "assertive"
+    )
+type github.com/vanedaltro/termite/bindings/go/tui::Posted
+    type Posted struct {
+        Value any
+        Tag uint64
+        Payload *string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Preedit
+    type Preedit struct {
+        Text string `json:"text"`
+        Caret int `json:"caret"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Quit
+    type Quit struct{}
+type github.com/vanedaltro/termite/bindings/go/tui::Resize
+    type Resize struct {
+        Columns, Rows int
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::RuntimeEvent
+    type RuntimeEvent struct {
+        Raw json.RawMessage
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::TableColumn
+    type TableColumn struct {
+        Header string
+        Width int
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::TableRowSelected
+    type TableRowSelected struct {
+        ID string
+        Key uint64
+        Row int
+        Column int
+        Activated bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::Toggled
+    type Toggled struct {
+        ID string
+        Key uint64
+        Selected []uint64
+    }
+method github.com/vanedaltro/termite/bindings/go/tui::Toggled.Checked
+    func (event Toggled) Checked() bool
+type github.com/vanedaltro/termite/bindings/go/tui::TranscriptLine
+    type TranscriptLine struct {
+        Kind string `json:"kind"`
+        Text string `json:"text"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui::WidgetEvent
+    type WidgetEvent struct {
+        ID string
+        Key uint64
+        Kind string
+        Outcome json.RawMessage
+    }
+## github.com/vanedaltro/termite/bindings/go/tui/ui
+var github.com/vanedaltro/termite/bindings/go/tui/ui::ErrNoMatches, … ErrOnUIGoroutine
+    var (
+        ErrNoMatches = errors.New("ui: no widget matches")
+        ErrWrongType = errors.New("ui: the matching widget has another type")
+        ErrNotRunning = errors.New("ui: the app is not running")
+        ErrOnUIGoroutine = errors.New("ui: this call blocks until the UI goroutine handles it, so it must come from another goroutine (a worker)")
+    )
+var github.com/vanedaltro/termite/bindings/go/tui/ui::ErrUnknownAction
+    var ErrUnknownAction = errors.New("ui: unknown action")
+func github.com/vanedaltro/termite/bindings/go/tui/ui::MatchSelector
+    func MatchSelector(selectorText string, element Element) (bool, error)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::MustQueryOne
+    func MustQueryOne[T any](node DOMNode, selectorText string) T
+func github.com/vanedaltro/termite/bindings/go/tui/ui::ParseAction
+    func ParseAction(action string) (namespace, name string, args []any, err error)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Query
+    func Query[T any](node DOMNode, selectorText string) []T
+func github.com/vanedaltro/termite/bindings/go/tui/ui::QueryOne
+    func QueryOne[T any](node DOMNode, selectorText string) (T, error)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::RGB
+    func RGB(red, green, blue uint8) uint32
+func github.com/vanedaltro/termite/bindings/go/tui/ui::RewriteTypeSelectors
+    func RewriteTypeSelectors(css string) string
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Run
+    func Run(ctx context.Context, root AppElement, options ...RunOption) (any, error)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ActionProvider
+    type ActionProvider interface {
+        Actions() Actions
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Actions
+    type Actions map[string]func(args ...any)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::AnnounceOption
+    type AnnounceOption func(*tui.Politeness)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Assertive
+    func Assertive() AnnounceOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::App
+    type App struct {
+        Title string
+        SubTitle string
+        Theme string
+        DisableCommandPalette bool
+        CommandPaletteKey string
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Announce
+    func (a *App) Announce(text string, options ...AnnounceOption)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Bell
+    func (a *App) Bell()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Call
+    func (a *App) Call(op string, fields map[string]any) (json.RawMessage, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.CallLater
+    func (a *App) CallLater(fn func())
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Do
+    func (a *App) Do(fn func()) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.DoWait
+    func (a *App) DoWait(fn func()) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Exit
+    func (a *App) Exit(result any)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Fail
+    func (a *App) Fail(err error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Focused
+    func (a *App) Focused() Element
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.InstallScreen
+    func (a *App) InstallScreen(name string, screen ScreenElement)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.IsRunning
+    func (a *App) IsRunning() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Listen
+    func (d *App) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.LogOperations
+    func (a *App) LogOperations(fn func(op string, fields map[string]any))
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Mount
+    func (a *App) Mount(children ...Element)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Notify
+    func (a *App) Notify(message string, options ...NotifyOption)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.PopScreen
+    func (a *App) PopScreen(result any) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.PostMessage
+    func (d *App) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.PushNamedScreen
+    func (a *App) PushNamedScreen(name string, callback func(result any)) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.PushScreen
+    func (a *App) PushScreen(screen ScreenElement, callback func(result any)) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.PushScreenWait
+    func (a *App) PushScreenWait(ctx context.Context, screen ScreenElement) (any, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.ReducedMotion
+    func (a *App) ReducedMotion() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.RunAction
+    func (a *App) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.RunWorker
+    func (d *App) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Screen
+    func (a *App) Screen() *Screen
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.ScreenReader
+    func (a *App) ScreenReader() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.ScreenStack
+    func (a *App) ScreenStack() []*Screen
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Session
+    func (a *App) Session() *tui.App
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetFocus
+    func (a *App) SetFocus(element Element)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetInterval
+    func (a *App) SetInterval(interval time.Duration, fn func(), options ...TimerOption) *Timer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetReducedMotion
+    func (a *App) SetReducedMotion(enabled bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetSubTitle
+    func (a *App) SetSubTitle(subtitle string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetTimer
+    func (a *App) SetTimer(delay time.Duration, fn func(), options ...TimerOption) *Timer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SetTitle
+    func (a *App) SetTitle(title string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Size
+    func (a *App) Size() Size
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.SwitchScreen
+    func (a *App) SwitchScreen(screen ScreenElement) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.ToggleDark
+    func (a *App) ToggleDark()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::App.Workers
+    func (a *App) Workers() []*Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::AppElement
+    type AppElement interface {
+        DOMNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::AutoFocuser
+    type AutoFocuser interface {
+        AutoFocus() string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::BarChart
+    type BarChart struct {
+        Widget
+        Series []map[string]any
+        Categories []string
+        Rows int
+        Options map[string]any
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewBarChart
+    func NewBarChart(series []map[string]any, categories []string, options ...Option) *BarChart
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BarChart.Listen
+    func (d *BarChart) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BarChart.PostMessage
+    func (d *BarChart) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BarChart.RunAction
+    func (d *BarChart) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BarChart.RunWorker
+    func (d *BarChart) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::BigText
+    type BigText struct {
+        Widget
+        Font string
+        Align string
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewBigText
+    func NewBigText(text string, options ...Option) *BigText
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.Listen
+    func (d *BigText) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.PostMessage
+    func (d *BigText) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.RunAction
+    func (d *BigText) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.RunWorker
+    func (d *BigText) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.Text
+    func (b *BigText) Text() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::BigText.Update
+    func (b *BigText) Update(text string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Binder
+    type Binder interface {
+        Bindings() []Binding
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Binding
+    type Binding struct {
+        Key string
+        Action string
+        Description string
+        Hidden bool
+        KeyDisplay string
+        Priority bool
+        ID string
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Bind
+    func Bind(key, action, description string) Binding
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Blurred
+    type Blurred struct{ MessageBase }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Blurred.Bubbles
+    func (*Blurred) Bubbles() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Button
+    type Button struct {
+        Widget
+        Action string
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewButton
+    func NewButton(label string, options ...Option) *Button
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.Label
+    func (b *Button) Label() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.Listen
+    func (d *Button) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.PostMessage
+    func (d *Button) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.Press
+    func (b *Button) Press()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.RunAction
+    func (d *Button) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.RunWorker
+    func (d *Button) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Button.SetLabel
+    func (b *Button) SetLabel(label string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ButtonPressed
+    type ButtonPressed struct {
+        MessageBase
+        Button *Button
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas
+    type Canvas struct {
+        Columns, Rows int
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas.Command
+    func (c *Canvas) Command(geometry map[string]any, marker string, style CanvasStyle) *Canvas
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas.Fill
+    func (c *Canvas) Fill(x, y, width, height int, marker string, style CanvasStyle) *Canvas
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas.Line
+    func (c *Canvas) Line(x0, y0, x1, y1 int, marker string, style CanvasStyle) *Canvas
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas.Point
+    func (c *Canvas) Point(x, y int, marker string, style CanvasStyle) *Canvas
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Canvas.Text
+    func (c *Canvas) Text(x, y int, text string, style CanvasStyle) *Canvas
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CanvasStyle
+    type CanvasStyle struct {
+        Foreground, Background uint32
+        Bold bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CellSelected
+    type CellSelected struct {
+        MessageBase
+        DataTable *DataTable
+        Value string
+        RowKey string
+        ColumnKey string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Center
+    type Center struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewCenter
+    func NewCenter(options ...Option) *Center
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Center.Listen
+    func (d *Center) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Center.PostMessage
+    func (d *Center) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Center.RunAction
+    func (d *Center) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Center.RunWorker
+    func (d *Center) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Chart
+    type Chart struct {
+        Widget
+        Rows int
+        Interactive bool
+        InteractiveOptions map[string]any
+        Options map[string]any
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewChart
+    func NewChart(datasets []Dataset, options ...Option) *Chart
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.Append
+    func (c *Chart) Append(dataset any, points ...Point) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.Datasets
+    func (c *Chart) Datasets() []Dataset
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.Listen
+    func (d *Chart) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.PostMessage
+    func (d *Chart) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.RunAction
+    func (d *Chart) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.RunWorker
+    func (d *Chart) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Chart.SetDatasets
+    func (c *Chart) SetDatasets(datasets []Dataset)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ChartCursorMoved
+    type ChartCursorMoved struct {
+        MessageBase
+        Chart *Chart
+        Cursor json.RawMessage
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ChartViewChanged
+    type ChartViewChanged struct {
+        MessageBase
+        Chart *Chart
+        View json.RawMessage
+        Zoomed bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox
+    type Checkbox struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewCheckbox
+    func NewCheckbox(label string, value bool, options ...Option) *Checkbox
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.Listen
+    func (d *Checkbox) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.PostMessage
+    func (d *Checkbox) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.RunAction
+    func (d *Checkbox) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.RunWorker
+    func (d *Checkbox) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.SetValue
+    func (c *Checkbox) SetValue(value bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.Toggle
+    func (c *Checkbox) Toggle()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Checkbox.Value
+    func (c *Checkbox) Value() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CheckboxChanged
+    type CheckboxChanged struct {
+        MessageBase
+        Checkbox *Checkbox
+        Value bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Command
+    type Command struct {
+        ID, Label, Description, Action string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CommandProvider
+    type CommandProvider interface {
+        Commands() []Command
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Component
+    type Component interface {
+        Compose(c *Composer)
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Composer
+    type Composer struct {
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Composer.Add
+    func (c *Composer) Add(elements ...Element)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Composer.With
+    func (c *Composer) With(container Element, fn func())
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Container
+    type Container struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewContainer
+    func NewContainer(options ...Option) *Container
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Container.Listen
+    func (d *Container) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Container.PostMessage
+    func (d *Container) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Container.RunAction
+    func (d *Container) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Container.RunWorker
+    func (d *Container) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Context
+    type Context struct {
+        context.Context
+        App *App
+        Node DOMNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CustomEvent
+    type CustomEvent struct {
+        Kind string `json:"kind"`
+        Key any `json:"key,omitempty"`
+        Modifiers map[string]bool `json:"modifiers,omitempty"`
+        Repeat bool `json:"repeat,omitempty"`
+        Column int `json:"column,omitempty"`
+        Row int `json:"row,omitempty"`
+        Pointer any `json:"pointer,omitempty"`
+        Text string `json:"text,omitempty"`
+        Focused bool `json:"focused,omitempty"`
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomEvent.Character
+    func (e CustomEvent) Character() (string, bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomEvent.Pressed
+    func (e CustomEvent) Pressed() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CustomInput
+    type CustomInput struct {
+        MessageBase
+        Widget *CustomWidget
+        Event CustomEvent
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CustomPainter
+    type CustomPainter interface {
+        Paint(canvas *Canvas)
+        HandleEvent(event CustomEvent) bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget
+    type CustomWidget struct {
+        Widget
+        Columns, Rows int
+        CanFocus bool
+        Accessibility map[string]string
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewCustomWidget
+    func NewCustomWidget(typeName string, columns, rows int, painter CustomPainter, options ...Option) *CustomWidget
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.Listen
+    func (d *CustomWidget) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.Paint
+    func (c *CustomWidget) Paint() []map[string]any
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.Painter
+    func (c *CustomWidget) Painter() CustomPainter
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.PostMessage
+    func (d *CustomWidget) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.RunAction
+    func (d *CustomWidget) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.RunWorker
+    func (d *CustomWidget) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::CustomWidget.TypeName
+    func (c *CustomWidget) TypeName() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::DOMNode
+    type DOMNode interface {
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable
+    type DataTable struct {
+        Widget
+        ShowHeader bool
+        ShowCursor bool
+        Height int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewDataTable
+    func NewDataTable(options ...Option) *DataTable
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.AddColumn
+    func (t *DataTable) AddColumn(label string) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.AddColumnKeyed
+    func (t *DataTable) AddColumnKeyed(label, key string, width int) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.AddColumns
+    func (t *DataTable) AddColumns(labels ...string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.AddRow
+    func (t *DataTable) AddRow(cells ...any) string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.AddRowKeyed
+    func (t *DataTable) AddRowKeyed(key string, cells ...any) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Cell
+    func (t *DataTable) Cell(rowKey, columnKey string) (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Clear
+    func (t *DataTable) Clear(columns bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Columns
+    func (t *DataTable) Columns() []string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Listen
+    func (d *DataTable) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.PostMessage
+    func (d *DataTable) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.RemoveRow
+    func (t *DataTable) RemoveRow(key string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Row
+    func (t *DataTable) Row(key string) ([]string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.RowCount
+    func (t *DataTable) RowCount() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.Rows
+    func (t *DataTable) Rows() []string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.RunAction
+    func (d *DataTable) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.RunWorker
+    func (d *DataTable) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::DataTable.UpdateCell
+    func (t *DataTable) UpdateCell(rowKey, columnKey string, value any) error
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Dataset
+    type Dataset struct {
+        Name string
+        Kind string
+        Points []Point
+        Extra map[string]any
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::DefaultStylesheet
+    type DefaultStylesheet interface {
+        DefaultCSS() string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Digits
+    type Digits struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewDigits
+    func NewDigits(value string, options ...Option) *Digits
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.Listen
+    func (d *Digits) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.PostMessage
+    func (d *Digits) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.RunAction
+    func (d *Digits) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.RunWorker
+    func (d *Digits) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.Update
+    func (d *Digits) Update(value string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Digits.Value
+    func (d *Digits) Value() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Element
+    type Element interface {
+        DOMNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Focused
+    type Focused struct{ MessageBase }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Focused.Bubbles
+    func (*Focused) Bubbles() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Footer
+    type Footer struct{ Widget }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewFooter
+    func NewFooter(options ...Option) *Footer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Footer.Listen
+    func (d *Footer) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Footer.PostMessage
+    func (d *Footer) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Footer.RunAction
+    func (d *Footer) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Footer.RunWorker
+    func (d *Footer) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Grid
+    type Grid struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewGrid
+    func NewGrid(options ...Option) *Grid
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Grid.Listen
+    func (d *Grid) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Grid.PostMessage
+    func (d *Grid) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Grid.RunAction
+    func (d *Grid) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Grid.RunWorker
+    func (d *Grid) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Handler
+    type Handler struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::On
+    func On[M Message](selector string, fn func(ctx *Context, msg M)) Handler
+type github.com/vanedaltro/termite/bindings/go/tui/ui::HandlerProvider
+    type HandlerProvider interface {
+        Handlers() []Handler
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Header
+    type Header struct {
+        Widget
+        ShowClock bool
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewHeader
+    func NewHeader(options ...Option) *Header
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Header.Listen
+    func (d *Header) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Header.PostMessage
+    func (d *Header) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Header.RunAction
+    func (d *Header) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Header.RunWorker
+    func (d *Header) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::HeaderSelected
+    type HeaderSelected struct {
+        MessageBase
+        DataTable *DataTable
+        ColumnKey string
+        Label string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Heading
+    type Heading struct {
+        Level int `json:"level"`
+        Title string `json:"title"`
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Heatmap
+    type Heatmap struct {
+        Widget
+        Values [][]float64
+        Options map[string]any
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewHeatmap
+    func NewHeatmap(values [][]float64, options ...Option) *Heatmap
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Heatmap.Listen
+    func (d *Heatmap) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Heatmap.PostMessage
+    func (d *Heatmap) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Heatmap.RunAction
+    func (d *Heatmap) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Heatmap.RunWorker
+    func (d *Heatmap) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Histogram
+    type Histogram struct {
+        Widget
+        Samples []float64
+        Rows int
+        Options map[string]any
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewHistogram
+    func NewHistogram(samples []float64, options ...Option) *Histogram
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Histogram.Listen
+    func (d *Histogram) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Histogram.PostMessage
+    func (d *Histogram) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Histogram.RunAction
+    func (d *Histogram) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Histogram.RunWorker
+    func (d *Histogram) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Horizontal
+    type Horizontal struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewHorizontal
+    func NewHorizontal(options ...Option) *Horizontal
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Horizontal.Listen
+    func (d *Horizontal) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Horizontal.PostMessage
+    func (d *Horizontal) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Horizontal.RunAction
+    func (d *Horizontal) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Horizontal.RunWorker
+    func (d *Horizontal) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::HorizontalScroll
+    type HorizontalScroll struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewHorizontalScroll
+    func NewHorizontalScroll(options ...Option) *HorizontalScroll
+method github.com/vanedaltro/termite/bindings/go/tui/ui::HorizontalScroll.Listen
+    func (d *HorizontalScroll) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::HorizontalScroll.PostMessage
+    func (d *HorizontalScroll) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::HorizontalScroll.RunAction
+    func (d *HorizontalScroll) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::HorizontalScroll.RunWorker
+    func (d *HorizontalScroll) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Input
+    type Input struct {
+        Widget
+        Placeholder string
+        Password bool
+        Restrict string
+        Type string
+        MaxLength int
+        Suggestions []string
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewInput
+    func NewInput(value, placeholder string, options ...Option) *Input
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.Clear
+    func (i *Input) Clear()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.Listen
+    func (d *Input) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.PostMessage
+    func (d *Input) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.RunAction
+    func (d *Input) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.RunWorker
+    func (d *Input) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.SetValue
+    func (i *Input) SetValue(value string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Input.Value
+    func (i *Input) Value() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::InputChanged
+    type InputChanged struct {
+        MessageBase
+        Input *Input
+        Value string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::InputSubmitted
+    type InputSubmitted struct {
+        MessageBase
+        Input *Input
+        Value string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::KeyPressed
+    type KeyPressed struct {
+        MessageBase
+        Key string
+        Character string
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::KeyPressed.String
+    func (m *KeyPressed) String() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Label
+    type Label struct{ Static }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewLabel
+    func NewLabel(text string, options ...Option) *Label
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Label.Listen
+    func (d *Label) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Label.PostMessage
+    func (d *Label) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Label.RunAction
+    func (d *Label) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Label.RunWorker
+    func (d *Label) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::LinkClicked
+    type LinkClicked struct {
+        MessageBase
+        Viewer *MarkdownViewer
+        Href string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ListItem
+    type ListItem struct {
+        Label string
+        ID string
+        Data any
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ListView
+    type ListView struct {
+        Widget
+        Rows int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewListView
+    func NewListView(items []*ListItem, options ...Option) *ListView
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewListViewOf
+    func NewListViewOf(labels []string, options ...Option) *ListView
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Append
+    func (l *ListView) Append(items ...*ListItem)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Clear
+    func (l *ListView) Clear()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Index
+    func (l *ListView) Index() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Items
+    func (l *ListView) Items() []*ListItem
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Len
+    func (l *ListView) Len() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.Listen
+    func (d *ListView) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.PostMessage
+    func (d *ListView) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.RunAction
+    func (d *ListView) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.RunWorker
+    func (d *ListView) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ListView.SetItems
+    func (l *ListView) SetItems(items []*ListItem)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ListViewHighlighted
+    type ListViewHighlighted struct {
+        MessageBase
+        ListView *ListView
+        Item *ListItem
+        Index int
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ListViewSelected
+    type ListViewSelected struct {
+        MessageBase
+        ListView *ListView
+        Item *ListItem
+        Index int
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::LoadingIndicator
+    type LoadingIndicator struct{ Widget }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewLoadingIndicator
+    func NewLoadingIndicator(options ...Option) *LoadingIndicator
+method github.com/vanedaltro/termite/bindings/go/tui/ui::LoadingIndicator.Listen
+    func (d *LoadingIndicator) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::LoadingIndicator.PostMessage
+    func (d *LoadingIndicator) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::LoadingIndicator.RunAction
+    func (d *LoadingIndicator) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::LoadingIndicator.RunWorker
+    func (d *LoadingIndicator) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Log
+    type Log struct {
+        Widget
+        MaxLines int
+        AutoScroll bool
+        Rows int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewLog
+    func NewLog(options ...Option) *Log
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.Clear
+    func (l *Log) Clear()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.LineCount
+    func (l *Log) LineCount() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.Listen
+    func (d *Log) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.PostMessage
+    func (d *Log) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.RunAction
+    func (d *Log) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.RunWorker
+    func (d *Log) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.Write
+    func (l *Log) Write(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Log.WriteLines
+    func (l *Log) WriteLines(lines ...string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown
+    type Markdown struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewMarkdown
+    func NewMarkdown(source string, options ...Option) *Markdown
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.Listen
+    func (d *Markdown) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.PostMessage
+    func (d *Markdown) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.RunAction
+    func (d *Markdown) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.RunWorker
+    func (d *Markdown) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.Source
+    func (m *Markdown) Source() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Markdown.Update
+    func (m *Markdown) Update(source string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer
+    type MarkdownViewer struct {
+        Widget
+        Rows int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewMarkdownViewer
+    func NewMarkdownViewer(source string, options ...Option) *MarkdownViewer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.Headings
+    func (m *MarkdownViewer) Headings() []Heading
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.Listen
+    func (d *MarkdownViewer) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.PostMessage
+    func (d *MarkdownViewer) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.RunAction
+    func (d *MarkdownViewer) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.RunWorker
+    func (d *MarkdownViewer) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.ScrollToHeading
+    func (m *MarkdownViewer) ScrollToHeading(index int)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.Source
+    func (m *MarkdownViewer) Source() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MarkdownViewer.Update
+    func (m *MarkdownViewer) Update(source string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Message
+    type Message interface {
+        Bubbles() bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase
+    type MessageBase struct {
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.Bubbles
+    func (m *MessageBase) Bubbles() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.Control
+    func (m *MessageBase) Control() Element
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.IsPrevented
+    func (m *MessageBase) IsPrevented() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.IsStopped
+    func (m *MessageBase) IsStopped() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.PreventDefault
+    func (m *MessageBase) PreventDefault()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::MessageBase.Stop
+    func (m *MessageBase) Stop()
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Middle
+    type Middle struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewMiddle
+    func NewMiddle(options ...Option) *Middle
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Middle.Listen
+    func (d *Middle) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Middle.PostMessage
+    func (d *Middle) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Middle.RunAction
+    func (d *Middle) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Middle.RunWorker
+    func (d *Middle) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ModalScreen
+    type ModalScreen struct {
+        Screen
+        Width, Height int
+        WidthFraction, HeightFraction float64
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewModalScreen
+    func NewModalScreen(options ...Option) *ModalScreen
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ModalScreen.Listen
+    func (d *ModalScreen) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ModalScreen.PostMessage
+    func (d *ModalScreen) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ModalScreen.RunAction
+    func (d *ModalScreen) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ModalScreen.RunWorker
+    func (d *ModalScreen) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Mounter
+    type Mounter interface {
+        OnMount()
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::NodeCollapsed
+    type NodeCollapsed struct {
+        MessageBase
+        Tree *Tree
+        Node *TreeNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::NodeExpanded
+    type NodeExpanded struct {
+        MessageBase
+        Tree *Tree
+        Node *TreeNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::NodeHighlighted
+    type NodeHighlighted struct {
+        MessageBase
+        Tree *Tree
+        Node *TreeNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::NodeSelected
+    type NodeSelected struct {
+        MessageBase
+        Tree *Tree
+        Node *TreeNode
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::NotifyOption
+    type NotifyOption func(map[string]any)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NotifyTimeout
+    func NotifyTimeout(timeout time.Duration) NotifyOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NotifyTitle
+    func NotifyTitle(title string) NotifyOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Severity
+    func Severity(severity string) NotifyOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Option
+    type Option func(*Widget)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Accessible
+    func Accessible(a tui.Accessibility) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::AccessibleDescription
+    func AccessibleDescription(description string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::AccessibleHidden
+    func AccessibleHidden() Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::AccessibleName
+    func AccessibleName(name string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::BorderSubtitle
+    func BorderSubtitle(text string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::BorderTitle
+    func BorderTitle(text string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::ButtonAction
+    func ButtonAction(action string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Children
+    func Children(children ...Element) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Classes
+    func Classes(names string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Disabled
+    func Disabled() Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::ID
+    func ID(id string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Live
+    func Live(live tui.Politeness) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Name
+    func Name(name string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Password
+    func Password() Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Role
+    func Role(role string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Tooltip
+    func Tooltip(text string) Option
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Variant
+    func Variant(name string) Option
+type github.com/vanedaltro/termite/bindings/go/tui/ui::PaneSize
+    type PaneSize struct {
+        Cells int
+        Fraction float64
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot
+    type Pilot struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::StartHeadless
+    func StartHeadless(root AppElement, columns, rows int, options ...RunOption) (*Pilot, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityEvents
+    func (p *Pilot) AccessibilityEvents() (tui.AccessibilityEvents, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityText
+    func (p *Pilot) AccessibilityText() (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityTree
+    func (p *Pilot) AccessibilityTree() (tui.AccessibilityTree, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Accessible
+    func (p *Pilot) Accessible(selectorText string) (tui.AccessibleNode, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibleElement
+    func (p *Pilot) AccessibleElement(element Element) (tui.AccessibleNode, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Advance
+    func (p *Pilot) Advance(duration time.Duration) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.App
+    func (p *Pilot) App() *App
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Call
+    func (p *Pilot) Call(op string, fields map[string]any) (json.RawMessage, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Click
+    func (p *Pilot) Click(selectorText string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.ClickElement
+    func (p *Pilot) ClickElement(element Element) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Close
+    func (p *Pilot) Close() (any, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Exited
+    func (p *Pilot) Exited() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Paste
+    func (p *Pilot) Paste(text string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Pause
+    func (p *Pilot) Pause() error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Press
+    func (p *Pilot) Press(keys ...string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Resize
+    func (p *Pilot) Resize(columns, rows int) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.ScreenReaderTranscript
+    func (p *Pilot) ScreenReaderTranscript() ([]tui.TranscriptLine, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Send
+    func (p *Pilot) Send(input map[string]any) (bool, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.SnapshotText
+    func (p *Pilot) SnapshotText() (string, error)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Type
+    func (p *Pilot) Type(text string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.WaitFor
+    func (p *Pilot) WaitFor(timeout time.Duration, cond func() bool) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.WaitForWorkers
+    func (p *Pilot) WaitForWorkers(timeout time.Duration) error
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder
+    type Placeholder struct {
+        Widget
+        Label string
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewPlaceholder
+    func NewPlaceholder(label string, options ...Option) *Placeholder
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder.Listen
+    func (d *Placeholder) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder.PostMessage
+    func (d *Placeholder) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder.RunAction
+    func (d *Placeholder) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder.RunWorker
+    func (d *Placeholder) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Point
+    type Point = tui.Point
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar
+    type ProgressBar struct {
+        Widget
+        Total float64
+        ShowBar bool
+        ShowPercentage bool
+        ShowETA bool
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewProgressBar
+    func NewProgressBar(total float64, options ...Option) *ProgressBar
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.Advance
+    func (p *ProgressBar) Advance(amount float64)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.Listen
+    func (d *ProgressBar) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.PostMessage
+    func (d *ProgressBar) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.Progress
+    func (p *ProgressBar) Progress() float64
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.RunAction
+    func (d *ProgressBar) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.RunWorker
+    func (d *ProgressBar) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.SetProgress
+    func (p *ProgressBar) SetProgress(progress float64)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ProgressBar.SetTotal
+    func (p *ProgressBar) SetTotal(total float64)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet
+    type RadioSet struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewRadioSet
+    func NewRadioSet(labels []string, options ...Option) *RadioSet
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.Listen
+    func (d *RadioSet) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.PostMessage
+    func (d *RadioSet) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.PressedIndex
+    func (r *RadioSet) PressedIndex() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.PressedLabel
+    func (r *RadioSet) PressedLabel() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.RunAction
+    func (d *RadioSet) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.RunWorker
+    func (d *RadioSet) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSet.SetPressedIndex
+    func (r *RadioSet) SetPressedIndex(index int)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::RadioSetChanged
+    type RadioSetChanged struct {
+        MessageBase
+        RadioSet *RadioSet
+        Index int
+        Pressed string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive
+    type Reactive[T any] struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewComputed
+    func NewComputed[T comparable](owner DOMNode, fn func() T, options ...ReactiveOption) *Reactive[T]
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewReactive
+    func NewReactive[T comparable](owner DOMNode, initial T, options ...ReactiveOption) *Reactive[T]
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewReactiveFunc
+    func NewReactiveFunc[T any](owner DOMNode, initial T, equal func(a, b T) bool, options ...ReactiveOption) *Reactive[T]
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewVar
+    func NewVar[T comparable](owner DOMNode, initial T, options ...ReactiveOption) *Reactive[T]
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive.Get
+    func (r *Reactive[T]) Get() T
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive.Set
+    func (r *Reactive[T]) Set(value T)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive.Update
+    func (r *Reactive[T]) Update(fn func(T) T)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive.Validate
+    func (r *Reactive[T]) Validate(fn func(T) T) *Reactive[T]
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Reactive.Watch
+    func (r *Reactive[T]) Watch(fn func(old, new T)) *Reactive[T]
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ReactiveOption
+    type ReactiveOption func(*reactiveConfig)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::AlwaysUpdate
+    func AlwaysUpdate() ReactiveOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NoInit
+    func NoInit() ReactiveOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NoRepaint
+    func NoRepaint() ReactiveOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Recompose
+    func Recompose() ReactiveOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Renderer
+    type Renderer interface {
+        Render() string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Resize
+    type Resize struct {
+        MessageBase
+        Size Size
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Resize.Bubbles
+    func (*Resize) Bubbles() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::RowHighlighted
+    type RowHighlighted struct {
+        MessageBase
+        DataTable *DataTable
+        CursorRow int
+        RowKey string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::RowSelected
+    type RowSelected struct {
+        MessageBase
+        DataTable *DataTable
+        CursorRow int
+        RowKey string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Rule
+    type Rule struct {
+        Widget
+        Orientation string
+        LineStyle string
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewRule
+    func NewRule(options ...Option) *Rule
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Rule.Listen
+    func (d *Rule) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Rule.PostMessage
+    func (d *Rule) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Rule.RunAction
+    func (d *Rule) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Rule.RunWorker
+    func (d *Rule) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::RunOption
+    type RunOption func(*runConfig) error
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithHeadless
+    func WithHeadless(columns, rows int) RunOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithHostPreferences
+    func WithHostPreferences() RunOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithManualClock
+    func WithManualClock() RunOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithReducedMotion
+    func WithReducedMotion() RunOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithScreenReader
+    func WithScreenReader() RunOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WithTransportOptions
+    func WithTransportOptions(document []byte) RunOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Screen
+    type Screen struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewScreen
+    func NewScreen(options ...Option) *Screen
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.Dismiss
+    func (s *Screen) Dismiss(result any) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.IsModal
+    func (s *Screen) IsModal() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.Listen
+    func (d *Screen) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.PostMessage
+    func (d *Screen) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.RunAction
+    func (d *Screen) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Screen.RunWorker
+    func (d *Screen) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ScreenElement
+    type ScreenElement interface {
+        Element
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ScreenProvider
+    type ScreenProvider interface {
+        Screens() map[string]func() ScreenElement
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView
+    type ScrollView struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewScrollView
+    func NewScrollView(options ...Option) *ScrollView
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.Listen
+    func (d *ScrollView) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.PostMessage
+    func (d *ScrollView) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.RunAction
+    func (d *ScrollView) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.RunWorker
+    func (d *ScrollView) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Select
+    type Select struct {
+        Widget
+        Prompt string
+        Floating bool
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewSelect
+    func NewSelect(choices []SelectOption, options ...Option) *Select
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.Listen
+    func (d *Select) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.PostMessage
+    func (d *Select) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.RunAction
+    func (d *Select) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.RunWorker
+    func (d *Select) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.Selected
+    func (s *Select) Selected() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.SetOptions
+    func (s *Select) SetOptions(choices []SelectOption)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.SetSelected
+    func (s *Select) SetSelected(index int)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Select.Value
+    func (s *Select) Value() (any, bool)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::SelectChanged
+    type SelectChanged struct {
+        MessageBase
+        Select *Select
+        Index int
+        Value any
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::SelectOption
+    type SelectOption struct {
+        Label string
+        Value any
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Size
+    type Size struct {
+        Columns, Rows int
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline
+    type Sparkline struct {
+        Widget
+        Columns int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewSparkline
+    func NewSparkline(data []float64, options ...Option) *Sparkline
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.Data
+    func (s *Sparkline) Data() []float64
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.Listen
+    func (d *Sparkline) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.PostMessage
+    func (d *Sparkline) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.RunAction
+    func (d *Sparkline) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.RunWorker
+    func (d *Sparkline) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Sparkline.SetData
+    func (s *Sparkline) SetData(data []float64)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Split
+    type Split struct {
+        Widget
+        Orientation string
+        Sizes []PaneSize
+        Collapsible bool
+        Step int
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewSplit
+    func NewSplit(options ...Option) *Split
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Split.Listen
+    func (d *Split) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Split.PostMessage
+    func (d *Split) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Split.RunAction
+    func (d *Split) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Split.RunWorker
+    func (d *Split) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::SplitResized
+    type SplitResized struct {
+        MessageBase
+        Split *Split
+        Sizes []int
+        Collapsed []bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Static
+    type Static struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewStatic
+    func NewStatic(text string, options ...Option) *Static
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.Listen
+    func (d *Static) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.PostMessage
+    func (d *Static) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.RunAction
+    func (d *Static) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.RunWorker
+    func (d *Static) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.Text
+    func (s *Static) Text() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Static.Update
+    func (s *Static) Update(text string)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Stylesheet
+    type Stylesheet interface {
+        CSS() string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Switch
+    type Switch struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewSwitch
+    func NewSwitch(value bool, options ...Option) *Switch
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.Listen
+    func (d *Switch) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.PostMessage
+    func (d *Switch) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.RunAction
+    func (d *Switch) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.RunWorker
+    func (d *Switch) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.SetValue
+    func (s *Switch) SetValue(value bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.Toggle
+    func (s *Switch) Toggle()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Switch.Value
+    func (s *Switch) Value() bool
+type github.com/vanedaltro/termite/bindings/go/tui/ui::SwitchChanged
+    type SwitchChanged struct {
+        MessageBase
+        Switch *Switch
+        Value bool
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TabActivated
+    type TabActivated struct {
+        MessageBase
+        TabbedContent *TabbedContent
+        Pane *TabPane
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TabPane
+    type TabPane struct {
+        Container
+        Title string
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewTabPane
+    func NewTabPane(title string, options ...Option) *TabPane
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabPane.Listen
+    func (d *TabPane) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabPane.PostMessage
+    func (d *TabPane) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabPane.RunAction
+    func (d *TabPane) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabPane.RunWorker
+    func (d *TabPane) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent
+    type TabbedContent struct {
+        Widget
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewTabbedContent
+    func NewTabbedContent(titles []string, options ...Option) *TabbedContent
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.Active
+    func (t *TabbedContent) Active() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.ActivePane
+    func (t *TabbedContent) ActivePane() *TabPane
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.Listen
+    func (d *TabbedContent) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.PostMessage
+    func (d *TabbedContent) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.RunAction
+    func (d *TabbedContent) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.RunWorker
+    func (d *TabbedContent) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TabbedContent.SetActive
+    func (t *TabbedContent) SetActive(paneID string) error
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs
+    type Tabs struct {
+        Widget
+        Labels []string
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewTabs
+    func NewTabs(labels []string, options ...Option) *Tabs
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.Active
+    func (t *Tabs) Active() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.Listen
+    func (d *Tabs) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.PostMessage
+    func (d *Tabs) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.RunAction
+    func (d *Tabs) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.RunWorker
+    func (d *Tabs) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tabs.SetActive
+    func (t *Tabs) SetActive(index int)
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TabsActivated
+    type TabsActivated struct {
+        MessageBase
+        Tabs *Tabs
+        Index int
+        Label string
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea
+    type TextArea struct {
+        Widget
+        Language string
+        ReadOnly bool
+        ShowLineNumbers bool
+        SoftWrap bool
+        Rows int
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewTextArea
+    func NewTextArea(text string, options ...Option) *TextArea
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.Listen
+    func (d *TextArea) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.PostMessage
+    func (d *TextArea) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.RunAction
+    func (d *TextArea) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.RunWorker
+    func (d *TextArea) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.SetText
+    func (t *TextArea) SetText(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TextArea.Text
+    func (t *TextArea) Text() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TextAreaChanged
+    type TextAreaChanged struct {
+        MessageBase
+        TextArea *TextArea
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Timer
+    type Timer struct {
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Active
+    func (t *Timer) Active() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Count
+    func (t *Timer) Count() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Pause
+    func (t *Timer) Pause()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Reset
+    func (t *Timer) Reset()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Resume
+    func (t *Timer) Resume()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Timer.Stop
+    func (t *Timer) Stop()
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TimerOption
+    type TimerOption func(*Timer)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Paused
+    func Paused() TimerOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Repeat
+    func Repeat(n int) TimerOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::TimerName
+    func TimerName(name string) TimerOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Tree
+    type Tree struct {
+        Widget
+        Rows int
+        ShowRoot bool
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewTree
+    func NewTree(label string, data any, options ...Option) *Tree
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.CursorNode
+    func (t *Tree) CursorNode() *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.Listen
+    func (d *Tree) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.NodeByID
+    func (t *Tree) NodeByID(id int) *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.PostMessage
+    func (d *Tree) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.Root
+    func (t *Tree) Root() *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.RunAction
+    func (d *Tree) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Tree.RunWorker
+    func (d *Tree) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode
+    type TreeNode struct {
+        Label string
+        Data any
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.Add
+    func (n *TreeNode) Add(label string, data any) *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.AddLeaf
+    func (n *TreeNode) AddLeaf(label string, data any) *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.Children
+    func (n *TreeNode) Children() []*TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.Expand
+    func (n *TreeNode) Expand() *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.ID
+    func (n *TreeNode) ID() int
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.IsExpanded
+    func (n *TreeNode) IsExpanded() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.Parent
+    func (n *TreeNode) Parent() *TreeNode
+method github.com/vanedaltro/termite/bindings/go/tui/ui::TreeNode.RemoveChildren
+    func (n *TreeNode) RemoveChildren()
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Unmounter
+    type Unmounter interface {
+        OnUnmount()
+    }
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Vertical
+    type Vertical struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewVertical
+    func NewVertical(options ...Option) *Vertical
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Vertical.Listen
+    func (d *Vertical) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Vertical.PostMessage
+    func (d *Vertical) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Vertical.RunAction
+    func (d *Vertical) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Vertical.RunWorker
+    func (d *Vertical) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::VerticalScroll
+    type VerticalScroll struct{ Container }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewVerticalScroll
+    func NewVerticalScroll(options ...Option) *VerticalScroll
+method github.com/vanedaltro/termite/bindings/go/tui/ui::VerticalScroll.Listen
+    func (d *VerticalScroll) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::VerticalScroll.PostMessage
+    func (d *VerticalScroll) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::VerticalScroll.RunAction
+    func (d *VerticalScroll) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::VerticalScroll.RunWorker
+    func (d *VerticalScroll) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Widget
+    type Widget struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/ui::NewWidget
+    func NewWidget(options ...Option) *Widget
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Accessible
+    func (w *Widget) Accessible() tui.Accessibility
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.AccessibleDescription
+    func (w *Widget) AccessibleDescription() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.AccessibleHidden
+    func (w *Widget) AccessibleHidden() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.AccessibleName
+    func (w *Widget) AccessibleName() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.AddClass
+    func (w *Widget) AddClass(names ...string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.App
+    func (w *Widget) App() *App
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Blur
+    func (w *Widget) Blur()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.CallLater
+    func (w *Widget) CallLater(fn func()) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Children
+    func (w *Widget) Children() []Element
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Classes
+    func (w *Widget) Classes() []string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Display
+    func (w *Widget) Display() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Element
+    func (w *Widget) Element() Element
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Focus
+    func (w *Widget) Focus()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.HasClass
+    func (w *Widget) HasClass(names ...string) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.HasFocus
+    func (w *Widget) HasFocus() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.ID
+    func (w *Widget) ID() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.IsDisabled
+    func (w *Widget) IsDisabled() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.IsMounted
+    func (w *Widget) IsMounted() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Key
+    func (w *Widget) Key() uint64
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Listen
+    func (d *Widget) Listen(handlers ...Handler)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Live
+    func (w *Widget) Live() tui.Politeness
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Mount
+    func (w *Widget) Mount(children ...Element)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.MountAt
+    func (w *Widget) MountAt(position int, children ...Element)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Notify
+    func (w *Widget) Notify(message string, options ...NotifyOption)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Parent
+    func (w *Widget) Parent() Element
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.PostMessage
+    func (d *Widget) PostMessage(message Message) bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Recompose
+    func (w *Widget) Recompose()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Refresh
+    func (w *Widget) Refresh()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Remove
+    func (w *Widget) Remove()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.RemoveChildren
+    func (w *Widget) RemoveChildren(selectorText string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.RemoveClass
+    func (w *Widget) RemoveClass(names ...string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Role
+    func (w *Widget) Role() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.RunAction
+    func (d *Widget) RunAction(action string) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.RunWorker
+    func (d *Widget) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.Screen
+    func (w *Widget) Screen() *Screen
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetAccessible
+    func (w *Widget) SetAccessible(a tui.Accessibility)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetAccessibleDescription
+    func (w *Widget) SetAccessibleDescription(description string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetAccessibleHidden
+    func (w *Widget) SetAccessibleHidden(hidden bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetAccessibleName
+    func (w *Widget) SetAccessibleName(name string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetBorderSubtitle
+    func (w *Widget) SetBorderSubtitle(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetBorderTitle
+    func (w *Widget) SetBorderTitle(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetClass
+    func (w *Widget) SetClass(add bool, names ...string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetDisabled
+    func (w *Widget) SetDisabled(disabled bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetDisplay
+    func (w *Widget) SetDisplay(visible bool)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetInterval
+    func (w *Widget) SetInterval(interval time.Duration, fn func(), options ...TimerOption) *Timer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetLive
+    func (w *Widget) SetLive(live tui.Politeness)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetRole
+    func (w *Widget) SetRole(role string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetTimer
+    func (w *Widget) SetTimer(delay time.Duration, fn func(), options ...TimerOption) *Timer
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.SetTooltip
+    func (w *Widget) SetTooltip(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.String
+    func (w *Widget) String() string
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.ToggleClass
+    func (w *Widget) ToggleClass(names ...string)
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Widget.WidgetName
+    func (w *Widget) WidgetName() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::Worker
+    type Worker struct {
+        Name string
+        Group string
+        // contains filtered or unexported fields
+    }
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.Cancel
+    func (w *Worker) Cancel()
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.Done
+    func (w *Worker) Done() <-chan struct{}
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.Err
+    func (w *Worker) Err() error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.Post
+    func (w *Worker) Post(message Message) error
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.State
+    func (w *Worker) State() WorkerState
+method github.com/vanedaltro/termite/bindings/go/tui/ui::Worker.Wait
+    func (w *Worker) Wait() error
+type github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerFunc
+    type WorkerFunc func(ctx context.Context, worker *Worker) error
+type github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerOption
+    type WorkerOption func(*Worker)
+func github.com/vanedaltro/termite/bindings/go/tui/ui::Exclusive
+    func Exclusive() WorkerOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::ExitOnError
+    func ExitOnError() WorkerOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerGroup
+    func WorkerGroup(group string) WorkerOption
+func github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerName
+    func WorkerName(name string) WorkerOption
+type github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerState
+    type WorkerState int
+const github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerPending, … WorkerCancelled
+    const (
+        WorkerPending WorkerState = iota
+        WorkerRunning
+        WorkerSuccess
+        WorkerError
+        WorkerCancelled
+    )
+method github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerState.Finished
+    func (state WorkerState) Finished() bool
+method github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerState.String
+    func (state WorkerState) String() string
+type github.com/vanedaltro/termite/bindings/go/tui/ui::WorkerStateChanged
+    type WorkerStateChanged struct {
+        MessageBase
+        Worker *Worker
+        State WorkerState
+    }
+## github.com/vanedaltro/termite/bindings/go/termitetest
+const github.com/vanedaltro/termite/bindings/go/termitetest::Never, New, Always
+    const (
+        Never = "never"
+        New = "new"
+        Always = "always"
+    )
+func github.com/vanedaltro/termite/bindings/go/termitetest::AccessibilityText
+    func AccessibilityText(session *termite.Session) (string, error)
+func github.com/vanedaltro/termite/bindings/go/termitetest::AccessibilityTreeJSON
+    func AccessibilityTreeJSON(session *termite.Session) (string, error)
+func github.com/vanedaltro/termite/bindings/go/termitetest::AssertAccessibilitySnapshot
+    func AssertAccessibilitySnapshot(t testing.TB, session *termite.Session, name string, options ...Options)
+func github.com/vanedaltro/termite/bindings/go/termitetest::AssertSnapshot
+    func AssertSnapshot(t testing.TB, session *termite.Session, name string, options ...Options)
+func github.com/vanedaltro/termite/bindings/go/termitetest::Check
+    func Check(session *termite.Session, name string, options Options) (string, error)
+func github.com/vanedaltro/termite/bindings/go/termitetest::CheckAccessibility
+    func CheckAccessibility(session *termite.Session, name string, options Options) (string, error)
+func github.com/vanedaltro/termite/bindings/go/termitetest::SnapshotText
+    func SnapshotText(session *termite.Session) (string, error)
+func github.com/vanedaltro/termite/bindings/go/termitetest::UpdateMode
+    func UpdateMode(update, ci string) string
+type github.com/vanedaltro/termite/bindings/go/termitetest::Mismatch
+    type Mismatch struct {
+        Name, Path, NewPath, ReportPath string
+        Missing bool
+        DifferingCells int
+        Diff string
+    }
+method github.com/vanedaltro/termite/bindings/go/termitetest::Mismatch.Error
+    func (m *Mismatch) Error() string
+type github.com/vanedaltro/termite/bindings/go/termitetest::Options
+    type Options struct {
+        Dir string
+        SVG bool
+        Update string
+    }
+## github.com/vanedaltro/termite/bindings/go/tui/tuitest
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::AssertAccessibilitySnapshot
+    func AssertAccessibilitySnapshot(t testing.TB, app *tui.App, name string, options ...termitetest.Options)
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::AssertFrames
+    func AssertFrames(t testing.TB, path, actual string)
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::AssertSnapshot
+    func AssertSnapshot(t testing.TB, app *tui.App, name string, options ...termitetest.Options)
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::KeyInput
+    func KeyInput(name string) (map[string]any, error)
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::ScreenText
+    func ScreenText(snapshot string) string
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::ScriptFrames
+    func ScriptFrames(t testing.TB, root ui.AppElement, script Script, onAdvance func(time.Duration)) string
+type github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot
+    type AppPilot struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::RunTest
+    func RunTest(t testing.TB, root ui.AppElement, columns, rows int, options ...ui.RunOption) *AppPilot
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.AccessibilityEvents
+    func (p *AppPilot) AccessibilityEvents() tui.AccessibilityEvents
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.AccessibilityText
+    func (p *AppPilot) AccessibilityText() string
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.AccessibilityTree
+    func (p *AppPilot) AccessibilityTree() tui.AccessibilityTree
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Accessible
+    func (p *AppPilot) Accessible(selector string) tui.AccessibleNode
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Advance
+    func (p *AppPilot) Advance(duration time.Duration)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.App
+    func (p *AppPilot) App() *ui.App
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.AssertAccessibilitySnapshot
+    func (p *AppPilot) AssertAccessibilitySnapshot(name string, options ...termitetest.Options)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.AssertSnapshot
+    func (p *AppPilot) AssertSnapshot(name string, options ...termitetest.Options)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Call
+    func (p *AppPilot) Call(op string, fields map[string]any) json.RawMessage
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Click
+    func (p *AppPilot) Click(selector string)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.ClickElement
+    func (p *AppPilot) ClickElement(element ui.Element)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Close
+    func (p *AppPilot) Close() (any, error)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Exited
+    func (p *AppPilot) Exited() bool
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Paste
+    func (p *AppPilot) Paste(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Pause
+    func (p *AppPilot) Pause()
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Pilot
+    func (p *AppPilot) Pilot() *ui.Pilot
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Press
+    func (p *AppPilot) Press(keys ...string)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Resize
+    func (p *AppPilot) Resize(columns, rows int)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.ScreenReaderTranscript
+    func (p *AppPilot) ScreenReaderTranscript() []tui.TranscriptLine
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.ScreenText
+    func (p *AppPilot) ScreenText() string
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Send
+    func (p *AppPilot) Send(input map[string]any) bool
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Snapshot
+    func (p *AppPilot) Snapshot() string
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Type
+    func (p *AppPilot) Type(text string)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.WaitFor
+    func (p *AppPilot) WaitFor(cond func() bool)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.WaitForWorkers
+    func (p *AppPilot) WaitForWorkers()
+type github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot
+    type Pilot struct {
+        // contains filtered or unexported fields
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::New
+    func New(t testing.TB, app *tui.App) *Pilot
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.AccessibilityText
+    func (pilot *Pilot) AccessibilityText() string
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.AccessibilityTree
+    func (pilot *Pilot) AccessibilityTree() tui.AccessibilityTree
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Accessible
+    func (pilot *Pilot) Accessible(id string) tui.AccessibleNode
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Advance
+    func (pilot *Pilot) Advance(duration time.Duration) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.AssertAccessibilitySnapshot
+    func (pilot *Pilot) AssertAccessibilitySnapshot(name string, options ...termitetest.Options)
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Click
+    func (pilot *Pilot) Click(selector string) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Compose
+    func (pilot *Pilot) Compose(phase tui.ComposePhase, text string, caret int) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Pause
+    func (pilot *Pilot) Pause() []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Press
+    func (pilot *Pilot) Press(keys ...string) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Resize
+    func (pilot *Pilot) Resize(columns, rows int) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.ScreenReaderTranscript
+    func (pilot *Pilot) ScreenReaderTranscript() []tui.TranscriptLine
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.ScreenText
+    func (pilot *Pilot) ScreenText() string
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Send
+    func (pilot *Pilot) Send(input map[string]any) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Text
+    func (pilot *Pilot) Text(text string) []tui.Event
+method github.com/vanedaltro/termite/bindings/go/tui/tuitest::Pilot.Type
+    func (pilot *Pilot) Type(text string) []tui.Event
+type github.com/vanedaltro/termite/bindings/go/tui/tuitest::Script
+    type Script struct {
+        App string `json:"app"`
+        Columns int `json:"columns"`
+        Rows int `json:"rows"`
+        Steps []map[string]any `json:"steps"`
+    }
+func github.com/vanedaltro/termite/bindings/go/tui/tuitest::LoadScript
+    func LoadScript(path string) (Script, error)

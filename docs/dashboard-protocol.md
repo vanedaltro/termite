@@ -89,6 +89,24 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `wake` | None | `null`. The next poll returns at once ([event loop](#event-loop), ABI 1.136) |
 | `next_deadline` | None | `deadline_ms`, the milliseconds (rounded up) until the session needs servicing, or `null` ([event loop](#event-loop), ABI 1.136) |
 
+### Naming
+
+New operations follow one naming rule, so a client can guess what an
+operation does from its name:
+
+- `x` reads a value or a state, such as `input_modes` or `keymap`;
+- `set_x` writes one, such as `set_keymap` or `set_click_interval`;
+- `x_state` reports the state of one component key, such as
+  `scroll_state` or `widget_state`;
+- `poll_x` drains a queue and replies `null` when it is empty, such as
+  `poll_click` or `poll_posted`;
+- an option is a field of an existing operation, not a new operation.
+
+A few operations predate the rule and keep their names for the life of
+ABI 1: `color_depth`, `color_policy`, `text_width` and `theme` write a
+setting without a `set_` prefix, and `poll_interaction_with_pointer_boundaries`
+is an option spelled as an operation.
+
 ## What ABI 1 freezes
 
 Termite 1.0 continues ABI 1. Everything below keeps its meaning for every
@@ -158,7 +176,7 @@ kinds or values. New code uses the replacements.
 | --- | --- |
 | `termite_submit` and the `TermiteNode` tree | the `submit` operation through `termite_runtime` |
 | `termite_inject` and the `input` operation | `inject_interaction` |
-| `termite_poll` and the `poll` operation | `poll_interaction` with `pointer_boundaries: true` |
+| `termite_poll` and the `poll` operation | `poll_interaction`, or `poll_interaction_with_pointer_boundaries` for hover enter and leave |
 | `termite_snapshot` | `termite_snapshot_attributed` or `snapshot_text` |
 | the `chart` field | the `presentation` object (ABI 1.99) |
 | the `theme` operation | `register_theme` and `switch_theme` |

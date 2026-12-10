@@ -297,6 +297,27 @@ def test_the_reactive_helper_is_private() -> None:
     assert hasattr(reactive, "_stored") and not hasattr(reactive, "stored")
 
 
+def test_the_ctypes_structures_match_the_frozen_c_layouts() -> None:
+    # ABI 1 freezes TermiteStyle, TermiteNode and TermiteEvent; termite.h,
+    # crates/termite-ffi/src/wire.rs and tests/c/abi_layout.c pin the same numbers.
+    import ctypes
+
+    from termite_tui import _Event, _Node, _Style
+
+    pointer = ctypes.sizeof(ctypes.c_void_p)
+    assert ctypes.sizeof(_Style) == 12
+    assert [getattr(_Style, name).offset for name in ("foreground", "background", "bold")] == [0, 4, 8]
+    assert ctypes.sizeof(_Event) == 16
+    assert [getattr(_Event, name).offset for name in ("action", "kind", "columns", "rows")] == [0, 8, 12, 14]
+    offsets = [getattr(_Node, name).offset
+               for name in ("key", "action", "text", "length", "parent", "kind", "flags", "style")]
+    assert offsets == [0, 8, 16, 16 + pointer, 20 + pointer, 24 + pointer, 28 + pointer, 32 + pointer], offsets
+    align = ctypes.alignment(_Node)
+    assert ctypes.sizeof(_Node) == -(-(44 + pointer) // align) * align
+    if pointer == 8:
+        assert ctypes.sizeof(_Node) == 56
+
+
 def tests() -> Iterator[Callable[[], None]]:
     for name, test in sorted(globals().items()):
         if name.startswith("test_") and callable(test):

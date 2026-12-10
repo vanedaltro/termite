@@ -35,7 +35,7 @@ pub struct TermiteStyle {
     pub foreground: u32,
     /// The background color code.
     pub background: u32,
-    /// Nonzero for bold.
+    /// 1 for bold, 0 for normal; other values are rejected.
     pub bold: u32,
 }
 
@@ -51,6 +51,41 @@ pub struct TermiteEvent {
     /// The new height, for `TERMITE_RESIZED`.
     pub rows: u16,
 }
+
+// ABI 1 freezes these layouts (docs/stability.md). They match the structs in
+// termite.h, which tests/c/abi_layout.c asserts from the C side, and the
+// ctypes structures of the Python binding (tests/python/test_public_api.py).
+// A change here breaks every compiled client, so the build fails instead.
+const _: () = {
+    use std::mem::{align_of, offset_of, size_of};
+    assert!(size_of::<TermiteStyle>() == 12 && align_of::<TermiteStyle>() == 4);
+    assert!(offset_of!(TermiteStyle, foreground) == 0);
+    assert!(offset_of!(TermiteStyle, background) == 4);
+    assert!(offset_of!(TermiteStyle, bold) == 8);
+
+    assert!(size_of::<TermiteEvent>() == 16);
+    assert!(offset_of!(TermiteEvent, action) == 0);
+    assert!(offset_of!(TermiteEvent, kind) == 8);
+    assert!(offset_of!(TermiteEvent, columns) == 12);
+    assert!(offset_of!(TermiteEvent, rows) == 14);
+
+    let pointer = size_of::<*const u8>();
+    assert!(offset_of!(TermiteNode, key) == 0);
+    assert!(offset_of!(TermiteNode, action) == 8);
+    assert!(offset_of!(TermiteNode, text) == 16);
+    assert!(offset_of!(TermiteNode, text_length) == 16 + pointer);
+    assert!(offset_of!(TermiteNode, parent) == 20 + pointer);
+    assert!(offset_of!(TermiteNode, kind) == 24 + pointer);
+    assert!(offset_of!(TermiteNode, flags) == 28 + pointer);
+    assert!(offset_of!(TermiteNode, style) == 32 + pointer);
+    let unpadded = 44 + pointer;
+    let align = align_of::<TermiteNode>();
+    assert!(align == align_of::<u64>());
+    assert!(size_of::<TermiteNode>() == unpadded.div_ceil(align) * align);
+    if pointer == 8 {
+        assert!(size_of::<TermiteNode>() == 56);
+    }
+};
 
 const MAX_NODES: u32 = 65_536;
 const MAX_TEXT_BYTES: usize = 1_048_576;

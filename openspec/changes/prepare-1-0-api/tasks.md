@@ -202,32 +202,44 @@ Work packages:
   constants generated from a table; and the export-coverage preflight.
 - [ ] 3.7 [CL] API-29: publish the rock as `termite-tui`, allow Lua
   `< 5.6`, and add a Lua 5.5 CI job.
-- [ ] 3.8 [CI] API-19: the `semver` job, the `cargo public-api` snapshots,
+- [x] 3.8 [CI] API-19: the `semver` job, the `cargo public-api` snapshots,
   the Python and Go surface snapshots, the `wire.rs` and C static
   assertions, the old-header client job, `termite.symbols`, and the
   Python `ctypes.sizeof` test.
-- [ ] 3.9 [CI] API-01: the `non_exhaustive` allowlist check.
+  Done in 0.6 as the `api-drift` CI job (`tests/verify_api_drift.py`,
+  `just api-check`, `just api-snapshots`, `just semver`). The old-header
+  clients are the ABI 1.0 counters that `tests/verify-consumers.sh
+  --installed` already ran; the `consumers` job now also builds
+  `tests/c/abi_layout.c` against the ABI 1.0 header and checks the built
+  library's symbols. The baselines are re-committed from the RC tag (5.3).
+- [x] 3.9 [CI] API-01: the `non_exhaustive` allowlist check.
+  `tests/public-api/exhaustive.txt`, checked from the Rust snapshots. Its
+  "not reviewed yet" group (the remaining `termite-tui` public-field
+  structs and enums) is resolved in 0.7, before the RC.
 
 ## 4. Documentation
 
-- [ ] 4.1 [DOC] API-06: list the Python modules, add the rows for the C
+- [x] 4.1 [DOC] API-06: list the Python modules, add the rows for the C
   authoring header, the C++ headers and Lua authoring, add the
   "Header-only C and C++" section, fix `tui/tuitest`, and rewrite the Lua
   paragraph.
-- [ ] 4.2 [DOC] API-09: the Go module major and import path model, and the
+- [x] 4.2 [DOC] API-09: the Go module major and import path model, and the
   RC tags.
-- [ ] 4.3 [DOC] API-10 and API-29: public dependencies, the crate naming,
+- [x] 4.3 [DOC] API-10 and API-29: public dependencies, the crate naming,
   the version floors for each language, and the `termite_pkgconfig` tag.
-- [ ] 4.4 [DOC] API-17, API-21 and API-32: the status-code table and rule,
+- [x] 4.4 [DOC] API-17, API-21 and API-32: the status-code table and rule,
   the capability-mask freeze, the release-to-ABI table and the header
   comment fixes.
-- [ ] 4.5 [DOC] API-22: the "Legacy surface" section, and the protocol
+  The release-to-ABI table is checked by `tests/verify_docs.py`. The
+  bindings' doc comments link to it when their API-17 work lands.
+- [x] 4.5 [DOC] API-22: the "Legacy surface" section, and the protocol
   naming paragraph in `docs/dashboard-protocol.md`. Document
   `set_headless_input_modes`.
+  Also `tests/verify_docs.py` fails on an operation no docs page names.
 - [x] 4.6 [DOC] API-30: the "Differences from Textual" table in
   `docs/python-apps.md`.
   Done with the Python package in 0.6.
-- [ ] 4.7 [DOC] Write the 1.0 freeze scope from design.md into
+- [x] 4.7 [DOC] Write the 1.0 freeze scope from design.md into
   `docs/stability.md`, and replace the "legacy ABI tests" sentence with
   the real CI job.
 

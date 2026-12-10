@@ -1,0 +1,2368 @@
+## termite_tui
+class termite_tui::Event
+    class Event
+    Event(kind: EventKind, action: int, columns: int, rows: int) -> None
+attribute termite_tui::Event.kind
+    kind: EventKind
+attribute termite_tui::Event.action
+    action: int
+attribute termite_tui::Event.columns
+    columns: int
+attribute termite_tui::Event.rows
+    rows: int
+enum termite_tui::EventKind
+    class EventKind(enum.IntEnum)
+    | IDLE = 0
+    | UPDATED = 1
+    | RESIZED = 2
+    | ACTION = 3
+    | QUIT = 4
+    | TARGETED = 5
+enum termite_tui::InputKind
+    class InputKind(enum.IntEnum)
+    | TAB = 1
+    | BACK_TAB = 2
+    | ENTER = 3
+    | ESCAPE = 4
+    | INTERRUPT = 5
+    | RESIZE = 6
+    | POINTER = 7
+enum termite_tui::Kind
+    class Kind(enum.IntEnum)
+    | ROW = 1
+    | COLUMN = 2
+    | LABEL = 3
+    | BUTTON = 4
+class termite_tui::Node
+    class Node
+    Node(
+        key: int,
+        kind: Kind,
+        parent: int = 4294967295,
+        text: str = '',
+        action: int = 0,
+        disabled: bool = False,
+        style: Optional[Style] = None,
+    ) -> None
+attribute termite_tui::Node.parent
+    parent: int = 4294967295
+attribute termite_tui::Node.text
+    text: str = ''
+attribute termite_tui::Node.action
+    action: int = 0
+attribute termite_tui::Node.disabled
+    disabled: bool = False
+attribute termite_tui::Node.style
+    style: Optional[Style] = None
+attribute termite_tui::Node.key
+    key: int
+attribute termite_tui::Node.kind
+    kind: Kind
+class termite_tui::OutputCapture
+    class OutputCapture
+    OutputCapture(
+        session: Any,
+        *,
+        stdout: bool = True,
+        stderr: bool = True,
+        tee: bool = False,
+    ) -> None
+class termite_tui::Posted
+    class Posted
+    Posted(tag: int, payload: Optional[str] = None) -> None
+attribute termite_tui::Posted.payload
+    payload: Optional[str] = None
+method termite_tui::Posted.json
+    def json() -> Any
+attribute termite_tui::Posted.tag
+    tag: int
+class termite_tui::Session
+    class Session
+    Session(
+        *,
+        headless: bool = False,
+        columns: int = 0,
+        rows: int = 0,
+        options: Optional[SessionOptions] = None,
+    ) -> None
+method termite_tui::Session.close
+    def close() -> None
+method termite_tui::Session.submit
+    def submit(nodes: Sequence[Node]) -> None
+method termite_tui::Session.inject
+    def inject(kind: InputKind, columns: int = 0, rows: int = 0) -> None
+method termite_tui::Session.poll
+    def poll(timeout_ms: int = 0) -> Event
+method termite_tui::Session.draw
+    def draw() -> None
+method termite_tui::Session.snapshot
+    def snapshot() -> bytes
+method termite_tui::Session.snapshot_attributed
+    def snapshot_attributed() -> bytes
+property termite_tui::Session.capabilities
+    capabilities: int
+property termite_tui::Session.abi_version
+    abi_version: int
+method termite_tui::Session.runtime
+    def runtime(request: str) -> str
+method termite_tui::Session.call
+    def call(op: str, **fields: Any) -> Any
+method termite_tui::Session.announce
+    def announce(text: str, *, assertive: bool = False) -> None
+method termite_tui::Session.accessibility_tree
+    def accessibility_tree(
+        *,
+        root: Optional[int] = None,
+        bounds: bool = False,
+    ) -> Dict[str, Any]
+method termite_tui::Session.accessibility_text
+    def accessibility_text(*, width: Optional[int] = None) -> str
+method termite_tui::Session.accessibility_events
+    def accessibility_events() -> Dict[str, Any]
+property (settable) termite_tui::Session.reduced_motion
+    reduced_motion: bool
+property (settable) termite_tui::Session.screen_reader
+    screen_reader: bool
+method termite_tui::Session.screen_reader_transcript
+    def screen_reader_transcript() -> List[Dict[str, str]]
+method termite_tui::Session.waker
+    def waker() -> Waker
+method termite_tui::Session.wake
+    def wake() -> None
+method termite_tui::Session.post
+    def post(tag: int, payload: Union[str, bytes, None] = None) -> None
+method termite_tui::Session.poll_posted
+    def poll_posted() -> Optional[Posted]
+method termite_tui::Session.wait_handle
+    def wait_handle() -> int
+method termite_tui::Session.next_deadline
+    def next_deadline() -> Optional[float]
+method termite_tui::Session.register_syntax_grammar
+    def register_syntax_grammar(name: str, language: Any) -> None
+class termite_tui::SessionOptions
+    class SessionOptions(dict)
+attribute termite_tui::SessionOptions.backend
+    backend: str
+attribute termite_tui::SessionOptions.viewport
+    viewport: Dict[str, Any]
+attribute termite_tui::SessionOptions.input
+    input: Dict[str, Any]
+attribute termite_tui::SessionOptions.scrolling_regions
+    scrolling_regions: bool
+attribute termite_tui::SessionOptions.accessibility
+    accessibility: Dict[str, bool]
+enum termite_tui::Status
+    class Status(enum.IntEnum)
+    | OK = 0
+    | INVALID_ARGUMENT = 1
+    | INVALID_HANDLE = 2
+    | WRONG_THREAD = 3
+    | BUFFER_TOO_SMALL = 4
+    | INVALID_VIEW = 5
+    | TERMINAL_ERROR = 6
+    | PANIC = 7
+    | CLOSED = 8
+    | INVALID_UTF8 = 9
+    | UNSUPPORTED = 10
+    | QUEUE_FULL = 11
+class termite_tui::Style
+    class Style
+    Style(foreground: int = 0, background: int = 0, bold: bool = False) -> None
+attribute termite_tui::Style.foreground
+    foreground: int = 0
+attribute termite_tui::Style.background
+    background: int = 0
+attribute termite_tui::Style.bold
+    bold: bool = False
+class termite_tui::SupportsRuntime
+    class SupportsRuntime(<class Protocol>)
+    SupportsRuntime(*args, **kwargs)
+method termite_tui::SupportsRuntime.runtime
+    def runtime(request: str) -> str
+exception termite_tui::TermiteError
+    class TermiteError(RuntimeError)
+    TermiteError(
+        status: int,
+        op: Optional[str] = None,
+        message: Optional[str] = None,
+    ) -> None
+exception termite_tui::UnsupportedError
+    class UnsupportedError(TermiteError)
+    UnsupportedError(message: str, op: Optional[str] = None) -> None
+class termite_tui::Waker
+    class Waker
+    Waker(lib: Any, waker_id: int) -> None
+method termite_tui::Waker.wake
+    def wake() -> None
+method termite_tui::Waker.post
+    def post(tag: int, payload: Union[str, bytes, None] = None) -> None
+method termite_tui::Waker.post_json
+    def post_json(tag: int, value: Any) -> None
+function termite_tui::abi_version
+    def abi_version() -> int
+function termite_tui::capabilities
+    def capabilities() -> int
+function termite_tui::capture_output
+    def capture_output(
+        session: Any,
+        *,
+        stdout: bool = True,
+        stderr: bool = True,
+        tee: bool = False,
+    ) -> OutputCapture
+function termite_tui::event_loop_features
+    def event_loop_features() -> int
+constants termite_tui::Capability bits
+    | CAP_DASHBOARD_DOCUMENT = 0x1
+    | CAP_INTERACTION_DOCUMENT = 0x2
+    | CAP_CONTENT_DOCUMENT = 0x4
+    | CAP_TRANSPORT_OPTIONS = 0x8
+    | CAP_POINTER_BOUNDARIES = 0x10
+    | CAP_FOCUS_EVENTS = 0x20
+    | CAP_SCREEN_MODES = 0x40
+    | CAP_HELP_PANELS = 0x80
+    | CAP_MESSAGE_ROUTING = 0x100
+    | CAP_REACTIVE_STATE = 0x200
+    | CAP_SCROLL_REGIONS = 0x400
+    | CAP_SCROLLBARS = 0x800
+    | CAP_SCROLLBAR_INTERACTION = 0x1000
+    | CAP_SCROLLBAR_STYLESHEET = 0x2000
+    | CAP_THEME_PALETTES = 0x4000
+    | CAP_BORDER_CAPTIONS = 0x8000
+    | CAP_POINTER_SHAPES = 0x10000
+    | CAP_FORCE_SCROLL = 0x20000
+    | CAP_SESSION_SUBTITLE = 0x40000
+    | CAP_TERMINAL_SUSPENSION = 0x80000
+    | CAP_OUTPUT_ROUTING = 0x100000
+    | CAP_TIMER_CONTROL = 0x200000
+    | CAP_WORKER_GROUPS = 0x400000
+    | CAP_WORKER_PROGRESS = 0x800000
+    | CAP_TABLE_LABELS = 0x1000000
+    | CAP_STYLED_TABLE_CELLS = 0x2000000
+    | CAP_TABLE_ROW_HEIGHTS = 0x4000000
+    | CAP_TABLE_ROW_STYLES = 0x8000000
+    | CAP_TABLE_SORT_AND_WIDTHS = 0x10000000
+    | CAP_FIELD_VALIDATORS = 0x20000000
+    | CAP_INPUT_TEMPLATES = 0x40000000
+    | CAP_VALIDATION_EVENTS = 0x80000000
+    | CAP_PATTERN_VALIDATORS = 0x100000000
+    | CAP_HOST_VALIDATORS = 0x200000000
+    | CAP_LOG_OPERATIONS = 0x400000000
+    | CAP_LOG_WRAP = 0x800000000
+    | CAP_LOG_LINE_LIMIT = 0x1000000000
+    | CAP_LOG_TEXT_FORMAT = 0x2000000000
+    | CAP_LOG_REPR_HIGHLIGHT = 0x4000000000
+    | CAP_LOG_HIGHLIGHT_RULES = 0x8000000000
+    | CAP_LOG_RENDERABLE = 0x10000000000
+    | CAP_LOG_WRITE_SCROLL = 0x20000000000
+    | CAP_LOG_WIDTH_OPTIONS = 0x40000000000
+    | CAP_LOG_DEFERRED_WRITES = 0x80000000000
+    | CAP_LOG_ANIMATED_SCROLL = 0x100000000000
+    | CAP_COMPONENT_QUERIES = 0x200000000000
+    | CAP_TIMER_MISSED_TICKS = 0x400000000000
+    | CAP_TIMER_DIAGNOSTICS = 0x800000000000
+    | CAP_WORKER_STATES = 0x1000000000000
+    | CAP_REACTIVE_REFRESH = 0x2000000000000
+    | CAP_TABLE_CELL_GEOMETRY = 0x4000000000000
+    | CAP_TABLE_CURSOR_STYLE = 0x8000000000000
+    | CAP_TABLE_CURSOR_MOVEMENT = 0x10000000000000
+    | CAP_TABLE_CLICK_ACTIVATION = 0x20000000000000
+    | CAP_TABLE_ANIMATED_REVEAL = 0x40000000000000
+    | CAP_ATTRIBUTED_SNAPSHOT = 0x80000000000000
+    | CAP_ATTRIBUTED_TEXT = 0x100000000000000
+    | CAP_TAB_STRIP = 0x200000000000000
+    | CAP_CALENDAR_EVENTS = 0x400000000000000
+    | CAP_CALENDAR_PRESENTATION = 0x800000000000000
+    | CAP_LINE_GAUGE = 0x1000000000000000
+    | CAP_SPARKLINE_PRESENTATION = 0x2000000000000000
+    | CAP_FOOTER_ACTIONS = 0x4000000000000000
+constants termite_tui::Event-loop features
+    | LOOP_WAKE = 1
+    | LOOP_POST = 2
+    | LOOP_WAIT_FD = 4
+    | LOOP_WAIT_HANDLE = 8
+    | LOOP_NEXT_DEADLINE = 16
+constants termite_tui::Status codes
+    | STATUS_WRONG_THREAD = 3
+    | STATUS_CLOSED = 8
+    | STATUS_QUEUE_FULL = 11
+## termite_tui.app
+class termite_tui.app::Accessible
+    class Accessible
+    Accessible(
+        name: Optional[str] = None,
+        description: Optional[str] = None,
+        role: Optional[str] = None,
+        live: Optional[str] = None,
+        hidden: bool = False,
+        value_text: Optional[str] = None,
+        role_description: Optional[str] = None,
+        labelled_by: Optional[Widget] = None,
+        described_by: Optional[Widget] = None,
+        controls: Optional[Widget] = None,
+    ) -> None
+attribute termite_tui.app::Accessible.name
+    name: Optional[str] = None
+attribute termite_tui.app::Accessible.description
+    description: Optional[str] = None
+attribute termite_tui.app::Accessible.role
+    role: Optional[str] = None
+attribute termite_tui.app::Accessible.live
+    live: Optional[str] = None
+attribute termite_tui.app::Accessible.hidden
+    hidden: bool = False
+attribute termite_tui.app::Accessible.value_text
+    value_text: Optional[str] = None
+attribute termite_tui.app::Accessible.role_description
+    role_description: Optional[str] = None
+attribute termite_tui.app::Accessible.labelled_by
+    labelled_by: Optional[Widget] = None
+attribute termite_tui.app::Accessible.described_by
+    described_by: Optional[Widget] = None
+attribute termite_tui.app::Accessible.controls
+    controls: Optional[Widget] = None
+method termite_tui.app::Accessible.with_changes
+    def with_changes(**changes: Any) -> Accessible
+method termite_tui.app::Accessible.node_field
+    def node_field(owner: Widget) -> Optional[Dict[str, Any]]
+class termite_tui.app::AccessibleOptions
+    class AccessibleOptions(dict)
+attribute termite_tui.app::AccessibleOptions.accessible_name
+    accessible_name: Optional[str]
+attribute termite_tui.app::AccessibleOptions.accessible_description
+    accessible_description: Optional[str]
+attribute termite_tui.app::AccessibleOptions.role
+    role: Optional[str]
+attribute termite_tui.app::AccessibleOptions.live
+    live: Optional[str]
+attribute termite_tui.app::AccessibleOptions.accessible_hidden
+    accessible_hidden: bool
+exception termite_tui.app::ActionError
+    class ActionError(LookupError)
+class termite_tui.app::App
+    class App(DOMNode, <class Generic>)
+    App(*, watch_css: bool = False) -> None
+attribute termite_tui.app::App.CSS
+    CSS: ClassVar[str] = ''
+attribute termite_tui.app::App.CSS_PATH
+    CSS_PATH: ClassVar[Union[str, os.PathLike[str], Sequence[Union[str, os.PathLike[str]]], None]] = None
+attribute termite_tui.app::App.TITLE
+    TITLE: ClassVar[Optional[str]] = None
+attribute termite_tui.app::App.SUB_TITLE
+    SUB_TITLE: ClassVar[str] = ''
+attribute termite_tui.app::App.THEME
+    THEME: ClassVar[Optional[str]] = None
+attribute termite_tui.app::App.SCREENS
+    SCREENS: ClassVar[Dict[str, Callable[[], Screen]]] = {}
+attribute termite_tui.app::App.ENABLE_COMMAND_PALETTE
+    ENABLE_COMMAND_PALETTE: ClassVar[bool] = True
+attribute termite_tui.app::App.COMMAND_PALETTE_BINDING
+    COMMAND_PALETTE_BINDING: ClassVar[str] = 'ctrl+p'
+property termite_tui.app::App.screen
+    screen: Screen
+property termite_tui.app::App.screen_stack
+    screen_stack: Tuple[Screen, ...]
+property termite_tui.app::App.size
+    size: Size
+property termite_tui.app::App.is_running
+    is_running: bool
+property termite_tui.app::App.return_value
+    return_value: Optional[R]
+property termite_tui.app::App.focused
+    focused: Optional[Widget]
+property (settable) termite_tui.app::App.title
+    title: str
+property (settable) termite_tui.app::App.sub_title
+    sub_title: str
+method termite_tui.app::App.compose
+    def compose() -> Iterable[Widget]
+method termite_tui.app::App.query
+    def query(selector: Union[str, Type[W], None] = None) -> List[Any]
+method termite_tui.app::App.query_one
+    def query_one(selector: Union[str, Type[W]], expect_type: Optional[Type[W]] = None) -> Any
+method termite_tui.app::App.mount
+    def mount(
+        *widgets: Widget,
+        before: Optional[Union[int, Widget]] = None,
+        after: Optional[Union[int, Widget]] = None,
+    ) -> None
+method termite_tui.app::App.on_mount
+    def on_mount() -> Any
+method termite_tui.app::App.on_unmount
+    def on_unmount() -> Any
+method termite_tui.app::App.run
+    def run(
+        *,
+        headless: bool = False,
+        size: Optional[Tuple[int, int]] = None,
+        screen_reader: bool = False,
+        host_preferences: bool = False,
+    ) -> Optional[R]
+method termite_tui.app::App.run_async
+    async def run_async(
+        *,
+        headless: bool = False,
+        size: Optional[Tuple[int, int]] = None,
+        screen_reader: bool = False,
+        host_preferences: bool = False,
+    ) -> Optional[R]
+method termite_tui.app::App.run_sync
+    def run_sync(
+        *,
+        headless: bool = False,
+        size: Optional[Tuple[int, int]] = None,
+        screen_reader: bool = False,
+        host_preferences: bool = False,
+    ) -> Optional[R]
+method termite_tui.app::App.run_test
+    def run_test(
+        *,
+        size: Tuple[int, int] = (80, 24),
+        thread_waiter: Optional[bool] = None,
+        screen_reader: bool = False,
+    ) -> AsyncIterator[Pilot[AppT]]
+method termite_tui.app::App.push_screen_wait
+    async def push_screen_wait(screen: Union[Screen, str]) -> Any
+method termite_tui.app::App.headless
+    def headless(
+        size: Tuple[int, int] = (80, 24),
+        *,
+        screen_reader: bool = False,
+    ) -> Iterator[AppPilot]
+method termite_tui.app::App.exit
+    def exit(result: Optional[R] = None, return_code: int = 0) -> None
+method termite_tui.app::App.set_focus
+    def set_focus(widget: Optional[Widget]) -> None
+method termite_tui.app::App.install_screen
+    def install_screen(screen: Screen, name: str) -> None
+method termite_tui.app::App.push_screen
+    def push_screen(
+        screen: Union[Screen, str],
+        callback: Optional[Callable[[Any], Any]] = None,
+    ) -> None
+method termite_tui.app::App.pop_screen
+    def pop_screen(result: Any = None) -> None
+method termite_tui.app::App.switch_screen
+    def switch_screen(screen: Union[Screen, str]) -> None
+method termite_tui.app::App.run_action
+    def run_action(action: str) -> None
+method termite_tui.app::App.get_commands
+    def get_commands() -> Iterable[Command]
+method termite_tui.app::App.action_quit
+    def action_quit() -> None
+method termite_tui.app::App.action_bell
+    def action_bell() -> None
+method termite_tui.app::App.action_push_screen
+    def action_push_screen(screen: str) -> None
+method termite_tui.app::App.action_pop_screen
+    def action_pop_screen() -> None
+method termite_tui.app::App.action_switch_screen
+    def action_switch_screen(screen: str) -> None
+method termite_tui.app::App.action_toggle_dark
+    def action_toggle_dark() -> None
+method termite_tui.app::App.action_notify
+    def action_notify(message: str, title: str = '', severity: str = 'information') -> None
+method termite_tui.app::App.action_focus
+    def action_focus(widget_id: str) -> None
+method termite_tui.app::App.action_add_class
+    def action_add_class(selector: str, name: str) -> None
+method termite_tui.app::App.action_remove_class
+    def action_remove_class(selector: str, name: str) -> None
+method termite_tui.app::App.action_toggle_class
+    def action_toggle_class(selector: str, name: str) -> None
+method termite_tui.app::App.action_command_palette
+    def action_command_palette() -> None
+method termite_tui.app::App.set_interval
+    def set_interval(
+        interval: float,
+        callback: Optional[Callable[..., Any]] = None,
+        *,
+        repeat: int = 0,
+        pause: bool = False,
+        name: Optional[str] = None,
+    ) -> Timer
+method termite_tui.app::App.set_timer
+    def set_timer(
+        delay: float,
+        callback: Optional[Callable[..., Any]] = None,
+        *,
+        pause: bool = False,
+        name: Optional[str] = None,
+    ) -> Timer
+method termite_tui.app::App.call_later
+    def call_later(callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool
+method termite_tui.app::App.call_after_refresh
+    def call_after_refresh(callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool
+method termite_tui.app::App.call_from_thread
+    def call_from_thread(callback: Callable[..., Any], *args: Any, **kwargs: Any) -> Any
+method termite_tui.app::App.notify
+    def notify(
+        message: str,
+        *,
+        title: Optional[str] = None,
+        severity: Severity = 'information',
+        timeout: Optional[float] = None,
+    ) -> None
+method termite_tui.app::App.bell
+    def bell() -> None
+method termite_tui.app::App.announce
+    def announce(text: str, *, assertive: bool = False) -> None
+property (settable) termite_tui.app::App.reduced_motion
+    reduced_motion: bool
+property termite_tui.app::App.screen_reader
+    screen_reader: bool
+class termite_tui.app::AppPilot
+    class AppPilot
+    AppPilot(app: App[Any], session: RuntimeSession) -> None
+property termite_tui.app::AppPilot.app
+    app: App[Any]
+method termite_tui.app::AppPilot.call
+    def call(op: str, **fields: Any) -> Any
+method termite_tui.app::AppPilot.send
+    def send(interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.press
+    def press(*keys: str) -> List[Optional[Dict[str, Any]]]
+method termite_tui.app::AppPilot.type
+    def type(text: str) -> None
+method termite_tui.app::AppPilot.paste
+    def paste(text: str) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.text
+    def text(text: str) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.compose
+    def compose(
+        phase: ComposePhase,
+        text: str = '',
+        caret: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.click
+    def click(target: Union[str, Widget, None] = None, offset: Tuple[int, int] = (0, 0)) -> None
+method termite_tui.app::AppPilot.hover
+    def hover(target: Union[str, Widget, None] = None, offset: Tuple[int, int] = (0, 0)) -> None
+method termite_tui.app::AppPilot.resize
+    def resize(columns: int, rows: int) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.resize_terminal
+    def resize_terminal(columns: int, rows: int) -> Optional[Dict[str, Any]]
+method termite_tui.app::AppPilot.advance
+    def advance(seconds: float) -> None
+method termite_tui.app::AppPilot.pause
+    def pause(delay: Optional[float] = None) -> None
+method termite_tui.app::AppPilot.wait_until
+    def wait_until(
+        predicate: Callable[[], bool],
+        *,
+        timeout: float = 10.0,
+        interval: float = 0.005,
+    ) -> None
+method termite_tui.app::AppPilot.wait_for_workers
+    def wait_for_workers(*, timeout: float = 10.0) -> None
+method termite_tui.app::AppPilot.exit
+    def exit(result: Any = None) -> None
+method termite_tui.app::AppPilot.snapshot_text
+    def snapshot_text() -> str
+method termite_tui.app::AppPilot.screen_text
+    def screen_text() -> str
+method termite_tui.app::AppPilot.assert_snapshot
+    def assert_snapshot(
+        name: str,
+        *,
+        directory: Optional[Union[str, Path]] = None,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+method termite_tui.app::AppPilot.accessibility_tree
+    def accessibility_tree(
+        *,
+        root: Optional[int] = None,
+        bounds: bool = False,
+    ) -> Dict[str, Any]
+method termite_tui.app::AppPilot.accessibility_text
+    def accessibility_text(*, width: Optional[int] = None) -> str
+method termite_tui.app::AppPilot.accessibility_events
+    def accessibility_events() -> Dict[str, Any]
+method termite_tui.app::AppPilot.accessible
+    def accessible(target: Union[str, Widget]) -> Dict[str, Any]
+method termite_tui.app::AppPilot.screen_reader_transcript
+    def screen_reader_transcript() -> List[Dict[str, str]]
+method termite_tui.app::AppPilot.assert_accessibility_snapshot
+    def assert_accessibility_snapshot(
+        name: str,
+        *,
+        directory: Optional[Union[str, Path]] = None,
+        tree: bool = True,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+class termite_tui.app::Binding
+    class Binding
+    Binding(
+        key: str,
+        action: str,
+        description: str = '',
+        show: bool = True,
+        key_display: Optional[str] = None,
+        priority: bool = False,
+        id: Optional[str] = None,
+    ) -> None
+attribute termite_tui.app::Binding.description
+    description: str = ''
+attribute termite_tui.app::Binding.show
+    show: bool = True
+attribute termite_tui.app::Binding.key_display
+    key_display: Optional[str] = None
+attribute termite_tui.app::Binding.priority
+    priority: bool = False
+attribute termite_tui.app::Binding.id
+    id: Optional[str] = None
+method termite_tui.app::Binding.keys
+    def keys() -> List[str]
+attribute termite_tui.app::Binding.key
+    key: str
+attribute termite_tui.app::Binding.action
+    action: str
+type termite_tui.app::BindingType
+    BindingType = Union[Binding, Tuple[str, str], Tuple[str, str, str]]
+class termite_tui.app::Blur
+    class Blur(Message)
+attribute termite_tui.app::Blur.handler_name
+    handler_name = 'on_blur'
+attribute termite_tui.app::Blur.bubble
+    bubble = False
+class termite_tui.app::Command
+    class Command(tuple)
+    Command(id: str, label: str, description: str, action: str)
+attribute termite_tui.app::Command.id
+    id: str = _tuplegetter(0, 'Alias for field number 0')
+attribute termite_tui.app::Command.label
+    label: str = _tuplegetter(1, 'Alias for field number 1')
+attribute termite_tui.app::Command.description
+    description: str = _tuplegetter(2, 'Alias for field number 2')
+attribute termite_tui.app::Command.action
+    action: str = _tuplegetter(3, 'Alias for field number 3')
+type termite_tui.app::ComposeResult
+    ComposeResult = Iterable[Widget]
+constant termite_tui.app::DEFAULT_TOKENS
+    DEFAULT_TOKENS: dict
+class termite_tui.app::DOMNode
+    class DOMNode
+    DOMNode() -> None
+attribute termite_tui.app::DOMNode.BINDINGS
+    BINDINGS: ClassVar[List[BindingType]] = []
+method termite_tui.app::DOMNode.compose
+    def compose() -> ComposeResult
+method termite_tui.app::DOMNode.post_message
+    def post_message(message: Message) -> bool
+method termite_tui.app::DOMNode.run_worker
+    def run_worker(
+        work: WorkType,
+        *,
+        name: str = '',
+        group: str = 'default',
+        description: str = '',
+        exit_on_error: bool = True,
+        start: bool = True,
+        exclusive: bool = False,
+        thread: bool = False,
+    ) -> Worker[Any]
+method termite_tui.app::DOMNode.run_action
+    def run_action(action: str) -> None
+class termite_tui.app::Focus
+    class Focus(Message)
+attribute termite_tui.app::Focus.handler_name
+    handler_name = 'on_focus'
+attribute termite_tui.app::Focus.bubble
+    bubble = False
+class termite_tui.app::Key
+    class Key(Message)
+    Key(key: str, character: Optional[str]) -> None
+attribute termite_tui.app::Key.handler_name
+    handler_name = 'on_key'
+property termite_tui.app::Key.is_printable
+    is_printable: bool
+attribute termite_tui.app::Key.bubble
+    bubble = True
+class termite_tui.app::Message
+    class Message
+    Message() -> None
+attribute termite_tui.app::Message.bubble
+    bubble: ClassVar[bool] = True
+attribute termite_tui.app::Message.handler_name
+    handler_name: ClassVar[str] = 'on_message'
+property termite_tui.app::Message.control
+    control: Optional[Widget]
+property termite_tui.app::Message.is_stopped
+    is_stopped: bool
+property termite_tui.app::Message.is_prevented
+    is_prevented: bool
+method termite_tui.app::Message.stop
+    def stop(stop: bool = True) -> None
+method termite_tui.app::Message.prevent_default
+    def prevent_default(prevent: bool = True) -> None
+class termite_tui.app::ModalScreen
+    class ModalScreen(Screen)
+    ModalScreen(
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+    ) -> None
+attribute termite_tui.app::ModalScreen.MODAL_WIDTH
+    MODAL_WIDTH: ClassVar[Union[int, float]] = 0.6
+attribute termite_tui.app::ModalScreen.MODAL_HEIGHT
+    MODAL_HEIGHT: ClassVar[Union[int, float]] = 0.5
+property termite_tui.app::ModalScreen.is_modal
+    is_modal: bool
+method termite_tui.app::ModalScreen.modal_bounds
+    def modal_bounds(columns: int, rows: int) -> Dict[str, int]
+exception termite_tui.app::MountError
+    class MountError(RuntimeError)
+exception termite_tui.app::NoActiveWorker
+    class NoActiveWorker(WorkerError)
+exception termite_tui.app::NoMatches
+    class NoMatches(LookupError)
+class termite_tui.app::Pilot
+    class Pilot(<class Generic>)
+    Pilot(app: A, session: Session, task: asyncio.Future[Any]) -> None
+property termite_tui.app::Pilot.app
+    app: A
+method termite_tui.app::Pilot.call
+    def call(op: str, **fields: Any) -> Any
+method termite_tui.app::Pilot.send
+    async def send(interaction: Dict[str, Any]) -> bool
+method termite_tui.app::Pilot.press
+    async def press(*keys: str) -> None
+method termite_tui.app::Pilot.type
+    async def type(text: str) -> None
+method termite_tui.app::Pilot.paste
+    async def paste(text: str) -> None
+method termite_tui.app::Pilot.text
+    async def text(text: str) -> bool
+method termite_tui.app::Pilot.compose
+    async def compose(phase: ComposePhase, text: str = '', caret: Optional[int] = None) -> bool
+method termite_tui.app::Pilot.click
+    async def click(target: Union[str, Widget, None] = None, offset: Tuple[int, int] = (0, 0)) -> None
+method termite_tui.app::Pilot.hover
+    async def hover(target: Union[str, Widget, None] = None, offset: Tuple[int, int] = (0, 0)) -> None
+method termite_tui.app::Pilot.resize
+    async def resize(columns: int, rows: int) -> None
+method termite_tui.app::Pilot.resize_terminal
+    async def resize_terminal(columns: int, rows: int) -> None
+method termite_tui.app::Pilot.pause
+    async def pause(delay: Optional[float] = None) -> None
+method termite_tui.app::Pilot.advance
+    async def advance(seconds: float) -> None
+method termite_tui.app::Pilot.wait_until
+    async def wait_until(
+        predicate: Callable[[], bool],
+        *,
+        timeout: float = 10.0,
+        interval: float = 0.005,
+    ) -> None
+method termite_tui.app::Pilot.wait_for_workers
+    async def wait_for_workers() -> None
+method termite_tui.app::Pilot.exit
+    async def exit(result: Any = None) -> None
+method termite_tui.app::Pilot.snapshot_text
+    def snapshot_text() -> str
+method termite_tui.app::Pilot.screen_text
+    def screen_text() -> str
+method termite_tui.app::Pilot.assert_snapshot
+    def assert_snapshot(
+        name: str,
+        *,
+        directory: Optional[Union[str, Path]] = None,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+method termite_tui.app::Pilot.accessibility_tree
+    def accessibility_tree(
+        *,
+        root: Optional[int] = None,
+        bounds: bool = False,
+    ) -> Dict[str, Any]
+method termite_tui.app::Pilot.accessibility_text
+    def accessibility_text(*, width: Optional[int] = None) -> str
+method termite_tui.app::Pilot.accessibility_events
+    def accessibility_events() -> Dict[str, Any]
+method termite_tui.app::Pilot.accessible
+    def accessible(target: Union[str, Widget]) -> Dict[str, Any]
+method termite_tui.app::Pilot.screen_reader_transcript
+    def screen_reader_transcript() -> List[Dict[str, str]]
+method termite_tui.app::Pilot.assert_accessibility_snapshot
+    def assert_accessibility_snapshot(
+        name: str,
+        *,
+        directory: Optional[Union[str, Path]] = None,
+        tree: bool = True,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+constant termite_tui.app::ROLES
+    ROLES: frozenset
+class termite_tui.app::Resize
+    class Resize(Message)
+    Resize(size: Size) -> None
+attribute termite_tui.app::Resize.handler_name
+    handler_name = 'on_resize'
+attribute termite_tui.app::Resize.bubble
+    bubble = False
+class termite_tui.app::Screen
+    class Screen(Widget)
+    Screen(
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+    ) -> None
+attribute termite_tui.app::Screen.CSS
+    CSS: ClassVar[str] = ''
+attribute termite_tui.app::Screen.AUTO_FOCUS
+    AUTO_FOCUS: ClassVar[Optional[str]] = None
+property termite_tui.app::Screen.is_modal
+    is_modal: bool
+method termite_tui.app::Screen.dismiss
+    def dismiss(result: Any = None) -> None
+method termite_tui.app::Screen.action_dismiss
+    def action_dismiss(result: Any = None) -> None
+type termite_tui.app::Severity
+    Severity = Literal['information', 'warning', 'error']
+class termite_tui.app::Size
+    class Size(tuple)
+    Size(width: int, height: int)
+attribute termite_tui.app::Size.width
+    width: int = _tuplegetter(0, 'Alias for field number 0')
+attribute termite_tui.app::Size.height
+    height: int = _tuplegetter(1, 'Alias for field number 1')
+exception termite_tui.app::StylesheetError
+    class StylesheetError(ValueError)
+    StylesheetError(message: str, source: str, line: int, column: int) -> None
+class termite_tui.app::Timer
+    class Timer
+    Timer(
+        owner: Widget,
+        interval: float,
+        callback: Optional[Callable[..., Any]],
+        *,
+        repeat: Optional[int],
+        repeating: bool,
+        pause: bool,
+        name: Optional[str],
+    ) -> None
+property termite_tui.app::Timer.active
+    active: bool
+method termite_tui.app::Timer.stop
+    def stop() -> None
+method termite_tui.app::Timer.pause
+    def pause() -> None
+method termite_tui.app::Timer.resume
+    def resume() -> None
+method termite_tui.app::Timer.reset
+    def reset() -> None
+class termite_tui.app::Widget
+    class Widget(DOMNode)
+    Widget(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.app::Widget.DEFAULT_CSS
+    DEFAULT_CSS: ClassVar[str] = ''
+attribute termite_tui.app::Widget.can_focus
+    can_focus: ClassVar[bool] = False
+property termite_tui.app::Widget.id
+    id: Optional[str]
+property termite_tui.app::Widget.parent
+    parent: Optional[Widget]
+property termite_tui.app::Widget.children
+    children: Tuple[Widget, ...]
+property termite_tui.app::Widget.app
+    app: App[Any]
+property termite_tui.app::Widget.screen
+    screen: Screen
+property termite_tui.app::Widget.is_mounted
+    is_mounted: bool
+method termite_tui.app::Widget.walk_children
+    def walk_children() -> Iterator[Widget]
+method termite_tui.app::Widget.ancestors
+    def ancestors() -> Iterator[Widget]
+method termite_tui.app::Widget.query
+    def query(selector: Union[str, Type[W], None] = None) -> List[Any]
+method termite_tui.app::Widget.query_one
+    def query_one(selector: Union[str, Type[W]], expect_type: Optional[Type[W]] = None) -> Any
+property termite_tui.app::Widget.classes
+    classes: FrozenSet[str]
+method termite_tui.app::Widget.has_class
+    def has_class(*names: str) -> bool
+method termite_tui.app::Widget.add_class
+    def add_class(*names: str) -> W
+method termite_tui.app::Widget.remove_class
+    def remove_class(*names: str) -> W
+method termite_tui.app::Widget.toggle_class
+    def toggle_class(*names: str) -> W
+method termite_tui.app::Widget.set_class
+    def set_class(add: bool, *names: str) -> W
+property (settable) termite_tui.app::Widget.display
+    display: bool
+property (settable) termite_tui.app::Widget.disabled
+    disabled: bool
+property (settable) termite_tui.app::Widget.border_title
+    border_title: Optional[str]
+property (settable) termite_tui.app::Widget.border_subtitle
+    border_subtitle: Optional[str]
+property (settable) termite_tui.app::Widget.tooltip
+    tooltip: Optional[str]
+property (settable) termite_tui.app::Widget.accessible
+    accessible: Accessible
+property (settable) termite_tui.app::Widget.accessible_name
+    accessible_name: Optional[str]
+property (settable) termite_tui.app::Widget.accessible_description
+    accessible_description: Optional[str]
+property (settable) termite_tui.app::Widget.role
+    role: Optional[str]
+property (settable) termite_tui.app::Widget.live
+    live: Optional[str]
+property (settable) termite_tui.app::Widget.accessible_hidden
+    accessible_hidden: bool
+method termite_tui.app::Widget.render
+    def render() -> str
+method termite_tui.app::Widget.refresh
+    def refresh(*, layout: bool = False, recompose: bool = False) -> None
+method termite_tui.app::Widget.recompose
+    def recompose() -> None
+method termite_tui.app::Widget.mount
+    def mount(
+        *widgets: Widget,
+        before: Optional[Union[int, Widget]] = None,
+        after: Optional[Union[int, Widget]] = None,
+    ) -> None
+method termite_tui.app::Widget.remove
+    def remove() -> None
+method termite_tui.app::Widget.remove_children
+    def remove_children(selector: Optional[str] = None) -> None
+method termite_tui.app::Widget.on_mount
+    def on_mount() -> Any
+method termite_tui.app::Widget.on_unmount
+    def on_unmount() -> Any
+method termite_tui.app::Widget.focus
+    def focus() -> None
+property termite_tui.app::Widget.has_focus
+    has_focus: bool
+method termite_tui.app::Widget.blur
+    def blur() -> None
+property termite_tui.app::Widget.runtime_key
+    runtime_key: Optional[int]
+method termite_tui.app::Widget.scroll_to
+    def scroll_to(
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.app::Widget.scroll_relative
+    def scroll_relative(
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.app::Widget.scroll_home
+    def scroll_home(
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.app::Widget.scroll_end
+    def scroll_end(
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.app::Widget.scroll_visible
+    def scroll_visible(
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        top: bool = False,
+        force: bool = False,
+    ) -> None
+property termite_tui.app::Widget.scroll_offset
+    scroll_offset: Tuple[int, int]
+method termite_tui.app::Widget.set_interval
+    def set_interval(
+        interval: float,
+        callback: Optional[Callable[..., Any]] = None,
+        *,
+        repeat: int = 0,
+        pause: bool = False,
+        name: Optional[str] = None,
+    ) -> Timer
+method termite_tui.app::Widget.set_timer
+    def set_timer(
+        delay: float,
+        callback: Optional[Callable[..., Any]] = None,
+        *,
+        pause: bool = False,
+        name: Optional[str] = None,
+    ) -> Timer
+method termite_tui.app::Widget.call_later
+    def call_later(callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool
+method termite_tui.app::Widget.call_after_refresh
+    def call_after_refresh(callback: Callable[..., Any], *args: Any, **kwargs: Any) -> bool
+method termite_tui.app::Widget.notify
+    def notify(
+        message: str,
+        *,
+        title: Optional[str] = None,
+        severity: Severity = 'information',
+        timeout: Optional[float] = None,
+    ) -> None
+class termite_tui.app::Worker
+    class Worker(<class Generic>)
+    Worker(
+        node: DOMNode,
+        work: WorkType,
+        *,
+        name: str = '',
+        group: str = 'default',
+        description: str = '',
+        exit_on_error: bool = True,
+        thread: bool = False,
+        exclusive: bool = False,
+    ) -> None
+class termite_tui.app::Worker.StateChanged
+    class StateChanged(Message)
+    StateChanged(worker: Worker[Any], state: WorkerState) -> None
+attribute termite_tui.app::Worker.StateChanged.bubble
+    bubble = True
+attribute termite_tui.app::Worker.StateChanged.handler_name
+    handler_name = 'on_worker_state_changed'
+class termite_tui.app::Worker.Progress
+    class Progress(Message)
+    Progress(worker: Worker[Any], completed: float, total: Optional[float]) -> None
+property termite_tui.app::Worker.Progress.fraction
+    fraction: Optional[float]
+attribute termite_tui.app::Worker.Progress.bubble
+    bubble = True
+attribute termite_tui.app::Worker.Progress.handler_name
+    handler_name = 'on_worker_progress'
+property termite_tui.app::Worker.state
+    state: WorkerState
+property termite_tui.app::Worker.result
+    result: Optional[R]
+property termite_tui.app::Worker.error
+    error: Optional[BaseException]
+property termite_tui.app::Worker.is_cancelled
+    is_cancelled: bool
+property termite_tui.app::Worker.is_running
+    is_running: bool
+property termite_tui.app::Worker.is_finished
+    is_finished: bool
+property termite_tui.app::Worker.is_started
+    is_started: bool
+property termite_tui.app::Worker.completed
+    completed: float
+property termite_tui.app::Worker.total
+    total: Optional[float]
+method termite_tui.app::Worker.start
+    def start() -> None
+method termite_tui.app::Worker.cancel
+    def cancel() -> None
+method termite_tui.app::Worker.wait
+    async def wait() -> Optional[R]
+method termite_tui.app::Worker.update
+    def update(
+        completed: Optional[float] = None,
+        total: Optional[float] = None,
+        *,
+        advance: float = 0,
+    ) -> None
+method termite_tui.app::Worker.advance
+    def advance(amount: float = 1) -> None
+exception termite_tui.app::WorkerCancelled
+    class WorkerCancelled(WorkerError)
+exception termite_tui.app::WorkerDeclarationError
+    class WorkerDeclarationError(WorkerError)
+exception termite_tui.app::WorkerError
+    class WorkerError(RuntimeError)
+exception termite_tui.app::WorkerFailed
+    class WorkerFailed(WorkerError)
+    WorkerFailed(error: BaseException) -> None
+class termite_tui.app::WorkerManager
+    class WorkerManager
+    WorkerManager() -> None
+method termite_tui.app::WorkerManager.cancel_group
+    def cancel_group(node: DOMNode, group: str) -> List[Worker[Any]]
+method termite_tui.app::WorkerManager.cancel_node
+    def cancel_node(node: DOMNode) -> List[Worker[Any]]
+method termite_tui.app::WorkerManager.cancel_all
+    def cancel_all() -> None
+method termite_tui.app::WorkerManager.wait_for_complete
+    async def wait_for_complete(workers: Optional[List[Worker[Any]]] = None) -> None
+enum termite_tui.app::WorkerState
+    class WorkerState(enum.Enum)
+    | PENDING = 'pending'
+    | RUNNING = 'running'
+    | CANCELLED = 'cancelled'
+    | ERROR = 'error'
+    | SUCCESS = 'success'
+exception termite_tui.app::WrongType
+    class WrongType(TypeError)
+function termite_tui.app::get_current_worker
+    def get_current_worker() -> Worker[Any]
+function termite_tui.app::match_selector
+    def match_selector(selector: str, widget: Widget) -> bool
+function termite_tui.app::on
+    def on(
+        message_type: Type[Message],
+        selector: Optional[str] = None,
+        **attributes: str,
+    ) -> Callable[[F], F]
+function termite_tui.app::parse_key
+    def parse_key(key: str) -> Dict[str, Any]
+class termite_tui.app::reactive
+    class reactive(<class Generic>)
+    reactive(
+        default: Union[T, Callable[[], T]],
+        *,
+        layout: bool = False,
+        repaint: bool = True,
+        init: bool = True,
+        always_update: bool = False,
+        recompose: bool = False,
+    ) -> None
+method termite_tui.app::reactive.default_value
+    def default_value() -> T
+class termite_tui.app::var
+    class var(reactive)
+    var(
+        default: Union[T, Callable[[], T]],
+        *,
+        init: bool = True,
+        always_update: bool = False,
+    ) -> None
+function termite_tui.app::work
+    def work(
+        method: Optional[Callable[..., Any]] = None,
+        *,
+        name: str = '',
+        group: str = 'default',
+        exclusive: bool = False,
+        exit_on_error: bool = True,
+        thread: bool = False,
+        description: Optional[str] = None,
+    ) -> Any
+## termite_tui.widgets
+class termite_tui.widgets::BarChart
+    class BarChart(_Plot)
+    BarChart(
+        series: Iterable[Mapping[str, Any]],
+        categories: Sequence[str] = (),
+        *,
+        rows: int = 10,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **options: Any,
+    ) -> None
+class termite_tui.widgets::BigText
+    class BigText(_Plot)
+    BigText(
+        text: str = '',
+        *,
+        font: Optional[str] = None,
+        align: Optional[str] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property termite_tui.widgets::BigText.text
+    text: str
+method termite_tui.widgets::BigText.update
+    def update(text: str) -> None
+class termite_tui.widgets::Button
+    class Button(Widget)
+    Button(
+        label: str = '',
+        variant: ButtonVariant = 'default',
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        action: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Button.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::Button.Pressed
+    class Pressed(Message)
+    Pressed(button: Button) -> None
+attribute termite_tui.widgets::Button.Pressed.handler_name
+    handler_name = 'on_button_pressed'
+property (settable) termite_tui.widgets::Button.label
+    label: str
+method termite_tui.widgets::Button.press
+    def press() -> Button
+type termite_tui.widgets::ButtonVariant
+    ButtonVariant = Literal['default', 'primary', 'success', 'warning', 'error']
+class termite_tui.widgets::Canvas
+    class Canvas
+    Canvas(columns: int, rows: int) -> None
+method termite_tui.widgets::Canvas.command
+    def command(
+        geometry: Dict[str, Any],
+        *,
+        marker: Optional[str] = None,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.text
+    def text(
+        x: int,
+        y: int,
+        text: str,
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.point
+    def point(
+        x: int,
+        y: int,
+        marker: str = '•',
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.line
+    def line(
+        x0: int,
+        y0: int,
+        x1: int,
+        y1: int,
+        marker: str = '•',
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.rectangle
+    def rectangle(
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        marker: str = '•',
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.fill
+    def fill(
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        marker: str = ' ',
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+method termite_tui.widgets::Canvas.clear
+    def clear(x: int, y: int, width: int, height: int) -> Canvas
+method termite_tui.widgets::Canvas.circle
+    def circle(
+        x: int,
+        y: int,
+        radius: int,
+        marker: str = '•',
+        *,
+        fg: Optional[Color] = None,
+        bg: Optional[Color] = None,
+        bold: Optional[bool] = None,
+    ) -> Canvas
+class termite_tui.widgets::Center
+    class Center(Container)
+    Center(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Center.DEFAULT_CSS
+    DEFAULT_CSS = 'Center { align: center top; }'
+class termite_tui.widgets::Chart
+    class Chart(_Plot)
+    Chart(
+        datasets: Iterable[Mapping[str, Any]] = (),
+        *,
+        rows: int = 10,
+        interactive: Union[bool, Mapping[str, Any]] = False,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **options: Any,
+    ) -> None
+attribute termite_tui.widgets::Chart.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::Chart.CursorMoved
+    class CursorMoved(Message)
+    CursorMoved(chart: Chart, cursor: Optional[Dict[str, Any]]) -> None
+attribute termite_tui.widgets::Chart.CursorMoved.handler_name
+    handler_name = 'on_chart_cursor_moved'
+class termite_tui.widgets::Chart.ViewChanged
+    class ViewChanged(Message)
+    ViewChanged(chart: Chart, view: Dict[str, Any], zoomed: bool) -> None
+attribute termite_tui.widgets::Chart.ViewChanged.handler_name
+    handler_name = 'on_chart_view_changed'
+method termite_tui.widgets::Chart.set_datasets
+    def set_datasets(datasets: Iterable[Mapping[str, Any]]) -> None
+method termite_tui.widgets::Chart.append
+    def append(dataset: Union[int, str], points: Iterable[Any]) -> Dict[str, Any]
+class termite_tui.widgets::Checkbox
+    class Checkbox(_Toggle)
+    Checkbox(
+        label: str = '',
+        value: bool = False,
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Checkbox.Changed
+    class Changed(Message)
+    Changed(checkbox: Checkbox, value: bool) -> None
+attribute termite_tui.widgets::Checkbox.Changed.handler_name
+    handler_name = 'on_checkbox_changed'
+class termite_tui.widgets::Container
+    class Container(Widget)
+    Container(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::CustomEvent
+    class CustomEvent
+    CustomEvent(
+        kind: str,
+        key: Any = None,
+        modifiers: Dict[str, bool] = <factory>,
+        repeat: bool = False,
+        column: int = 0,
+        row: int = 0,
+        pointer: Any = None,
+        text: str = '',
+        focused: bool = False,
+    ) -> None
+attribute termite_tui.widgets::CustomEvent.key
+    key: Any = None
+attribute termite_tui.widgets::CustomEvent.repeat
+    repeat: bool = False
+attribute termite_tui.widgets::CustomEvent.column
+    column: int = 0
+attribute termite_tui.widgets::CustomEvent.row
+    row: int = 0
+attribute termite_tui.widgets::CustomEvent.pointer
+    pointer: Any = None
+attribute termite_tui.widgets::CustomEvent.text
+    text: str = ''
+attribute termite_tui.widgets::CustomEvent.focused
+    focused: bool = False
+property termite_tui.widgets::CustomEvent.character
+    character: Optional[str]
+property termite_tui.widgets::CustomEvent.pressed
+    pressed: bool
+classmethod termite_tui.widgets::CustomEvent.from_outcome
+    def from_outcome(event: Dict[str, Any]) -> CustomEvent
+attribute termite_tui.widgets::CustomEvent.kind
+    kind: str
+attribute termite_tui.widgets::CustomEvent.modifiers
+    modifiers: Dict[str, bool]
+class termite_tui.widgets::CustomWidget
+    class CustomWidget(Widget)
+    CustomWidget(
+        *,
+        size: Optional[Sequence[int]] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::CustomWidget.WIDGET_TYPE
+    WIDGET_TYPE: ClassVar[str] = ''
+attribute termite_tui.widgets::CustomWidget.SIZE
+    SIZE: ClassVar[Tuple[int, int]] = (10, 1)
+attribute termite_tui.widgets::CustomWidget.ACCESSIBILITY
+    ACCESSIBILITY: ClassVar[Optional[Dict[str, str]]] = None
+classmethod termite_tui.widgets::CustomWidget.widget_type
+    def widget_type() -> str
+property termite_tui.widgets::CustomWidget.canvas_size
+    canvas_size: Tuple[int, int]
+method termite_tui.widgets::CustomWidget.resize
+    def resize(columns: int, rows: int) -> None
+method termite_tui.widgets::CustomWidget.render
+    def render(canvas: Canvas) -> None
+method termite_tui.widgets::CustomWidget.on_event
+    def on_event(event: CustomEvent) -> Optional[bool]
+method termite_tui.widgets::CustomWidget.accessibility
+    def accessibility() -> Optional[Dict[str, str]]
+method termite_tui.widgets::CustomWidget.paint
+    def paint() -> List[Dict[str, Any]]
+class termite_tui.widgets::DataTable
+    class DataTable(_Stateful, <class Generic>)
+    DataTable(
+        *,
+        show_header: bool = True,
+        show_cursor: bool = True,
+        height: Optional[int] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::DataTable.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::DataTable.RowHighlighted
+    class RowHighlighted(Message)
+    RowHighlighted(data_table: DataTable[Any], cursor_row: int, row_key: str) -> None
+attribute termite_tui.widgets::DataTable.RowHighlighted.handler_name
+    handler_name = 'on_data_table_row_highlighted'
+class termite_tui.widgets::DataTable.RowSelected
+    class RowSelected(Message)
+    RowSelected(data_table: DataTable[Any], cursor_row: int, row_key: str) -> None
+attribute termite_tui.widgets::DataTable.RowSelected.handler_name
+    handler_name = 'on_data_table_row_selected'
+class termite_tui.widgets::DataTable.CellSelected
+    class CellSelected(Message)
+    CellSelected(
+        data_table: DataTable[Any],
+        value: Any,
+        row_key: str,
+        column_key: str,
+    ) -> None
+attribute termite_tui.widgets::DataTable.CellSelected.handler_name
+    handler_name = 'on_data_table_cell_selected'
+class termite_tui.widgets::DataTable.HeaderSelected
+    class HeaderSelected(Message)
+    HeaderSelected(data_table: DataTable[Any], column_key: str, label: str) -> None
+attribute termite_tui.widgets::DataTable.HeaderSelected.handler_name
+    handler_name = 'on_data_table_header_selected'
+property termite_tui.widgets::DataTable.row_count
+    row_count: int
+property termite_tui.widgets::DataTable.columns
+    columns: List[str]
+property termite_tui.widgets::DataTable.rows
+    rows: List[str]
+method termite_tui.widgets::DataTable.add_column
+    def add_column(label: str, *, width: Optional[int] = None, key: Optional[str] = None) -> str
+method termite_tui.widgets::DataTable.add_columns
+    def add_columns(*labels: str) -> List[str]
+method termite_tui.widgets::DataTable.add_row
+    def add_row(*cells: Any, key: Optional[str] = None) -> str
+method termite_tui.widgets::DataTable.add_rows
+    def add_rows(rows: Iterable[Sequence[Any]]) -> List[str]
+method termite_tui.widgets::DataTable.remove_row
+    def remove_row(row_key: str) -> None
+method termite_tui.widgets::DataTable.clear
+    def clear(columns: bool = False) -> None
+method termite_tui.widgets::DataTable.get_row
+    def get_row(row_key: str) -> List[Any]
+method termite_tui.widgets::DataTable.get_cell
+    def get_cell(row_key: str, column_key: str) -> Any
+method termite_tui.widgets::DataTable.update_cell
+    def update_cell(row_key: str, column_key: str, value: Any) -> None
+method termite_tui.widgets::DataTable.sort
+    def sort(
+        *columns: str,
+        key: Optional[Callable[[Any], Any]] = None,
+        reverse: bool = False,
+    ) -> DataTable[T]
+method termite_tui.widgets::DataTable.move_cursor
+    def move_cursor(
+        *,
+        row: Optional[int] = None,
+        column: Optional[int] = None,
+        animate: bool = False,
+        scroll: bool = True,
+    ) -> None
+class termite_tui.widgets::Digits
+    class Digits(Widget)
+    Digits(
+        value: str = '',
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property termite_tui.widgets::Digits.value
+    value: str
+method termite_tui.widgets::Digits.update
+    def update(value: str) -> None
+alias termite_tui.widgets::Editor
+    Editor = TextArea
+class termite_tui.widgets::Footer
+    class Footer(Widget)
+    Footer(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Footer.DEFAULT_CSS
+    DEFAULT_CSS = 'Footer { dock: bottom; }'
+class termite_tui.widgets::Grid
+    class Grid(Container)
+    Grid(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Grid.DEFAULT_CSS
+    DEFAULT_CSS = 'Grid { layout: grid; grid-size: 2; }'
+class termite_tui.widgets::Header
+    class Header(Widget)
+    Header(
+        show_clock: bool = False,
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Header.DEFAULT_CSS
+    DEFAULT_CSS = 'Header { dock: top; }'
+class termite_tui.widgets::Heatmap
+    class Heatmap(_Plot)
+    Heatmap(
+        values: Iterable[Iterable[Optional[float]]],
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **options: Any,
+    ) -> None
+class termite_tui.widgets::Histogram
+    class Histogram(_Plot)
+    Histogram(
+        samples: Iterable[float],
+        *,
+        rows: int = 10,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **options: Any,
+    ) -> None
+class termite_tui.widgets::Horizontal
+    class Horizontal(Container)
+    Horizontal(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::HorizontalScroll
+    class HorizontalScroll(Horizontal)
+    HorizontalScroll(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::HorizontalScroll.DEFAULT_CSS
+    DEFAULT_CSS = 'HorizontalScroll { overflow-x: auto; }'
+class termite_tui.widgets::Input
+    class Input(_Stateful)
+    Input(
+        value: str = '',
+        placeholder: str = '',
+        *,
+        password: bool = False,
+        restrict: Optional[str] = None,
+        type: InputType = 'text',
+        max_length: int = 0,
+        suggestions: Sequence[str] = (),
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Input.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::Input.Changed
+    class Changed(Message)
+    Changed(input: Input, value: str) -> None
+attribute termite_tui.widgets::Input.Changed.handler_name
+    handler_name = 'on_input_changed'
+class termite_tui.widgets::Input.Submitted
+    class Submitted(Message)
+    Submitted(input: Input, value: str) -> None
+attribute termite_tui.widgets::Input.Submitted.handler_name
+    handler_name = 'on_input_submitted'
+property (settable) termite_tui.widgets::Input.value
+    value: str
+method termite_tui.widgets::Input.clear
+    def clear() -> None
+property termite_tui.widgets::Input.preedit
+    preedit: Optional[Tuple[str, int]]
+type termite_tui.widgets::InputType
+    InputType = Literal['text', 'integer', 'number']
+class termite_tui.widgets::Label
+    class Label(Static)
+    Label(
+        renderable: object = '',
+        *,
+        expand: bool = False,
+        shrink: bool = False,
+        markup: bool = True,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::ListItem
+    class ListItem
+    ListItem(label: str, *, id: Optional[str] = None, data: Any = None) -> None
+class termite_tui.widgets::ListView
+    class ListView(_Stateful)
+    ListView(
+        *items: Union[str, ListItem],
+        rows: Optional[int] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::ListView.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::ListView.Highlighted
+    class Highlighted(Message)
+    Highlighted(list_view: ListView, item: Optional[ListItem], index: Optional[int]) -> None
+attribute termite_tui.widgets::ListView.Highlighted.handler_name
+    handler_name = 'on_list_view_highlighted'
+class termite_tui.widgets::ListView.Selected
+    class Selected(Message)
+    Selected(list_view: ListView, item: ListItem, index: int) -> None
+attribute termite_tui.widgets::ListView.Selected.handler_name
+    handler_name = 'on_list_view_selected'
+property termite_tui.widgets::ListView.items
+    items: Tuple[ListItem, ...]
+method termite_tui.widgets::ListView.append
+    def append(item: Union[str, ListItem]) -> None
+method termite_tui.widgets::ListView.extend
+    def extend(items: Iterable[Union[str, ListItem]]) -> None
+method termite_tui.widgets::ListView.clear
+    def clear() -> None
+method termite_tui.widgets::ListView.set_items
+    def set_items(items: Iterable[Union[str, ListItem]]) -> None
+class termite_tui.widgets::LoadingIndicator
+    class LoadingIndicator(Widget)
+    LoadingIndicator(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Log
+    class Log(Widget)
+    Log(
+        *,
+        max_lines: Optional[int] = None,
+        auto_scroll: bool = True,
+        rows: int = 10,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Log.can_focus
+    can_focus: ClassVar[bool] = True
+property termite_tui.widgets::Log.line_count
+    line_count: int
+method termite_tui.widgets::Log.write
+    def write(text: str) -> Log
+method termite_tui.widgets::Log.write_line
+    def write_line(line: str) -> Log
+method termite_tui.widgets::Log.write_lines
+    def write_lines(lines: Iterable[str]) -> Log
+method termite_tui.widgets::Log.clear
+    def clear() -> Log
+method termite_tui.widgets::Log.scroll_to
+    def scroll_to(
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.widgets::Log.scroll_relative
+    def scroll_relative(
+        x: Optional[int] = None,
+        y: Optional[int] = None,
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.widgets::Log.scroll_home
+    def scroll_home(
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+method termite_tui.widgets::Log.scroll_end
+    def scroll_end(
+        *,
+        animate: bool = False,
+        duration: Optional[float] = None,
+        force: bool = False,
+    ) -> None
+property termite_tui.widgets::Log.scroll_offset
+    scroll_offset: Tuple[int, int]
+class termite_tui.widgets::Markdown
+    class Markdown(Widget)
+    Markdown(
+        markdown: str = '',
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property termite_tui.widgets::Markdown.source
+    source: str
+method termite_tui.widgets::Markdown.update
+    def update(markdown: str) -> None
+class termite_tui.widgets::MarkdownViewer
+    class MarkdownViewer(_Stateful)
+    MarkdownViewer(
+        markdown: str = '',
+        *,
+        rows: int = 1000,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::MarkdownViewer.can_focus
+    can_focus: ClassVar[bool] = True
+attribute termite_tui.widgets::MarkdownViewer.DEFAULT_CSS
+    DEFAULT_CSS = 'MarkdownViewer { height: 1fr; }'
+class termite_tui.widgets::MarkdownViewer.LinkClicked
+    class LinkClicked(Message)
+    LinkClicked(viewer: MarkdownViewer, href: str) -> None
+attribute termite_tui.widgets::MarkdownViewer.LinkClicked.handler_name
+    handler_name = 'on_markdown_viewer_link_clicked'
+property termite_tui.widgets::MarkdownViewer.source
+    source: str
+method termite_tui.widgets::MarkdownViewer.update
+    def update(markdown: str) -> None
+property termite_tui.widgets::MarkdownViewer.headings
+    headings: List[Tuple[int, str]]
+method termite_tui.widgets::MarkdownViewer.scroll_to_heading
+    def scroll_to_heading(index: int) -> None
+class termite_tui.widgets::Middle
+    class Middle(Container)
+    Middle(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Middle.DEFAULT_CSS
+    DEFAULT_CSS = 'Middle { align: left middle; }'
+type termite_tui.widgets::Orientation
+    Orientation = Literal['horizontal', 'vertical']
+class termite_tui.widgets::Placeholder
+    class Placeholder(Widget)
+    Placeholder(
+        label: str = 'Placeholder',
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::ProgressBar
+    class ProgressBar(Widget)
+    ProgressBar(
+        total: Optional[float] = None,
+        *,
+        show_bar: bool = True,
+        show_percentage: bool = True,
+        show_eta: bool = True,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property termite_tui.widgets::ProgressBar.percentage
+    percentage: Optional[float]
+method termite_tui.widgets::ProgressBar.advance
+    def advance(advance: float = 1) -> None
+method termite_tui.widgets::ProgressBar.update
+    def update(
+        *,
+        total: Optional[float] = None,
+        progress: Optional[float] = None,
+        advance: Optional[float] = None,
+    ) -> None
+class termite_tui.widgets::RadioSet
+    class RadioSet(_Stateful)
+    RadioSet(
+        *labels: str,
+        value: Optional[int] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::RadioSet.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::RadioSet.Changed
+    class Changed(Message)
+    Changed(radio_set: RadioSet, index: int, pressed: str) -> None
+attribute termite_tui.widgets::RadioSet.Changed.handler_name
+    handler_name = 'on_radio_set_changed'
+property (settable) termite_tui.widgets::RadioSet.pressed_index
+    pressed_index: int
+property termite_tui.widgets::RadioSet.pressed_label
+    pressed_label: Optional[str]
+class termite_tui.widgets::Rule
+    class Rule(Widget)
+    Rule(
+        orientation: Orientation = 'horizontal',
+        line_style: str = 'solid',
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Select
+    class Select(_Stateful, <class Generic>)
+    Select(
+        options: Iterable[Tuple[str, V]],
+        *,
+        prompt: str = 'Select',
+        value: Any = Select.BLANK,
+        floating: bool = False,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Select.can_focus
+    can_focus: ClassVar[bool] = True
+attribute termite_tui.widgets::Select.BLANK
+    BLANK: ClassVar[Any] = Select.BLANK
+class termite_tui.widgets::Select.Changed
+    class Changed(Message)
+    Changed(select: Select[Any], value: Any) -> None
+attribute termite_tui.widgets::Select.Changed.handler_name
+    handler_name = 'on_select_changed'
+property (settable) termite_tui.widgets::Select.value
+    value: Any
+method termite_tui.widgets::Select.set_options
+    def set_options(options: Iterable[Tuple[str, V]]) -> None
+class termite_tui.widgets::Sparkline
+    class Sparkline(Widget)
+    Sparkline(
+        data: Sequence[float] = (),
+        *,
+        columns: Optional[int] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property (settable) termite_tui.widgets::Sparkline.data
+    data: List[float]
+class termite_tui.widgets::Split
+    class Split(Widget)
+    Split(
+        *children: Widget,
+        orientation: Orientation = 'horizontal',
+        sizes: Optional[Sequence[Union[int, float, None]]] = None,
+        collapsible: bool = False,
+        step: int = 1,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Split.Resized
+    class Resized(Message)
+    Resized(split: Split, sizes: List[int], collapsed: List[bool]) -> None
+attribute termite_tui.widgets::Split.Resized.handler_name
+    handler_name = 'on_split_resized'
+class termite_tui.widgets::Static
+    class Static(Widget)
+    Static(
+        renderable: object = '',
+        *,
+        expand: bool = False,
+        shrink: bool = False,
+        markup: bool = True,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+property termite_tui.widgets::Static.renderable
+    renderable: str
+method termite_tui.widgets::Static.update
+    def update(renderable: object = '') -> None
+class termite_tui.widgets::Switch
+    class Switch(_Toggle)
+    Switch(
+        value: bool = False,
+        *,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Switch.Changed
+    class Changed(Message)
+    Changed(switch: Switch, value: bool) -> None
+attribute termite_tui.widgets::Switch.Changed.handler_name
+    handler_name = 'on_switch_changed'
+class termite_tui.widgets::TabbedContent
+    class TabbedContent(Widget)
+    TabbedContent(
+        *titles: str,
+        initial: Optional[str] = None,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::TabbedContent.TabActivated
+    class TabActivated(Message)
+    TabActivated(tabbed_content: TabbedContent, pane: Optional[TabPane]) -> None
+attribute termite_tui.widgets::TabbedContent.TabActivated.handler_name
+    handler_name = 'on_tabbed_content_tab_activated'
+property (settable) termite_tui.widgets::TabbedContent.active
+    active: Optional[str]
+property termite_tui.widgets::TabbedContent.active_pane
+    active_pane: Optional[TabPane]
+method termite_tui.widgets::TabbedContent.get_pane
+    def get_pane(pane_id: str) -> TabPane
+class termite_tui.widgets::TabPane
+    class TabPane(Container)
+    TabPane(
+        title: str,
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Tabs
+    class Tabs(Widget)
+    Tabs(
+        *labels: str,
+        active: int = 0,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::Tabs.TabActivated
+    class TabActivated(Message)
+    TabActivated(tabs: Tabs, index: int, label: str) -> None
+attribute termite_tui.widgets::Tabs.TabActivated.handler_name
+    handler_name = 'on_tabs_tab_activated'
+class termite_tui.widgets::TextArea
+    class TextArea(_Stateful)
+    TextArea(
+        text: str = '',
+        *,
+        language: Optional[str] = None,
+        read_only: bool = False,
+        show_line_numbers: bool = False,
+        soft_wrap: bool = True,
+        rows: int = 8,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::TextArea.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::TextArea.Changed
+    class Changed(Message)
+    Changed(text_area: TextArea) -> None
+property termite_tui.widgets::TextArea.Changed.text
+    text: str
+attribute termite_tui.widgets::TextArea.Changed.handler_name
+    handler_name = 'on_text_area_changed'
+property (settable) termite_tui.widgets::TextArea.text
+    text: str
+method termite_tui.widgets::TextArea.load_text
+    def load_text(text: str) -> None
+property termite_tui.widgets::TextArea.preedit
+    preedit: Optional[Tuple[str, int]]
+class termite_tui.widgets::Tree
+    class Tree(_Stateful, <class Generic>)
+    Tree(
+        label: str,
+        data: Optional[T] = None,
+        *,
+        rows: int = 10,
+        show_root: bool = True,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::Tree.can_focus
+    can_focus: ClassVar[bool] = True
+class termite_tui.widgets::Tree.NodeHighlighted
+    class NodeHighlighted(Message)
+    NodeHighlighted(tree: Tree[Any], node: TreeNode[Any]) -> None
+attribute termite_tui.widgets::Tree.NodeHighlighted.handler_name
+    handler_name = 'on_tree_node_highlighted'
+class termite_tui.widgets::Tree.NodeSelected
+    class NodeSelected(Message)
+    NodeSelected(tree: Tree[Any], node: TreeNode[Any]) -> None
+attribute termite_tui.widgets::Tree.NodeSelected.handler_name
+    handler_name = 'on_tree_node_selected'
+class termite_tui.widgets::Tree.NodeExpanded
+    class NodeExpanded(Message)
+    NodeExpanded(tree: Tree[Any], node: TreeNode[Any]) -> None
+attribute termite_tui.widgets::Tree.NodeExpanded.handler_name
+    handler_name = 'on_tree_node_expanded'
+class termite_tui.widgets::Tree.NodeCollapsed
+    class NodeCollapsed(Message)
+    NodeCollapsed(tree: Tree[Any], node: TreeNode[Any]) -> None
+attribute termite_tui.widgets::Tree.NodeCollapsed.handler_name
+    handler_name = 'on_tree_node_collapsed'
+method termite_tui.widgets::Tree.get_node_by_id
+    def get_node_by_id(node_id: int) -> TreeNode[T]
+class termite_tui.widgets::TreeNode
+    class TreeNode(<class Generic>)
+    TreeNode(
+        tree: Tree[T],
+        label: str,
+        data: Optional[T],
+        *,
+        expand: bool = False,
+        allow_expand: bool = True,
+    ) -> None
+method termite_tui.widgets::TreeNode.add
+    def add(
+        label: str,
+        data: Optional[T] = None,
+        *,
+        expand: bool = False,
+        allow_expand: bool = True,
+    ) -> TreeNode[T]
+method termite_tui.widgets::TreeNode.add_leaf
+    def add_leaf(label: str, data: Optional[T] = None) -> TreeNode[T]
+method termite_tui.widgets::TreeNode.expand
+    def expand() -> TreeNode[T]
+method termite_tui.widgets::TreeNode.remove_children
+    def remove_children() -> None
+property termite_tui.widgets::TreeNode.is_expanded
+    is_expanded: bool
+class termite_tui.widgets::Vertical
+    class Vertical(Container)
+    Vertical(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+class termite_tui.widgets::VerticalScroll
+    class VerticalScroll(Vertical)
+    VerticalScroll(
+        *children: Widget,
+        name: Optional[str] = None,
+        id: Optional[str] = None,
+        classes: Optional[str] = None,
+        disabled: bool = False,
+        **accessibility: Unpack[AccessibleOptions],
+    ) -> None
+attribute termite_tui.widgets::VerticalScroll.DEFAULT_CSS
+    DEFAULT_CSS = 'VerticalScroll { overflow-y: auto; height: 1fr; }'
+function termite_tui.widgets::encode_color
+    def encode_color(color: Color) -> int
+## termite_tui.testing
+constant termite_tui.testing::ALWAYS
+    ALWAYS: str
+type termite_tui.testing::ComposePhase
+    ComposePhase = Literal['start', 'update', 'commit', 'cancel']
+class termite_tui.testing::HasSession
+    class HasSession(<class Protocol>)
+    HasSession(*args, **kwargs)
+property termite_tui.testing::HasSession.session
+    session: SupportsRuntime
+constant termite_tui.testing::NEVER
+    NEVER: str
+constant termite_tui.testing::NEW
+    NEW: str
+type termite_tui.testing::Runtime
+    Runtime = Callable[..., Any]
+class termite_tui.testing::SessionPilot
+    class SessionPilot
+    SessionPilot(*, columns: int = 80, rows: int = 24, session: Any = None) -> None
+method termite_tui.testing::SessionPilot.close
+    def close() -> None
+method termite_tui.testing::SessionPilot.call
+    def call(op: str, **fields: Any) -> Any
+method termite_tui.testing::SessionPilot.send
+    def send(interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.press
+    def press(
+        *keys: Any,
+        shift: Optional[bool] = None,
+        control: Optional[bool] = None,
+        alt: Optional[bool] = None,
+    ) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.type
+    def type(text: str) -> List[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.paste
+    def paste(text: str) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.text
+    def text(text: str) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.compose
+    def compose(
+        phase: ComposePhase,
+        text: str = '',
+        caret: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.click_at
+    def click_at(column: int, row: int) -> List[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.click_point
+    def click_point(key: int) -> Tuple[int, int]
+method termite_tui.testing::SessionPilot.click_key
+    def click_key(key: int) -> List[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.click
+    def click(selector: str) -> List[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.resize
+    def resize(columns: int, rows: int) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.resize_terminal
+    def resize_terminal(columns: int, rows: int) -> Optional[Dict[str, Any]]
+method termite_tui.testing::SessionPilot.advance
+    def advance(seconds: Optional[float] = None, *, millis: Optional[int] = None) -> None
+method termite_tui.testing::SessionPilot.snapshot_text
+    def snapshot_text() -> str
+method termite_tui.testing::SessionPilot.screen_text
+    def screen_text() -> str
+method termite_tui.testing::SessionPilot.assert_snapshot
+    def assert_snapshot(
+        name: str,
+        *,
+        directory: Any = None,
+        svg: bool = False,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+method termite_tui.testing::SessionPilot.accessibility_tree
+    def accessibility_tree(
+        *,
+        root: Optional[int] = None,
+        bounds: bool = False,
+    ) -> Dict[str, Any]
+method termite_tui.testing::SessionPilot.accessibility_text
+    def accessibility_text(*, width: Optional[int] = None) -> str
+method termite_tui.testing::SessionPilot.accessibility_events
+    def accessibility_events() -> Dict[str, Any]
+method termite_tui.testing::SessionPilot.accessible
+    def accessible(key: int) -> Dict[str, Any]
+method termite_tui.testing::SessionPilot.screen_reader_transcript
+    def screen_reader_transcript() -> List[Dict[str, str]]
+method termite_tui.testing::SessionPilot.assert_accessibility_snapshot
+    def assert_accessibility_snapshot(
+        name: str,
+        *,
+        directory: Any = None,
+        tree: bool = True,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+exception termite_tui.testing::SnapshotMismatch
+    class SnapshotMismatch(AssertionError)
+    SnapshotMismatch(
+        message: str,
+        *,
+        name: str,
+        path: Path,
+        new_path: Path,
+        report_path: Optional[Path] = None,
+        differing_cells: int = 0,
+        diff: str = '',
+    ) -> None
+exception termite_tui.testing::SnapshotMissing
+    class SnapshotMissing(SnapshotMismatch)
+type termite_tui.testing::SnapshotSource
+    SnapshotSource = Union[SupportsRuntime, HasSession]
+constant termite_tui.testing::UPDATE_ENV
+    UPDATE_ENV: str
+type termite_tui.testing::UpdateMode
+    UpdateMode = Literal['never', 'new', 'always']
+function termite_tui.testing::accessibility_text
+    def accessibility_text(source: SnapshotSource, *, width: Optional[int] = None) -> str
+function termite_tui.testing::accessibility_tree
+    def accessibility_tree(
+        source: SnapshotSource,
+        *,
+        root: Optional[int] = None,
+        bounds: bool = False,
+    ) -> Dict[str, Any]
+function termite_tui.testing::assert_accessibility_snapshot
+    def assert_accessibility_snapshot(
+        source: SnapshotSource,
+        name: str,
+        *,
+        directory: Any = None,
+        tree: bool = True,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+function termite_tui.testing::assert_snapshot
+    def assert_snapshot(
+        source: SnapshotSource,
+        name: str,
+        *,
+        directory: Any = None,
+        svg: bool = False,
+        update: Optional[UpdateMode] = None,
+    ) -> None
+function termite_tui.testing::check_accessibility_snapshot
+    def check_accessibility_snapshot(
+        source: SnapshotSource,
+        name: str,
+        *,
+        directory: Any = None,
+        tree: bool = True,
+        update: Optional[UpdateMode] = None,
+        _depth: int = 1,
+    ) -> str
+function termite_tui.testing::check_snapshot
+    def check_snapshot(
+        source: SnapshotSource,
+        name: str,
+        *,
+        directory: Any = None,
+        svg: bool = False,
+        update: Optional[UpdateMode] = None,
+        _depth: int = 1,
+    ) -> str
+function termite_tui.testing::clusters
+    def clusters(text: str) -> List[str]
+function termite_tui.testing::compare_snapshots
+    def compare_snapshots(
+        source: SnapshotSource,
+        expected: str,
+        actual: str,
+        name: str = 'snapshot',
+    ) -> Dict[str, Any]
+function termite_tui.testing::compose_input
+    def compose_input(
+        phase: ComposePhase,
+        text: str = '',
+        caret: Optional[int] = None,
+    ) -> Dict[str, Any]
+function termite_tui.testing::snapshot_text
+    def snapshot_text(source: SnapshotSource) -> str
+function termite_tui.testing::update_mode
+    def update_mode(update: Optional[str] = None, ci: Optional[str] = None) -> UpdateMode
+## termite_tui.authoring
+type termite_tui.authoring::Node
+    Node = Dict[str, Any]
+function termite_tui.authoring::bar_chart
+    def bar_chart(
+        key: int,
+        rows: int,
+        series: Iterable[Mapping[str, Any]],
+        categories: Iterable[str] = (),
+        **options: Any,
+    ) -> Node
+function termite_tui.authoring::big_text
+    def big_text(
+        key: int,
+        text: str,
+        *,
+        font: Optional[str] = None,
+        align: Optional[str] = None,
+    ) -> Node
+function termite_tui.authoring::chart_points
+    def chart_points(points: Iterable[Tuple[float, float]]) -> List[Dict[str, float]]
+function termite_tui.authoring::column
+    def column(key: int, *children: Node) -> Node
+function termite_tui.authoring::heatmap
+    def heatmap(
+        key: int,
+        values: Optional[Iterable[Iterable[Optional[float]]]] = None,
+        *,
+        calendar: Optional[Mapping[str, Any]] = None,
+        **options: Any,
+    ) -> Node
+function termite_tui.authoring::histogram
+    def histogram(key: int, rows: int, samples: Iterable[float], **options: Any) -> Node
+function termite_tui.authoring::label
+    def label(key: int, text: str, style: Any = None) -> Node
+function termite_tui.authoring::row
+    def row(key: int, *children: Node) -> Node
+function termite_tui.authoring::table_row
+    def table_row(key: int, cells: Mapping[Any, str]) -> Node
+## termite_tui.capture
+class termite_tui.capture::OutputCapture
+    class OutputCapture
+    OutputCapture(
+        session: Any,
+        *,
+        stdout: bool = True,
+        stderr: bool = True,
+        tee: bool = False,
+    ) -> None
+function termite_tui.capture::capture_output
+    def capture_output(
+        session: Any,
+        *,
+        stdout: bool = True,
+        stderr: bool = True,
+        tee: bool = False,
+    ) -> OutputCapture
