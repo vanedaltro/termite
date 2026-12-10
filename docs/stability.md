@@ -24,7 +24,11 @@ a long-term commitment.
 
 The published crates and the Python package share one version number, and
 the release workflow refuses a tag that does not match it
-(`just version-check`). The C ABI has its own version, reported by
+(`just version-check`). `termite-render` and `termite-tui` release in
+lockstep, and `termite-tui` pins `termite-render` exactly
+(`version = "=X.Y.Z"`), so a `cargo update` never pairs one release of
+`termite-tui` with another release of `termite-render`;
+`just version-check` fails when the pin differs from the version. The C ABI has its own version, reported by
 `termite_abi_version`, because the binary interface changes much less often
 than the packages. `termite-tui-ffi`, `termite-web`, `termite-bench` and
 `termite-ratatui-compat` are not published to crates.io and carry no
@@ -103,6 +107,57 @@ say so in their documentation and stay exhaustive. The `termite-render`
 style and cell types follow in 0.7.
 
 New public types should follow this rule from the start, even before 1.0.
+
+### Rust: the shape of the 1.0 surface
+
+These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
+
+- **One canonical path per item.** The crate root is flat: widgets,
+  options and session types live at `termite::*`. Modules hold areas with
+  their own vocabulary (`accessibility`, `contrast`, `document`,
+  `immediate`, `testing`, `widget_api`, `text`, `bidi`, `browser`). An item
+  reachable at two paths on purpose (such as `AccessibilityOptions`, also at
+  `termite::accessibility`) is re-exported with `#[doc(no_inline)]`.
+- **The inspector is unstable.** `termite::devtools` is reachable only
+  through its module, and its records (`DevtoolsNode`, `DevtoolsEvent`,
+  `ComputedStyle`, `FrameTiming` and the rest) change with the inspector, so
+  they are not covered by the stability promise. Starting and stopping the
+  inspector (`Session::start_devtools`, the `devtools_*` requests) is.
+- **Grammar registration is stable.** The `syntax` feature takes a grammar
+  as a `SyntaxLanguageFn`, the `tree-sitter-language` 0.1 shim, so the
+  Tree-sitter version is not part of the API. `SyntaxLanguage`
+  (`tree_sitter::Language`) is deprecated and leaves in 0.7.
+- **Public dependencies.** These crates appear in public signatures, so a
+  major release of one of them needs a Termite major release: `serde` 1 and
+  `serde_json` 1; `tokio` 1 (feature `tokio`); `futures-core` 0.3 (feature
+  `futures`); `tree-sitter-language` 0.1 (feature `syntax`). Regular
+  expressions are wrapped (`PatternError`), so `regex` is not one of them.
+- **Serde impls follow the protocol.** `Serialize` and `Deserialize` on
+  `termite-tui` and `termite-render` types exist for the scene protocol.
+  Their JSON shapes change only as the protocol's additive rules allow (new
+  optional keys and values), and they are not a separate Rust JSON
+  contract. `termite-render` derives them behind its `serde` feature, on by
+  default and enabled by `termite-tui`, so `no_std` users can turn them off.
+- **Identifiers.** `Key` and `ActionId` stay `u64` aliases because they
+  mirror the C ABI and the protocol. `TaskId` is opaque: the session
+  assigns it and `TaskId::get` reads its number. `TransitionId` is a
+  newtype the application chooses, built with `TransitionId::new` or from a
+  `u64`.
+- **Worker results.** A worker returns `Result<u64, String>`: a status by
+  design, the shape every binding and the C ABI share. Larger results stay
+  on the application side and the value finds them. A generic task API may
+  be added in a 1.x minor without breaking this one.
+- **One event model.** `InteractionInput`, `Session::poll_interaction` and
+  `SessionEvent` (`Session::next_event`) are the event model. The basic
+  `Input`, `Session::inject` and `Session::poll` are deprecated and leave in
+  0.7; `Event` stays as the outcome of a routed input
+  (`RoutedInput::outcome`). The C `termite_inject` and `termite_poll` keep
+  working for the life of ABI 1.
+- **Errors.** `Error` and `DocumentError` print a short context message and
+  expose the wrapped error through `source()`, so `anyhow` and `eyre`
+  print each message once. Free-text payloads are opaque types with
+  accessors (`Unsupported`, `SyntaxProblem`, `PatternError`); their text is
+  for people and may change in any release.
 
 ### Python: what counts as breaking
 
@@ -241,7 +296,8 @@ deprecated item keeps working until then, and the changelog lists it under
 "Deprecated" with its replacement.
 
 - **Rust:** `#[deprecated(since = "X.Y.0", note = "use ... instead")]`, so
-  callers get a compiler warning.
+  callers get a compiler warning. A renamed type keeps a deprecated type
+  alias and a renamed enum variant a deprecated associated constant.
 - **Python:** `warnings.warn(..., DeprecationWarning, stacklevel=2)` and a
   `.. deprecated::` note in the docstring.
 - **Go:** a `// Deprecated: use ... instead.` paragraph in the doc comment,

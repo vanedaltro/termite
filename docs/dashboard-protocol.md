@@ -210,8 +210,8 @@ timer holds its next event until resume. If it is overdue, the next poll
 delivers one event and schedules any repeat from that poll. Reset starts
 the initial delay again and restores the original tick limit. Paused timers
 remain bound to the same mounted owner and are removed on unmount. Rust
-exposes the same behavior through `Session::schedule_timer_with_options`
-and `Session::control_timer`.
+exposes the same behavior through `Session::schedule_timer_with` and
+`TimerOptions`, and `Session::control_timer`.
 
 ABI 1.47 advertises `TERMITE_CAP_TIMER_MISSED_TICKS`. The `timer`
 request accepts an optional `missed_ticks` policy for repeating timers.
@@ -225,7 +225,8 @@ request accepts an optional `missed_ticks` policy for repeating timers.
 
 One-shot timers deliver once when due. Pause and resume retain a
 scheduled deadline. Reset restores the initial delay and tick limit.
-Rust exposes these policies through `Session::schedule_timer_with_policy`.
+Rust exposes these policies through `TimerOptions::with_missed_ticks` and
+`Session::schedule_timer_with`.
 
 `resume` restores the deadline saved at the pause, so after a pause
 longer than the time that was left, the next tick is due at once. ABI
@@ -293,7 +294,7 @@ zero for unknown or zero totals. The session reads progress while the
 worker is active. Cancelled, replaced, or finished tickets reject later
 updates. Progress reports do not enqueue completion events. Native
 threads can call `WorkerContext::update_progress` using the context from
-`Session::spawn_worker_with_context`.
+`Session::spawn_worker_with`.
 
 The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
 
@@ -1134,7 +1135,7 @@ ABI 1.11 advertises `TERMITE_CAP_SCROLL_REGIONS`. A `scroll` node lays out its c
 
 Offsets clamp after an arranged viewport grows or content shrinks. The clamped position is retained on later resizes. Public frame geometry continues to report visible entries, including clipped edges.
 
-ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to `false`. Set it to `true` to move along locked axes within their geometric limits while keeping the stylesheet overflow policy in effect. Native Rust provides `Session::scroll_to_forced` and `Session::reveal_component_forced`. A diagonal wheel event routes each axis to the nearest enclosing region whose offset can move in that direction.
+ABI 1.18 advertises `TERMITE_CAP_FORCE_SCROLL`. The `force` boolean defaults to `false`. Set it to `true` to move along locked axes within their geometric limits while keeping the stylesheet overflow policy in effect. Native Rust passes `ScrollOptions::default().forced()` to `Session::scroll_to_with` and `Session::reveal_component_with`. A diagonal wheel event routes each axis to the nearest enclosing region whose offset can move in that direction.
 
 Reveal works from the inner owner outward. Each outer owner reveals the
 part of the target that can fit within the inner viewports. A target fully
@@ -2076,7 +2077,7 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   estimate. A displayed countdown repaints after `advance_clock` and, in a
   live terminal, once per second while idle. Invalid values or stops reject
   the scene update. Rust exposes `ProgressBar`, `ProgressBarSegment`,
-  `GradientStop`, `eta_text`, and `Node::progress_bar`.
+  `GradientStop` and `Node::progress_bar`.
 - `sparkline` takes integer `samples`, `columns`, and optional `bounds` as
   an inclusive minimum-maximum pair. Samples outside the bounds are clamped.
   Numeric samples without a `presentation` object keep the original one-row
@@ -2429,7 +2430,7 @@ whether `shading` is active.
 
 Rust exposes `BarChart`, `BarSeries`, `BarLayout`, `BarOrientation`,
 `Histogram`, `HistogramBins`, `HistogramBinning`, `Heatmap`,
-`HeatmapCells`, `HeatmapShading`, `PlotContext`, `format_plot_value`, and
+`HeatmapCells`, `HeatmapShading`, `PlotContext`, and
 `Node::bar_chart`, `Node::histogram` and `Node::heatmap`. The
 [plots example](../crates/termite/examples/plots.rs) shows each of them.
 
