@@ -43,9 +43,18 @@ the six-language suite (about ten minutes):
 just consumers
 ```
 
+If your change touches a public API in any language, also compare it with
+the committed API snapshots:
+
+```sh
+just api-check        # Rust, Python, Go and C surfaces, and the non_exhaustive rule
+just api-snapshots    # after an intended change: regenerate, review the diff, commit it
+```
+
 CI runs the same checks on Ubuntu and macOS, the Rust tests and headless
 binding checks on Windows, plus Chromium, the optional terminal backends, the
-embedded build and a dependency and license audit (`cargo deny check`).
+embedded build, the API drift checks (`api-drift` job) and a dependency and
+license audit (`cargo deny check`).
 
 ### Catch CI-only failures locally
 
@@ -103,6 +112,11 @@ but publishes and tags nothing. `just packaging` checks the packaging files
 locally and `just archive-check` builds and installs this host's archive.
 Patch releases come from the `release/X.Y` maintenance branches; the
 [stability policy](docs/stability.md#release-process) has the details.
+When `main` moves to the next version, add its row to the release-to-ABI
+table in the [stability policy](docs/stability.md#the-c-abi)
+(`just docs-check` fails without it). The 1.0 release candidates follow the
+[steps toward 1.0](docs/stability.md#toward-10): their API snapshots become
+the baselines that 1.x is checked against.
 
 ## How changes are specified
 
@@ -123,8 +137,37 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
 - **The C ABI is additive.** A new protocol feature bumps the ABI minor
   version (`termite_abi_version` in `crates/termite-ffi/src/lib.rs` and the
   minimum in `tests/verify_capabilities.py`) and is documented in
-  `docs/dashboard-protocol.md` with that version. ABI 1.0 clients must keep
-  working.
+  `docs/dashboard-protocol.md` with that version, with a name in
+  `NAMED_FEATURES`. ABI 1.0 clients must keep working: `just consumers`
+  runs the ABI 1.0 clients against the current library. The struct layouts
+  are asserted at compile time and never change; a new export is added to
+  `crates/termite-ffi/termite.symbols` (`just api-snapshots c`).
+- **New operations follow the protocol's naming rule.** `x` reads, `set_x`
+  writes, `x_state` is per-key state, `poll_x` drains a queue, and an
+  option is a field, not a new operation (see
+  [Naming](docs/dashboard-protocol.md#naming)). The
+  [legacy surface](docs/stability.md#legacy-surface) never gains fields,
+  kinds or values; extend the replacements instead.
+- **API changes are visible in review.** The public API of every language
+  is recorded under `tests/public-api` and in
+  `crates/termite-ffi/termite.symbols`. A pull request that changes it
+  commits the regenerated snapshots (`just api-snapshots`) and lists the
+  change in `CHANGELOG.md`: additions under "Added", and a removal or
+  changed signature under "Changed" with the migration. During the 1.0
+  release candidate cycle any snapshot difference is a release blocker.
+- **New public types can grow.** A public enum, or a struct with public
+  fields, gets `#[non_exhaustive]` and is built through `Default`, a
+  constructor or `with_*` setters. Only a type that is closed by definition
+  (such as `Rect`) is listed in `tests/public-api/exhaustive.txt`, with its
+  reason; `just api-check exhaustive` fails on any other. Python uses
+  keyword arguments with defaults and `Literal` aliases for closed string
+  sets; Go uses keyed struct literals and typed constants.
+- **Deprecate before removing.** Mark the old item (`#[deprecated(since,
+  note)]`, `DeprecationWarning` with `stacklevel=2`, or a Go
+  `// Deprecated:` paragraph), keep it working, name its replacement, and
+  list it under "Deprecated" in the changelog. It is removed at the next
+  breaking boundary at the earliest, under "Removed" (see the
+  [deprecation schedule](docs/stability.md#the-deprecation-schedule-to-10)).
 - **Docs track features.** Update `docs/support-matrix.md` and the relevant
   protocol document with each feature. `just docs-check` fails when a page
   names a recipe, path, link, heading, `TERMITE_*` variable or ABI version

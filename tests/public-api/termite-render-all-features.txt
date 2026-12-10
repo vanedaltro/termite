@@ -1,0 +1,1559 @@
+pub mod termite_render
+pub mod termite_render::bidi
+pub enum termite_render::bidi::TextDirection
+pub termite_render::bidi::TextDirection::Auto
+pub termite_render::bidi::TextDirection::Ltr
+pub termite_render::bidi::TextDirection::Rtl
+impl termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::from_name(&str) -> core::option::Option<Self>
+pub const fn termite_render::bidi::TextDirection::name(self) -> &'static str
+impl core::clone::Clone for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::bidi::TextDirection
+impl core::cmp::PartialEq for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::default() -> Self
+impl core::fmt::Debug for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::bidi::TextDirection
+impl core::marker::StructuralPartialEq for termite_render::bidi::TextDirection
+impl serde_core::ser::Serialize for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::bidi::TextDirection
+pub fn termite_render::bidi::TextDirection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::bidi::TextDirection
+impl core::marker::Freeze for termite_render::bidi::TextDirection
+impl core::marker::Move for termite_render::bidi::TextDirection
+impl core::marker::Send for termite_render::bidi::TextDirection
+impl core::marker::Sync for termite_render::bidi::TextDirection
+impl core::marker::Unpin for termite_render::bidi::TextDirection
+impl core::marker::UnsafeUnpin for termite_render::bidi::TextDirection
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::bidi::TextDirection
+impl core::panic::unwind_safe::UnwindSafe for termite_render::bidi::TextDirection
+pub struct termite_render::bidi::Bidi
+pub termite_render::bidi::Bidi::direction: termite_render::bidi::TextDirection
+pub termite_render::bidi::Bidi::reorder: bool
+impl termite_render::bidi::Bidi
+pub const termite_render::bidi::Bidi::OFF: Self
+pub fn termite_render::bidi::Bidi::affects(&self, &str) -> bool
+pub const fn termite_render::bidi::Bidi::new(bool, termite_render::bidi::TextDirection) -> Self
+impl core::clone::Clone for termite_render::bidi::Bidi
+pub fn termite_render::bidi::Bidi::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::bidi::Bidi
+impl core::cmp::PartialEq for termite_render::bidi::Bidi
+pub fn termite_render::bidi::Bidi::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::bidi::Bidi
+pub fn termite_render::bidi::Bidi::default() -> Self
+impl core::fmt::Debug for termite_render::bidi::Bidi
+pub fn termite_render::bidi::Bidi::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::bidi::Bidi
+pub fn termite_render::bidi::Bidi::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::bidi::Bidi
+impl core::marker::StructuralPartialEq for termite_render::bidi::Bidi
+impl core::marker::Forget for termite_render::bidi::Bidi
+impl core::marker::Freeze for termite_render::bidi::Bidi
+impl core::marker::Move for termite_render::bidi::Bidi
+impl core::marker::Send for termite_render::bidi::Bidi
+impl core::marker::Sync for termite_render::bidi::Bidi
+impl core::marker::Unpin for termite_render::bidi::Bidi
+impl core::marker::UnsafeUnpin for termite_render::bidi::Bidi
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::bidi::Bidi
+impl core::panic::unwind_safe::UnwindSafe for termite_render::bidi::Bidi
+pub struct termite_render::bidi::BidiText<'text>
+impl<'text> termite_render::bidi::BidiText<'text>
+pub fn termite_render::bidi::BidiText<'text>::is_rtl(&self, usize) -> bool
+pub fn termite_render::bidi::BidiText<'text>::line(&self, &[core::ops::range::Range<usize>]) -> termite_render::bidi::VisualLine
+pub fn termite_render::bidi::BidiText<'text>::new(&'text str, termite_render::bidi::Bidi) -> Self
+pub fn termite_render::bidi::BidiText<'text>::reorders(&self) -> bool
+impl core::fmt::Debug for termite_render::bidi::BidiText<'_>
+pub fn termite_render::bidi::BidiText<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'text> core::marker::Forget for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::Freeze for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::Move for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::Send for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::Sync for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::Unpin for termite_render::bidi::BidiText<'text>
+impl<'text> core::marker::UnsafeUnpin for termite_render::bidi::BidiText<'text>
+impl<'text> core::panic::unwind_safe::RefUnwindSafe for termite_render::bidi::BidiText<'text>
+impl<'text> core::panic::unwind_safe::UnwindSafe for termite_render::bidi::BidiText<'text>
+pub struct termite_render::bidi::VisualLine
+impl termite_render::bidi::VisualLine
+pub fn termite_render::bidi::VisualLine::identity(usize) -> Self
+pub fn termite_render::bidi::VisualLine::is_identity(&self) -> bool
+pub fn termite_render::bidi::VisualLine::is_rtl(&self, usize) -> bool
+pub fn termite_render::bidi::VisualLine::order(&self) -> &[usize]
+pub fn termite_render::bidi::VisualLine::positions(&self) -> alloc::vec::Vec<usize>
+impl core::clone::Clone for termite_render::bidi::VisualLine
+pub fn termite_render::bidi::VisualLine::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::bidi::VisualLine
+impl core::cmp::PartialEq for termite_render::bidi::VisualLine
+pub fn termite_render::bidi::VisualLine::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::bidi::VisualLine
+pub fn termite_render::bidi::VisualLine::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::bidi::VisualLine
+impl core::marker::Forget for termite_render::bidi::VisualLine
+impl core::marker::Freeze for termite_render::bidi::VisualLine
+impl core::marker::Move for termite_render::bidi::VisualLine
+impl core::marker::Send for termite_render::bidi::VisualLine
+impl core::marker::Sync for termite_render::bidi::VisualLine
+impl core::marker::Unpin for termite_render::bidi::VisualLine
+impl core::marker::UnsafeUnpin for termite_render::bidi::VisualLine
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::bidi::VisualLine
+impl core::panic::unwind_safe::UnwindSafe for termite_render::bidi::VisualLine
+pub fn termite_render::bidi::active_bidi() -> termite_render::bidi::Bidi
+pub fn termite_render::bidi::mirror(char) -> core::option::Option<char>
+pub fn termite_render::bidi::mirror_cluster(&str) -> core::option::Option<alloc::string::String>
+pub fn termite_render::bidi::needs_bidi(&str) -> bool
+pub fn termite_render::bidi::with_bidi<T>(termite_render::bidi::Bidi, impl core::ops::function::FnOnce() -> T) -> T
+pub type termite_render::bidi::Direction = termite_render::bidi::TextDirection
+pub mod termite_render::text
+pub enum termite_render::text::AmbiguousWidth
+pub termite_render::text::AmbiguousWidth::Narrow
+pub termite_render::text::AmbiguousWidth::Wide
+impl core::clone::Clone for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::AmbiguousWidth
+impl core::cmp::PartialEq for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::default() -> Self
+impl core::fmt::Debug for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::AmbiguousWidth
+impl core::marker::StructuralPartialEq for termite_render::text::AmbiguousWidth
+impl serde_core::ser::Serialize for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::text::AmbiguousWidth
+pub fn termite_render::text::AmbiguousWidth::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::text::AmbiguousWidth
+impl core::marker::Freeze for termite_render::text::AmbiguousWidth
+impl core::marker::Move for termite_render::text::AmbiguousWidth
+impl core::marker::Send for termite_render::text::AmbiguousWidth
+impl core::marker::Sync for termite_render::text::AmbiguousWidth
+impl core::marker::Unpin for termite_render::text::AmbiguousWidth
+impl core::marker::UnsafeUnpin for termite_render::text::AmbiguousWidth
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::AmbiguousWidth
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::AmbiguousWidth
+pub enum termite_render::text::ClassWidth
+pub termite_render::text::ClassWidth::Cells(u8)
+pub termite_render::text::ClassWidth::Codepoints
+impl termite_render::text::ClassWidth
+pub const termite_render::text::ClassWidth::MAX_CELLS: u8
+impl core::clone::Clone for termite_render::text::ClassWidth
+pub fn termite_render::text::ClassWidth::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::ClassWidth
+impl core::cmp::PartialEq for termite_render::text::ClassWidth
+pub fn termite_render::text::ClassWidth::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::text::ClassWidth
+pub fn termite_render::text::ClassWidth::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::ClassWidth
+pub fn termite_render::text::ClassWidth::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::ClassWidth
+impl core::marker::StructuralPartialEq for termite_render::text::ClassWidth
+impl core::marker::Forget for termite_render::text::ClassWidth
+impl core::marker::Freeze for termite_render::text::ClassWidth
+impl core::marker::Move for termite_render::text::ClassWidth
+impl core::marker::Send for termite_render::text::ClassWidth
+impl core::marker::Sync for termite_render::text::ClassWidth
+impl core::marker::Unpin for termite_render::text::ClassWidth
+impl core::marker::UnsafeUnpin for termite_render::text::ClassWidth
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::ClassWidth
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::ClassWidth
+pub enum termite_render::text::ClusterClass
+pub termite_render::text::ClusterClass::Ambiguous
+pub termite_render::text::ClusterClass::EmojiModifier
+pub termite_render::text::ClusterClass::EmojiTag
+pub termite_render::text::ClusterClass::EmojiVs15
+pub termite_render::text::ClusterClass::EmojiVs16
+pub termite_render::text::ClusterClass::EmojiZwj
+pub termite_render::text::ClusterClass::Flag
+pub termite_render::text::ClusterClass::HangulJamo
+pub termite_render::text::ClusterClass::IndicConjunct
+pub termite_render::text::ClusterClass::IndicSpacing
+pub termite_render::text::ClusterClass::Keycap
+pub termite_render::text::ClusterClass::LoneRegional
+pub termite_render::text::ClusterClass::Other
+impl termite_render::text::ClusterClass
+pub const termite_render::text::ClusterClass::UNCERTAIN: &[Self]
+pub fn termite_render::text::ClusterClass::from_name(&str) -> core::option::Option<Self>
+pub const fn termite_render::text::ClusterClass::name(self) -> &'static str
+pub const fn termite_render::text::ClusterClass::probe_cluster(self) -> &'static str
+impl core::clone::Clone for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::ClusterClass
+impl core::cmp::Ord for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::ClusterClass
+pub fn termite_render::text::ClusterClass::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::ClusterClass
+impl core::marker::StructuralPartialEq for termite_render::text::ClusterClass
+impl core::marker::Forget for termite_render::text::ClusterClass
+impl core::marker::Freeze for termite_render::text::ClusterClass
+impl core::marker::Move for termite_render::text::ClusterClass
+impl core::marker::Send for termite_render::text::ClusterClass
+impl core::marker::Sync for termite_render::text::ClusterClass
+impl core::marker::Unpin for termite_render::text::ClusterClass
+impl core::marker::UnsafeUnpin for termite_render::text::ClusterClass
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::ClusterClass
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::ClusterClass
+#[non_exhaustive] pub enum termite_render::text::LineBreaks
+pub termite_render::text::LineBreaks::Spaces
+pub termite_render::text::LineBreaks::Unicode
+impl core::clone::Clone for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::LineBreaks
+impl core::cmp::PartialEq for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::default() -> Self
+impl core::fmt::Debug for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::LineBreaks
+impl core::marker::StructuralPartialEq for termite_render::text::LineBreaks
+impl serde_core::ser::Serialize for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::text::LineBreaks
+pub fn termite_render::text::LineBreaks::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::text::LineBreaks
+impl core::marker::Freeze for termite_render::text::LineBreaks
+impl core::marker::Move for termite_render::text::LineBreaks
+impl core::marker::Send for termite_render::text::LineBreaks
+impl core::marker::Sync for termite_render::text::LineBreaks
+impl core::marker::Unpin for termite_render::text::LineBreaks
+impl core::marker::UnsafeUnpin for termite_render::text::LineBreaks
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::LineBreaks
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::LineBreaks
+pub enum termite_render::text::WidthBase
+pub termite_render::text::WidthBase::Codepoints
+pub termite_render::text::WidthBase::Grapheme
+pub termite_render::text::WidthBase::Unicode
+impl core::clone::Clone for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::WidthBase
+impl core::cmp::PartialEq for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::default() -> Self
+impl core::fmt::Debug for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::WidthBase
+impl core::marker::StructuralPartialEq for termite_render::text::WidthBase
+impl serde_core::ser::Serialize for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::text::WidthBase
+pub fn termite_render::text::WidthBase::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::text::WidthBase
+impl core::marker::Freeze for termite_render::text::WidthBase
+impl core::marker::Move for termite_render::text::WidthBase
+impl core::marker::Send for termite_render::text::WidthBase
+impl core::marker::Sync for termite_render::text::WidthBase
+impl core::marker::Unpin for termite_render::text::WidthBase
+impl core::marker::UnsafeUnpin for termite_render::text::WidthBase
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::WidthBase
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::WidthBase
+pub struct termite_render::text::Clusters<'a>
+impl core::fmt::Debug for termite_render::text::Clusters<'_>
+pub fn termite_render::text::Clusters<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for termite_render::text::Clusters<'a>
+pub fn termite_render::text::Clusters<'a>::clone(&self) -> Self
+impl<'a> core::iter::traits::iterator::Iterator for termite_render::text::Clusters<'a>
+pub type termite_render::text::Clusters<'a>::Item = (usize, &'a str)
+pub fn termite_render::text::Clusters<'a>::next(&mut self) -> core::option::Option<Self::Item>
+impl<'a> core::marker::Forget for termite_render::text::Clusters<'a>
+impl<'a> core::marker::Freeze for termite_render::text::Clusters<'a>
+impl<'a> core::marker::Move for termite_render::text::Clusters<'a>
+impl<'a> core::marker::Send for termite_render::text::Clusters<'a>
+impl<'a> core::marker::Sync for termite_render::text::Clusters<'a>
+impl<'a> core::marker::Unpin for termite_render::text::Clusters<'a>
+impl<'a> core::marker::UnsafeUnpin for termite_render::text::Clusters<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for termite_render::text::Clusters<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for termite_render::text::Clusters<'a>
+pub struct termite_render::text::WidthProfile
+pub termite_render::text::WidthProfile::ambiguous: termite_render::text::AmbiguousWidth
+pub termite_render::text::WidthProfile::base: termite_render::text::WidthBase
+impl termite_render::text::WidthProfile
+pub const termite_render::text::WidthProfile::DEFAULT: Self
+pub fn termite_render::text::WidthProfile::is_default(&self) -> bool
+pub const fn termite_render::text::WidthProfile::new(termite_render::text::WidthBase, termite_render::text::AmbiguousWidth) -> Self
+pub fn termite_render::text::WidthProfile::override_for(&self, termite_render::text::ClusterClass) -> core::option::Option<termite_render::text::ClassWidth>
+pub fn termite_render::text::WidthProfile::overrides(&self) -> impl core::iter::traits::iterator::Iterator<Item = (termite_render::text::ClusterClass, termite_render::text::ClassWidth)> + '_
+pub fn termite_render::text::WidthProfile::with_override(self, termite_render::text::ClusterClass, core::option::Option<termite_render::text::ClassWidth>) -> Self
+pub const fn termite_render::text::WidthProfile::without_overrides(self) -> Self
+impl core::clone::Clone for termite_render::text::WidthProfile
+pub fn termite_render::text::WidthProfile::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::text::WidthProfile
+impl core::cmp::PartialEq for termite_render::text::WidthProfile
+pub fn termite_render::text::WidthProfile::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::text::WidthProfile
+pub fn termite_render::text::WidthProfile::default() -> Self
+impl core::fmt::Debug for termite_render::text::WidthProfile
+pub fn termite_render::text::WidthProfile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::text::WidthProfile
+pub fn termite_render::text::WidthProfile::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for termite_render::text::WidthProfile
+impl core::marker::StructuralPartialEq for termite_render::text::WidthProfile
+impl core::marker::Forget for termite_render::text::WidthProfile
+impl core::marker::Freeze for termite_render::text::WidthProfile
+impl core::marker::Move for termite_render::text::WidthProfile
+impl core::marker::Send for termite_render::text::WidthProfile
+impl core::marker::Sync for termite_render::text::WidthProfile
+impl core::marker::Unpin for termite_render::text::WidthProfile
+impl core::marker::UnsafeUnpin for termite_render::text::WidthProfile
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::WidthProfile
+impl core::panic::unwind_safe::UnwindSafe for termite_render::text::WidthProfile
+pub const termite_render::text::TAB_STOP: usize
+pub fn termite_render::text::active_profile() -> termite_render::text::WidthProfile
+pub fn termite_render::text::base_width(&str, termite_render::text::WidthBase, termite_render::text::AmbiguousWidth) -> usize
+pub fn termite_render::text::classify(&str) -> termite_render::text::ClusterClass
+pub fn termite_render::text::cluster_width(&str, &termite_render::text::WidthProfile) -> usize
+pub fn termite_render::text::clusters(&str) -> termite_render::text::Clusters<'_>
+pub fn termite_render::text::display_symbol(&str) -> &str
+pub fn termite_render::text::is_hard_break(&str) -> bool
+pub fn termite_render::text::is_narrow_char(char, &termite_render::text::WidthProfile) -> bool
+pub fn termite_render::text::is_narrow_symbol(&str, &termite_render::text::WidthProfile) -> bool
+pub fn termite_render::text::line_break_opportunities(&str) -> impl core::iter::traits::iterator::Iterator<Item = usize> + '_
+pub fn termite_render::text::max_line_width(&str, termite_render::text::WidthProfile) -> usize
+pub fn termite_render::text::rendered_clusters(&str, termite_render::text::WidthProfile, usize) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str, usize)>
+pub fn termite_render::text::str_width(&str, &termite_render::text::WidthProfile) -> usize
+pub fn termite_render::text::with_profile<T>(termite_render::text::WidthProfile, impl core::ops::function::FnOnce() -> T) -> T
+pub fn termite_render::text::word_bounds(&str) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str)>
+pub enum termite_render::BigTextFont
+pub termite_render::BigTextFont::Block
+pub termite_render::BigTextFont::Half
+impl termite_render::BigTextFont
+pub const fn termite_render::BigTextFont::rows(self) -> u16
+impl core::clone::Clone for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::BigTextFont
+impl core::cmp::PartialEq for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::default() -> Self
+impl core::fmt::Debug for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::BigTextFont
+impl core::marker::StructuralPartialEq for termite_render::BigTextFont
+impl serde_core::ser::Serialize for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::BigTextFont
+pub fn termite_render::BigTextFont::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::BigTextFont
+impl core::marker::Freeze for termite_render::BigTextFont
+impl core::marker::Move for termite_render::BigTextFont
+impl core::marker::Send for termite_render::BigTextFont
+impl core::marker::Sync for termite_render::BigTextFont
+impl core::marker::Unpin for termite_render::BigTextFont
+impl core::marker::UnsafeUnpin for termite_render::BigTextFont
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::BigTextFont
+impl core::panic::unwind_safe::UnwindSafe for termite_render::BigTextFont
+pub enum termite_render::Blink
+pub termite_render::Blink::None
+pub termite_render::Blink::Rapid
+pub termite_render::Blink::Slow
+impl core::clone::Clone for termite_render::Blink
+pub fn termite_render::Blink::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Blink
+impl core::cmp::PartialEq for termite_render::Blink
+pub fn termite_render::Blink::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Blink
+pub fn termite_render::Blink::default() -> Self
+impl core::fmt::Debug for termite_render::Blink
+pub fn termite_render::Blink::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Blink
+impl core::marker::StructuralPartialEq for termite_render::Blink
+impl serde_core::ser::Serialize for termite_render::Blink
+pub fn termite_render::Blink::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::Blink
+pub fn termite_render::Blink::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::Blink
+impl core::marker::Freeze for termite_render::Blink
+impl core::marker::Move for termite_render::Blink
+impl core::marker::Send for termite_render::Blink
+impl core::marker::Sync for termite_render::Blink
+impl core::marker::Unpin for termite_render::Blink
+impl core::marker::UnsafeUnpin for termite_render::Blink
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Blink
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Blink
+pub enum termite_render::ClockFormatError
+pub termite_render::ClockFormatError::ControlCharacter
+pub termite_render::ClockFormatError::ControlCharacter::index: usize
+pub termite_render::ClockFormatError::Incomplete
+pub termite_render::ClockFormatError::Unsupported
+pub termite_render::ClockFormatError::Unsupported::directive: char
+pub termite_render::ClockFormatError::Unsupported::index: usize
+impl core::clone::Clone for termite_render::ClockFormatError
+pub fn termite_render::ClockFormatError::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ClockFormatError
+impl core::cmp::PartialEq for termite_render::ClockFormatError
+pub fn termite_render::ClockFormatError::eq(&self, &Self) -> bool
+impl core::error::Error for termite_render::ClockFormatError
+impl core::fmt::Debug for termite_render::ClockFormatError
+pub fn termite_render::ClockFormatError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for termite_render::ClockFormatError
+pub fn termite_render::ClockFormatError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::ClockFormatError
+impl core::marker::Forget for termite_render::ClockFormatError
+impl core::marker::Freeze for termite_render::ClockFormatError
+impl core::marker::Move for termite_render::ClockFormatError
+impl core::marker::Send for termite_render::ClockFormatError
+impl core::marker::Sync for termite_render::ClockFormatError
+impl core::marker::Unpin for termite_render::ClockFormatError
+impl core::marker::UnsafeUnpin for termite_render::ClockFormatError
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ClockFormatError
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ClockFormatError
+pub enum termite_render::Color
+pub termite_render::Color::Cyan
+pub termite_render::Color::Default
+pub termite_render::Color::Indexed(u8)
+pub termite_render::Color::Rgb(u8, u8, u8)
+pub termite_render::Color::White
+impl termite_render::Color
+pub fn termite_render::Color::rgb(self) -> core::option::Option<[u8; 3]>
+impl core::clone::Clone for termite_render::Color
+pub fn termite_render::Color::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Color
+impl core::cmp::PartialEq for termite_render::Color
+pub fn termite_render::Color::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Color
+pub fn termite_render::Color::default() -> Self
+impl core::fmt::Debug for termite_render::Color
+pub fn termite_render::Color::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Color
+impl core::marker::StructuralPartialEq for termite_render::Color
+impl core::marker::Forget for termite_render::Color
+impl core::marker::Freeze for termite_render::Color
+impl core::marker::Move for termite_render::Color
+impl core::marker::Send for termite_render::Color
+impl core::marker::Sync for termite_render::Color
+impl core::marker::Unpin for termite_render::Color
+impl core::marker::UnsafeUnpin for termite_render::Color
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Color
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Color
+pub enum termite_render::ImageAlign
+pub termite_render::ImageAlign::Center
+pub termite_render::ImageAlign::End
+pub termite_render::ImageAlign::Start
+impl core::clone::Clone for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ImageAlign
+impl core::cmp::PartialEq for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::default() -> Self
+impl core::fmt::Debug for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ImageAlign
+impl core::marker::StructuralPartialEq for termite_render::ImageAlign
+impl serde_core::ser::Serialize for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::ImageAlign
+pub fn termite_render::ImageAlign::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::ImageAlign
+impl core::marker::Freeze for termite_render::ImageAlign
+impl core::marker::Move for termite_render::ImageAlign
+impl core::marker::Send for termite_render::ImageAlign
+impl core::marker::Sync for termite_render::ImageAlign
+impl core::marker::Unpin for termite_render::ImageAlign
+impl core::marker::UnsafeUnpin for termite_render::ImageAlign
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageAlign
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageAlign
+pub enum termite_render::ImageCellMode
+pub termite_render::ImageCellMode::Braille
+pub termite_render::ImageCellMode::HalfBlock
+pub termite_render::ImageCellMode::Quadrant
+impl termite_render::ImageCellMode
+pub const fn termite_render::ImageCellMode::resolution(self) -> (u32, u32)
+impl core::clone::Clone for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ImageCellMode
+impl core::cmp::PartialEq for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::default() -> Self
+impl core::fmt::Debug for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ImageCellMode
+impl core::marker::StructuralPartialEq for termite_render::ImageCellMode
+impl serde_core::ser::Serialize for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::ImageCellMode
+pub fn termite_render::ImageCellMode::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::ImageCellMode
+impl core::marker::Freeze for termite_render::ImageCellMode
+impl core::marker::Move for termite_render::ImageCellMode
+impl core::marker::Send for termite_render::ImageCellMode
+impl core::marker::Sync for termite_render::ImageCellMode
+impl core::marker::Unpin for termite_render::ImageCellMode
+impl core::marker::UnsafeUnpin for termite_render::ImageCellMode
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageCellMode
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageCellMode
+pub enum termite_render::ImageFit
+pub termite_render::ImageFit::Contain
+pub termite_render::ImageFit::Cover
+pub termite_render::ImageFit::Fill
+pub termite_render::ImageFit::None
+impl core::clone::Clone for termite_render::ImageFit
+pub fn termite_render::ImageFit::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ImageFit
+impl core::cmp::PartialEq for termite_render::ImageFit
+pub fn termite_render::ImageFit::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ImageFit
+pub fn termite_render::ImageFit::default() -> Self
+impl core::fmt::Debug for termite_render::ImageFit
+pub fn termite_render::ImageFit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ImageFit
+impl core::marker::StructuralPartialEq for termite_render::ImageFit
+impl serde_core::ser::Serialize for termite_render::ImageFit
+pub fn termite_render::ImageFit::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::ImageFit
+pub fn termite_render::ImageFit::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::ImageFit
+impl core::marker::Freeze for termite_render::ImageFit
+impl core::marker::Move for termite_render::ImageFit
+impl core::marker::Send for termite_render::ImageFit
+impl core::marker::Sync for termite_render::ImageFit
+impl core::marker::Unpin for termite_render::ImageFit
+impl core::marker::UnsafeUnpin for termite_render::ImageFit
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageFit
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageFit
+pub enum termite_render::ProgressKind
+pub termite_render::ProgressKind::Bar
+pub termite_render::ProgressKind::Busy
+pub termite_render::ProgressKind::Gauge
+pub termite_render::ProgressKind::Inline
+impl core::clone::Clone for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ProgressKind
+impl core::cmp::PartialEq for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::default() -> Self
+impl core::fmt::Debug for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ProgressKind
+impl core::marker::StructuralPartialEq for termite_render::ProgressKind
+impl serde_core::ser::Serialize for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::ProgressKind
+pub fn termite_render::ProgressKind::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::ProgressKind
+impl core::marker::Freeze for termite_render::ProgressKind
+impl core::marker::Move for termite_render::ProgressKind
+impl core::marker::Send for termite_render::ProgressKind
+impl core::marker::Sync for termite_render::ProgressKind
+impl core::marker::Unpin for termite_render::ProgressKind
+impl core::marker::UnsafeUnpin for termite_render::ProgressKind
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ProgressKind
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ProgressKind
+pub enum termite_render::SparklineDirection
+pub termite_render::SparklineDirection::LeftToRight
+pub termite_render::SparklineDirection::RightToLeft
+impl core::clone::Clone for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::SparklineDirection
+impl core::cmp::PartialEq for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::default() -> Self
+impl core::fmt::Debug for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::SparklineDirection
+impl core::marker::StructuralPartialEq for termite_render::SparklineDirection
+impl serde_core::ser::Serialize for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::SparklineDirection
+pub fn termite_render::SparklineDirection::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::SparklineDirection
+impl core::marker::Freeze for termite_render::SparklineDirection
+impl core::marker::Move for termite_render::SparklineDirection
+impl core::marker::Send for termite_render::SparklineDirection
+impl core::marker::Sync for termite_render::SparklineDirection
+impl core::marker::Unpin for termite_render::SparklineDirection
+impl core::marker::UnsafeUnpin for termite_render::SparklineDirection
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::SparklineDirection
+impl core::panic::unwind_safe::UnwindSafe for termite_render::SparklineDirection
+pub enum termite_render::SparklineSummary
+pub termite_render::SparklineSummary::Maximum
+pub termite_render::SparklineSummary::Mean
+pub termite_render::SparklineSummary::Minimum
+impl core::clone::Clone for termite_render::SparklineSummary
+pub fn termite_render::SparklineSummary::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::SparklineSummary
+impl core::cmp::PartialEq for termite_render::SparklineSummary
+pub fn termite_render::SparklineSummary::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::SparklineSummary
+pub fn termite_render::SparklineSummary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::SparklineSummary
+impl core::marker::StructuralPartialEq for termite_render::SparklineSummary
+impl serde_core::ser::Serialize for termite_render::SparklineSummary
+pub fn termite_render::SparklineSummary::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::SparklineSummary
+pub fn termite_render::SparklineSummary::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::SparklineSummary
+impl core::marker::Freeze for termite_render::SparklineSummary
+impl core::marker::Move for termite_render::SparklineSummary
+impl core::marker::Send for termite_render::SparklineSummary
+impl core::marker::Sync for termite_render::SparklineSummary
+impl core::marker::Unpin for termite_render::SparklineSummary
+impl core::marker::UnsafeUnpin for termite_render::SparklineSummary
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::SparklineSummary
+impl core::panic::unwind_safe::UnwindSafe for termite_render::SparklineSummary
+pub enum termite_render::TextAlign
+pub termite_render::TextAlign::Center
+pub termite_render::TextAlign::End
+pub termite_render::TextAlign::Justify
+pub termite_render::TextAlign::Start
+impl core::clone::Clone for termite_render::TextAlign
+pub fn termite_render::TextAlign::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextAlign
+impl core::cmp::PartialEq for termite_render::TextAlign
+pub fn termite_render::TextAlign::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::TextAlign
+pub fn termite_render::TextAlign::default() -> Self
+impl core::fmt::Debug for termite_render::TextAlign
+pub fn termite_render::TextAlign::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextAlign
+impl core::marker::StructuralPartialEq for termite_render::TextAlign
+impl serde_core::ser::Serialize for termite_render::TextAlign
+pub fn termite_render::TextAlign::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::TextAlign
+pub fn termite_render::TextAlign::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::TextAlign
+impl core::marker::Freeze for termite_render::TextAlign
+impl core::marker::Move for termite_render::TextAlign
+impl core::marker::Send for termite_render::TextAlign
+impl core::marker::Sync for termite_render::TextAlign
+impl core::marker::Unpin for termite_render::TextAlign
+impl core::marker::UnsafeUnpin for termite_render::TextAlign
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAlign
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAlign
+pub enum termite_render::TextOverflow
+pub termite_render::TextOverflow::Clip
+pub termite_render::TextOverflow::Ellipsis
+pub termite_render::TextOverflow::Wrap
+impl core::clone::Clone for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextOverflow
+impl core::cmp::PartialEq for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::default() -> Self
+impl core::fmt::Debug for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextOverflow
+impl core::marker::StructuralPartialEq for termite_render::TextOverflow
+impl serde_core::ser::Serialize for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::TextOverflow
+pub fn termite_render::TextOverflow::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::TextOverflow
+impl core::marker::Freeze for termite_render::TextOverflow
+impl core::marker::Move for termite_render::TextOverflow
+impl core::marker::Send for termite_render::TextOverflow
+impl core::marker::Sync for termite_render::TextOverflow
+impl core::marker::Unpin for termite_render::TextOverflow
+impl core::marker::UnsafeUnpin for termite_render::TextOverflow
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextOverflow
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextOverflow
+pub enum termite_render::TextTarget
+pub termite_render::TextTarget::Action(u64)
+pub termite_render::TextTarget::Link(alloc::string::String)
+impl core::clone::Clone for termite_render::TextTarget
+pub fn termite_render::TextTarget::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextTarget
+impl core::cmp::PartialEq for termite_render::TextTarget
+pub fn termite_render::TextTarget::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::TextTarget
+pub fn termite_render::TextTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::TextTarget
+pub fn termite_render::TextTarget::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for termite_render::TextTarget
+impl serde_core::ser::Serialize for termite_render::TextTarget
+pub fn termite_render::TextTarget::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::TextTarget
+pub fn termite_render::TextTarget::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::TextTarget
+impl core::marker::Freeze for termite_render::TextTarget
+impl core::marker::Move for termite_render::TextTarget
+impl core::marker::Send for termite_render::TextTarget
+impl core::marker::Sync for termite_render::TextTarget
+impl core::marker::Unpin for termite_render::TextTarget
+impl core::marker::UnsafeUnpin for termite_render::TextTarget
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextTarget
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextTarget
+pub enum termite_render::Underline
+pub termite_render::Underline::Double
+pub termite_render::Underline::None
+pub termite_render::Underline::Single
+impl core::clone::Clone for termite_render::Underline
+pub fn termite_render::Underline::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Underline
+impl core::cmp::PartialEq for termite_render::Underline
+pub fn termite_render::Underline::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Underline
+pub fn termite_render::Underline::default() -> Self
+impl core::fmt::Debug for termite_render::Underline
+pub fn termite_render::Underline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Underline
+impl core::marker::StructuralPartialEq for termite_render::Underline
+impl serde_core::ser::Serialize for termite_render::Underline
+pub fn termite_render::Underline::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::Underline
+pub fn termite_render::Underline::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::Underline
+impl core::marker::Freeze for termite_render::Underline
+impl core::marker::Move for termite_render::Underline
+impl core::marker::Send for termite_render::Underline
+impl core::marker::Sync for termite_render::Underline
+impl core::marker::Unpin for termite_render::Underline
+impl core::marker::UnsafeUnpin for termite_render::Underline
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Underline
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Underline
+pub enum termite_render::WallTimeError
+pub termite_render::WallTimeError::InvalidZone
+pub termite_render::WallTimeError::Malformed
+pub termite_render::WallTimeError::OutOfRange
+impl core::clone::Clone for termite_render::WallTimeError
+pub fn termite_render::WallTimeError::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::WallTimeError
+impl core::cmp::PartialEq for termite_render::WallTimeError
+pub fn termite_render::WallTimeError::eq(&self, &Self) -> bool
+impl core::error::Error for termite_render::WallTimeError
+impl core::fmt::Debug for termite_render::WallTimeError
+pub fn termite_render::WallTimeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for termite_render::WallTimeError
+pub fn termite_render::WallTimeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::WallTimeError
+impl core::marker::StructuralPartialEq for termite_render::WallTimeError
+impl core::marker::Forget for termite_render::WallTimeError
+impl core::marker::Freeze for termite_render::WallTimeError
+impl core::marker::Move for termite_render::WallTimeError
+impl core::marker::Send for termite_render::WallTimeError
+impl core::marker::Sync for termite_render::WallTimeError
+impl core::marker::Unpin for termite_render::WallTimeError
+impl core::marker::UnsafeUnpin for termite_render::WallTimeError
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::WallTimeError
+impl core::panic::unwind_safe::UnwindSafe for termite_render::WallTimeError
+pub struct termite_render::AttributedRichText
+impl termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::as_text(&self) -> &termite_render::RichText
+pub fn termite_render::AttributedRichText::desired_rows(&self, u16, core::option::Option<termite_render::TextFlow>) -> u16
+pub fn termite_render::AttributedRichText::has_attributes(&self) -> bool
+pub fn termite_render::AttributedRichText::into_spans(self) -> alloc::vec::Vec<termite_render::AttributedTextSpan>
+pub fn termite_render::AttributedRichText::into_text(self) -> termite_render::RichText
+pub fn termite_render::AttributedRichText::layout(&self, u16, u16, core::option::Option<termite_render::TextFlow>) -> alloc::vec::Vec<(termite_render::TextGlyph<'_>, termite_render::TextAttributeOverrides)>
+pub fn termite_render::AttributedRichText::layout_with_bidi(&self, u16, u16, core::option::Option<termite_render::TextFlow>, termite_render::bidi::Bidi) -> alloc::vec::Vec<(termite_render::TextGlyph<'_>, termite_render::TextAttributeOverrides)>
+pub fn termite_render::AttributedRichText::map_span_styles(&mut self, impl core::ops::function::FnMut(&termite_render::TextSpan) -> termite_render::TextStyle)
+pub fn termite_render::AttributedRichText::new(alloc::vec::Vec<termite_render::AttributedTextSpan>) -> Self
+pub fn termite_render::AttributedRichText::replace_spans_from(&mut self, usize, alloc::vec::Vec<termite_render::AttributedTextSpan>)
+pub fn termite_render::AttributedRichText::set_scroll_y(&mut self, u16)
+pub fn termite_render::AttributedRichText::total_rows(&self, u16, core::option::Option<termite_render::TextFlow>) -> u16
+pub fn termite_render::AttributedRichText::with_flow(self, termite_render::TextAlign, termite_render::TextOverflow) -> Self
+pub fn termite_render::AttributedRichText::with_viewport(self, u16, u16, core::option::Option<u16>) -> Self
+pub fn termite_render::AttributedRichText::with_wrap_trim(self, bool) -> Self
+pub fn termite_render::AttributedRichText::word_wrapped_spans(&self, core::num::nonzero::NonZeroU16) -> alloc::vec::Vec<termite_render::AttributedTextSpan>
+pub fn termite_render::AttributedRichText::wrap_trim(&self) -> bool
+impl termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::from_markup(&str) -> core::result::Result<Self, termite_render::MarkupError>
+impl core::clone::Clone for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::AttributedRichText
+impl core::cmp::PartialEq for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::RichText> for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::from(termite_render::RichText) -> Self
+impl core::default::Default for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::default() -> Self
+impl core::fmt::Debug for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::AttributedRichText
+impl core::marker::Forget for termite_render::AttributedRichText
+impl core::marker::Freeze for termite_render::AttributedRichText
+impl core::marker::Move for termite_render::AttributedRichText
+impl core::marker::Send for termite_render::AttributedRichText
+impl core::marker::Sync for termite_render::AttributedRichText
+impl core::marker::Unpin for termite_render::AttributedRichText
+impl core::marker::UnsafeUnpin for termite_render::AttributedRichText
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::AttributedRichText
+impl core::panic::unwind_safe::UnwindSafe for termite_render::AttributedRichText
+pub struct termite_render::AttributedStyle
+pub termite_render::AttributedStyle::attributes: termite_render::TextAttributes
+pub termite_render::AttributedStyle::style: termite_render::Style
+impl core::clone::Clone for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::AttributedStyle
+impl core::cmp::PartialEq for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::Style> for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::from(termite_render::Style) -> Self
+impl core::default::Default for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::default() -> Self
+impl core::fmt::Debug for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::AttributedStyle
+impl core::marker::StructuralPartialEq for termite_render::AttributedStyle
+impl core::marker::Forget for termite_render::AttributedStyle
+impl core::marker::Freeze for termite_render::AttributedStyle
+impl core::marker::Move for termite_render::AttributedStyle
+impl core::marker::Send for termite_render::AttributedStyle
+impl core::marker::Sync for termite_render::AttributedStyle
+impl core::marker::Unpin for termite_render::AttributedStyle
+impl core::marker::UnsafeUnpin for termite_render::AttributedStyle
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::AttributedStyle
+impl core::panic::unwind_safe::UnwindSafe for termite_render::AttributedStyle
+pub struct termite_render::AttributedTextSpan
+pub termite_render::AttributedTextSpan::attributes: termite_render::TextAttributeOverrides
+pub termite_render::AttributedTextSpan::span: termite_render::TextSpan
+impl core::clone::Clone for termite_render::AttributedTextSpan
+pub fn termite_render::AttributedTextSpan::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::AttributedTextSpan
+impl core::cmp::PartialEq for termite_render::AttributedTextSpan
+pub fn termite_render::AttributedTextSpan::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::TextSpan> for termite_render::AttributedTextSpan
+pub fn termite_render::AttributedTextSpan::from(termite_render::TextSpan) -> Self
+impl core::fmt::Debug for termite_render::AttributedTextSpan
+pub fn termite_render::AttributedTextSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::AttributedTextSpan
+impl core::marker::Forget for termite_render::AttributedTextSpan
+impl core::marker::Freeze for termite_render::AttributedTextSpan
+impl core::marker::Move for termite_render::AttributedTextSpan
+impl core::marker::Send for termite_render::AttributedTextSpan
+impl core::marker::Sync for termite_render::AttributedTextSpan
+impl core::marker::Unpin for termite_render::AttributedTextSpan
+impl core::marker::UnsafeUnpin for termite_render::AttributedTextSpan
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::AttributedTextSpan
+impl core::panic::unwind_safe::UnwindSafe for termite_render::AttributedTextSpan
+pub struct termite_render::BigText
+pub termite_render::BigText::align: termite_render::TextAlign
+pub termite_render::BigText::font: termite_render::BigTextFont
+pub termite_render::BigText::text: alloc::string::String
+impl termite_render::BigText
+pub fn termite_render::BigText::columns(&self) -> u16
+pub fn termite_render::BigText::display(&self, u16, u16, termite_render::TextStyle, termite_render::TextAttributeOverrides) -> termite_render::AttributedRichText
+pub fn termite_render::BigText::fits(&self, u16, u16) -> bool
+pub fn termite_render::BigText::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn termite_render::BigText::rows(&self) -> u16
+pub fn termite_render::BigText::valid(&self) -> bool
+pub fn termite_render::BigText::with_align(self, termite_render::TextAlign) -> Self
+pub fn termite_render::BigText::with_font(self, termite_render::BigTextFont) -> Self
+impl core::clone::Clone for termite_render::BigText
+pub fn termite_render::BigText::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::BigText
+impl core::cmp::PartialEq for termite_render::BigText
+pub fn termite_render::BigText::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::BigText
+pub fn termite_render::BigText::default() -> Self
+impl core::fmt::Debug for termite_render::BigText
+pub fn termite_render::BigText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::BigText
+impl core::marker::Forget for termite_render::BigText
+impl core::marker::Freeze for termite_render::BigText
+impl core::marker::Move for termite_render::BigText
+impl core::marker::Send for termite_render::BigText
+impl core::marker::Sync for termite_render::BigText
+impl core::marker::Unpin for termite_render::BigText
+impl core::marker::UnsafeUnpin for termite_render::BigText
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::BigText
+impl core::panic::unwind_safe::UnwindSafe for termite_render::BigText
+pub struct termite_render::Cell
+pub termite_render::Cell::style: termite_render::Style
+pub termite_render::Cell::symbol: alloc::string::String
+pub termite_render::Cell::width: u16
+impl core::clone::Clone for termite_render::Cell
+pub fn termite_render::Cell::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Cell
+impl core::cmp::PartialEq for termite_render::Cell
+pub fn termite_render::Cell::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Cell
+pub fn termite_render::Cell::default() -> Self
+impl core::fmt::Debug for termite_render::Cell
+pub fn termite_render::Cell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::Cell
+impl core::marker::Forget for termite_render::Cell
+impl core::marker::Freeze for termite_render::Cell
+impl core::marker::Move for termite_render::Cell
+impl core::marker::Send for termite_render::Cell
+impl core::marker::Sync for termite_render::Cell
+impl core::marker::Unpin for termite_render::Cell
+impl core::marker::UnsafeUnpin for termite_render::Cell
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Cell
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Cell
+pub struct termite_render::CellBuffer
+impl termite_render::CellBuffer
+pub fn termite_render::CellBuffer::cell(&self, u16, u16) -> core::option::Option<&termite_render::Cell>
+pub fn termite_render::CellBuffer::cells(&self) -> &[termite_render::Cell]
+pub fn termite_render::CellBuffer::clear(&mut self, termite_render::Rect)
+pub fn termite_render::CellBuffer::compose(&mut self, &Self, i32, i32, termite_render::Rect)
+pub fn termite_render::CellBuffer::diff<'a>(&'a self, &'a Self) -> core::option::Option<impl core::iter::traits::iterator::Iterator<Item = (u16, u16, &'a termite_render::Cell)> + 'a>
+pub fn termite_render::CellBuffer::new(termite_render::Size) -> core::option::Option<Self>
+pub fn termite_render::CellBuffer::paint(&mut self, &termite_render::RichText, termite_render::Rect, termite_render::Rect, termite_render::Style)
+pub fn termite_render::CellBuffer::paint_attributed(&mut self, &termite_render::RichText, termite_render::Rect, termite_render::Rect, termite_render::AttributedStyle)
+pub fn termite_render::CellBuffer::paint_attributed_text(&mut self, &termite_render::AttributedRichText, termite_render::Rect, termite_render::Rect, termite_render::AttributedStyle)
+pub fn termite_render::CellBuffer::paint_with_bidi(&mut self, &termite_render::RichText, termite_render::Rect, termite_render::Rect, termite_render::Style, termite_render::bidi::Bidi)
+pub fn termite_render::CellBuffer::put_glyph(&mut self, u16, u16, &str, termite_render::AttributedStyle) -> u16
+pub fn termite_render::CellBuffer::restyle(&mut self, u16, u16, termite_render::AttributedStyle) -> bool
+pub const fn termite_render::CellBuffer::size(&self) -> termite_render::Size
+pub fn termite_render::CellBuffer::text_attributes(&self, u16, u16) -> core::option::Option<termite_render::TextAttributes>
+impl termite_render::CellBuffer
+pub fn termite_render::CellBuffer::paint_image(&mut self, &termite_render::RgbaImage, termite_render::Rect, termite_render::Rect, termite_render::ImageLayout)
+impl core::clone::Clone for termite_render::CellBuffer
+pub fn termite_render::CellBuffer::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::CellBuffer
+impl core::cmp::PartialEq for termite_render::CellBuffer
+pub fn termite_render::CellBuffer::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::CellBuffer
+pub fn termite_render::CellBuffer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::CellBuffer
+impl core::marker::Forget for termite_render::CellBuffer
+impl core::marker::Freeze for termite_render::CellBuffer
+impl core::marker::Move for termite_render::CellBuffer
+impl core::marker::Send for termite_render::CellBuffer
+impl core::marker::Sync for termite_render::CellBuffer
+impl core::marker::Unpin for termite_render::CellBuffer
+impl core::marker::UnsafeUnpin for termite_render::CellBuffer
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::CellBuffer
+impl core::panic::unwind_safe::UnwindSafe for termite_render::CellBuffer
+pub struct termite_render::ClockFormat
+impl termite_render::ClockFormat
+pub fn termite_render::ClockFormat::format(&self, &termite_render::WallTime) -> alloc::string::String
+pub fn termite_render::ClockFormat::parse(&str) -> core::result::Result<Self, termite_render::ClockFormatError>
+pub fn termite_render::ClockFormat::source(&self) -> &str
+impl core::clone::Clone for termite_render::ClockFormat
+pub fn termite_render::ClockFormat::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ClockFormat
+impl core::cmp::PartialEq for termite_render::ClockFormat
+pub fn termite_render::ClockFormat::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ClockFormat
+pub fn termite_render::ClockFormat::default() -> Self
+impl core::fmt::Debug for termite_render::ClockFormat
+pub fn termite_render::ClockFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::ClockFormat
+impl core::marker::Forget for termite_render::ClockFormat
+impl core::marker::Freeze for termite_render::ClockFormat
+impl core::marker::Move for termite_render::ClockFormat
+impl core::marker::Send for termite_render::ClockFormat
+impl core::marker::Sync for termite_render::ClockFormat
+impl core::marker::Unpin for termite_render::ClockFormat
+impl core::marker::UnsafeUnpin for termite_render::ClockFormat
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ClockFormat
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ClockFormat
+pub struct termite_render::FitRect
+pub termite_render::FitRect::height: i64
+pub termite_render::FitRect::width: i64
+pub termite_render::FitRect::x: i64
+pub termite_render::FitRect::y: i64
+impl core::clone::Clone for termite_render::FitRect
+pub fn termite_render::FitRect::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::FitRect
+impl core::cmp::PartialEq for termite_render::FitRect
+pub fn termite_render::FitRect::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::FitRect
+pub fn termite_render::FitRect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::FitRect
+impl core::marker::StructuralPartialEq for termite_render::FitRect
+impl core::marker::Forget for termite_render::FitRect
+impl core::marker::Freeze for termite_render::FitRect
+impl core::marker::Move for termite_render::FitRect
+impl core::marker::Send for termite_render::FitRect
+impl core::marker::Sync for termite_render::FitRect
+impl core::marker::Unpin for termite_render::FitRect
+impl core::marker::UnsafeUnpin for termite_render::FitRect
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::FitRect
+impl core::panic::unwind_safe::UnwindSafe for termite_render::FitRect
+pub struct termite_render::ImageCell
+pub termite_render::ImageCell::background: core::option::Option<[u8; 3]>
+pub termite_render::ImageCell::bits: u8
+pub termite_render::ImageCell::foreground: core::option::Option<[u8; 3]>
+impl termite_render::ImageCell
+pub const fn termite_render::ImageCell::transparent(&self) -> bool
+impl core::clone::Clone for termite_render::ImageCell
+pub fn termite_render::ImageCell::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ImageCell
+impl core::cmp::PartialEq for termite_render::ImageCell
+pub fn termite_render::ImageCell::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ImageCell
+pub fn termite_render::ImageCell::default() -> Self
+impl core::fmt::Debug for termite_render::ImageCell
+pub fn termite_render::ImageCell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ImageCell
+impl core::marker::StructuralPartialEq for termite_render::ImageCell
+impl core::marker::Forget for termite_render::ImageCell
+impl core::marker::Freeze for termite_render::ImageCell
+impl core::marker::Move for termite_render::ImageCell
+impl core::marker::Send for termite_render::ImageCell
+impl core::marker::Sync for termite_render::ImageCell
+impl core::marker::Unpin for termite_render::ImageCell
+impl core::marker::UnsafeUnpin for termite_render::ImageCell
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageCell
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageCell
+pub struct termite_render::ImageLayout
+pub termite_render::ImageLayout::fit: termite_render::ImageFit
+pub termite_render::ImageLayout::horizontal: termite_render::ImageAlign
+pub termite_render::ImageLayout::vertical: termite_render::ImageAlign
+impl core::clone::Clone for termite_render::ImageLayout
+pub fn termite_render::ImageLayout::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::ImageLayout
+impl core::cmp::PartialEq for termite_render::ImageLayout
+pub fn termite_render::ImageLayout::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::ImageLayout
+pub fn termite_render::ImageLayout::default() -> Self
+impl core::fmt::Debug for termite_render::ImageLayout
+pub fn termite_render::ImageLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::ImageLayout
+impl core::marker::StructuralPartialEq for termite_render::ImageLayout
+impl core::marker::Forget for termite_render::ImageLayout
+impl core::marker::Freeze for termite_render::ImageLayout
+impl core::marker::Move for termite_render::ImageLayout
+impl core::marker::Send for termite_render::ImageLayout
+impl core::marker::Sync for termite_render::ImageLayout
+impl core::marker::Unpin for termite_render::ImageLayout
+impl core::marker::UnsafeUnpin for termite_render::ImageLayout
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageLayout
+impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageLayout
+pub struct termite_render::LineGauge
+pub termite_render::LineGauge::filled: termite_render::LineGaugeSegment
+pub termite_render::LineGauge::label: core::option::Option<termite_render::AttributedRichText>
+pub termite_render::LineGauge::position: u64
+pub termite_render::LineGauge::total: u64
+pub termite_render::LineGauge::unfilled: termite_render::LineGaugeSegment
+impl termite_render::LineGauge
+pub fn termite_render::LineGauge::display(&self, u16) -> termite_render::AttributedRichText
+pub fn termite_render::LineGauge::valid(&self) -> bool
+impl core::clone::Clone for termite_render::LineGauge
+pub fn termite_render::LineGauge::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::LineGauge
+impl core::cmp::PartialEq for termite_render::LineGauge
+pub fn termite_render::LineGauge::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::LineGauge
+pub fn termite_render::LineGauge::default() -> Self
+impl core::fmt::Debug for termite_render::LineGauge
+pub fn termite_render::LineGauge::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::LineGauge
+impl core::marker::Forget for termite_render::LineGauge
+impl core::marker::Freeze for termite_render::LineGauge
+impl core::marker::Move for termite_render::LineGauge
+impl core::marker::Send for termite_render::LineGauge
+impl core::marker::Sync for termite_render::LineGauge
+impl core::marker::Unpin for termite_render::LineGauge
+impl core::marker::UnsafeUnpin for termite_render::LineGauge
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::LineGauge
+impl core::panic::unwind_safe::UnwindSafe for termite_render::LineGauge
+pub struct termite_render::LineGaugeSegment
+pub termite_render::LineGaugeSegment::attributes: termite_render::TextAttributeOverrides
+pub termite_render::LineGaugeSegment::style: termite_render::TextStyle
+pub termite_render::LineGaugeSegment::symbol: char
+impl core::clone::Clone for termite_render::LineGaugeSegment
+pub fn termite_render::LineGaugeSegment::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::LineGaugeSegment
+impl core::cmp::PartialEq for termite_render::LineGaugeSegment
+pub fn termite_render::LineGaugeSegment::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::LineGaugeSegment
+pub fn termite_render::LineGaugeSegment::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::LineGaugeSegment
+impl core::marker::StructuralPartialEq for termite_render::LineGaugeSegment
+impl core::marker::Forget for termite_render::LineGaugeSegment
+impl core::marker::Freeze for termite_render::LineGaugeSegment
+impl core::marker::Move for termite_render::LineGaugeSegment
+impl core::marker::Send for termite_render::LineGaugeSegment
+impl core::marker::Sync for termite_render::LineGaugeSegment
+impl core::marker::Unpin for termite_render::LineGaugeSegment
+impl core::marker::UnsafeUnpin for termite_render::LineGaugeSegment
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::LineGaugeSegment
+impl core::panic::unwind_safe::UnwindSafe for termite_render::LineGaugeSegment
+#[non_exhaustive] pub struct termite_render::MarkupError
+pub termite_render::MarkupError::offset: usize
+impl core::clone::Clone for termite_render::MarkupError
+pub fn termite_render::MarkupError::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::MarkupError
+impl core::cmp::PartialEq for termite_render::MarkupError
+pub fn termite_render::MarkupError::eq(&self, &Self) -> bool
+impl core::error::Error for termite_render::MarkupError
+impl core::fmt::Debug for termite_render::MarkupError
+pub fn termite_render::MarkupError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for termite_render::MarkupError
+pub fn termite_render::MarkupError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::MarkupError
+impl core::marker::StructuralPartialEq for termite_render::MarkupError
+impl core::marker::Forget for termite_render::MarkupError
+impl core::marker::Freeze for termite_render::MarkupError
+impl core::marker::Move for termite_render::MarkupError
+impl core::marker::Send for termite_render::MarkupError
+impl core::marker::Sync for termite_render::MarkupError
+impl core::marker::Unpin for termite_render::MarkupError
+impl core::marker::UnsafeUnpin for termite_render::MarkupError
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::MarkupError
+impl core::panic::unwind_safe::UnwindSafe for termite_render::MarkupError
+pub struct termite_render::Progress
+pub termite_render::Progress::columns: u16
+pub termite_render::Progress::kind: termite_render::ProgressKind
+pub termite_render::Progress::label: alloc::string::String
+pub termite_render::Progress::phase: u64
+pub termite_render::Progress::position: u64
+pub termite_render::Progress::total: core::option::Option<u64>
+impl termite_render::Progress
+pub fn termite_render::Progress::display(&self) -> termite_render::RichText
+impl core::clone::Clone for termite_render::Progress
+pub fn termite_render::Progress::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Progress
+impl core::cmp::PartialEq for termite_render::Progress
+pub fn termite_render::Progress::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Progress
+pub fn termite_render::Progress::default() -> Self
+impl core::fmt::Debug for termite_render::Progress
+pub fn termite_render::Progress::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::Progress
+impl core::marker::Forget for termite_render::Progress
+impl core::marker::Freeze for termite_render::Progress
+impl core::marker::Move for termite_render::Progress
+impl core::marker::Send for termite_render::Progress
+impl core::marker::Sync for termite_render::Progress
+impl core::marker::Unpin for termite_render::Progress
+impl core::marker::UnsafeUnpin for termite_render::Progress
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Progress
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Progress
+pub struct termite_render::Rect
+pub termite_render::Rect::height: u16
+pub termite_render::Rect::width: u16
+pub termite_render::Rect::x: i32
+pub termite_render::Rect::y: i32
+impl termite_render::Rect
+pub fn termite_render::Rect::area(self) -> u32
+pub fn termite_render::Rect::bottom(self) -> i32
+pub fn termite_render::Rect::columns(self) -> impl core::iter::traits::iterator::Iterator<Item = Self>
+pub fn termite_render::Rect::contains(self, i32, i32) -> bool
+pub fn termite_render::Rect::empty(self) -> bool
+pub fn termite_render::Rect::inner(self, u16, u16) -> Self
+pub fn termite_render::Rect::intersection(self, Self) -> Self
+pub fn termite_render::Rect::intersects(self, Self) -> bool
+pub const fn termite_render::Rect::new(i32, i32, u16, u16) -> Self
+pub fn termite_render::Rect::offset(self, i32, i32) -> Self
+pub fn termite_render::Rect::right(self) -> i32
+pub fn termite_render::Rect::rows(self) -> impl core::iter::traits::iterator::Iterator<Item = Self>
+pub fn termite_render::Rect::union(self, Self) -> Self
+impl core::clone::Clone for termite_render::Rect
+pub fn termite_render::Rect::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Rect
+impl core::cmp::PartialEq for termite_render::Rect
+pub fn termite_render::Rect::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Rect
+pub fn termite_render::Rect::default() -> Self
+impl core::fmt::Debug for termite_render::Rect
+pub fn termite_render::Rect::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Rect
+impl core::marker::StructuralPartialEq for termite_render::Rect
+impl serde_core::ser::Serialize for termite_render::Rect
+pub fn termite_render::Rect::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
+impl<'de> serde_core::de::Deserialize<'de> for termite_render::Rect
+pub fn termite_render::Rect::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
+impl core::marker::Forget for termite_render::Rect
+impl core::marker::Freeze for termite_render::Rect
+impl core::marker::Move for termite_render::Rect
+impl core::marker::Send for termite_render::Rect
+impl core::marker::Sync for termite_render::Rect
+impl core::marker::Unpin for termite_render::Rect
+impl core::marker::UnsafeUnpin for termite_render::Rect
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Rect
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Rect
+pub struct termite_render::RgbaImage
+impl termite_render::RgbaImage
+pub const fn termite_render::RgbaImage::height(&self) -> u32
+pub fn termite_render::RgbaImage::new(u32, u32, alloc::vec::Vec<u8>) -> core::option::Option<Self>
+pub fn termite_render::RgbaImage::pixels(&self) -> &[u8]
+pub const fn termite_render::RgbaImage::width(&self) -> u32
+impl core::clone::Clone for termite_render::RgbaImage
+pub fn termite_render::RgbaImage::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::RgbaImage
+impl core::cmp::PartialEq for termite_render::RgbaImage
+pub fn termite_render::RgbaImage::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::RgbaImage
+pub fn termite_render::RgbaImage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::RgbaImage
+impl core::marker::Forget for termite_render::RgbaImage
+impl core::marker::Freeze for termite_render::RgbaImage
+impl core::marker::Move for termite_render::RgbaImage
+impl core::marker::Send for termite_render::RgbaImage
+impl core::marker::Sync for termite_render::RgbaImage
+impl core::marker::Unpin for termite_render::RgbaImage
+impl core::marker::UnsafeUnpin for termite_render::RgbaImage
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::RgbaImage
+impl core::panic::unwind_safe::UnwindSafe for termite_render::RgbaImage
+pub struct termite_render::RichText
+pub termite_render::RichText::align: termite_render::TextAlign
+pub termite_render::RichText::overflow: termite_render::TextOverflow
+pub termite_render::RichText::rows: core::option::Option<u16>
+pub termite_render::RichText::scroll_x: u16
+pub termite_render::RichText::scroll_y: u16
+pub termite_render::RichText::spans: alloc::vec::Vec<termite_render::TextSpan>
+impl termite_render::RichText
+pub fn termite_render::RichText::desired_rows(&self, u16) -> u16
+pub fn termite_render::RichText::desired_rows_with_flow(&self, u16, termite_render::TextFlow) -> u16
+pub fn termite_render::RichText::layout(&self, u16, u16) -> alloc::vec::Vec<termite_render::TextGlyph<'_>>
+pub fn termite_render::RichText::layout_with_bidi(&self, u16, u16, termite_render::TextFlow, termite_render::bidi::Bidi) -> alloc::vec::Vec<termite_render::TextGlyph<'_>>
+pub fn termite_render::RichText::layout_with_flow(&self, u16, u16, termite_render::TextFlow) -> alloc::vec::Vec<termite_render::TextGlyph<'_>>
+pub fn termite_render::RichText::new(alloc::vec::Vec<termite_render::TextSpan>) -> Self
+pub fn termite_render::RichText::plain(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn termite_render::RichText::total_rows(&self, u16, core::option::Option<termite_render::TextFlow>) -> u16
+pub fn termite_render::RichText::word_wrapped_spans(&self, core::num::nonzero::NonZeroU16) -> alloc::vec::Vec<termite_render::TextSpan>
+impl termite_render::RichText
+pub fn termite_render::RichText::from_markup(&str) -> core::result::Result<Self, termite_render::MarkupError>
+impl core::clone::Clone for termite_render::RichText
+pub fn termite_render::RichText::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::RichText
+impl core::cmp::PartialEq for termite_render::RichText
+pub fn termite_render::RichText::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::RichText> for termite_render::AttributedRichText
+pub fn termite_render::AttributedRichText::from(termite_render::RichText) -> Self
+impl core::default::Default for termite_render::RichText
+pub fn termite_render::RichText::default() -> Self
+impl core::fmt::Debug for termite_render::RichText
+pub fn termite_render::RichText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::RichText
+impl core::marker::Forget for termite_render::RichText
+impl core::marker::Freeze for termite_render::RichText
+impl core::marker::Move for termite_render::RichText
+impl core::marker::Send for termite_render::RichText
+impl core::marker::Sync for termite_render::RichText
+impl core::marker::Unpin for termite_render::RichText
+impl core::marker::UnsafeUnpin for termite_render::RichText
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::RichText
+impl core::panic::unwind_safe::UnwindSafe for termite_render::RichText
+pub struct termite_render::Size
+pub termite_render::Size::columns: u16
+pub termite_render::Size::rows: u16
+impl termite_render::Size
+pub fn termite_render::Size::cell_count(self) -> core::option::Option<usize>
+pub const fn termite_render::Size::new(u16, u16) -> Self
+impl core::clone::Clone for termite_render::Size
+pub fn termite_render::Size::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Size
+impl core::cmp::PartialEq for termite_render::Size
+pub fn termite_render::Size::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::Size
+pub fn termite_render::Size::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Size
+impl core::marker::StructuralPartialEq for termite_render::Size
+impl core::marker::Forget for termite_render::Size
+impl core::marker::Freeze for termite_render::Size
+impl core::marker::Move for termite_render::Size
+impl core::marker::Send for termite_render::Size
+impl core::marker::Sync for termite_render::Size
+impl core::marker::Unpin for termite_render::Size
+impl core::marker::UnsafeUnpin for termite_render::Size
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Size
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Size
+pub struct termite_render::Sparkline
+pub termite_render::Sparkline::absent_attributes: termite_render::TextAttributeOverrides
+pub termite_render::Sparkline::absent_style: termite_render::TextStyle
+pub termite_render::Sparkline::absent_symbol: char
+pub termite_render::Sparkline::bounds: core::option::Option<(i64, i64)>
+pub termite_render::Sparkline::columns: u16
+pub termite_render::Sparkline::direction: termite_render::SparklineDirection
+pub termite_render::Sparkline::rows: u16
+pub termite_render::Sparkline::samples: alloc::vec::Vec<termite_render::SparklineSample>
+pub termite_render::Sparkline::summary: core::option::Option<termite_render::SparklineSummary>
+pub termite_render::Sparkline::symbols: [char; 9]
+impl termite_render::Sparkline
+pub fn termite_render::Sparkline::display(&self, u16, u16) -> termite_render::AttributedRichText
+pub fn termite_render::Sparkline::push_samples(&mut self, impl core::iter::traits::collect::IntoIterator<Item = termite_render::SparklineSample>, usize) -> usize
+pub fn termite_render::Sparkline::valid(&self) -> bool
+pub fn termite_render::Sparkline::with_summary(self, termite_render::SparklineSummary) -> Self
+impl core::clone::Clone for termite_render::Sparkline
+pub fn termite_render::Sparkline::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Sparkline
+impl core::cmp::PartialEq for termite_render::Sparkline
+pub fn termite_render::Sparkline::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::Sparkline
+pub fn termite_render::Sparkline::default() -> Self
+impl core::fmt::Debug for termite_render::Sparkline
+pub fn termite_render::Sparkline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::Sparkline
+impl core::marker::Forget for termite_render::Sparkline
+impl core::marker::Freeze for termite_render::Sparkline
+impl core::marker::Move for termite_render::Sparkline
+impl core::marker::Send for termite_render::Sparkline
+impl core::marker::Sync for termite_render::Sparkline
+impl core::marker::Unpin for termite_render::Sparkline
+impl core::marker::UnsafeUnpin for termite_render::Sparkline
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Sparkline
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Sparkline
+pub struct termite_render::SparklineSample
+pub termite_render::SparklineSample::attributes: termite_render::TextAttributeOverrides
+pub termite_render::SparklineSample::style: termite_render::TextStyle
+pub termite_render::SparklineSample::value: core::option::Option<i64>
+impl core::clone::Clone for termite_render::SparklineSample
+pub fn termite_render::SparklineSample::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::SparklineSample
+impl core::cmp::PartialEq for termite_render::SparklineSample
+pub fn termite_render::SparklineSample::eq(&self, &Self) -> bool
+impl core::convert::From<i64> for termite_render::SparklineSample
+pub fn termite_render::SparklineSample::from(i64) -> Self
+impl core::default::Default for termite_render::SparklineSample
+pub fn termite_render::SparklineSample::default() -> Self
+impl core::fmt::Debug for termite_render::SparklineSample
+pub fn termite_render::SparklineSample::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::SparklineSample
+impl core::marker::StructuralPartialEq for termite_render::SparklineSample
+impl core::marker::Forget for termite_render::SparklineSample
+impl core::marker::Freeze for termite_render::SparklineSample
+impl core::marker::Move for termite_render::SparklineSample
+impl core::marker::Send for termite_render::SparklineSample
+impl core::marker::Sync for termite_render::SparklineSample
+impl core::marker::Unpin for termite_render::SparklineSample
+impl core::marker::UnsafeUnpin for termite_render::SparklineSample
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::SparklineSample
+impl core::panic::unwind_safe::UnwindSafe for termite_render::SparklineSample
+pub struct termite_render::Style
+pub termite_render::Style::background: termite_render::Color
+pub termite_render::Style::bold: bool
+pub termite_render::Style::foreground: termite_render::Color
+impl core::clone::Clone for termite_render::Style
+pub fn termite_render::Style::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::Style
+impl core::cmp::PartialEq for termite_render::Style
+pub fn termite_render::Style::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::Style> for termite_render::AttributedStyle
+pub fn termite_render::AttributedStyle::from(termite_render::Style) -> Self
+impl core::default::Default for termite_render::Style
+pub fn termite_render::Style::default() -> Self
+impl core::fmt::Debug for termite_render::Style
+pub fn termite_render::Style::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::Style
+impl core::marker::StructuralPartialEq for termite_render::Style
+impl core::marker::Forget for termite_render::Style
+impl core::marker::Freeze for termite_render::Style
+impl core::marker::Move for termite_render::Style
+impl core::marker::Send for termite_render::Style
+impl core::marker::Sync for termite_render::Style
+impl core::marker::Unpin for termite_render::Style
+impl core::marker::UnsafeUnpin for termite_render::Style
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Style
+impl core::panic::unwind_safe::UnwindSafe for termite_render::Style
+pub struct termite_render::TextAttributeOverrides
+pub termite_render::TextAttributeOverrides::blink: core::option::Option<termite_render::Blink>
+pub termite_render::TextAttributeOverrides::dim: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::hidden: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::italic: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::overline: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::reverse: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::strike: core::option::Option<bool>
+pub termite_render::TextAttributeOverrides::underline: core::option::Option<termite_render::Underline>
+pub termite_render::TextAttributeOverrides::underline_color: core::option::Option<termite_render::Color>
+impl termite_render::TextAttributeOverrides
+pub const termite_render::TextAttributeOverrides::CLEAR: Self
+pub fn termite_render::TextAttributeOverrides::apply(self, termite_render::TextAttributes) -> termite_render::TextAttributes
+pub fn termite_render::TextAttributeOverrides::set_flag(&mut self, &str, bool) -> bool
+impl core::clone::Clone for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextAttributeOverrides
+impl core::cmp::PartialEq for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::TextAttributes> for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::from(termite_render::TextAttributes) -> Self
+impl core::default::Default for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::default() -> Self
+impl core::fmt::Debug for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextAttributeOverrides
+impl core::marker::StructuralPartialEq for termite_render::TextAttributeOverrides
+impl core::marker::Forget for termite_render::TextAttributeOverrides
+impl core::marker::Freeze for termite_render::TextAttributeOverrides
+impl core::marker::Move for termite_render::TextAttributeOverrides
+impl core::marker::Send for termite_render::TextAttributeOverrides
+impl core::marker::Sync for termite_render::TextAttributeOverrides
+impl core::marker::Unpin for termite_render::TextAttributeOverrides
+impl core::marker::UnsafeUnpin for termite_render::TextAttributeOverrides
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAttributeOverrides
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAttributeOverrides
+pub struct termite_render::TextAttributes
+pub termite_render::TextAttributes::blink: termite_render::Blink
+pub termite_render::TextAttributes::dim: bool
+pub termite_render::TextAttributes::hidden: bool
+pub termite_render::TextAttributes::italic: bool
+pub termite_render::TextAttributes::overline: bool
+pub termite_render::TextAttributes::reverse: bool
+pub termite_render::TextAttributes::strike: bool
+pub termite_render::TextAttributes::underline: termite_render::Underline
+pub termite_render::TextAttributes::underline_color: termite_render::Color
+impl core::clone::Clone for termite_render::TextAttributes
+pub fn termite_render::TextAttributes::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextAttributes
+impl core::cmp::PartialEq for termite_render::TextAttributes
+pub fn termite_render::TextAttributes::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::TextAttributes> for termite_render::TextAttributeOverrides
+pub fn termite_render::TextAttributeOverrides::from(termite_render::TextAttributes) -> Self
+impl core::default::Default for termite_render::TextAttributes
+pub fn termite_render::TextAttributes::default() -> Self
+impl core::fmt::Debug for termite_render::TextAttributes
+pub fn termite_render::TextAttributes::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextAttributes
+impl core::marker::StructuralPartialEq for termite_render::TextAttributes
+impl core::marker::Forget for termite_render::TextAttributes
+impl core::marker::Freeze for termite_render::TextAttributes
+impl core::marker::Move for termite_render::TextAttributes
+impl core::marker::Send for termite_render::TextAttributes
+impl core::marker::Sync for termite_render::TextAttributes
+impl core::marker::Unpin for termite_render::TextAttributes
+impl core::marker::UnsafeUnpin for termite_render::TextAttributes
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAttributes
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAttributes
+pub struct termite_render::TextFlow
+pub termite_render::TextFlow::align: termite_render::TextAlign
+pub termite_render::TextFlow::line_breaks: termite_render::text::LineBreaks
+pub termite_render::TextFlow::overflow: termite_render::TextOverflow
+pub termite_render::TextFlow::word_wrap: bool
+impl core::clone::Clone for termite_render::TextFlow
+pub fn termite_render::TextFlow::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextFlow
+impl core::cmp::PartialEq for termite_render::TextFlow
+pub fn termite_render::TextFlow::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::TextFlow
+pub fn termite_render::TextFlow::default() -> Self
+impl core::fmt::Debug for termite_render::TextFlow
+pub fn termite_render::TextFlow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextFlow
+impl core::marker::StructuralPartialEq for termite_render::TextFlow
+impl core::marker::Forget for termite_render::TextFlow
+impl core::marker::Freeze for termite_render::TextFlow
+impl core::marker::Move for termite_render::TextFlow
+impl core::marker::Send for termite_render::TextFlow
+impl core::marker::Sync for termite_render::TextFlow
+impl core::marker::Unpin for termite_render::TextFlow
+impl core::marker::UnsafeUnpin for termite_render::TextFlow
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextFlow
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextFlow
+pub struct termite_render::TextGlyph<'a>
+pub termite_render::TextGlyph::column: u16
+pub termite_render::TextGlyph::row: u16
+pub termite_render::TextGlyph::source: core::option::Option<usize>
+pub termite_render::TextGlyph::style: termite_render::TextStyle
+pub termite_render::TextGlyph::target: core::option::Option<&'a termite_render::TextTarget>
+pub termite_render::TextGlyph::text: alloc::string::String
+pub termite_render::TextGlyph::width: u16
+impl<'a> core::clone::Clone for termite_render::TextGlyph<'a>
+pub fn termite_render::TextGlyph<'a>::clone(&self) -> Self
+impl<'a> core::cmp::Eq for termite_render::TextGlyph<'a>
+impl<'a> core::cmp::PartialEq for termite_render::TextGlyph<'a>
+pub fn termite_render::TextGlyph<'a>::eq(&self, &Self) -> bool
+impl<'a> core::fmt::Debug for termite_render::TextGlyph<'a>
+pub fn termite_render::TextGlyph<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::StructuralPartialEq for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Forget for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Freeze for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Move for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Send for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Sync for termite_render::TextGlyph<'a>
+impl<'a> core::marker::Unpin for termite_render::TextGlyph<'a>
+impl<'a> core::marker::UnsafeUnpin for termite_render::TextGlyph<'a>
+impl<'a> core::panic::unwind_safe::RefUnwindSafe for termite_render::TextGlyph<'a>
+impl<'a> core::panic::unwind_safe::UnwindSafe for termite_render::TextGlyph<'a>
+pub struct termite_render::TextSpan
+pub termite_render::TextSpan::style: termite_render::TextStyle
+pub termite_render::TextSpan::target: core::option::Option<termite_render::TextTarget>
+pub termite_render::TextSpan::text: alloc::string::String
+impl termite_render::TextSpan
+pub fn termite_render::TextSpan::plain(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn termite_render::TextSpan::styled(self, termite_render::TextStyle) -> Self
+pub fn termite_render::TextSpan::targeted(self, termite_render::TextTarget) -> Self
+impl core::clone::Clone for termite_render::TextSpan
+pub fn termite_render::TextSpan::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextSpan
+impl core::cmp::PartialEq for termite_render::TextSpan
+pub fn termite_render::TextSpan::eq(&self, &Self) -> bool
+impl core::convert::From<termite_render::TextSpan> for termite_render::AttributedTextSpan
+pub fn termite_render::AttributedTextSpan::from(termite_render::TextSpan) -> Self
+impl core::fmt::Debug for termite_render::TextSpan
+pub fn termite_render::TextSpan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for termite_render::TextSpan
+impl core::marker::Forget for termite_render::TextSpan
+impl core::marker::Freeze for termite_render::TextSpan
+impl core::marker::Move for termite_render::TextSpan
+impl core::marker::Send for termite_render::TextSpan
+impl core::marker::Sync for termite_render::TextSpan
+impl core::marker::Unpin for termite_render::TextSpan
+impl core::marker::UnsafeUnpin for termite_render::TextSpan
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextSpan
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextSpan
+pub struct termite_render::TextStyle
+pub termite_render::TextStyle::background: core::option::Option<termite_render::Color>
+pub termite_render::TextStyle::bold: core::option::Option<bool>
+pub termite_render::TextStyle::foreground: core::option::Option<termite_render::Color>
+impl termite_render::TextStyle
+pub fn termite_render::TextStyle::apply(self, termite_render::Style) -> termite_render::Style
+impl core::clone::Clone for termite_render::TextStyle
+pub fn termite_render::TextStyle::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::TextStyle
+impl core::cmp::PartialEq for termite_render::TextStyle
+pub fn termite_render::TextStyle::eq(&self, &Self) -> bool
+impl core::default::Default for termite_render::TextStyle
+pub fn termite_render::TextStyle::default() -> Self
+impl core::fmt::Debug for termite_render::TextStyle
+pub fn termite_render::TextStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for termite_render::TextStyle
+impl core::marker::StructuralPartialEq for termite_render::TextStyle
+impl core::marker::Forget for termite_render::TextStyle
+impl core::marker::Freeze for termite_render::TextStyle
+impl core::marker::Move for termite_render::TextStyle
+impl core::marker::Send for termite_render::TextStyle
+impl core::marker::Sync for termite_render::TextStyle
+impl core::marker::Unpin for termite_render::TextStyle
+impl core::marker::UnsafeUnpin for termite_render::TextStyle
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextStyle
+impl core::panic::unwind_safe::UnwindSafe for termite_render::TextStyle
+pub struct termite_render::WallTime
+impl termite_render::WallTime
+pub const termite_render::WallTime::EPOCH: Self
+pub fn termite_render::WallTime::new(i64, i32) -> core::result::Result<Self, termite_render::WallTimeError>
+pub fn termite_render::WallTime::offset_seconds(&self) -> i32
+pub fn termite_render::WallTime::parse(&str) -> core::result::Result<Self, termite_render::WallTimeError>
+pub fn termite_render::WallTime::saturating_add_seconds(&self, i64) -> Self
+pub fn termite_render::WallTime::to_rfc3339(&self) -> alloc::string::String
+pub fn termite_render::WallTime::unix_seconds(&self) -> i64
+pub fn termite_render::WallTime::with_zone(self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, termite_render::WallTimeError>
+pub fn termite_render::WallTime::zone(&self) -> alloc::borrow::Cow<'_, str>
+impl core::clone::Clone for termite_render::WallTime
+pub fn termite_render::WallTime::clone(&self) -> Self
+impl core::cmp::Eq for termite_render::WallTime
+impl core::cmp::PartialEq for termite_render::WallTime
+pub fn termite_render::WallTime::eq(&self, &Self) -> bool
+impl core::fmt::Debug for termite_render::WallTime
+pub fn termite_render::WallTime::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for termite_render::WallTime
+pub fn termite_render::WallTime::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for termite_render::WallTime
+impl core::marker::Forget for termite_render::WallTime
+impl core::marker::Freeze for termite_render::WallTime
+impl core::marker::Move for termite_render::WallTime
+impl core::marker::Send for termite_render::WallTime
+impl core::marker::Sync for termite_render::WallTime
+impl core::marker::Unpin for termite_render::WallTime
+impl core::marker::UnsafeUnpin for termite_render::WallTime
+impl core::panic::unwind_safe::RefUnwindSafe for termite_render::WallTime
+impl core::panic::unwind_safe::UnwindSafe for termite_render::WallTime
+pub const termite_render::HALF_BLOCKS: [&str; 4]
+pub fn termite_render::display_symbol(&str) -> &str
+pub fn termite_render::escape_markup(&str) -> alloc::string::String
+pub fn termite_render::fit_rect((u32, u32), (u64, u64), termite_render::ImageFit, termite_render::ImageAlign, termite_render::ImageAlign) -> termite_render::FitRect
+pub fn termite_render::image_cells(&termite_render::RgbaImage, (u16, u16), (u32, u32), termite_render::ImageCellMode, termite_render::ImageLayout) -> alloc::vec::Vec<termite_render::ImageCell>
+pub fn termite_render::rendered_graphemes(&str) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str, usize)>
+pub fn termite_render::replace_cells(&mut [termite_render::Cell], usize, &str, u16, termite_render::Style, core::ops::range::Range<usize>) -> core::option::Option<core::ops::range::Range<usize>>
+pub fn termite_render::resample(&termite_render::RgbaImage, (u32, u32), (u32, u32), termite_render::ImageLayout) -> alloc::vec::Vec<[u8; 4]>
+pub fn termite_render::resample_region(&termite_render::RgbaImage, (u32, u32), (u32, u32), termite_render::ImageLayout, (u32, u32, u32, u32)) -> alloc::vec::Vec<[u8; 4]>
+pub fn termite_render::sparkline(&[i64], u16, core::option::Option<(i64, i64)>) -> termite_render::RichText
+pub fn termite_render::sparkline_buckets(usize, u16) -> impl core::iter::traits::iterator::Iterator<Item = core::ops::range::Range<usize>>

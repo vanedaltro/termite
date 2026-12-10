@@ -101,7 +101,8 @@ enum {
     TERMITE_TARGETED = 5
 };
 
-/* Color codes: 0 default, 1 white, 2 cyan, 0x100 | index, 0x01RRGGBB. */
+/* Color codes: 0 default, 1 white, 2 cyan, 0x100 | index, 0x01RRGGBB.
+ * bold is 0 or 1; any other value is TERMITE_INVALID_ARGUMENT. */
 typedef struct {
     uint32_t foreground, background, bold;
 } TermiteStyle;
@@ -199,13 +200,15 @@ typedef struct {
 /* High 16 bits are the ABI major version, low 16 bits are the minor version. */
 uint32_t termite_abi_version(void);
 
-/* ABI 1.1. Discovery and batched dashboard document operations. A request
- * accepts 1 to 1,048,576 immutable UTF-8 bytes. The reply uses snapshot's
- * size-query contract and remains valid until the next runtime request or
- * close. A failed request clears the reply. See docs/dashboard-protocol.md. */
+/* ABI 1.1. The TERMITE_CAP_* bits of the features this library supports.
+ * Features after ABI 1.63 have no bit; ask the feature_capabilities document
+ * operation for them by name. Any thread. */
 uint64_t termite_capabilities(void);
-/* ABI 1.1. Run one document request (a JSON object, see above). The previous
- * reply is cleared first. An empty or oversized request is
+/* ABI 1.1. Run one document request: a JSON object of 1 to 1,048,576
+ * immutable UTF-8 bytes (see docs/dashboard-protocol.md). The previous reply
+ * is cleared first. The new reply uses termite_snapshot's size-query
+ * contract and stays valid until the next runtime request or close; a
+ * failed request leaves no reply. An empty or oversized request is
  * TERMITE_INVALID_ARGUMENT and invalid UTF-8 is TERMITE_INVALID_UTF8. */
 TermiteStatus termite_runtime(TermiteHandle handle, const uint8_t *input, size_t length);
 /* ABI 1.1. Copy the reply of the last successful termite_runtime call, with
@@ -225,7 +228,9 @@ TermiteStatus termite_open(uint32_t headless, uint16_t columns, uint16_t rows,
 TermiteStatus termite_open_with_options(const uint8_t *input, size_t length,
                                        TermiteHandle *output);
 /* Close the session on its owner thread and give the terminal back. The
- * handle is released even when restoring the terminal fails. */
+ * handle is released even when restoring the terminal fails. A session
+ * still open when its owner thread exits is closed then, and its handle
+ * and waker are released. */
 TermiteStatus termite_close(TermiteHandle handle);
 
 /* Legacy (ABI 1.0): prefer the submit document operation through
@@ -307,7 +312,8 @@ uint64_t termite_event_loop_features(void);
  * enabled, a blocking termite_poll (and the poll and poll_interaction
  * operations) also returns early, as idle, when a wake, post or finished
  * worker arrives. The id stays valid until termite_close; afterwards wake
- * and post return TERMITE_INVALID_HANDLE. Repeated calls write the same id. */
+ * and post return TERMITE_INVALID_HANDLE. Repeated calls write the same id,
+ * which today equals the session handle; do not rely on that. */
 TermiteStatus termite_waker(TermiteHandle handle, TermiteWaker *output);
 
 /* Any thread. Interrupt a blocking poll, make the wait handle ready and

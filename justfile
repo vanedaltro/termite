@@ -146,6 +146,21 @@ docs-check:
 version-check:
     python3 tests/verify_versions.py
 
+# Compare the public API of every language with the snapshots in tests/public-api and termite.symbols (needs cargo-public-api and the pinned nightly; see docs/stability.md).
+[group('quality')]
+api-check *surfaces:
+    GO="{{ go }}" python3 tests/verify_api_drift.py {{ surfaces }}
+
+# Regenerate the public API snapshots after an intended API change, then review and commit the diff.
+[group('quality')]
+api-snapshots *surfaces:
+    GO="{{ go }}" python3 tests/verify_api_drift.py --update {{ surfaces }}
+
+# Check the Rust crates against the last release with cargo-semver-checks (a 0.x minor may break; from 1.0 only a major may).
+[group('quality')]
+semver baseline=`git describe --tags --abbrev=0 --match 'v[0-9]*'`:
+    cargo semver-checks check-release -p termite-tui -p termite-render --baseline-rev {{ baseline }}
+
 # Check that no release profile pulls in a Ratatui package.
 [group('quality')]
 deps:

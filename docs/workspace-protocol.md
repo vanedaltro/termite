@@ -16,6 +16,7 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 | --- | --- | --- |
 | `input_modes` | None | Active `mouse`, `paste`, `focus`, and `key_phases` flags |
 | `configure_input_modes` | `modes` with desired flags | Effective flags |
+| `set_headless_input_modes` | `modes` with the flags a headless session reports | `null`. Headless sessions only; a live session is rejected with an invalid-argument status. On a headless session it sets the same flags as `configure_input_modes`, which also works live and replies with the effective flags |
 | `inject_interaction` | `input` | `accepted`. Headless sessions only |
 | `poll_interaction` | `timeout_ms` | Original `input`, nullable `target`, and semantic `outcome`, or `null` |
 | `poll_interaction_with_pointer_boundaries` | `timeout_ms` | `routed` with the usual input reply and an ordered `pointer_boundaries` array, or `null` |

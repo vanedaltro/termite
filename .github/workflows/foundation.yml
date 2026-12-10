@@ -130,6 +130,46 @@ jobs:
       - name: Run the documentation examples
         run: cargo test --locked --doc --workspace --all-features
 
+  api-drift:
+    # The public API of every language against the committed snapshots in
+    # tests/public-api and crates/termite-ffi/termite.symbols, the
+    # non_exhaustive allowlist, and cargo-semver-checks against the last
+    # release tag (docs/stability.md). A difference fails with the command
+    # that regenerates the snapshots; during the 1.0 release candidate cycle
+    # it is a release blocker. Tool and toolchain versions are pinned, and
+    # bumped together with tests/verify_api_drift.py.
+    runs-on: ubuntu-24.04
+    env:
+      PUBLIC_API_TOOLCHAIN: nightly-2026-12-06
+      SEMVER_CHECKS_VERSION: 0.52.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The release tags, for the semver baseline.
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Install the pinned nightly, cargo-public-api and cargo-semver-checks
+        run: |
+          rustup toolchain install "$PUBLIC_API_TOOLCHAIN" --profile minimal
+          rustup toolchain install 1.99.1 --profile minimal
+          cargo install cargo-public-api --locked --version 0.53.0
+          curl --proto '=https' --tlsv1.2 -sSfL \
+            "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v$SEMVER_CHECKS_VERSION/cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz" |
+            tar -xz -C "$HOME/.cargo/bin" cargo-semver-checks
+          cargo semver-checks --version
+      - name: Compare the Rust, Python, Go and C public API with the snapshots
+        run: python3 tests/verify_api_drift.py
+      - name: Check the Rust crates against the last release with cargo-semver-checks
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+        run: |
+          baseline="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+          echo "Baseline: $baseline"
+          cargo semver-checks check-release -p termite-tui -p termite-render --baseline-rev "$baseline"
+
   ratatui-compat:
     # The optional Ratatui adapter is a workspace of its own, outside every
     # release profile and Termite's lockfile, so it is tested and audited

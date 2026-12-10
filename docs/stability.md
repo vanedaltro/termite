@@ -8,7 +8,9 @@ supported, how features are deprecated and how releases are made.
 Termite is pre-1.0. The rules below already apply to every release, with the
 pre-1.0 exception for minor versions described in
 [Versions before 1.0](#versions-before-10). The 1.0 release turns them into
-a long-term commitment.
+a long-term commitment: [The 1.0 freeze](#the-10-freeze) lists the surface
+it covers, [Checking the API](#checking-the-api) the CI checks that hold
+it in place, and [Toward 1.0](#toward-10) the release candidate process.
 
 ## What is versioned
 
@@ -17,9 +19,11 @@ a long-term commitment.
 | `termite-tui` (the runtime crate, imported as `termite`) | crates.io | Package version |
 | `termite-render` (the `no_std` alloc-only renderer) | crates.io | Package version, same as `termite-tui` |
 | `termite-tui` Python package (`termite_tui` and its `app`, `widgets`, `testing`, `authoring` and `capture` modules) | PyPI | Package version, same as the crates |
-| Go module `github.com/vanedaltro/termite/bindings/go` | Source tree, resolved by `go get` | Module tag `bindings/go/vX.Y.Z`, same as the crates |
-| C library and headers (`libtermite_ffi`, `termite.h`, `termite.hpp`) | Release archives | Package version and a separate ABI version |
-| Lua module | Source tree and a LuaRocks rockspec on each release | Package version and the ABI version |
+| Go module `github.com/vanedaltro/termite/bindings/go` (`termite`, `termitetest`, `tui`, `tui/ui`, `tui/tuitest`, `cmd/termite-install`) | Source tree, resolved by `go get` | Module tag `bindings/go/vX.Y.Z`, same as the crates (see [Go](#go) for the major version) |
+| C library and `termite.h` (`libtermite_ffi`) | Release archives, Homebrew formula, vcpkg port | Package version and a separate ABI version |
+| C authoring header `termite_authoring.h` | Release archives, Homebrew formula, vcpkg port | Package version; header-only (see [Header-only C and C++](#header-only-c-and-c)) |
+| C++ headers `termite.hpp` and `termite_authoring.hpp` | Release archives, Homebrew formula, vcpkg port | Package version; source compatibility only |
+| Lua module `termite` and `termite_authoring.lua` | Source tree and a LuaRocks rockspec on each release | Package version and the ABI version |
 | JSON scene protocol | Part of the runtime | ABI minor version |
 
 The published crates and the Python package share one version number, and
@@ -186,23 +190,82 @@ documented values in a minor release. The common ones are already
 The Python package supports Python 3.9 and later (`requires-python` in
 `bindings/python/pyproject.toml`). Support for a Python version is dropped
 only in a minor release, after it has reached its upstream end of life,
-and the changelog says so.
+and the changelog says so. Python 3.9 reached its end of life in October
+2025, so 0.7 drops it and 1.0 starts at Python 3.10.
 
 ### Go
 
 The Go module follows the same rules as the Rust crates, applied to the
-exported identifiers of its packages (`termite`, `termitetest`, `tui`,
-`tui/ui` and `tuitest`). The module needs Go 1.22 or later. From 0.5.0 the
-release workflow pushes the module tag `bindings/go/vX.Y.Z` with each
-release tag `vX.Y.Z`, so
+exported identifiers of its packages: `termite`, `termitetest`, `tui` (the
+scene layer), `tui/ui` (the application layer) and `tui/tuitest`, plus the
+flags and output of `cmd/termite-install`. Packages under `internal/` are
+not covered. The `termite_pkgconfig` build tag, which takes the cgo flags
+from the `termite.pc` file of the release archives and packages, is part of
+the contract too. A deprecated identifier carries a `// Deprecated:`
+paragraph in its doc comment, which `go vet`, staticcheck and gopls report.
+
+**Module path and major version.** The import path
+`github.com/vanedaltro/termite/bindings/go` is permanent: once a v1 tag
+exists, the Go proxy and checksum database keep it for good. The module's
+major version follows the C ABI major, which is frozen at 1, not the
+crates' major. A Termite 2.0 that leaves the Go API compatible keeps the Go
+module at v1; the module moves to `/v2` only for a breaking change to the
+Go API itself.
+
+**Tags.** From 0.5.0 the release workflow pushes the module tag
+`bindings/go/vX.Y.Z` with each release tag `vX.Y.Z`, so
 `go get github.com/vanedaltro/termite/bindings/go@vX.Y.Z` resolves; the
 [installation guide](install.md#go) also builds it from a source archive.
+A release candidate pushes a prerelease tag the same way:
+`vX.Y.Z-rc.N` pushes `bindings/go/vX.Y.Z-rc.N`, which `go get` only
+selects when asked for by name.
+
+The module needs Go 1.22 or later (the `go` line of `bindings/go/go.mod`);
+CI tests Go 1.24. The Go floor rises only in a minor release, to a Go
+release that upstream still supports, and the changelog says so.
 
 ### Lua
 
-The Lua module wraps the C ABI one-to-one. It follows the C ABI rules
-below; a new Lua function only appears together with the ABI minor that
-adds the operation.
+The Lua module (`termite.c`, built as `termite`) is a thin binding of the C
+ABI. It wraps `termite_abi_version`, `termite_capabilities`,
+`termite_event_loop_features`, `termite_open`, `termite_open_with_options`
+(`open_options`) and the cross-thread `termite_wake` and `termite_post` as
+module functions, and every session function as a method: `close`,
+`submit`, `inject`, `poll`, `draw`, `snapshot`, `runtime` (which returns
+the `termite_runtime_reply` text), `register_syntax_grammar`, `waker`,
+`wake`, `post`, `wait_handle` and `next_deadline`. It does not wrap
+`termite_snapshot_attributed` yet; that is additive. A session closes on
+`<close>` and on garbage collection. The pure-Lua `termite_authoring`
+module builds scene requests.
+
+The Lua module follows the C ABI rules below. A new Lua function appears
+in a minor release, either with the ABI minor that adds its operation or
+later, when it wraps an export that already exists. Removing or renaming a
+function, or changing the shape of its errors, is breaking. Lua 5.4 is
+supported (`lua >= 5.4, < 5.5` in the rockspec).
+
+## Header-only C and C++
+
+`termite_authoring.h`, `termite.hpp` and `termite_authoring.hpp` ship
+next to `termite.h` but are compiled into the application, so they have
+no binary interface of their own:
+
+- **Reserved names.** The `Termite*` type names and the `termite_*`,
+  `termite_document_*` and `TERMITE_*` identifiers belong to Termite, so
+  `termite.h` never reuses a name the authoring header defines, and an
+  application must not define them.
+- **Authoring structs grow at the end.** A struct in `termite_authoring.h`,
+  such as `TermiteAccessible`, may gain fields only after the existing
+  ones. Zero-initialize it (`= {0}`) or use designated initializers, so a
+  new field takes its zero default.
+- **C++ compatibility is at the source level.** Code that compiles against
+  one 1.x `termite.hpp` compiles against later ones. There is no ABI promise
+  for inline code: rebuild the application when you update the headers.
+  The `termite::` and `termite::authoring::` namespaces are covered;
+  `detail` namespaces are not.
+- **Language levels.** The C headers need C11 (and compile as C++17); the
+  C++ headers need C++20. Either minimum rises only in a minor release,
+  announced one release ahead in the changelog.
 
 ## The C ABI
 
@@ -221,7 +284,73 @@ expose the same value through `Session::abi_version()`,
 - ownership rules stay the same: buffers returned by the library stay
   valid for the documented lifetime and are freed the documented way;
 - a client built against ABI 1.0 keeps working with every later ABI 1
-  library. CI checks this with the legacy ABI tests.
+  library. CI checks this on Linux and macOS in the `consumers` job:
+  `tests/verify-consumers.sh --installed` (also `just consumers`) builds
+  the C, C++, Go, Lua and Python counter clients from the ABI 1.0 sources
+  (commit `8a1fe877`, whose `termite.h` declares only the basic view) and
+  runs them against the library built from the current tree. The same job
+  compiles `tests/c/abi_layout.c` against that ABI 1.0 header and against
+  the current one, and compares the library's exported symbols with
+  `crates/termite-ffi/termite.symbols` (see
+  [Checking the API](#checking-the-api)).
+
+**What ABI 1 freezes.** The exported functions and their signatures (the
+20 in `crates/termite-ffi/termite.symbols`); the layouts of
+`TermiteNode`, `TermiteStyle` and `TermiteEvent`, which
+`crates/termite-ffi/src/wire.rs`, `tests/c/abi_layout.c` and the Python
+binding's tests assert; the status codes below; capability mask bits 0 to
+62 with bit 63 reserved at zero; the `TERMITE_LOOP_*` bits; the handle,
+waker, thread-ownership and reply-lifetime rules; the legacy snapshot,
+attributed snapshot, snapshot text version 1 and transport options
+version 1 formats; and each `feature_capabilities` name with its first
+minor. The [protocol page](dashboard-protocol.md#what-abi-1-freezes) gives
+the full list, including the scene protocol rules.
+
+**Status codes.** Every function that can fail returns a `TermiteStatus`.
+The values 0 to 11 keep their meaning for the life of ABI 1, and 12 to 255
+are reserved:
+
+| Code | Name | Meaning |
+| --- | --- | --- |
+| 0 | `TERMITE_OK` | Success. |
+| 1 | `TERMITE_INVALID_ARGUMENT` | A null pointer, a value out of range, or a document request the library rejects (an unknown operation or field, a bad value). |
+| 2 | `TERMITE_INVALID_HANDLE` | The handle or waker was never opened, or was closed. |
+| 3 | `TERMITE_WRONG_THREAD` | The call ran on a thread that does not own the session. |
+| 4 | `TERMITE_BUFFER_TOO_SMALL` | The output buffer is too small; `required` gives the size for the second call. |
+| 5 | `TERMITE_INVALID_VIEW` | A submitted node tree or style is malformed. |
+| 6 | `TERMITE_TERMINAL_ERROR` | The terminal or another I/O resource failed. |
+| 7 | `TERMITE_PANIC` | The runtime panicked inside the call. The session is now close-only: every later call except `termite_close` returns `TERMITE_CLOSED`. |
+| 8 | `TERMITE_CLOSED` | The session is closing or close-only after a panic, or the session behind a waker has closed (`termite_wake`, `termite_post`). |
+| 9 | `TERMITE_INVALID_UTF8` | Text that must be UTF-8 is not. |
+| 10 | `TERMITE_UNSUPPORTED` | The library or this session lacks the feature, such as a Cargo feature that was not built in. |
+| 11 | `TERMITE_QUEUE_FULL` | ABI 1.136: `termite_post` found 65,536 unread messages. |
+
+The rule: a code added in ABI 1.N is returned only by functions and
+operations added in 1.N or later, so older code never sees a code it does
+not know. Treat any unknown nonzero code as a failure. A missing feature
+or an ABI major mismatch is `TERMITE_UNSUPPORTED`. Python names every code
+(`termite_tui.Status`) and raises `UnsupportedError` for both; the Go, C++
+and Lua bindings get named codes and the same mapping before the release
+candidate (API-17). The text of an error message is never part of the
+contract, in any language.
+
+**Release-to-ABI table.** Each release carries one ABI minor. A patch
+release never changes it.
+
+| Release | ABI |
+| --- | --- |
+| `0.1.0` | 1.126 |
+| `0.2.0` | 1.130 |
+| `0.3.0` | 1.135 |
+| `0.4.0`, `0.4.1` | 1.136 |
+| `0.5.0` | 1.147 |
+| `0.6.0` (unreleased) | 1.149 |
+
+Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
+is not planned for the 1.x releases. `tests/verify_docs.py` checks that
+the row of the version in the workspace `Cargo.toml` names the library's
+current minor, and that each released row matches its tag when the tags
+are present.
 
 **Minor versions are additive.** Each new exported function, capability
 bit, document operation or document field bumps the minor version
@@ -256,6 +385,20 @@ A future ABI 2 would only be introduced with a new major package version,
 and the library would keep exporting the ABI 1 entry points for at least one
 major release so that existing clients have time to move.
 
+### Legacy surface
+
+ABI 1.0's basic view is labeled legacy and frozen, not deprecated:
+`termite_submit` with the `TermiteNode` tree, `termite_inject`,
+`termite_poll` and `termite_snapshot`, and in the scene protocol the
+`input` and `poll` operations, the `chart` field and the `theme`
+operation. They work and stay fixture-tested for the life of ABI 1, but
+they never gain fields, kinds or values, and new code (including the
+high-level `termite_tui.app` and Go `tui`/`ui` layers) uses the
+replacements. `termite.h` marks each legacy function, each binding marks
+its `submit`, `inject` and `poll` wrappers, and the
+[protocol page](dashboard-protocol.md#legacy-surface) lists the
+replacement for each one.
+
 ## The scene protocol
 
 The JSON scene protocol (the document, workspace and runtime operations in
@@ -283,6 +426,97 @@ runtime, so it follows the ABI rules:
   version 2 alongside version 1, never replace it within ABI 1. The browser
   host closes a connection whose client speaks a version it does not
   support.
+
+## The 1.0 freeze
+
+From 1.0.0 the stability promise covers exactly this surface. Everything
+in it is recorded by a baseline that CI compares on every pull request
+([Checking the API](#checking-the-api)).
+
+- **Rust (`termite-tui`, `termite-render`).** Every public item reachable
+  from the crate roots with all features enabled, as docs.rs shows them,
+  including trait implementations and the auto traits (`Send`, `Sync`,
+  `Unpin`). Not covered: items marked `#[doc(hidden)]`, the inspector
+  records under `termite::devtools`, and anything documented as unstable.
+  Growth-prone types are `#[non_exhaustive]`, the public dependencies are
+  the ones listed above, `termite-tui` pins `termite-render` exactly, and
+  the [MSRV rules](#minimum-supported-rust-version) apply.
+- **Python.** The names in `__all__` of `termite_tui`, `termite_tui.app`,
+  `termite_tui.widgets`, `termite_tui.testing`, `termite_tui.authoring` and
+  `termite_tui.capture`, with their type hints, and the exception classes
+  with their bases. Not covered: message text, the shape of
+  `Dict[str, Any]` replies (which follows the protocol rules) and names
+  that start with an underscore.
+- **Go.** The exported identifiers of `termite`, `termitetest`, `tui`,
+  `tui/ui` and `tui/tuitest`, the flags and output of
+  `cmd/termite-install` and the `termite_pkgconfig` build tag. Not covered:
+  `internal/`. The module major follows the C ABI major ([Go](#go)).
+- **C ABI.** The 20 exported functions with their signatures and calling
+  convention, the three struct layouts, status codes 0 to 11 and their
+  rule, mask bits 0 to 62 (bit 63 reserved at zero), the `TERMITE_LOOP_*`
+  bits, the handle, waker, thread-ownership and reply-lifetime rules, the
+  versioned formats and the `feature_capabilities` names with their first
+  minor ([The C ABI](#the-c-abi)).
+- **Scene protocol.** Every operation name, request field, enum value and
+  reply key that exists at the release candidate. Unknown request keys are
+  rejected everywhere (from 0.7). Replies may gain keys in later minors,
+  and clients ignore keys they do not know. Whether a key is omitted or
+  `null` stays as it is. Error message text and key order are not frozen.
+- **C++ headers.** `termite.hpp` and `termite_authoring.hpp` at the source
+  level, with C++20 as the minimum and no ABI promise for inline code.
+- **C authoring header.** The reserved `Termite*` and `termite_document_*`
+  names, and structs that grow only at the end.
+- **Lua.** The `termite` functions and constants, the error value shape,
+  the indexing of the `parent` field (1-based from 0.7) and the
+  `termite_authoring` functions.
+
+## Checking the API
+
+These checks run in CI, so an API change is visible in review instead of
+being found by users. Each one fails with a diff and the command that
+regenerates its baseline. A change to a baseline is a reviewed change: a
+removal or a changed signature is breaking and needs its changelog entry,
+and during the release candidate cycle any difference is a release
+blocker.
+
+| Check | What it compares | Where it runs | Regenerate |
+| --- | --- | --- | --- |
+| Rust public API | `cargo public-api` output (pinned version and nightly) for `termite-tui` and `termite-render`, with default and with all features, against the `termite-*.txt` files in `tests/public-api` | `api-drift` job | `just api-snapshots rust` |
+| Growth rule | every public enum, and every public struct with a public field, is `#[non_exhaustive]` or listed with its reason in `tests/public-api/exhaustive.txt` | `api-drift` job | edit the list |
+| Rust semver | `cargo semver-checks check-release` against the last release tag; a `0.x` minor may break, from 1.0 only a major may | `api-drift` job | `just semver` |
+| Python surface | each public module's `__all__` with signatures, against `tests/public-api/python.txt`; `__all__` against `dir()` in `tests/python/test_public_api.py` | `api-drift` and `consumers` jobs | `just api-snapshots python` |
+| Go surface | the exported declarations of the Go packages, against `tests/public-api/go.txt` | `api-drift` job | `just api-snapshots go` |
+| C exports | the prototypes in `termite.h`, the `#[unsafe(no_mangle)]` functions and the built library's symbols, against `crates/termite-ffi/termite.symbols` | `api-drift` and `consumers` jobs | `just api-snapshots c` |
+| C struct layouts | sizes and offsets of `TermiteNode`, `TermiteStyle` and `TermiteEvent`: compile-time assertions in `crates/termite-ffi/src/wire.rs` and `tests/c/abi_layout.c` (with the current and the ABI 1.0 header), and `ctypes` sizes in the Python tests | every Rust build, `consumers` job | never: a layout change breaks ABI 1 |
+| ABI 1.0 clients | the ABI 1.0 counter clients in five languages, run against the current library | `consumers` job | never |
+| Protocol | every registered replay fixture, through all six languages | `consumers` and `windows` jobs | never: fixtures replay unchanged |
+
+`just api-check` runs the snapshot checks locally. The Rust check needs
+`cargo install cargo-public-api --locked --version 0.53.0` and the nightly
+toolchain that `tests/verify_api_drift.py` names. The Python surface reads
+the same from Python 3.9 to 3.13, and the Go surface is read as
+linux/amd64 with cgo, so the host does not matter.
+
+## Version floors and names
+
+| Language | Floor | Rule |
+| --- | --- | --- |
+| Rust | 1.88 (`rust-version`) | [MSRV policy](#minimum-supported-rust-version) |
+| Python | 3.9; 3.10 from 0.7 | Dropped in a minor release, after upstream end of life |
+| Go | 1.22 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
+| C | C11 | Raised only in a minor release, announced one release ahead |
+| C++ | C++20 | Raised only in a minor release, announced one release ahead |
+| Lua | 5.4 | Raised or widened in a minor release |
+
+**Names.** The Rust runtime is published as `termite-tui` and imported as
+`termite` (its `[lib] name`). The Python distribution is `termite-tui` and
+its import package `termite_tui`. The Go module path is permanent
+([Go](#go)). The C library is `libtermite_ffi`, with the pkg-config name
+`termite`.
+
+**Features.** `termite-render` has one default feature, `serde`; `std` is
+opt-in. In `termite-tui`, the `tokio` feature compiles but does nothing on
+`wasm32`, where there is no Tokio runtime.
 
 ## Minimum supported Rust version
 
@@ -321,6 +555,25 @@ deprecated item keeps working until then, and the changelog lists it under
 - **C ABI and scene protocol:** a header comment and a note in the protocol
   document point to the replacement. Because ABI 1 is frozen, a deprecated
   C function or protocol operation keeps working for the whole life of ABI 1.
+- **C++ headers:** `[[deprecated("use ... instead")]]`.
+- **Lua:** a note in the module documentation and the changelog.
+
+### The deprecation schedule to 1.0
+
+The 1.0 API review
+([`openspec/changes/prepare-1-0-api`](../openspec/changes/prepare-1-0-api/design.md))
+plans the last breaking changes in two minor releases:
+
+| Release | What happens |
+| --- | --- |
+| 0.6 | The breaking changes that need no deprecation are made directly and listed under "Changed" in the changelog: `#[non_exhaustive]` on the growth-prone `termite-tui` types, slices for public lists, error sources, the Python `__all__` lists. Deprecations start, each with its replacement: the `Session` method chains, the basic `Input` event model, duplicate type names, the old builder names, `SyntaxLanguage`, the Python driver exports, `testing.Pilot` and its `millis` and flag keywords, Python `Input`, `ScrollView`, and the root text helpers. |
+| 0.7 | Every 0.6 deprecation is removed and listed under "Removed". The remaining breaking changes land: protocol strictness on unknown request keys, the `termite-render` style and cell types, the `legacy` value aliases, the 1-based Lua `parent`, and Python 3.9 is dropped. A deprecation added in 0.7 may be removed in 1.0.0-rc.1, because 0.7 to 1.0.0 is also a breaking boundary. |
+| 1.0.0-rc.N | No new API. |
+| 1.0.0 | The same API as the last release candidate. Anything still deprecated stays, with its compiler or run-time warning, until 2.0. |
+
+From 1.0 the window is the general rule above: at least one minor release,
+and removal only in a major release. The C ABI and protocol labels
+([legacy surface](#legacy-surface)) are never removed under ABI 1.
 
 ## Supported platforms
 
@@ -402,3 +655,61 @@ release (and yanked from crates.io if it is harmful).
 without API changes, once every page on the website and in `docs/` has been
 checked against the released behavior (see the
 [roadmap](../openspec/roadmap.md#milestone-11-documentation-stability-and-10)).
+The steps:
+
+1. **Entry.** Every blocker of the 1.0 API review is done or closed by a
+   recorded decision, every 0.6 deprecation is removed or kept on purpose,
+   the [API checks](#checking-the-api) pass and `tests/verify_docs.py`
+   passes.
+2. **Release candidate.** Bump to `1.0.0-rc.1` (the Python package
+   normalizes it to `1.0.0rc1`), run the release workflow's dry run, and
+   push the `v1.0.0-rc.1` tag when the maintainer says so. The workflow
+   also pushes the candidate's Go tag (`bindings/go/vX.Y.Z-rc.N`).
+3. **Baselines.** Commit the drift baselines from the release candidate
+   tag: the `cargo-semver-checks` baseline, the public-API snapshots, the
+   Python and Go surface snapshots and `termite.symbols`.
+4. **One release cycle.** Hold the candidate for one release cycle. Any
+   snapshot difference is a release blocker. A bug fix ships as
+   `1.0.0-rc.N` only when the API checks show no difference.
+5. **1.0.0.** Publish the last candidate with only the version changed,
+   and set the patch policy for 1.x lines here and in the
+   [security policy](../SECURITY.md).
+
+### Decisions recorded for 1.0
+
+The maintainer accepted the review's recommendation for every decision
+(D-1 to D-30 in the
+[design](../openspec/changes/prepare-1-0-api/design.md#decisions-for-the-maintainer)):
+
+| Decision | Outcome |
+| --- | --- |
+| D-1 basic event model | `Input`, `Session::inject` and `Session::poll` are deprecated for `InteractionInput` and `SessionEvent`; `termite_poll` stays as a legacy label |
+| D-2 identifiers | `Key` and `ActionId` stay `u64` aliases; `TaskId` and `TransitionId` are newtypes |
+| D-3 crate root | flat, one canonical path per item; `devtools` only through its module |
+| D-4 worker results | `Result<u64, String>` by design; a generic task API may come in a 1.x minor |
+| D-5 serde | impls follow the protocol's additive rules; an optional `serde` feature on `termite-render` |
+| D-6 theme | `Theme` becomes opaque and stays the constructor parameter |
+| D-7 colors | `Color` gets all 16 ANSI names and `#[non_exhaustive]` |
+| D-8 style model | an opaque `Cell` and a non-exhaustive `Style` in 0.7; the full merge only if there is capacity |
+| D-9 `termite-render` | released in lockstep and pinned exactly |
+| D-10 features | `syntax` is stable (it takes `SyntaxLanguageFn`); the `devtools` records are unstable |
+| D-11 feature discovery | every feature after the capability mask has a `feature_capabilities` name |
+| D-12 protocol strictness | unknown request keys are rejected in 0.7, as a listed breaking change |
+| D-13 basic C view | labeled legacy and frozen, not deprecated |
+| D-14 reply keys | replies may gain keys; clients ignore keys they do not know |
+| D-15 choice defaults | `widget_state` reports `radio_mode` and `value_policy` |
+| D-16 inspector envelope | internal to `termite-web`; the browser transport's version 1 stays frozen |
+| D-17 Python helpers | `testing`, `authoring` and `capture` get the full promise |
+| D-18 synchronous pilot | `AppPilot`, `App.headless` and `App.run_sync` stay, with the async pilot's methods |
+| D-19 Python strings | `Literal` aliases for the common cases, and a documented `str` parameter may narrow to a `Literal` |
+| D-20 `ScrollView` | deprecated in Python and Go |
+| D-21 Go major | follows the C ABI major |
+| D-22 Go import path | `github.com/vanedaltro/termite/bindings/go`, permanent unless a vanity domain is chosen before the release candidate |
+| D-23 Go pilots | `ui.Pilot` and `StartHeadless` move to `tui/tuitest`, with deprecated forwards |
+| D-24 Go layers | both `tui` and `ui` are covered |
+| D-25 C++ standard | C++20, raised only in a minor release announced one release ahead |
+| D-26 Lua `parent` | 1-based, in 0.7 |
+| D-27 LuaRocks | published as `termite-tui`, for Lua 5.4 and 5.5 |
+| D-28 accessibility strings | absent means derived, and an empty string is sent, in every helper layer |
+| D-29 binding coverage | every binding wraps `termite_snapshot_attributed`; `termite.h` has `TERMITE_ABI_MAJOR` and `TERMITE_ABI_MINOR` |
+| D-30 Python 3.9 | dropped in 0.7 |

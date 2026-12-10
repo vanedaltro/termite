@@ -190,11 +190,19 @@ cp bindings/c/termite_authoring.h "$prefix/include"
 cp bindings/lua/termite_authoring.lua "$prefix/share/lua/5.4"
 build_foreign_clients "$source" "$prefix" "$stage" counter dashboard quickstart accessibility
 build_syntax_grammar_clients
+# ABI 1 freezes the struct layouts and the exported functions.
+"$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$prefix/include" "$source/tests/c/abi_layout.c" -o "$stage/c-abi-layout"
+"$stage/c-abi-layout"
+"$python_cmd" "$source/tests/verify_api_drift.py" c --library "$prefix/lib/$library"
 
 if [[ "$source" != "$root" ]]; then
     legacy_prefix="$work/legacy install prefix"
     legacy_stage="$work/legacy-consumers"
     build_foreign_clients "$legacy_source" "$legacy_prefix" "$legacy_stage" counter
+    # The ABI 1.0 header describes the same struct layouts as today's.
+    "$cc_cmd" -std=c11 -Wall -Wextra -Werror -I "$legacy_prefix/include" "$source/tests/c/abi_layout.c" \
+        -o "$legacy_stage/c-abi-layout"
+    "$legacy_stage/c-abi-layout"
     # The shared library must load from the install, even if Cargo's copy is absent.
     rm -rf "$build"
 fi
