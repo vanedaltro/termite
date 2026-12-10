@@ -1,0 +1,202 @@
+# Tasks
+
+The findings (API-xx) and decisions (D-n) are in [design.md](design.md).
+Each task names its work package in brackets. Tasks in different packages
+touch different files and can be implemented in parallel. Inside a section,
+the order is only a suggestion.
+
+Work packages:
+
+- **[RS-T] Rust types:** `crates/termite/src`, `crates/termite-render/src`.
+- **[RS-P] Rust packaging:** `Cargo.toml` files, `syntax_profile.rs`,
+  `text_width.rs`.
+- **[RS-A] Rust API consolidation:** `Session` methods, names, errors.
+- **[PROTO] Protocol and C ABI:** `document.rs`, `crates/termite-ffi`,
+  protocol docs.
+- **[PY] Python:** `bindings/python`.
+- **[GO] Go:** `bindings/go`.
+- **[CL] C, C++ and Lua:** `bindings/c`, `bindings/cpp`, `bindings/lua`,
+  `packaging/luarocks`.
+- **[CI] Tooling:** `.github/workflows`, `tests/`, `justfile`.
+- **[DOC] Policy:** `docs/stability.md`, `CONTRIBUTING.md`.
+
+## 0. Decisions
+
+- [ ] 0.1 Record an answer to each of decisions D-1 to D-30 in design.md,
+  and change the tasks below that depend on an answer.
+
+## 1. Breaking changes (must land before the release candidate)
+
+- [ ] 1.1 [RS-T] API-01: apply `#[non_exhaustive]` to the error, event,
+  outcome, kind and mode enums, and to the `*Options`, `*Presentation`,
+  `*Capabilities` and chart structs. Add constructors and setters, and
+  rewrite the doctests and examples that use functional record update.
+- [ ] 1.2 [RS-T] API-02: apply `#[non_exhaustive]` to the `termite-tui`
+  input types (`KeySymbol`, `PointerButton`, `PointerKind`,
+  `InteractionInput`, `Modifiers`, `InputModes`) and to `CellStyle`.
+  Update the `widget_api` stability section.
+- [ ] 1.3 [RS-T] API-02: apply `#[non_exhaustive]` and builders to the
+  `termite-render` enums and option structs, make the `Cell` fields
+  private, and delete the struct-literal advice at `rich_text.rs:119-121`.
+- [ ] 1.4 [RS-T] API-03: change the array consts to slices (`NAMED_FEATURES`,
+  `LEGACY_FEATURES`, `Backend::ALL`, `BUILT_IN_THEMES`,
+  `ClusterClass::UNCERTAIN`, `Deficiency::ALL`).
+- [ ] 1.5 [RS-P] API-04: move `TerminalIdentity`, `FallbackRow`,
+  `FALLBACK_TABLE` and `fallback_row` into `crates/termite/src/text_width.rs`.
+  Pin `termite-render` exactly, and teach `just version-check` the pin.
+- [ ] 1.6 [RS-A] API-16: give the `Error` wrapper variants a context
+  `Display`, add `DocumentError::source`, and use opaque `Unsupported` and
+  syntax payloads.
+- [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
+  fields, on scene nodes and on the kinds of the legacy `input` operation.
+  Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
+  sends a stray key.
+- [ ] 1.8 [PROTO] API-22: rename `RadioMode::Legacy` and
+  `SelectValuePolicy::Legacy` to descriptive names, keeping `legacy` as a
+  serde alias. Per D-15, report the defaults in `widget_state`.
+- [ ] 1.9 [PY] API-06: add `__all__` to `termite_tui`, `testing`,
+  `authoring` and `capture`, plus the test that compares each module's
+  `dir()` with its `__all__`.
+- [ ] 1.10 [PY] API-08: add the `Literal` aliases, `SessionOptions`
+  (`TypedDict`) and `SupportsRuntime` (Protocol), and use them in the
+  signatures.
+- [ ] 1.11 [PY] API-23: `testing.Pilot.advance(seconds)`, Textual key names
+  in `press(*keys)`, one `bounds` default and the docstring fix at
+  `_app.py:871`.
+- [ ] 1.12 [PY] API-07: make `Log.line_count` read-only and rename
+  `reactive.stored` to `_stored`.
+- [ ] 1.13 [GO] API-17 and API-24: typed `Error` constants with names; the
+  wrong codes at `session.go:201,355` become `ErrUnsupported`. Add
+  `NodeKind`, `InputKind` and `EventKind`, and
+  `Poll(timeout time.Duration)`.
+- [ ] 1.14 [GO] API-24: replace `DefaultTokens` and `Roles` with functions
+  that return copies, and make `NewComputed` return `*Computed[T]`.
+- [ ] 1.15 [GO] API-08: `NotifyOption` and `AnnounceOption` over
+  unexported config structs, plus the `Severity` and `ButtonVariant`
+  constants.
+- [ ] 1.16 [GO] API-07: move the parity helpers to `internal/parity`, and
+  unexport `UpdateMode`, `RewriteTypeSelectors` and the `termite-install`
+  helpers.
+- [ ] 1.17 [GO] API-23: `tui.WithSize(int, int)` and a consistent `Node` ID
+  getter.
+- [ ] 1.18 [CL] API-25: make the C++ `Session(bool, ...)` constructor
+  `explicit`, add `live()` and `headless()`, and make the move assignment
+  `noexcept`.
+- [ ] 1.19 [CL] API-17: Lua raises `{status, message}` error tables and
+  exports the status constants. C++ reports "feature missing" and an ABI
+  mismatch as `TERMITE_UNSUPPORTED`.
+- [ ] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
+  `open` optional sizes. Update `examples/lua` and `tests/lua`.
+- [ ] 1.21 [CL] API-28: one rule for empty strings and key 0 in the
+  accessibility helpers, and `std::optional` fields in C++.
+- [ ] 1.22 [RS-T] API-18: implement the `Theme`, `Color` and style-model
+  choices from D-6, D-7 and D-8.
+- [ ] 1.23 [RS-P] API-20: add an optional `serde` feature to
+  `termite-render` and make its derives consistent.
+- [ ] 1.24 [RS-P] API-11: replace the exact pins with caret requirements,
+  and add a minimal-versions build at MSRV.
+- [ ] 1.25 [PY] API-29: set `requires-python >= 3.10`, test 3.10 to 3.14 in
+  CI, and add the classifiers.
+- [ ] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
+
+## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)
+
+- [ ] 2.1 [RS-A] API-12: collapse the `schedule_timer*`, `spawn_worker*`,
+  `write_log*`, `scroll_to*`, `reveal_component*`, `poll_runtime*` and
+  `headless*`/`live*` chains into one short form and one `_with(options)`
+  form each, and deprecate the rest.
+- [ ] 2.2 [RS-A] API-13: `ImmediateTerminal::poll_event` and `next_event`.
+  Deprecate or move the basic `Input`/`Event` model, per D-1.
+- [ ] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
+  `From<widget_api::Accessibility> for Accessible`, `RenderedFrame` and
+  `TextDirection`, each with a deprecated alias.
+- [ ] 2.4 [RS-A] API-15: add the `with_*` builders on `Node` and deprecate
+  `identified`, `styled`, `class`, `focusable` and `maximizable`. Write the
+  naming convention in CONTRIBUTING.md.
+- [ ] 2.5 [RS-P] API-10: make `register_syntax_grammar` take
+  `SyntaxLanguageFn`, deprecate `SyntaxLanguage`, and wrap `regex::Error`.
+- [ ] 2.6 [RS-A] API-07: expose devtools only under `termite::devtools`,
+  mark `running_servers` `#[doc(hidden)]`, and give each item one
+  canonical path.
+- [ ] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
+  root `display_symbol`, and take `WidthProfile` by value.
+- [ ] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
+  `rewrite_type_selectors` through a warning `__getattr__`.
+- [ ] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),
+  deprecate the `millis=` and flag keywords, and add `InputKind` (with
+  `Input` deprecated).
+- [ ] 2.10 [PY] [GO] API-30: deprecate `ScrollView` in both bindings.
+- [ ] 2.11 [GO] API-23: forward `ui.Pilot` and `StartHeadless` from
+  `tui/tuitest` and deprecate the `ui` copies (D-23).
+- [ ] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
+  add `initializer_list` overloads.
+- [ ] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
+  docs and on each binding's `submit`, `inject` and `poll` wrappers.
+- [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
+  under "Removed" in the changelog.
+
+## 3. Additive work
+
+- [ ] 3.1 [PROTO] API-17: `termite_last_error` in ABI 1.149, plus the
+  `error_details` feature name. Bindings fill the error detail from it.
+- [ ] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
+  1.64 to 1.140 (D-11), and add the `verify_docs.py` rule.
+- [ ] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,
+  `TermiteError.op`, module-level `abi_version()`/`capabilities()`, a
+  cached `_load`, `Session.call`, and `__version__`.
+- [ ] 3.4 [PY] [GO] API-27: `snapshot_attributed`, the Log and Widget
+  scroll methods, `DataTable.move_cursor`/`sort`, and
+  `Widget.runtime_key`. Move the tests and benchmarks off private
+  attributes.
+- [ ] 3.5 [GO] API-27: `tui.MinABIMinor`, a typed `ABIMismatchError`, and
+  the `OpenHeadless`/`OpenLive` aliases.
+- [ ] 3.6 [CL] API-27: C++ `snapshot_attributed`,
+  `event_loop_features()` and `handle()`; Lua `snapshot_attributed` and
+  constants generated from a table; and the export-coverage preflight.
+- [ ] 3.7 [CL] API-29: publish the rock as `termite-tui`, allow Lua
+  `< 5.6`, and add a Lua 5.5 CI job.
+- [ ] 3.8 [CI] API-19: the `semver` job, the `cargo public-api` snapshots,
+  the Python and Go surface snapshots, the `wire.rs` and C static
+  assertions, the old-header client job, `termite.symbols`, and the
+  Python `ctypes.sizeof` test.
+- [ ] 3.9 [CI] API-01: the `non_exhaustive` allowlist check.
+
+## 4. Documentation
+
+- [ ] 4.1 [DOC] API-06: list the Python modules, add the rows for the C
+  authoring header, the C++ headers and Lua authoring, add the
+  "Header-only C and C++" section, fix `tui/tuitest`, and rewrite the Lua
+  paragraph.
+- [ ] 4.2 [DOC] API-09: the Go module major and import path model, and the
+  RC tags.
+- [ ] 4.3 [DOC] API-10 and API-29: public dependencies, the crate naming,
+  the version floors for each language, and the `termite_pkgconfig` tag.
+- [ ] 4.4 [DOC] API-17, API-21 and API-32: the status-code table and rule,
+  the capability-mask freeze, the release-to-ABI table and the header
+  comment fixes.
+- [ ] 4.5 [DOC] API-22: the "Legacy surface" section, and the protocol
+  naming paragraph in `docs/dashboard-protocol.md`. Document
+  `set_headless_input_modes`.
+- [ ] 4.6 [DOC] API-30: the "Differences from Textual" table in
+  `docs/python-apps.md`.
+- [ ] 4.7 [DOC] Write the 1.0 freeze scope from design.md into
+  `docs/stability.md`, and replace the "legacy ABI tests" sentence with
+  the real CI job.
+
+## 5. Release candidate
+
+- [ ] 5.1 Check the entry conditions: every blocker is done or decided,
+  every 0.6 deprecation is removed or kept on purpose, the drift checks
+  pass, and `tests/verify_docs.py` passes.
+- [ ] 5.2 Bump to `1.0.0-rc.1` and run the release workflow dry run. Tag
+  `v1.0.0-rc.1` only when the maintainer says so. The Go module tag is
+  `bindings/go/v1.0.0-rc.1`.
+- [ ] 5.3 Commit the drift baselines from the RC tag: the
+  `cargo-semver-checks` baseline, the public-api snapshots, the Python and
+  Go surface snapshots and `termite.symbols`.
+- [ ] 5.4 Hold one release cycle. Any snapshot diff is a release blocker.
+  Bug fixes ship as `1.0.0-rc.N` only when the drift checks show no API
+  difference.
+- [ ] 5.5 Publish `1.0.0`. It is the last RC with only the version changed.
+  Set the 1.x patch policy in `SECURITY.md` and `docs/stability.md`, and
+  archive this change.
