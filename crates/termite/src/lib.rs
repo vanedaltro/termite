@@ -528,7 +528,7 @@ impl StdError for Error {
 /// # fn main() -> Result<(), Error> {
 /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
 /// match session.suspend_terminal() {
-///     Err(Error::unsupported(unsupported)) => {
+///     Err(Error::UnsupportedOperation(unsupported)) => {
 ///         assert_eq!(unsupported.operation(), "terminal suspension");
 ///         assert_eq!(unsupported.to_string(), "unsupported operation: terminal suspension");
 ///     }
