@@ -8,6 +8,9 @@
 from __future__ import annotations
 
 import importlib
+import os
+import subprocess
+import sys
 import inspect
 import re
 import types
@@ -354,6 +357,24 @@ def test_the_ctypes_structures_match_the_frozen_c_layouts() -> None:
         assert ctypes.sizeof(_Node) == 56
 
 
+
+def test_old_python_versions_get_a_future_warning_on_import() -> None:
+    """0.7 drops Python 3.9 and 3.10; 0.6 warns about them when imported."""
+    environment = os.environ.copy()
+    package_root = str(Path(termite_tui.__file__).resolve().parent.parent)
+    environment["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [package_root, environment.get("PYTHONPATH")]))
+    result = subprocess.run(
+        [sys.executable, "-W", "error::FutureWarning", "-c", "import termite_tui"],
+        capture_output=True, text=True, env=environment,
+    )
+    if sys.version_info < (3, 11):
+        assert result.returncode != 0, "expected a FutureWarning on Python < 3.11"
+        assert "Python 3.11 or later" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+
+
 def tests() -> Iterator[Callable[[], None]]:
     for name, test in sorted(globals().items()):
         if name.startswith("test_") and callable(test):
@@ -371,3 +392,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

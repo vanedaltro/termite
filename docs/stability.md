@@ -190,8 +190,10 @@ documented values in a minor release. The common ones are already
 The Python package supports Python 3.9 and later (`requires-python` in
 `bindings/python/pyproject.toml`). Support for a Python version is dropped
 only in a minor release, after it has reached its upstream end of life,
-and the changelog says so. Python 3.9 reached its end of life in October
-2025, so 0.7 drops it and 1.0 starts at Python 3.10.
+and the changelog says so. Python 3.9 and 3.10 reached their end of life in
+October 2025 and October 2026, so 0.6 warns about them when the package is
+imported, 0.7 drops both, and 1.0 starts at Python 3.11. CI tests every
+supported version up to the newest release, 3.15.
 
 ### Go
 
@@ -570,7 +572,7 @@ blocker.
 `just api-check` runs the snapshot checks locally. The Rust check needs
 `cargo install cargo-public-api --locked --version 0.53.0` and the nightly
 toolchain that `tests/verify_api_drift.py` names. The Python surface reads
-the same from Python 3.9 to 3.13, and the Go surface is read as
+the same from Python 3.9 to 3.15, and the Go surface is read as
 linux/amd64 with cgo, so the host does not matter.
 
 ## Version floors and names
@@ -578,8 +580,8 @@ linux/amd64 with cgo, so the host does not matter.
 | Language | Floor | Rule |
 | --- | --- | --- |
 | Rust | 1.88 (`rust-version`) | [MSRV policy](#minimum-supported-rust-version) |
-| Python | 3.9; 3.10 from 0.7 | Dropped in a minor release, after upstream end of life |
-| Go | 1.22 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
+| Python | 3.9; 3.11 from 0.7 | Dropped in a minor release, after upstream end of life |
+| Go | 1.24 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
 | C | C11 | Raised only in a minor release, announced one release ahead |
 | C++ | C++20 | Raised only in a minor release, announced one release ahead |
 | Lua | 5.4 (5.4 and 5.5 tested) | Raised or widened in a minor release |
@@ -645,7 +647,7 @@ plans the last breaking changes in two minor releases:
 | Release | What happens |
 | --- | --- |
 | 0.6 | The breaking changes that need no deprecation are made directly and listed under "Changed" in the changelog: `#[non_exhaustive]` on the growth-prone `termite-tui` types, slices for public lists, error sources, the Python `__all__` lists. Deprecations start, each with its replacement: the `Session` method chains, the basic `Input` event model, duplicate type names, the old builder names, `SyntaxLanguage`, the Python driver exports, `testing.Pilot` and its `millis` and flag keywords, Python `Input`, `ScrollView`, the root text helpers, the C++ `Session(bool, ...)` constructor and `group` helper, the C `termite_document_group`, and the 0-based Lua `parent` (a notice only: the 1-based switch is in 0.7). |
-| 0.7 | Every 0.6 deprecation is removed and listed under "Removed". The remaining breaking changes land: protocol strictness on unknown request keys, the `termite-render` style and cell types, the `legacy` value aliases, the 1-based Lua `parent`, and Python 3.9 is dropped. A deprecation added in 0.7 may be removed in 1.0.0-rc.1, because 0.7 to 1.0.0 is also a breaking boundary. |
+| 0.7 | Every 0.6 deprecation is removed and listed under "Removed". The remaining breaking changes land: protocol strictness on unknown request keys, the `termite-render` style and cell types, the `legacy` value aliases, the 1-based Lua `parent`, and Python 3.9 and 3.10 are dropped. A deprecation added in 0.7 may be removed in 1.0.0-rc.1, because 0.7 to 1.0.0 is also a breaking boundary. |
 | 1.0.0-rc.N | No new API. |
 | 1.0.0 | The same API as the last release candidate. Anything still deprecated stays, with its compiler or run-time warning, until 2.0. |
 
@@ -790,4 +792,4 @@ The maintainer accepted the review's recommendation for every decision
 | D-27 LuaRocks | published as `termite-tui`, for Lua 5.4 and 5.5 |
 | D-28 accessibility strings | absent means derived, and an empty string is sent, in every helper layer |
 | D-29 binding coverage | every binding wraps `termite_snapshot_attributed`; `termite.h` has `TERMITE_ABI_MAJOR` and `TERMITE_ABI_MINOR` |
-| D-30 Python 3.9 | dropped in 0.7 |
+| D-30 Python 3.9 and 3.10 | dropped in 0.7; 1.0 starts at 3.11 |

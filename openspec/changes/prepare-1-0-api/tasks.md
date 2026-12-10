@@ -127,8 +127,9 @@ Work packages:
   requirements (`~0.26` for tree-sitter) landed, and each lower bound is the
   version that was pinned and tested; the minimal-versions CI job is still
   to do.
-- [ ] 1.25 [PY] API-29: set `requires-python >= 3.10`, test 3.10 to 3.14 in
-  CI, and add the classifiers.
+- [ ] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
+  test 3.11 to 3.15 in CI, and add the classifiers. 0.6 groundwork done:
+  3.14 and 3.15 in CI, and a `FutureWarning` on import under 3.9 and 3.10.
 - [x] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
 
 ## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)

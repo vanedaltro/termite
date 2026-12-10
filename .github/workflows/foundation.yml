@@ -325,9 +325,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          # The last entry is the default `python3`; 3.9 is the oldest supported.
+          # The last entry is the default `python3`; 3.9 is the oldest supported
+          # and 3.15 the newest release.
           python-version: |
             3.9
+            3.14
+            3.15
             3.13
       - name: Check the crate and Python package versions agree
         run: python3 tests/verify_versions.py
@@ -335,7 +338,7 @@ jobs:
         run: bindings/python/build-wheel.sh wheels
       - name: Install the wheel in fresh virtual environments and run it headless
         run: |
-          for python in python3.9 python3.13; do
+          for python in python3.9 python3.13 python3.14 python3.15; do
               tests/verify_python_wheel.sh wheels/*.whl "$python"
           done
 
