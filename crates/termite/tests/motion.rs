@@ -45,7 +45,7 @@ fn delay_easing_interruption_speed_cancellation_and_reduced_motion() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Cancelled {
-            id: 1,
+            id: termite::TransitionId::new(1),
             value: MotionValue::Number(25)
         })
     );
@@ -59,7 +59,7 @@ fn delay_easing_interruption_speed_cancellation_and_reduced_motion() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Cancelled {
-            id: 1,
+            id: termite::TransitionId::new(1),
             value: MotionValue::Number(50)
         })
     );
@@ -74,7 +74,7 @@ fn delay_easing_interruption_speed_cancellation_and_reduced_motion() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Completed {
-            id: 2,
+            id: termite::TransitionId::new(2),
             value: MotionValue::Number(100)
         })
     );
