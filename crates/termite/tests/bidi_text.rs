@@ -54,10 +54,7 @@ fn press(session: &mut Session, key: KeySymbol, shift: bool) {
         InteractionInput::Key {
             key,
             phase: KeyPhase::Press,
-            modifiers: Modifiers {
-                shift,
-                ..Modifiers::default()
-            },
+            modifiers: Modifiers::NONE.with_shift(shift),
         },
     );
 }
@@ -395,10 +392,7 @@ fn pointer_hits_and_selection_paint_visual_cells_and_copy_logical_text() {
         InteractionInput::Key {
             key: KeySymbol::Character('c'),
             phase: KeyPhase::Press,
-            modifiers: Modifiers {
-                control: true,
-                ..Modifiers::default()
-            },
+            modifiers: Modifiers::CONTROL,
         },
     );
     assert_eq!(session.clipboard().unwrap(), Some("של"));
@@ -417,10 +411,7 @@ fn a_selection_across_a_direction_boundary_paints_several_segments() {
         editor.handle_input(&InteractionInput::Key {
             key,
             phase: KeyPhase::Press,
-            modifiers: Modifiers {
-                shift,
-                ..Modifiers::default()
-            },
+            modifiers: Modifiers::NONE.with_shift(shift),
         });
     }
     // One logical range: b, the space and ש.

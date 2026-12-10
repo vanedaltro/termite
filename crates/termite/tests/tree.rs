@@ -108,14 +108,12 @@ fn press_with(session: &mut Session, key: KeySymbol, modifiers: Modifiers) -> Ve
         .collect()
 }
 
-const SHIFT: Modifiers = Modifiers {
-    shift: true,
-    control: false,
-    alt: false,
-    super_key: false,
-    hyper: false,
-    meta: false,
-};
+const SHIFT: Modifiers = Modifiers::SHIFT
+    .with_control(false)
+    .with_alt(false)
+    .with_super_key(false)
+    .with_hyper(false)
+    .with_meta(false);
 
 #[test]
 fn shift_space_requests_each_sibling_directory_with_its_own_ticket() {
@@ -156,10 +154,7 @@ fn shift_space_requests_each_sibling_directory_with_its_own_ticket() {
     assert_eq!(tree.expanded().collect::<Vec<_>>(), vec![10, 20]);
 
     // Other modifier combinations stay unhandled by the tree.
-    let control_shift = Modifiers {
-        control: true,
-        ..SHIFT
-    };
+    let control_shift = SHIFT.with_control(true);
     assert!(press_with(&mut session, KeySymbol::Character(' '), control_shift).is_empty());
     assert_eq!(
         press_with(&mut session, KeySymbol::Character(' '), SHIFT),

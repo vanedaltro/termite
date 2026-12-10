@@ -229,7 +229,7 @@ def check(root):
 def check_feature_table(root):
     """The protocol page's named-feature table matches NAMED_FEATURES."""
     source = (root / "crates/termite/src/document.rs").read_text(encoding="utf-8")
-    block = re.search(r"pub const NAMED_FEATURES: \[\(&str, u16\); \d+\] = \[(.*?)\];", source, re.DOTALL)
+    block = re.search(r"pub const NAMED_FEATURES: (?:&\[\(&str, u16\)\]|\[\(&str, u16\); \d+\]) = &?\[(.*?)\];", source, re.DOTALL)
     if not block:
         return ["crates/termite/src/document.rs: NAMED_FEATURES not found"]
     code = {name: int(minor) for name, minor in re.findall(r'\("([a-z0-9_]+)", (\d+)\)', block.group(1))}

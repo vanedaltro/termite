@@ -19,10 +19,7 @@ fn composed_scene() -> Node {
             footer: None,
         }],
         vec![TableRow::new(10, [(1, "a\\b".into())])],
-        TableOptions {
-            height: 2,
-            ..TableOptions::default()
-        },
+        TableOptions::new().with_height(2),
     );
     Node::column(
         1,

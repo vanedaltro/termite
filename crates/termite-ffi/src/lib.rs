@@ -428,6 +428,8 @@ pub unsafe extern "C" fn termite_post(
                 termite::PostError::Closed => CLOSED,
                 termite::PostError::Full => QUEUE_FULL,
                 termite::PostError::TooLarge => INVALID_ARGUMENT,
+                // A refusal newer than this library's ABI minor.
+                _ => UNSUPPORTED,
             })
     })
 }

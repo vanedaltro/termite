@@ -49,7 +49,11 @@ const LABEL_STYLE: Style = Style {
 pub(crate) const SERVICE_INTERVAL: Duration = Duration::from_millis(40);
 
 /// How to start the live inspector.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DevtoolsOptions {
     /// Serve the browser inspector on 127.0.0.1. Needs the `devtools` feature.
     pub server: bool,
@@ -59,10 +63,30 @@ pub struct DevtoolsOptions {
 
 impl Default for DevtoolsOptions {
     fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DevtoolsOptions {
+    /// Serve the browser inspector with the default event limit, the same as
+    /// `Default`.
+    pub const fn new() -> Self {
         Self {
             server: true,
             event_limit: DEFAULT_EVENT_LIMIT,
         }
+    }
+
+    /// Serve the browser inspector, or keep the inspector in the terminal.
+    pub const fn with_server(mut self, server: bool) -> Self {
+        self.server = server;
+        self
+    }
+
+    /// Keep up to `limit` events, from 1 to [`MAX_EVENT_LIMIT`].
+    pub const fn with_event_limit(mut self, limit: usize) -> Self {
+        self.event_limit = limit;
+        self
     }
 }
 
@@ -92,8 +116,12 @@ pub struct DevtoolsStatus {
 }
 
 /// The kind of an event in the inspector log.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum DevtoolsEventKind {
     /// An input the session routed, with its target and outcome.
     Input,
@@ -150,7 +178,10 @@ pub struct FrameTiming {
 }
 
 /// A mounted component in the inspector tree, in depth-first order.
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct DevtoolsNode {
     /// The component's key.
     pub key: Key,

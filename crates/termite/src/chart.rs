@@ -133,8 +133,12 @@ pub struct ChartPoint {
 }
 
 /// How a [`ChartSeries`] is drawn.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum SeriesKind {
     /// Points joined by lines.
     Line,

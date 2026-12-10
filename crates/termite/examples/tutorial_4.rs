@@ -213,11 +213,7 @@ fn main() -> Result<(), Error> {
     } else {
         Session::live_with_input(
             Theme::default(),
-            InputModes {
-                mouse: true,
-                paste: true,
-                ..InputModes::default()
-            },
+            InputModes::NONE.with_mouse(true).with_paste(true),
         )?
     };
     session.set_stylesheet(CSS)?;

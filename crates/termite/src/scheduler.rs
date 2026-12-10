@@ -12,7 +12,11 @@ use crate::{ComponentId, Error};
 pub type TaskId = u64;
 
 /// Scheduling options for a one-shot or repeating owner-scoped timer.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default)]
+#[non_exhaustive]
 pub struct TimerOptions {
     /// Time before the first tick after scheduling or reset.
     pub delay: Duration,
@@ -22,6 +26,46 @@ pub struct TimerOptions {
     pub ticks: Option<u64>,
     /// Wait for the first resume before starting the initial delay.
     pub paused: bool,
+}
+
+impl TimerOptions {
+    /// A one-shot timer that fires `delay` after it is scheduled.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use termite::TimerOptions;
+    ///
+    /// let every_second = TimerOptions::new(Duration::from_secs(1))
+    ///     .with_repeat(Duration::from_secs(1))
+    ///     .with_ticks(3);
+    /// assert_eq!(every_second.ticks, Some(3));
+    /// ```
+    pub const fn new(delay: Duration) -> Self {
+        Self {
+            delay,
+            repeat: None,
+            ticks: None,
+            paused: false,
+        }
+    }
+
+    /// Repeat every `interval` after the first tick.
+    pub const fn with_repeat(mut self, interval: Duration) -> Self {
+        self.repeat = Some(interval);
+        self
+    }
+
+    /// Stop after `ticks` delivered ticks.
+    pub const fn with_ticks(mut self, ticks: u64) -> Self {
+        self.ticks = Some(ticks);
+        self
+    }
+
+    /// Wait for the first resume before starting the initial delay, or not.
+    pub const fn with_paused(mut self, paused: bool) -> Self {
+        self.paused = paused;
+        self
+    }
 }
 
 /// Determines how repeating timers handle deadlines that have already passed.
@@ -38,7 +82,10 @@ pub enum TimerMissedTicks {
 }
 
 /// State of a pending timer on the session clock.
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
 pub struct TimerInfo {
     /// The timer's id.
     pub ticket: TaskId,
@@ -110,7 +157,11 @@ pub enum WorkResult {
 }
 
 /// A timer tick, worker result or scroll completion for the application.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RuntimeEvent {
     /// A timer is due.
     Timer {
@@ -140,7 +191,11 @@ pub enum RuntimeEvent {
 }
 
 /// Worker grouping and replacement policy.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default)]
+#[non_exhaustive]
 pub struct WorkerOptions {
     /// Group identifier within the owner. `None` identifies the unnamed group.
     pub group: Option<u64>,
@@ -148,8 +203,34 @@ pub struct WorkerOptions {
     pub exclusive: bool,
 }
 
+impl WorkerOptions {
+    /// A worker in the unnamed group that leaves other workers running, the
+    /// same as `Default`.
+    pub const fn new() -> Self {
+        Self {
+            group: None,
+            exclusive: false,
+        }
+    }
+
+    /// Put the worker in `group` within its owner.
+    pub const fn with_group(mut self, group: u64) -> Self {
+        self.group = Some(group);
+        self
+    }
+
+    /// Cancel the owner's other workers in the same group, or not.
+    pub const fn with_exclusive(mut self, exclusive: bool) -> Self {
+        self.exclusive = exclusive;
+        self
+    }
+}
+
 /// A worker awaiting completion or cancellation.
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[non_exhaustive]
 pub struct WorkerInfo {
     /// The worker's id.
     pub ticket: TaskId,
@@ -160,12 +241,39 @@ pub struct WorkerInfo {
 }
 
 /// Worker launch and state notification controls for host work.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default)]
+#[non_exhaustive]
 pub struct WorkerLaunch {
     /// Start the worker as pending; it runs once the application starts it.
     pub deferred: bool,
     /// Report the worker's state changes as [`WorkerStatusEvent`]s.
     pub notify: bool,
+}
+
+impl WorkerLaunch {
+    /// A worker that starts at once without state notifications, the same
+    /// as `Default`.
+    pub const fn new() -> Self {
+        Self {
+            deferred: false,
+            notify: false,
+        }
+    }
+
+    /// Start the worker as pending until the application starts it, or not.
+    pub const fn with_deferred(mut self, deferred: bool) -> Self {
+        self.deferred = deferred;
+        self
+    }
+
+    /// Report the worker's state changes, or not.
+    pub const fn with_notify(mut self, notify: bool) -> Self {
+        self.notify = notify;
+        self
+    }
 }
 
 /// A worker's state.

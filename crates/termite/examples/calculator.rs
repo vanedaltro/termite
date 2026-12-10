@@ -377,13 +377,7 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(78, 29), Theme::default())?
     } else {
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
     };
     let mut app = App::default();
     if svg {

@@ -72,12 +72,35 @@
 //! Not breaking:
 //!
 //! - new [`CustomWidget`] methods with a default implementation;
-//! - new variants of the `#[non_exhaustive]` enums ([`WidgetInput`],
-//!   [`Role`]) and new fields of the `#[non_exhaustive]` structs
-//!   ([`Measure`], [`Accessibility`]), so match with a wildcard arm and
-//!   build them with their constructors;
+//! - new variants of the `#[non_exhaustive]` enums and new fields of the
+//!   `#[non_exhaustive]` structs listed below, so match the enums with a
+//!   wildcard arm and build the structs with their constructors, constants
+//!   and setters, never a struct literal;
 //! - new helper functions and types;
 //! - rendering changes inside [`Buffer`] methods that fix a documented bug.
+//!
+//! These types reach widget code through this module and may grow:
+//!
+//! - enums: [`WidgetInput`], [`Role`], [`KeySymbol`], [`PointerKind`],
+//!   [`PointerButton`](crate::PointerButton) and [`InteractionInput`];
+//! - structs: [`Measure`], [`Accessibility`], [`Modifiers`] (start from
+//!   [`Modifiers::NONE`] or a constant such as [`Modifiers::CONTROL`]),
+//!   [`InputModes`](crate::InputModes) (from
+//!   [`InputModes::NONE`](crate::InputModes::NONE) or
+//!   [`InputModes::ALL`](crate::InputModes::ALL)) and [`CellStyle`].
+//!
+//! [`KeyPhase`], [`EventResult`], [`Rect`] and [`Size`] are closed and stay
+//! exhaustive. The `termite-render` style types ([`Color`](crate::Color),
+//! [`TextAttributes`](crate::TextAttributes) and the cell types) become
+//! non-exhaustive in 0.7.
+//!
+//! Contract revisions:
+//!
+//! - 1 (0.5.0): the first contract.
+//! - 2 (0.6.0): the input types and [`CellStyle`] became `#[non_exhaustive]`,
+//!   so an exhaustive `match` on [`KeySymbol`] or [`PointerKind`] needs a
+//!   wildcard arm, and [`Modifiers`] is built with its constants and
+//!   setters.
 //!
 //! Widget crates should depend on `termite-tui` with a caret requirement on
 //! the release that introduced the contract version they use, and are named
@@ -104,7 +127,7 @@ use crate::{
 
 /// The revision of this contract. It changes only with a breaking change
 /// listed in the [stability policy](self#stability-policy).
-pub const CONTRACT_VERSION: u32 = 1;
+pub const CONTRACT_VERSION: u32 = 2;
 
 /// A widget written once for immediate and retained mode.
 ///
@@ -205,6 +228,9 @@ impl<W: CustomWidget + ?Sized> CustomWidget for Box<W> {
 }
 
 /// Whether a widget used an input.
+///
+/// This type is closed: it stays exhaustive and gains no field or variant
+/// before a major release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use]
 pub enum EventResult {

@@ -151,10 +151,7 @@ fn priority_hints_and_key_phases_match_dispatch() {
     let mut session = setup();
     let shortcut = Shortcut {
         key: KeySymbol::Character('k'),
-        modifiers: Modifiers {
-            control: true,
-            ..Modifiers::default()
-        },
+        modifiers: Modifiers::CONTROL,
     };
     let binding = |action, priority, label: &str, repeat| KeyBinding {
         shortcut: shortcut.clone(),

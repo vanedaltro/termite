@@ -793,10 +793,7 @@ fn main() -> Result<(), Error> {
     } else {
         Session::live_with_input(
             Theme::default(),
-            InputModes {
-                mouse: !matches!(scene, Scene::Signals | Scene::Markets),
-                ..InputModes::default()
-            },
+            InputModes::NONE.with_mouse(!matches!(scene, Scene::Signals | Scene::Markets)),
         )?
     };
     if matches!(scene, Scene::Controls | Scene::Editor) {

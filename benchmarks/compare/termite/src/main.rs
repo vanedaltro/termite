@@ -113,14 +113,7 @@ impl Dashboard {
                 ]),
             })
             .collect();
-        let table = Table::new(
-            table_columns,
-            rows,
-            TableOptions {
-                height: 20,
-                ..TableOptions::default()
-            },
-        );
+        let table = Table::new(table_columns, rows, TableOptions::new().with_height(20));
         Node::column(
             1,
             vec![

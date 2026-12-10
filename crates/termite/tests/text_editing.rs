@@ -29,24 +29,15 @@ fn plain() -> Modifiers {
 }
 
 fn ctrl() -> Modifiers {
-    Modifiers {
-        control: true,
-        ..Modifiers::default()
-    }
+    Modifiers::CONTROL
 }
 
 fn alt() -> Modifiers {
-    Modifiers {
-        alt: true,
-        ..Modifiers::default()
-    }
+    Modifiers::ALT
 }
 
 fn shift(modifiers: Modifiers) -> Modifiers {
-    Modifiers {
-        shift: true,
-        ..modifiers
-    }
+    modifiers.with_shift(true)
 }
 
 /// An editor with word movement on.

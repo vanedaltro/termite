@@ -47,10 +47,9 @@ fn session() -> Session {
 #[test]
 fn rejected_width_leaves_the_options_unchanged() {
     let mut session = session();
-    let options = TooltipOptions {
-        delay: Duration::from_millis(40),
-        max_width: 2,
-    };
+    let options = TooltipOptions::new()
+        .with_delay(Duration::from_millis(40))
+        .with_max_width(2);
     assert!(matches!(
         session.set_tooltip_options(options),
         Err(Error::InvalidSize)
@@ -61,10 +60,9 @@ fn rejected_width_leaves_the_options_unchanged() {
     );
     assert_eq!(
         TooltipOptions::default(),
-        TooltipOptions {
-            delay: Duration::from_millis(500),
-            max_width: 40,
-        }
+        TooltipOptions::new()
+            .with_delay(Duration::from_millis(500))
+            .with_max_width(40)
     );
 
     assert!(document::execute(&mut session, r#"{"op":"tooltip_options","max_width":0}"#).is_err());
@@ -78,10 +76,11 @@ fn rejected_width_leaves_the_options_unchanged() {
 fn zero_delay_reveals_on_the_next_frame_with_the_minimum_width() {
     let mut session = session();
     session
-        .set_tooltip_options(TooltipOptions {
-            delay: Duration::ZERO,
-            max_width: 3,
-        })
+        .set_tooltip_options(
+            TooltipOptions::new()
+                .with_delay(Duration::ZERO)
+                .with_max_width(3),
+        )
         .unwrap();
     hover(&mut session, 0, 0);
     let state = session.tooltip().unwrap().unwrap();

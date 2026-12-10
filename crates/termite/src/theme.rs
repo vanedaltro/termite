@@ -57,7 +57,7 @@ pub struct ThemePalette {
 
 /// The names of the built-in palettes. All of them are reserved: a custom
 /// palette cannot be registered under one of these names.
-pub const BUILT_IN_THEMES: [&str; 6] = [
+pub const BUILT_IN_THEMES: &[&str] = &[
     "dark",
     "light",
     "high-contrast-dark",

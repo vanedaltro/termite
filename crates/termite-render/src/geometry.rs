@@ -8,6 +8,9 @@
 /// assert_eq!(inner, Rect::new(8, 2, 2, 2));
 /// assert!(inner.contains(9, 3) && !inner.contains(10, 3));
 /// ```
+///
+/// This type is closed: it stays exhaustive and gains no field or variant
+/// before a major release.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rect {
@@ -136,6 +139,9 @@ impl Rect {
 }
 
 /// A size in cells.
+///
+/// This type is closed: it stays exhaustive and gains no field or variant
+/// before a major release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Size {
     /// The width in cells.

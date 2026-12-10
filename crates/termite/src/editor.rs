@@ -59,8 +59,12 @@ struct Snapshot {
 }
 
 /// What an edit did.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum EditEvent {
     /// Nothing changed.
     Ignored,

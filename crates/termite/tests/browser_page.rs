@@ -126,7 +126,10 @@ fn dispatch_applies_routed_actions_before_the_frame() -> Result<(), Error> {
 #[test]
 fn refused_packets_get_the_hosts_status_and_keep_the_session() -> Result<(), Error> {
     let mut page = page()?;
-    let rejected = |status, message| PageResponse::Rejected { status, message };
+    let rejected = |status, message: &'static str| PageResponse::Rejected {
+        status,
+        message: message.into(),
+    };
     let state = "invalid session state or viewport";
     // Input before connecting, malformed packets and impossible sizes.
     assert_eq!(page.handle(&key('a'), NOW, ignore)?, rejected(409, state));

@@ -8,8 +8,12 @@ use crate::{
 };
 
 /// A screen stack change, read with [`Session::poll_navigation`].
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum NavigationEvent {
     /// A screen stopped being active, because another screen covered it or it was closed.
     Suspended {
@@ -31,8 +35,12 @@ pub enum NavigationEvent {
 }
 
 /// How a pushed screen is shown.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ScreenKind {
     /// A full screen that replaces the view.
     Screen,

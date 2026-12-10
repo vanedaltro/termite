@@ -32,7 +32,11 @@ use crate::{
 };
 
 /// A malformed dashboard document or a failed runtime operation.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum DocumentError {
     /// The document is not valid JSON or does not match the schema.
     Syntax(serde_json::Error),
@@ -4265,7 +4269,7 @@ struct OpenRequest {
 /// Each name is the lowercase form of the C header constant without its
 /// `TERMITE_CAP_` prefix. The `feature_capabilities` document operation
 /// reports every one of them.
-pub const LEGACY_FEATURES: [&str; 63] = [
+pub const LEGACY_FEATURES: &[&str] = &[
     "dashboard_document",
     "interaction_document",
     "content_document",
@@ -4331,12 +4335,15 @@ pub const LEGACY_FEATURES: [&str; 63] = [
     "footer_actions",
 ];
 
+// The ABI 1 mask has 63 named bits; bit 63 stays reserved.
+const _: () = assert!(LEGACY_FEATURES.len() == 63);
+
 /// Named document features without a bit in the ABI 1 capability mask,
 /// with the ABI minor version that first supported each one.
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 10] = [
+pub const NAMED_FEATURES: &[(&str, u16)] = &[
     ("radio_modes", 93),
     ("text_input", 141),
     ("input_composition", 141),
@@ -4357,8 +4364,9 @@ pub const NAMED_FEATURES: [(&str, u16); 10] = [
 /// the active backend.
 pub fn feature_capabilities() -> Vec<&'static str> {
     let mut names: Vec<_> = LEGACY_FEATURES
-        .into_iter()
-        .chain(NAMED_FEATURES.into_iter().map(|(name, _)| name))
+        .iter()
+        .copied()
+        .chain(NAMED_FEATURES.iter().map(|&(name, _)| name))
         .collect();
     names.sort_unstable();
     names
@@ -5778,7 +5786,7 @@ impl Request {
                 Value::Null
             }
             Self::BackendProfiles => {
-                let profiles: Vec<_> = crate::Backend::ALL.into_iter().map(|backend| json!({
+                let profiles: Vec<_> = crate::Backend::ALL.iter().map(|&backend| json!({
                     "backend": backend,
                     "available": backend.available(),
                     "headless": backend.accepts(crate::Viewport::Headless { columns: 1, rows: 1 }),

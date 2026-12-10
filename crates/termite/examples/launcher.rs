@@ -381,10 +381,7 @@ fn footer() -> Node {
     Node::footer_with_groups(
         9,
         FooterOptions::default(),
-        FooterPresentation {
-            deduplicate_actions: true,
-            ..FooterPresentation::default()
-        },
+        FooterPresentation::new().with_deduplicate_actions(true),
         vec![
             FooterGroup {
                 label: "Select".into(),
@@ -453,13 +450,7 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 40), Theme::default())?
     } else {
-        Session::live_with_input(
-            Theme::default(),
-            InputModes {
-                mouse: true,
-                ..InputModes::default()
-            },
-        )?
+        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
     };
     session.set_stylesheet(CSS)?;
     // The first card takes focus on submit, as the first focusable component.
