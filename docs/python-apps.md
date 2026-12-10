@@ -115,7 +115,7 @@ Add and remove widgets while the app runs with `mount()`, `remove()` and
 | `Input` | `editor` in `field` mode | `Input.Changed`, `Input.Submitted` |
 | `TextArea` (`Editor`) | `editor` in `document` mode | `TextArea.Changed` |
 | `Checkbox`, `Switch` | `choice` (`checkbox`, `switch`) | `Checkbox.Changed`, `Switch.Changed` |
-| `RadioSet` | `choice` (`radio`) | `RadioSet.Changed` |
+| `RadioSet` | `choice` (radio, set mode) | `RadioSet.Changed` |
 | `Select` | `choice` (`select`) | `Select.Changed` |
 | `ListView` | `choice` (`list`) | `ListView.Highlighted`, `ListView.Selected` |
 | `DataTable` | `table` | `DataTable.RowHighlighted`, `RowSelected`, `CellSelected`, `HeaderSelected` |
@@ -347,8 +347,10 @@ async def confirm_delete(self) -> None:
 
 `set_interval(seconds, callback, repeat=0)` and `set_timer(seconds, callback)`
 schedule callbacks on the session clock and return a `Timer` with `stop()`,
-`pause()`, `resume()` and `reset()`. A widget's timers stop when it
-unmounts. The asyncio loop sleeps until the session's next deadline (the
+`pause()`, `resume()` and `reset()`. As in Textual, `resume()` continues
+the time the timer had left when it was paused (the runtime's `continue`
+control, ABI 1.148), so a long pause does not make it fire at once. A
+widget's timers stop when it unmounts. The asyncio loop sleeps until the session's next deadline (the
 earliest timer, animation frame or toast expiry) instead of polling, and
 timer callbacks may be `async def`. `call_later(callback, *args)` runs a
 callback after the current message.
@@ -523,7 +525,11 @@ work the other methods would wait for too long: they wait until every
 handler has finished, so to test a handler that awaits something the test
 controls, inject input with `pilot.call("inject_interaction", ...)` or
 move the clock with `pilot.call("advance_clock", ...)` and wait for the
-effect with `wait_until`. Use it instead of fixed sleeps. It needs no test framework: run the
+effect with `wait_until`. Use it instead of fixed sleeps. One
+`advance(seconds)` longer than several periods of an interval runs its
+callback once, because missed ticks are coalesced; advance one period at a
+time to see each tick (the [testing guide](testing.md#drive-the-app-with-a-pilot)
+has the details). It needs no test framework: run the
 coroutine with `asyncio.run`, or mark it `@pytest.mark.asyncio` when
 pytest-asyncio is installed. `run_test(thread_waiter=True)` waits on the
 session handle in a helper thread, as Windows does, on any platform.

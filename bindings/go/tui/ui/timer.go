@@ -99,8 +99,11 @@ func (t *Timer) control(control string) {
 // Pause stops the timer from firing until Resume.
 func (t *Timer) Pause() { t.paused = true; t.control("pause") }
 
-// Resume lets a paused timer fire again.
-func (t *Timer) Resume() { t.paused = false; t.control("resume") }
+// Resume lets a paused timer fire again, continuing the time it had left.
+// The time spent paused does not count, so a long pause does not make the
+// timer fire at once on Resume. A timer that was created paused starts its
+// first delay now.
+func (t *Timer) Resume() { t.paused = false; t.control("continue") }
 
 // Reset restarts the timer's period and count.
 func (t *Timer) Reset() { t.count = 0; t.control("reset") }

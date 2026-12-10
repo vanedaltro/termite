@@ -270,10 +270,9 @@ func (v *LogViewer) Actions() ui.Actions {
 		"toggle_follow": func(...any) {
 			v.Following = !v.Following
 			if v.Following {
-				// Start a fresh polling period (a paused timer keeps its old
-				// deadline) and catch up on what was written meanwhile.
+				// The timer continues the period it had left; catch up on
+				// what was written meanwhile right away.
 				v.timer.Resume()
-				v.timer.Reset()
 				v.poll()
 			} else {
 				v.timer.Pause()

@@ -89,6 +89,49 @@ func TestTimersRunOnTheSessionClock(t *testing.T) {
 	}
 }
 
+// Paced has one 500 ms interval the test pauses and resumes.
+type Paced struct {
+	ui.App
+	ticks int
+	timer *ui.Timer
+}
+
+func (app *Paced) Compose(c *ui.Composer) { c.Add(ui.NewLabel("paced")) }
+
+func (app *Paced) OnMount() {
+	app.timer = app.SetInterval(500*time.Millisecond, func() { app.ticks++ })
+}
+
+func TestResumeContinuesTheTimeAPausedTimerHadLeft(t *testing.T) {
+	app := &Paced{}
+	app.DisableCommandPalette = true
+	pilot := tuitest.RunTest(t, app, 20, 3)
+	expect := func(ticks int, when string) {
+		t.Helper()
+		if app.ticks != ticks {
+			t.Fatalf("%d ticks %s, want %d", app.ticks, when, ticks)
+		}
+	}
+	pilot.Advance(500 * time.Millisecond)
+	expect(1, "after one period")
+	// 300 ms of the period are left when the timer pauses.
+	pilot.Advance(200 * time.Millisecond)
+	app.timer.Pause()
+	pilot.Advance(5 * time.Second)
+	expect(1, "while paused")
+	// Resuming after a pause much longer than the period does not fire at
+	// once: the timer continues the 300 ms it had left.
+	app.timer.Resume()
+	pilot.Pause()
+	expect(1, "right after Resume")
+	pilot.Advance(200 * time.Millisecond)
+	expect(1, "before the remaining time")
+	pilot.Advance(100 * time.Millisecond)
+	expect(2, "after the remaining time")
+	pilot.Advance(500 * time.Millisecond)
+	expect(3, "one period later")
+}
+
 func TestWorkersPostBackAndReportTheirStates(t *testing.T) {
 	app := NewTicker()
 	pilot := tuitest.RunTest(t, app, 20, 3)

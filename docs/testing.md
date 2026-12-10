@@ -184,6 +184,17 @@ logic.
 | `advance(Duration)` | `advance(millis)` | Advances the virtual clock |
 | `screen_text()` | `screen_text()` | Returns the symbols without styles |
 
+One `advance` longer than several periods of an interval delivers one tick,
+not one per period: repeating timers coalesce missed ticks by default (the
+`coalesce` policy delivers one overdue tick and schedules the next period from
+the current clock time), so the app's interval callback runs once. To see
+each tick, advance one period at a time, or schedule the timer with the
+`catch_up` missed-tick policy (`missed_ticks: "catch_up"` on the `timer`
+request, `TimerMissedTicks::CatchUp` in Rust), which keeps every overdue tick
+and delivers them one per `poll_runtime`, in deadline order. The timers of the
+Python and Go app layers (`set_interval`, `SetInterval`) always coalesce, so
+step their pilots one period at a time.
+
 In Rust the pilot dereferences to its `Session`, so `submit`, `focus`,
 `set_stylesheet` and `query` work on it directly. In Python, `call(op, ...)`
 sends any document request.

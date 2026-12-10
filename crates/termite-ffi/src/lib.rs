@@ -164,7 +164,7 @@ fn map_error(error: Error) -> Status {
 /// The C ABI version: the major version in the high 16 bits and the minor version in the low 16 bits.
 #[unsafe(no_mangle)]
 pub extern "C" fn termite_abi_version() -> u32 {
-    (1 << 16) | 147
+    (1 << 16) | 148
 }
 
 /// The capability bits this library supports (`TERMITE_CAP_*` in `termite.h`).

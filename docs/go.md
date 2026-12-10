@@ -323,8 +323,14 @@ flag. The app reads the user's `TERMITE_SCREEN_READER` and
 `SetInterval(d, fn, options...)` and `SetTimer(d, fn)` on a widget or the
 app run on the session clock, so tests advance them deterministically.
 The returned `*Timer` has `Pause`, `Resume`, `Reset` and `Stop`; options
-are `ui.Paused()`, `ui.Repeat(n)` and `ui.TimerName(name)`. A widget's
-timers stop when it unmounts.
+are `ui.Paused()`, `ui.Repeat(n)` and `ui.TimerName(name)`. `Resume`
+continues the time the timer had left when it was paused (the runtime's
+`continue` control, ABI 1.148), so a long pause does not make it fire at
+once. A widget's timers stop when it unmounts. In tests, one
+`pilot.Advance(d)` longer than several periods of an interval runs its
+callback once, because missed ticks are coalesced; advance one period at
+a time to see each tick (the [testing guide](testing.md#drive-the-app-with-a-pilot)
+has the details).
 
 All component state belongs to the UI goroutine, the one that called
 `Run`, and every handler, watcher, action, timer callback and hook runs
@@ -414,9 +420,7 @@ identically.
 
 Differences: handlers are plain functions rather than `async def`
 (goroutines and workers replace them), `On` has no attribute selectors,
-`CSS_PATH` file watching is left to the app (read files in `CSS()`), and a
-`RadioSet` uses the runtime's set mode, so nothing is pressed until the
-user chooses (Python's legacy radio needs an initial value).
+and `CSS_PATH` file watching is left to the app (read files in `CSS()`).
 
 ## The tui package
 

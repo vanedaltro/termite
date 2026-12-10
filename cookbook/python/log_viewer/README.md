@@ -32,8 +32,9 @@ With `termite-tui` already installed, `python3 log_viewer.py` works too.
 - New matching lines go to the `Log` widget with `write_lines`, which appends
   without resubmitting the screen. A filter change clears the `Log` and
   writes the matching history again.
-- F2 pauses the timer. A paused timer keeps its deadline, so resuming also
-  calls `reset()` to start a fresh period.
+- F2 pauses the timer. `resume()` continues the period it had left (the
+  time spent paused does not count), and the viewer reads the file at once
+  to catch up.
 
 To read something other than a file (a socket, `journalctl -f`, a cloud
 API), write a class with `name` and `read()` and pass it as the source. If

@@ -221,9 +221,14 @@ class Timer:
         self._control("pause")
 
     def resume(self) -> None:
-        """Let a paused timer run again; one that was created paused starts its first delay now."""
+        """Let a paused timer run again, continuing the time it had left.
+
+        The time spent paused does not count, so a long pause does not make
+        the timer fire at once on resume, like Textual's ``Timer.resume``. A
+        timer that was created paused starts its first delay now.
+        """
         self._paused = False
-        self._control("resume")
+        self._control("continue")
 
     def reset(self) -> None:
         """Start the initial delay again, zero :attr:`count` and restore the repeat limit."""

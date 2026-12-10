@@ -250,10 +250,8 @@ func (d *Dashboard) Actions() ui.Actions {
 			ui.MustQueryOne[*ui.Label](d, "#status").Update(fmt.Sprintf("%d samples, paused (P resumes)", d.Samples))
 			return
 		}
-		// A paused timer keeps its deadline, so it would fire at once on
-		// resume as well. Reset it to start a fresh period and sample now.
+		// The timer continues the period it had left; sample now.
 		d.timer.Resume()
-		d.timer.Reset()
 		d.refresh()
 	}}
 }

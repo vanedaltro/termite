@@ -69,6 +69,14 @@ operations, so clients built against an older 1.x ABI keep working.
   example or package that does not exist, an ABI minor newer than the
   library's, a stale "current" ABI, or a named-feature table that differs
   from the runtime's list.
+- The `continue` timer control (C ABI 1.148, feature name `timer_continue`):
+  `control_timer` with `control: "continue"` restarts a paused timer with its
+  saved deadline moved later by the time it spent paused, so it continues
+  the time it had left. `resume` keeps restoring the saved deadline
+  unchanged, so after a pause longer than the remaining time its tick is
+  due at once. A timer created paused starts its initial delay on
+  `continue`, as on `resume`. Rust exposes `TimerControl::Continue`; the
+  `timer-continue` replay checks it in all six languages.
 
 ### Changed
 
@@ -79,6 +87,22 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Fixed
 
+- Python's `RadioSet` showed only one option and, with no `value`, could
+  not mount: it sent a legacy radio (one row, arrow keys cycle and commit).
+  It now uses the runtime's `set` radio mode like Go's: every option has
+  its own row, arrow keys move a cursor, and Space, Enter or a click
+  presses an option and posts `RadioSet.Changed`. Both the Python and the
+  Go `RadioSet` now size the control to one row per option (Go's showed
+  only the first row).
+- Python's `Timer.resume()` and Go's `Timer.Resume` fired at once after a
+  pause longer than the timer's period, because they restored the deadline
+  saved at the pause. They now send the `continue` control, so the timer
+  continues the time it had left, as in Textual. The log viewer and
+  dashboard cookbook starters no longer call `reset()` after resuming.
+- The testing guides now say that one `advance` longer than several
+  periods of an interval runs its callback once (missed ticks are
+  coalesced by default); step one period at a time, or use the `catch_up`
+  missed-tick policy on a raw `timer` request, to see each tick.
 - The `ImmediateRenderer` documentation linked to `BrowserPage`, which does
   not exist without the `web` feature, so `cargo doc` without features
   reported a broken link.

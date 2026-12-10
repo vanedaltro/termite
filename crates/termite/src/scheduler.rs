@@ -84,7 +84,16 @@ pub enum TimerControl {
     /// Hold the next scheduled tick until resume.
     Pause,
     /// Restart a paused timer with its saved deadline, if it has one.
+    ///
+    /// After a pause longer than the remaining time the saved deadline has
+    /// passed, so the next tick is due at once.
     Resume,
+    /// Restart a paused timer with its saved deadline moved later by the
+    /// time it spent paused, so it continues the time it had left.
+    ///
+    /// A timer created paused, which has no deadline yet, starts its initial
+    /// delay now, like [`TimerControl::Resume`].
+    Continue,
     /// Start the initial delay again and restore the original tick limit.
     Reset,
 }
@@ -315,7 +324,8 @@ struct Timer {
 enum TimerState {
     Scheduled(Duration),
     // An initially paused timer only acquires a deadline when first started.
-    Paused(Option<Duration>),
+    // The second field is the session-clock time the timer was paused.
+    Paused(Option<Duration>, Duration),
 }
 
 impl Timer {
@@ -441,7 +451,7 @@ impl Scheduler {
             .values()
             .filter_map(|timer| match timer.state {
                 TimerState::Scheduled(deadline) => Some(deadline),
-                TimerState::Paused(_) => None,
+                TimerState::Paused(..) => None,
             })
             .min()
     }
@@ -484,7 +494,7 @@ impl Scheduler {
             return Err(Error::InvalidTask);
         }
         let state = if options.paused {
-            TimerState::Paused(None)
+            TimerState::Paused(None, self.now())
         } else {
             TimerState::Scheduled(
                 self.now()
@@ -514,7 +524,7 @@ impl Scheduler {
         let timer = self.timers.get(&ticket)?;
         let (paused, deadline) = match timer.state {
             TimerState::Scheduled(deadline) => (false, Some(deadline)),
-            TimerState::Paused(deadline) => (true, deadline),
+            TimerState::Paused(deadline, _) => (true, deadline),
         };
         Some(TimerInfo {
             ticket,
@@ -544,11 +554,19 @@ impl Scheduler {
         };
         timer.state = match (control, timer.state) {
             (TimerControl::Pause, TimerState::Scheduled(deadline)) => {
-                TimerState::Paused(Some(deadline))
+                TimerState::Paused(Some(deadline), now)
             }
-            (TimerControl::Resume, TimerState::Paused(deadline)) => {
+            (TimerControl::Resume, TimerState::Paused(deadline, _)) => {
                 TimerState::Scheduled(match deadline {
                     Some(deadline) => deadline,
+                    None => from_now()?,
+                })
+            }
+            (TimerControl::Continue, TimerState::Paused(deadline, since)) => {
+                TimerState::Scheduled(match deadline {
+                    Some(deadline) => deadline
+                        .checked_add(now.saturating_sub(since))
+                        .ok_or(Error::InvalidTask)?,
                     None => from_now()?,
                 })
             }
@@ -910,6 +928,106 @@ mod tests {
     use std::sync::mpsc;
 
     use super::*;
+
+    fn interval_timer(scheduler: &mut Scheduler, delay: u64, paused: bool) -> TaskId {
+        let owner = ComponentId {
+            key: 1,
+            generation: 1,
+        };
+        let options = TimerOptions {
+            delay: Duration::from_millis(delay),
+            repeat: Some(Duration::from_millis(10)),
+            ticks: None,
+            paused,
+        };
+        scheduler
+            .timer(owner, options, TimerMissedTicks::Coalesce, 7, None)
+            .unwrap()
+    }
+
+    fn advance_ms(scheduler: &mut Scheduler, millis: u64) {
+        scheduler.advance(Duration::from_millis(millis)).unwrap();
+    }
+
+    #[test]
+    fn continue_shifts_the_deadline_by_the_paused_time() {
+        let mut scheduler = Scheduler::new(true);
+        let id = interval_timer(&mut scheduler, 10, false);
+        advance_ms(&mut scheduler, 4);
+        assert!(scheduler.control_timer(id, TimerControl::Pause).unwrap());
+        advance_ms(&mut scheduler, 1000);
+        assert!(scheduler.control_timer(id, TimerControl::Continue).unwrap());
+        assert!(!scheduler.control_timer(id, TimerControl::Continue).unwrap());
+        assert_eq!(
+            scheduler.timer_info(id).unwrap().deadline,
+            Some(Duration::from_millis(1010))
+        );
+        assert_eq!(scheduler.poll(), None);
+        advance_ms(&mut scheduler, 5);
+        assert_eq!(scheduler.poll(), None);
+        advance_ms(&mut scheduler, 1);
+        assert!(matches!(
+            scheduler.poll(),
+            Some(RuntimeEvent::Timer { id: ticket, .. }) if ticket == id
+        ));
+    }
+
+    #[test]
+    fn resume_keeps_the_saved_deadline_after_a_long_pause() {
+        let mut scheduler = Scheduler::new(true);
+        let id = interval_timer(&mut scheduler, 10, false);
+        advance_ms(&mut scheduler, 4);
+        assert!(scheduler.control_timer(id, TimerControl::Pause).unwrap());
+        advance_ms(&mut scheduler, 1000);
+        assert!(scheduler.control_timer(id, TimerControl::Resume).unwrap());
+        assert!(matches!(
+            scheduler.poll(),
+            Some(RuntimeEvent::Timer { id: ticket, .. }) if ticket == id
+        ));
+    }
+
+    #[test]
+    fn continue_starts_the_initial_delay_of_a_timer_created_paused() {
+        let mut scheduler = Scheduler::new(true);
+        let id = interval_timer(&mut scheduler, 20, true);
+        advance_ms(&mut scheduler, 500);
+        assert!(scheduler.control_timer(id, TimerControl::Continue).unwrap());
+        assert_eq!(
+            scheduler.timer_info(id).unwrap().deadline,
+            Some(Duration::from_millis(520))
+        );
+        advance_ms(&mut scheduler, 19);
+        assert_eq!(scheduler.poll(), None);
+        advance_ms(&mut scheduler, 1);
+        assert!(scheduler.poll().is_some());
+    }
+
+    #[test]
+    fn continue_after_pausing_an_overdue_timer_delivers_at_once() {
+        let mut scheduler = Scheduler::new(true);
+        let id = interval_timer(&mut scheduler, 10, false);
+        advance_ms(&mut scheduler, 15);
+        assert!(scheduler.control_timer(id, TimerControl::Pause).unwrap());
+        advance_ms(&mut scheduler, 100);
+        assert!(scheduler.control_timer(id, TimerControl::Continue).unwrap());
+        assert_eq!(
+            scheduler.timer_info(id).unwrap().deadline,
+            Some(Duration::from_millis(110))
+        );
+        assert!(scheduler.poll().is_some());
+    }
+
+    #[test]
+    fn continue_leaves_a_scheduled_timer_alone() {
+        let mut scheduler = Scheduler::new(true);
+        let id = interval_timer(&mut scheduler, 10, false);
+        assert!(!scheduler.control_timer(id, TimerControl::Continue).unwrap());
+        assert!(!scheduler.control_timer(99, TimerControl::Continue).unwrap());
+        assert_eq!(
+            scheduler.timer_info(id).unwrap().deadline,
+            Some(Duration::from_millis(10))
+        );
+    }
 
     #[test]
     fn native_worker_notifications_precede_the_terminal_state() {

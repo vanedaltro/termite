@@ -4336,7 +4336,7 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 ///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 9] = [
+pub const NAMED_FEATURES: [(&str, u16); 10] = [
     ("radio_modes", 93),
     ("text_input", 141),
     ("input_composition", 141),
@@ -4346,6 +4346,7 @@ pub const NAMED_FEATURES: [(&str, u16); 9] = [
     ("bidi_text", 145),
     ("screen_reader_mode", 146),
     ("unicode_line_breaks", 147),
+    ("timer_continue", 148),
 ];
 
 /// Return the sorted, stable, lowercase names of the document features the
