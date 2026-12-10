@@ -16,15 +16,15 @@ use crossterm::{
 };
 
 use crate::{
-    AttributedStyle, Backend, Blink, Cell, Color, Error, Frame, Rect, Size, TextAttributes,
+    AttributedStyle, Backend, Blink, Cell, Color, Error, Rect, RenderedFrame, Size, TextAttributes,
     Underline, terminal::terminal_color,
 };
 
 static BLANK: LazyLock<Cell> = LazyLock::new(Cell::default);
 
 pub(crate) fn changed_cells<'a>(
-    previous: Option<&'a Frame>,
-    frame: &'a Frame,
+    previous: Option<&'a RenderedFrame>,
+    frame: &'a RenderedFrame,
     size: Size,
     paint_all: bool,
 ) -> impl Iterator<Item = (u16, u16, &'a Cell, TextAttributes)> {
@@ -39,7 +39,7 @@ pub(crate) fn changed_cells<'a>(
 }
 
 fn visible_cell(
-    frame: Option<&Frame>,
+    frame: Option<&RenderedFrame>,
     columns: u16,
     column: u16,
     row: u16,
@@ -217,7 +217,7 @@ fn termwiz_style(mut style: AttributedStyle) -> AttributedStyle {
 pub(crate) struct Fullscreen {
     device: Device,
     size: Size,
-    previous: Option<Frame>,
+    previous: Option<RenderedFrame>,
 }
 
 // One device exists per live session; boxing it would only add indirection.
@@ -255,7 +255,7 @@ impl Fullscreen {
         })
     }
 
-    pub(crate) fn paint(&mut self, frame: &Frame, resync: bool) -> io::Result<Rect> {
+    pub(crate) fn paint(&mut self, frame: &RenderedFrame, resync: bool) -> io::Result<Rect> {
         let size = self.dimensions()?;
         if size != self.size {
             self.erase()?;
@@ -471,13 +471,13 @@ mod tests {
     use super::*;
     use crate::{AttributedStyle, CellBuffer, Node, RichText, Session, Theme};
 
-    fn frame(text: &str) -> Frame {
+    fn frame(text: &str) -> RenderedFrame {
         let mut session = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
         session.submit(Node::label(1, text)).unwrap();
         session.draw().unwrap()
     }
 
-    fn ansi(frame: &Frame, resync: bool) -> Vec<u8> {
+    fn ansi(frame: &RenderedFrame, resync: bool) -> Vec<u8> {
         let size = frame.size();
         let mut bytes = Vec::new();
         draw_ansi(
@@ -490,7 +490,7 @@ mod tests {
         bytes
     }
 
-    fn wide_frame(text: &str) -> Frame {
+    fn wide_frame(text: &str) -> RenderedFrame {
         let mut session = Session::headless(Size::new(24, 1), Theme::default()).unwrap();
         session.submit(Node::label(1, text)).unwrap();
         session.draw().unwrap()

@@ -1,7 +1,7 @@
 //! The bytes a live fullscreen session writes to present a frame.
 
 use crate::{
-    Frame, Rect,
+    Rect, RenderedFrame,
     backend_output::{changed_cells, draw_ansi},
 };
 
@@ -32,7 +32,7 @@ use crate::{
 /// # Ok(())
 /// # }
 /// ```
-pub fn terminal_update(previous: Option<&Frame>, frame: &Frame) -> Vec<u8> {
+pub fn terminal_update(previous: Option<&RenderedFrame>, frame: &RenderedFrame) -> Vec<u8> {
     let size = frame.size();
     let previous = previous.filter(|previous| previous.size() == size);
     let mut bytes = Vec::new();
@@ -65,7 +65,7 @@ pub fn terminal_update(previous: Option<&Frame>, frame: &Frame) -> Vec<u8> {
 /// # Ok(())
 /// # }
 /// ```
-pub fn without_blink(frame: &Frame) -> Frame {
+pub fn without_blink(frame: &RenderedFrame) -> RenderedFrame {
     frame.without_blink().unwrap_or_else(|| frame.clone())
 }
 

@@ -1,7 +1,7 @@
 //! Stylesheet parts for the built-in Rust and JSON lexical highlighting.
 
 use serde_json::json;
-use termite::{Color, Frame, Session, Size, Theme, document};
+use termite::{Color, RenderedFrame, Session, Size, Theme, document};
 
 const JSON: &str = r#"{"a": "b", "n": 1, "t": true}"#;
 const RUST: &str = "let s = \"q\"; // c\nlet n = 42;";
@@ -27,11 +27,11 @@ fn mount(syntax: &str, value: &str) -> Session {
     session
 }
 
-fn foreground(frame: &Frame, x: u16, y: u16) -> Color {
+fn foreground(frame: &RenderedFrame, x: u16, y: u16) -> Color {
     frame.cell(x, y).unwrap().style.foreground
 }
 
-fn row(frame: &Frame, y: u16) -> String {
+fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
         .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
         .collect()

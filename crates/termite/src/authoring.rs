@@ -10,7 +10,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Error, Frame, Key, Session, Underline};
+use crate::{Color, Error, Key, RenderedFrame, Session, Underline};
 
 const DIAGNOSTIC_LIMIT: usize = 64;
 const STYLESHEET_LIMIT: u64 = 1_048_576;
@@ -69,7 +69,7 @@ impl Authoring {
 }
 
 impl Session {
-    pub(crate) fn inspect_frame(&mut self) -> Result<&Frame, Error> {
+    pub(crate) fn inspect_frame(&mut self) -> Result<&RenderedFrame, Error> {
         self.ensure_open()?;
         self.refresh_stylesheet();
         self.refresh_frame()?;
@@ -216,7 +216,7 @@ fn location(text: &str, offset: usize) -> (usize, usize) {
     (line, column)
 }
 
-impl Frame {
+impl RenderedFrame {
     /// Export the logical cells with a fixed palette and monospace cell metrics.
     pub fn snapshot_svg(&self) -> String {
         let size = self.size();

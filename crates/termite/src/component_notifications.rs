@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::{ComponentId, Error, Frame, Key, Session, Size};
+use crate::{ComponentId, Error, Key, RenderedFrame, Session, Size};
 
 /// The most notifications a session retains before dropping the oldest.
 pub const MAX_COMPONENT_NOTIFICATIONS: usize = 256;
@@ -115,7 +115,7 @@ impl ComponentNotifications {
     }
 }
 
-fn displayed_sizes(frame: &Frame, key: Key) -> Option<(Size, Size)> {
+fn displayed_sizes(frame: &RenderedFrame, key: Key) -> Option<(Size, Size)> {
     let content = frame.arranged_content_bounds(key)?;
     let size = Size::new(content.width, content.height);
     Some(match frame.scroll_state(key) {

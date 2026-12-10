@@ -847,6 +847,37 @@ pub struct Accessible {
     pub hidden: bool,
 }
 
+/// The same semantics a custom widget's [`widget_api::Accessibility`]
+/// gives its node, as an override for
+/// [`Node::with_accessible`](crate::Node::with_accessible), which works on
+/// every node.
+///
+/// ```
+/// use termite::accessibility::{Accessible, Role};
+/// use termite::widget_api::{self, Accessibility};
+///
+/// let accessible = Accessible::from(Accessibility::new(widget_api::Role::ProgressBar).label("Upload"));
+/// assert_eq!(accessible.role, Some(Role::ProgressBar));
+/// assert_eq!(accessible.name.as_deref(), Some("Upload"));
+/// ```
+///
+/// [`widget_api::Accessibility`]: crate::widget_api::Accessibility
+impl From<crate::widget_api::Accessibility> for Accessible {
+    fn from(accessibility: crate::widget_api::Accessibility) -> Self {
+        let role_description = match accessibility.role {
+            crate::widget_api::Role::Chart => Some("chart".to_owned()),
+            _ => None,
+        };
+        Self {
+            role: Some(derive::custom_role(accessibility.role)),
+            name: accessibility.label,
+            value_text: accessibility.value,
+            role_description,
+            ..Self::default()
+        }
+    }
+}
+
 impl Accessible {
     /// An override that keeps every built-in value.
     pub fn new() -> Self {

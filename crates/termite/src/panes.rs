@@ -6,10 +6,10 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::{
-    AttributedRichText, AttributedTextSpan, Color, Error, Frame, InteractionInput, Invalidation,
-    Key, KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, Session, TextAlign,
-    TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, Underline, ViewError, WidgetOutcome,
-    label,
+    AttributedRichText, AttributedTextSpan, Color, Error, InteractionInput, Invalidation, Key,
+    KeyPhase, KeySymbol, Modifiers, Node, PointerButton, PointerKind, RenderedFrame, Session,
+    TextAlign, TextAttributeOverrides, TextOverflow, TextSpan, TextStyle, Underline, ViewError,
+    WidgetOutcome, label,
     parts::{Part, PartStyle, WidgetParts},
     view::Kind,
 };
@@ -148,7 +148,7 @@ pub(crate) struct Panes {
 /// The unscrolled strip column under a pointer on any visible pane header row, including a
 /// tab track row.
 pub(crate) fn pane_header_column(
-    frame: &Frame,
+    frame: &RenderedFrame,
     key: Key,
     panes: &Panes,
     column: u16,

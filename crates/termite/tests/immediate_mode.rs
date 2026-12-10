@@ -14,11 +14,11 @@ use termite::immediate::{
 };
 use termite::testing::{Snapshots, compare_snapshots};
 use termite::{
-    Color, Cursor, Frame, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect, RichText,
-    Session, Size, Theme,
+    Color, Cursor, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect, RenderedFrame,
+    RichText, Session, Size, Theme,
 };
 
-fn retained_frame(state: &DemoState, size: Size) -> Frame {
+fn retained_frame(state: &DemoState, size: Size) -> RenderedFrame {
     let mut session = Session::headless(size, THEME).unwrap();
     session.set_stylesheet(RETAINED_CSS).unwrap();
     session
@@ -27,7 +27,7 @@ fn retained_frame(state: &DemoState, size: Size) -> Frame {
     session.draw().unwrap()
 }
 
-fn immediate_frame(state: &mut DemoState, size: Size) -> Frame {
+fn immediate_frame(state: &mut DemoState, size: Size) -> RenderedFrame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
     terminal
         .draw(|frame| immediate_demo::draw(frame, state))
@@ -395,7 +395,7 @@ fn a_failed_fallible_draw_keeps_the_previous_frame() {
     terminal
         .draw(|frame| frame.render_widget("kept", frame.area()))
         .unwrap();
-    let result: Result<Frame, termite::Error> = terminal.try_draw(|frame| {
+    let result: Result<RenderedFrame, termite::Error> = terminal.try_draw(|frame| {
         frame.render_widget("replaced", frame.area());
         Err(termite::Error::InvalidSize)
     });

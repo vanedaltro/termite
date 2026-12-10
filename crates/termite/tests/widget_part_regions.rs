@@ -1,4 +1,4 @@
-use termite::{Color, Error, Frame, Session, Size, Theme, document};
+use termite::{Color, Error, RenderedFrame, Session, Size, Theme, document};
 
 fn execute(session: &mut Session, request: &str) {
     document::execute(session, request).unwrap();
@@ -14,7 +14,7 @@ fn key(session: &mut Session, key: &str) {
     execute(session, r#"{"op":"poll_interaction","timeout_ms":0}"#);
 }
 
-fn row(frame: &Frame, y: u16, width: u16) -> String {
+fn row(frame: &RenderedFrame, y: u16, width: u16) -> String {
     (0..width)
         .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
         .collect()

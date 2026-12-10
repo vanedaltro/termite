@@ -26,12 +26,12 @@ use std::{collections::HashMap, fmt::Write};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{Blink, Cell, Color, Frame, TextAttributes, Underline};
+use crate::{Blink, Cell, Color, RenderedFrame, TextAttributes, Underline};
 
 /// The first line of every version 1 snapshot, before the size.
 pub(crate) const HEADER: &str = "termite snapshot v1";
 
-impl Frame {
+impl RenderedFrame {
     /// Encode the frame as the stable, line-oriented text used by snapshot files.
     ///
     /// The encoding records each cell's symbol, colors and text attributes. See

@@ -3,8 +3,8 @@ use std::collections::{HashMap, VecDeque};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ActionId, Error, Frame, Invalidation, Key, Node, Rect, Session, Size, component::Components,
-    overlay::Overlays, render, routing::Routing,
+    ActionId, Error, Invalidation, Key, Node, Rect, RenderedFrame, Session, Size,
+    component::Components, overlay::Overlays, render, routing::Routing,
 };
 
 /// A screen stack change, read with [`Session::poll_navigation`].
@@ -545,7 +545,10 @@ impl Session {
         self.invalidate(Invalidation::Layout);
     }
 
-    pub(crate) fn draw_modal_stack(&self, details: render::Details<'_>) -> Result<Frame, Error> {
+    pub(crate) fn draw_modal_stack(
+        &self,
+        details: render::Details<'_>,
+    ) -> Result<RenderedFrame, Error> {
         let mut backdrop = None;
         let views = self
             .navigation

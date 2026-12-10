@@ -1,10 +1,10 @@
-use termite::{Error, Frame, ItemGrid, Node, Session, Size, Theme, ViewError, document};
+use termite::{Error, ItemGrid, Node, RenderedFrame, Session, Size, Theme, ViewError, document};
 
 fn session(columns: u16, rows: u16) -> Session {
     Session::headless(Size::new(columns, rows), Theme::default()).unwrap()
 }
 
-fn bounds(frame: &Frame, key: u64) -> [i32; 4] {
+fn bounds(frame: &RenderedFrame, key: u64) -> [i32; 4] {
     let geometry = frame
         .geometry()
         .iter()

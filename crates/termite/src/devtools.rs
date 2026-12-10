@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::{
-    Color, Error, Event, Frame, InteractionInput, Key, KeyPhase, KeySymbol, Modifiers,
-    PointerButton, PointerKind, Rect, RoutedInput, Session, Style, WidgetEvent,
+    Color, Error, Event, InteractionInput, Key, KeyPhase, KeySymbol, Modifiers, PointerButton,
+    PointerKind, Rect, RenderedFrame, RoutedInput, Session, Style, WidgetEvent,
 };
 
 #[cfg(feature = "devtools")]
@@ -302,7 +302,7 @@ pub(crate) struct Devtools {
     consumed_press: bool,
     focus: Option<Key>,
     /// The last presented frame with its overlay, for frame inspection.
-    pub(crate) presented: Option<Frame>,
+    pub(crate) presented: Option<RenderedFrame>,
     #[cfg(feature = "devtools")]
     server: Option<server::Server>,
 }
@@ -957,7 +957,7 @@ impl Session {
 
     /// Paint the selection outline and inspect mode label over a copy of
     /// the frame. The session's own frame keeps its cells.
-    pub(crate) fn present_devtools(&self, mut frame: Frame) -> Frame {
+    pub(crate) fn present_devtools(&self, mut frame: RenderedFrame) -> RenderedFrame {
         let Some(devtools) = self
             .devtools
             .as_deref()
@@ -965,7 +965,7 @@ impl Session {
         else {
             return frame;
         };
-        let bounds_of = |frame: &Frame, key: Key| {
+        let bounds_of = |frame: &RenderedFrame, key: Key| {
             frame
                 .geometry()
                 .iter()

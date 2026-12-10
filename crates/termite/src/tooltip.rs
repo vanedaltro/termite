@@ -5,8 +5,8 @@ use std::{num::NonZeroU16, time::Duration};
 use serde::Serialize;
 
 use crate::{
-    AttributedRichText, ComponentId, Error, Frame, Invalidation, Key, Rect, ScreenKind, Session,
-    navigation::Navigation,
+    AttributedRichText, ComponentId, Error, Invalidation, Key, Rect, RenderedFrame, ScreenKind,
+    Session, navigation::Navigation,
 };
 
 /// Timing and size limits for automatic tooltips.
@@ -279,7 +279,7 @@ impl Session {
         })
     }
 
-    pub(crate) fn paint_tooltip(&self, frame: &mut Frame) {
+    pub(crate) fn paint_tooltip(&self, frame: &mut RenderedFrame) {
         let Some(placement) = self.tooltip_placement() else {
             return;
         };

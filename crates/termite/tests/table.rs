@@ -53,7 +53,7 @@ fn key(session: &mut Session, key: KeySymbol) -> WidgetOutcome {
     session.poll_widget().unwrap().unwrap().outcome
 }
 
-fn row(frame: &termite::Frame, y: u16) -> String {
+fn row(frame: &termite::RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
         .map(|x| frame.cell(x, y).unwrap().symbol.as_str())
         .collect()

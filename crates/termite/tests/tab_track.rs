@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use termite::{
-    Color, Easing, Error, Frame, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Pane,
-    PaneMode, Session, Size, TabStrip, TabTrack, Theme, ViewError, document,
+    Color, Easing, Error, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Pane, PaneMode,
+    RenderedFrame, Session, Size, TabStrip, TabTrack, Theme, ViewError, document,
 };
 
 fn press(session: &mut Session, key: KeySymbol) {
@@ -28,7 +28,7 @@ fn panes() -> Vec<Pane> {
         .collect()
 }
 
-fn row(frame: &Frame, row: u16) -> String {
+fn row(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
         .collect()

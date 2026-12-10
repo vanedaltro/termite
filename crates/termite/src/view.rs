@@ -1716,7 +1716,7 @@ impl Node {
 
     pub(crate) fn default_pointer_shape(
         &self,
-        frame: &crate::Frame,
+        frame: &crate::RenderedFrame,
         routing: &crate::routing::Routing,
         cell: Option<(u16, u16)>,
     ) -> Option<&'static str> {

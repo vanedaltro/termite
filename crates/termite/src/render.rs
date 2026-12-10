@@ -53,7 +53,7 @@ type TextTargets = HashMap<usize, (Key, TextTarget)>;
 /// # }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Frame {
+pub struct RenderedFrame {
     size: Size,
     cells: Arc<Vec<Cell>>,
     attributes: Arc<BTreeMap<usize, TextAttributes>>,
@@ -258,7 +258,16 @@ fn copy_attributes(
     }
 }
 
-impl Frame {
+/// The old name of [`RenderedFrame`].
+///
+/// Renamed in 0.6 so it no longer shares a name with
+/// [`immediate::Frame`](crate::immediate::Frame), the drawing surface
+/// [`ImmediateTerminal::draw`](crate::immediate::ImmediateTerminal::draw)
+/// passes to its closure. Removal is planned for 0.7.
+#[deprecated(since = "0.6.0", note = "renamed to `RenderedFrame`")]
+pub type Frame = RenderedFrame;
+
+impl RenderedFrame {
     fn paint_shadow(&mut self, bounds: Rect, clip: Rect, shadow: Shadow<'_>, opacity: u8) {
         let color = shadow.color.with_opacity(opacity);
         if color.transparent() || self.paint_effects.hidden {
@@ -464,7 +473,7 @@ impl Frame {
 
     /// A copy without SGR slow or rapid blink, which reduced motion keeps out
     /// of terminal output, or `None` when no cell blinks.
-    pub(crate) fn without_blink(&self) -> Option<Frame> {
+    pub(crate) fn without_blink(&self) -> Option<RenderedFrame> {
         if !self
             .attributes
             .values()
@@ -699,7 +708,7 @@ impl Frame {
 
     /// Replace the cells in `clip` with a separately painted frame whose
     /// origin is the clip's corner. Glyphs cut by the clip edges become blanks.
-    fn blit(&mut self, source: &Frame, clip: Rect) {
+    fn blit(&mut self, source: &RenderedFrame, clip: Rect) {
         let clip = clip.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
         for row in clip.y..clip.bottom() {
             let left = self.index(clip.x as u16, row as u16);
@@ -730,7 +739,7 @@ impl Frame {
     }
 
     /// Compose a modal's cells over a background while retaining only active hit regions.
-    pub(crate) fn cover(&mut self, backdrop: Frame, bounds: Rect) {
+    pub(crate) fn cover(&mut self, backdrop: RenderedFrame, bounds: Rect) {
         let clip = bounds.intersection(Rect::new(0, 0, self.size.columns, self.size.rows));
         let coverage = self.paint_backdrop.take().map(|backdrop| backdrop.coverage);
         let is_revealed = |range: Range<usize>| {
@@ -1563,7 +1572,7 @@ pub(crate) fn draw(
     styles: &Styles,
     root: Option<&Node>,
     details: Details<'_>,
-) -> Result<Frame, Error> {
+) -> Result<RenderedFrame, Error> {
     draw_at(
         size,
         theme,
@@ -1582,8 +1591,8 @@ pub(crate) fn draw_at(
     root: Option<&Node>,
     bounds: Rect,
     details: Details<'_>,
-    backdrop: Option<&Frame>,
-) -> Result<Frame, Error> {
+    backdrop: Option<&RenderedFrame>,
+) -> Result<RenderedFrame, Error> {
     let count = crate::cell_count(size)?;
     let mut frame = frame_with_cells(size, vec![background_cell(theme, styles); count]);
     frame.paint_backdrop = backdrop.map(|backdrop| PaintBackdrop {
@@ -1612,7 +1621,7 @@ const HELP_PANEL_KEY: Key = Key::MAX;
 /// takes a third of the width between 30 and 60 columns and the full height.
 /// Like tooltips, it keeps the input targets of the cells it covers.
 pub(crate) fn paint_help_panel(
-    frame: &mut Frame,
+    frame: &mut RenderedFrame,
     theme: Theme,
     styles: &Styles,
     root: &Node,
@@ -1639,8 +1648,8 @@ pub(crate) fn paint_help_panel(
     }
 }
 
-fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
-    Frame {
+fn frame_with_cells(size: Size, cells: Vec<Cell>) -> RenderedFrame {
+    RenderedFrame {
         size,
         cells: Arc::new(cells),
         attributes: Arc::default(),
@@ -1674,7 +1683,7 @@ fn frame_with_cells(size: Size, cells: Vec<Cell>) -> Frame {
 }
 
 fn with_painter<T>(
-    frame: &mut Frame,
+    frame: &mut RenderedFrame,
     theme: Theme,
     styles: &Styles,
     root: &Node,
@@ -1727,13 +1736,13 @@ pub(crate) fn measure_node_columns(
 }
 
 pub(crate) fn repaint(
-    previous: &Frame,
+    previous: &RenderedFrame,
     theme: Theme,
     styles: &Styles,
     root: Option<&Node>,
     details: Details<'_>,
-) -> Frame {
-    let mut frame = Frame {
+) -> RenderedFrame {
+    let mut frame = RenderedFrame {
         size: previous.size,
         cells: Arc::new(vec![background_cell(theme, styles); previous.cells.len()]),
         attributes: Arc::default(),
@@ -1805,7 +1814,7 @@ pub(crate) fn repaint(
 struct Painter<'frame, 'view> {
     viewport: Rect,
     theme: Theme,
-    frame: &'frame mut Frame,
+    frame: &'frame mut RenderedFrame,
     styles: &'view Styles,
     path: Vec<&'view Node>,
     details: Details<'view>,
@@ -1889,7 +1898,7 @@ pub(crate) fn appended_stream_focus(
     previous: &Node,
     current: &Node,
     focus: Key,
-    frame: &Frame,
+    frame: &RenderedFrame,
 ) -> bool {
     if previous.find(focus).is_some() {
         return false;

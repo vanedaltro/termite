@@ -23,7 +23,7 @@
 
 use super::{CustomWidget, PartStyles, RenderContext, WidgetHandle};
 use crate::{
-    Error, Frame, Node, Session, Size, Theme,
+    Error, Node, RenderedFrame, Session, Size, Theme,
     immediate::{Buffer, ImmediateTerminal},
     testing::compare_snapshots,
 };
@@ -40,7 +40,7 @@ pub fn immediate_frame<W: CustomWidget + ?Sized>(
     size: Size,
     theme: Theme,
     parts: &PartStyles,
-) -> Result<Frame, Error> {
+) -> Result<RenderedFrame, Error> {
     let mut terminal = ImmediateTerminal::headless(size, theme)?;
     let focused = widget.focusable();
     terminal.draw(|frame| {
@@ -58,7 +58,7 @@ pub fn retained_frame<W: CustomWidget + Send + 'static>(
     size: Size,
     theme: Theme,
     css: &str,
-) -> Result<Frame, Error> {
+) -> Result<RenderedFrame, Error> {
     let mut session = Session::headless(size, theme)?;
     if !css.is_empty() {
         session.set_stylesheet(css)?;

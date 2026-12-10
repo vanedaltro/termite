@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use termite::{
-    Color, Error, Frame, GradientStop, Node, ProgressBar, ProgressBarSegment, Session, Size,
-    TextStyle, Theme, ViewError, document, eta_text,
+    Color, Error, GradientStop, Node, ProgressBar, ProgressBarSegment, RenderedFrame, Session,
+    Size, TextStyle, Theme, ViewError, document, eta_text,
 };
 
-fn row(frame: &Frame, row: u16) -> String {
+fn row(frame: &RenderedFrame, row: u16) -> String {
     let columns = usize::from(frame.size().columns);
     frame.cells()[usize::from(row) * columns..][..columns]
         .iter()

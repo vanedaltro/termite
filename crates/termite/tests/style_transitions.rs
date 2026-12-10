@@ -452,7 +452,7 @@ fn hit_testing_follows_the_sampled_width_inside_a_clipped_parent() {
     assert_ne!(frame.hit_test(7, 0), Some(3));
 }
 
-fn row_text(frame: &termite::Frame, row: u16, columns: u16) -> String {
+fn row_text(frame: &termite::RenderedFrame, row: u16, columns: u16) -> String {
     (0..columns)
         .map(|column| frame.cell(column, row).unwrap().symbol.clone())
         .collect()
@@ -689,7 +689,7 @@ fn link_and_scrollbar_colors_interpolate() {
         }
         scroll
     };
-    let track = |frame: &termite::Frame| {
+    let track = |frame: &termite::RenderedFrame| {
         (0..3)
             .flat_map(|row| (0..6).map(move |column| (column, row)))
             .map(|(column, row)| frame.cell(column, row).unwrap().style.background)

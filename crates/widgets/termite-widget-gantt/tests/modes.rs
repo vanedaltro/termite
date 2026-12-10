@@ -11,10 +11,10 @@ use gantt_plan::{Plan, THEME};
 use termite::immediate::ImmediateTerminal;
 use termite::testing::{Snapshots, compare_snapshots};
 use termite::widget_api::{WidgetHandle, testing};
-use termite::{Frame, InteractionInput, KeyPhase, KeySymbol, Modifiers, Session, Size};
+use termite::{InteractionInput, KeyPhase, KeySymbol, Modifiers, RenderedFrame, Session, Size};
 use termite_widget_gantt::{Gantt, Task};
 
-fn immediate_frame(plan: &Plan, size: Size) -> Frame {
+fn immediate_frame(plan: &Plan, size: Size) -> RenderedFrame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
     terminal
         .draw(|frame| gantt_plan::draw(frame, plan))
@@ -27,7 +27,7 @@ fn retained_session(plan: &Plan, size: Size) -> Session {
     session
 }
 
-fn assert_same(plan: &Plan, size: Size) -> Frame {
+fn assert_same(plan: &Plan, size: Size) -> RenderedFrame {
     let immediate = immediate_frame(plan, size);
     let retained = retained_session(plan, size).draw().unwrap();
     let comparison = compare_snapshots(&retained.snapshot_text(), &immediate.snapshot_text());

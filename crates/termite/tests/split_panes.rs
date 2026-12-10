@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use termite::{
-    Error, Frame, InputModes, InteractionInput, KeyPhase, KeySymbol, Layer, Modifiers, Node,
-    PointerButton, PointerKind, Session, Size, Split, SplitLength, SplitOrientation, SplitPane,
-    Theme, ViewError, WidgetOutcome,
+    Error, InputModes, InteractionInput, KeyPhase, KeySymbol, Layer, Modifiers, Node,
+    PointerButton, PointerKind, RenderedFrame, Session, Size, Split, SplitLength, SplitOrientation,
+    SplitPane, Theme, ViewError, WidgetOutcome,
 };
 
 fn session(columns: u16, rows: u16) -> Session {
@@ -14,13 +14,13 @@ fn session(columns: u16, rows: u16) -> Session {
     .unwrap()
 }
 
-fn row_text(frame: &Frame, row: u16) -> String {
+fn row_text(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol.clone())
         .collect()
 }
 
-fn bounds(frame: &Frame, key: u64) -> (i32, i32, u16, u16) {
+fn bounds(frame: &RenderedFrame, key: u64) -> (i32, i32, u16, u16) {
     let geometry = frame
         .geometry()
         .iter()
@@ -34,7 +34,7 @@ fn bounds(frame: &Frame, key: u64) -> (i32, i32, u16, u16) {
     )
 }
 
-fn painted(frame: &Frame, key: u64) -> bool {
+fn painted(frame: &RenderedFrame, key: u64) -> bool {
     frame.geometry().iter().any(|geometry| geometry.key == key)
 }
 

@@ -10,9 +10,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AttributedRichText, Color, ComponentId, Error, Frame, InteractionInput, Invalidation, Key,
-    PointerButton, PointerKind, Rect, Session, Style, TextAlign, TextOverflow, TextTarget,
-    render::NotificationPaint,
+    AttributedRichText, Color, ComponentId, Error, InteractionInput, Invalidation, Key,
+    PointerButton, PointerKind, Rect, RenderedFrame, Session, Style, TextAlign, TextOverflow,
+    TextTarget, render::NotificationPaint,
 };
 
 /// The default lifetime of a managed notification.
@@ -410,7 +410,7 @@ impl Session {
     }
 
     /// Paint the toast stack over a composed frame and record its hit regions.
-    pub(crate) fn compose_notifications(&self, frame: &mut Frame) {
+    pub(crate) fn compose_notifications(&self, frame: &mut RenderedFrame) {
         if self.notifications.records.is_empty() {
             return;
         }

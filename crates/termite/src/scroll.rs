@@ -155,7 +155,7 @@ impl ScrollPointer {
         }
     }
 
-    pub(crate) fn retain_visible_bars(&mut self, frame: &crate::Frame) {
+    pub(crate) fn retain_visible_bars(&mut self, frame: &crate::RenderedFrame) {
         let exists = |hit: ScrollHit| {
             let Some(bar) = frame
                 .scroll_layout(hit.owner.key)

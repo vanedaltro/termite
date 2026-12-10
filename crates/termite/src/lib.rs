@@ -314,7 +314,9 @@ pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
-pub use render::{Frame, FrameCaret};
+#[allow(deprecated)]
+pub use render::Frame;
+pub use render::{FrameCaret, RenderedFrame};
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
 use scheduler::Scheduler;
@@ -692,7 +694,7 @@ pub struct Session {
     themes: BTreeMap<String, ThemePalette>,
     styles: Styles,
     root: Option<Node>,
-    frame: Option<Frame>,
+    frame: Option<RenderedFrame>,
     stream_cache: std::cell::RefCell<render::StreamCache>,
     dirty: Invalidation,
     components: Components,
@@ -1897,7 +1899,7 @@ impl Session {
         Ok(())
     }
 
-    fn refresh_frame(&mut self) -> Result<&Frame, Error> {
+    fn refresh_frame(&mut self) -> Result<&RenderedFrame, Error> {
         let mut painted = self.paint_frame_cache()?;
         if std::mem::take(&mut self.focus_reveal)
             && let Some(key) = self.focus
@@ -2150,7 +2152,7 @@ impl Session {
         Ok(self.pointer_shape_for(self.frame.as_ref().expect("frame refreshed")))
     }
 
-    fn pointer_shape_for(&self, frame: &Frame) -> Option<&'static str> {
+    fn pointer_shape_for(&self, frame: &RenderedFrame) -> Option<&'static str> {
         if !self.input_modes().ok()?.mouse {
             return None;
         }
@@ -2184,7 +2186,7 @@ impl Session {
     }
 
     /// Lay out and paint the view, write the changes to a live terminal, and return the painted frame.
-    pub fn draw(&mut self) -> Result<Frame, Error> {
+    pub fn draw(&mut self) -> Result<RenderedFrame, Error> {
         self.ensure_open()?;
         if self.devtools.is_some() {
             self.service_devtools()?;

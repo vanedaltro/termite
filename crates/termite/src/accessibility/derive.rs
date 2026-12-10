@@ -12,12 +12,12 @@ use super::{
     plain_text,
 };
 use crate::{
-    ChoiceKind, Chrome, Frame, Key, Node, PaneMode, RadioMode, Rect, Session, Widget,
+    ChoiceKind, Chrome, Key, Node, PaneMode, RadioMode, Rect, RenderedFrame, Session, Widget,
     layout::Geometry, view::Kind,
 };
 
 /// Derive the tree of the active screen from `frame`.
-pub(crate) fn derive(session: &Session, frame: &Frame) -> AccessibilityTree {
+pub(crate) fn derive(session: &Session, frame: &RenderedFrame) -> AccessibilityTree {
     let derivations = &session.accessibility.derivations;
     derivations.set(derivations.get().saturating_add(1));
     let mut geometry = HashMap::new();
@@ -159,7 +159,7 @@ impl Mapped {
 
 struct Deriver<'a> {
     session: &'a Session,
-    frame: &'a Frame,
+    frame: &'a RenderedFrame,
     geometry: HashMap<Key, Geometry>,
     nodes: Vec<AccessibleNode>,
     /// The active descendant of the focused component, when it has one.
@@ -1026,7 +1026,8 @@ impl Deriver<'_> {
             .iter()
             .enumerate()
             .map(|(index, item)| {
-                let mut option = synthetic(key, item.key, Role::ListOption, choice.item_label(item));
+                let mut option =
+                    synthetic(key, item.key, Role::ListOption, choice.item_label(item));
                 option.states.selected = Some(selected.contains(&item.key));
                 option.states.disabled = item.disabled;
                 option.position = position(index, items.len());
@@ -1040,7 +1041,7 @@ impl Deriver<'_> {
     }
 }
 
-fn custom_role(role: crate::widget_api::Role) -> Role {
+pub(crate) fn custom_role(role: crate::widget_api::Role) -> Role {
     use crate::widget_api::Role as Widget;
     match role {
         Widget::Generic => Role::Group,

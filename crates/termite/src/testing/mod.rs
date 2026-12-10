@@ -45,7 +45,7 @@ pub use pilot::Pilot;
 #[cfg(not(target_arch = "wasm32"))]
 pub use terminal_bytes::{terminal_update, without_blink};
 
-use crate::{Error, Frame, Session};
+use crate::{Error, RenderedFrame, Session};
 
 /// The environment variable that selects the [`UpdateMode`].
 pub const UPDATE_ENV: &str = "TERMITE_UPDATE_SNAPSHOTS";
@@ -98,23 +98,23 @@ impl UpdateMode {
 /// Something that can produce the frame to snapshot.
 pub trait SnapshotSource {
     /// Paint, if needed, and return the current frame.
-    fn snapshot_frame(&mut self) -> Result<Frame, Error>;
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error>;
 }
 
 impl SnapshotSource for Session {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         self.inspect_frame().cloned()
     }
 }
 
-impl SnapshotSource for Frame {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+impl SnapshotSource for RenderedFrame {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         Ok(self.clone())
     }
 }
 
 impl<T: SnapshotSource + ?Sized> SnapshotSource for &mut T {
-    fn snapshot_frame(&mut self) -> Result<Frame, Error> {
+    fn snapshot_frame(&mut self) -> Result<RenderedFrame, Error> {
         (**self).snapshot_frame()
     }
 }

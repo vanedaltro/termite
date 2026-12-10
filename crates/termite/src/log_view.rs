@@ -5,8 +5,8 @@ use std::{collections::VecDeque, num::NonZeroU16, ops::Range, time::Duration};
 use serde_json::Value;
 
 use crate::{
-    AttributedRichText, AttributedTextSpan, Color, EditorSyntax, Frame, LogHighlight,
-    LogHighlightRule, MarkupError, Node, RichText, TextOverflow, TextSpan, TextStyle,
+    AttributedRichText, AttributedTextSpan, Color, EditorSyntax, LogHighlight, LogHighlightRule,
+    MarkupError, Node, RenderedFrame, RichText, TextOverflow, TextSpan, TextStyle,
     syntax::{highlight_spans, rule_highlights},
 };
 
@@ -482,7 +482,7 @@ impl LogView {
     }
 
     /// Retain the styled cells and inline targets of a rendered frame.
-    pub fn append_frame(&mut self, frame: &Frame) {
+    pub fn append_frame(&mut self, frame: &RenderedFrame) {
         self.append_entries_at(
             frame_spans(frame),
             LogScroll::default(),
@@ -613,7 +613,7 @@ impl LogView {
     }
 }
 
-pub(crate) fn frame_spans(frame: &Frame) -> Option<Vec<AttributedTextSpan>> {
+pub(crate) fn frame_spans(frame: &RenderedFrame) -> Option<Vec<AttributedTextSpan>> {
     let size = frame.size();
     if frame.cells().is_empty() {
         return None;

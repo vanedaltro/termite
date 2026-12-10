@@ -26,7 +26,7 @@ use std::{
     time::Duration,
 };
 
-use termite::{Error, Frame, Session, Size, Theme};
+use termite::{Error, RenderedFrame, Session, Size, Theme};
 pub use wire::{TermiteEvent, TermiteNode, TermiteStyle};
 
 type Handle = u64;
@@ -68,7 +68,7 @@ thread_local! {
 struct Entry {
     session: Session,
     snapshot: Vec<u8>,
-    drawn_frame: Option<Frame>,
+    drawn_frame: Option<RenderedFrame>,
     attributed_snapshot: Option<Vec<u8>>,
     runtime_reply: Vec<u8>,
     close_only: bool,
@@ -563,7 +563,7 @@ pub unsafe extern "C" fn termite_snapshot_attributed(
                 entry
                     .drawn_frame
                     .as_ref()
-                    .map(Frame::snapshot_attributed_bytes)
+                    .map(RenderedFrame::snapshot_attributed_bytes)
                     .unwrap_or_default()
             });
             unsafe { copy_output(bytes, output, capacity, required) }

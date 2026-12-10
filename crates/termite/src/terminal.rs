@@ -19,8 +19,8 @@ use crossterm::{
 };
 
 use crate::{
-    AttributedStyle, Backend, Cursor, Error, Frame, InputModes, InteractionInput, KeyPhase,
-    KeySymbol, Modifiers, PointerButton, PointerKind, Rect, SessionOptions, Size, Viewport,
+    AttributedStyle, Backend, Cursor, Error, InputModes, InteractionInput, KeyPhase, KeySymbol,
+    Modifiers, PointerButton, PointerKind, Rect, RenderedFrame, SessionOptions, Size, Viewport,
     backend_output::{Fullscreen, write_hyperlink_style},
     panel::Panel,
 };
@@ -695,7 +695,7 @@ impl LiveTerminal {
 
     pub(crate) fn draw(
         &mut self,
-        frame: &Frame,
+        frame: &RenderedFrame,
         hyperlinks: bool,
         cursors: DrawCursors,
         pointer_shape: Option<&'static str>,
@@ -777,7 +777,7 @@ impl LiveTerminal {
 
     fn draw_hyperlinks(
         &mut self,
-        frame: &Frame,
+        frame: &RenderedFrame,
         area: Rect,
         enabled: bool,
         resync: bool,

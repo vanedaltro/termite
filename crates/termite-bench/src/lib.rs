@@ -22,8 +22,8 @@ use std::{
 
 use termite::{
     ChartAxis, ChartDataset, ChartDatasetKind, ChartLive, ChartPresentation, EditMode, Editor,
-    Error, Frame, InteractionInput, KeyPhase, KeySymbol, LogView, MarkerMode, Modifiers, Node,
-    Property, Session, Size, Table, TableColumn, TableOptions, TablePosition, TableRow, Theme,
+    Error, InteractionInput, KeyPhase, KeySymbol, LogView, MarkerMode, Modifiers, Node, Property,
+    RenderedFrame, Session, Size, Table, TableColumn, TableOptions, TablePosition, TableRow, Theme,
     Update, WallTime, Widget, testing::terminal_update,
 };
 
@@ -115,7 +115,7 @@ pub fn counting_allocator_installed() -> bool {
 /// One frame of app work: change the state the way the scenario describes,
 /// then draw.
 pub trait Workload {
-    fn frame(&mut self) -> Result<Frame, Error>;
+    fn frame(&mut self) -> Result<RenderedFrame, Error>;
 }
 
 /// A named workload at one terminal size.
@@ -360,7 +360,7 @@ impl TextWrap {
 }
 
 impl Workload for TextWrap {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.session
             .submit(wrapped_text(self.texts[self.next].clone()))?;
         self.next = 1 - self.next;
@@ -405,7 +405,7 @@ impl EditorTyping {
 }
 
 impl Workload for EditorTyping {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         if self.typed == TYPED_PER_EDITOR {
             self.replace_editor()?;
         }
@@ -482,7 +482,7 @@ impl BidiLabels {
 }
 
 impl Workload for BidiLabels {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.tick += 1;
         self.session.submit(bidi_view(self.tick))?;
         self.session.draw()
@@ -504,7 +504,7 @@ impl EmojiLabels {
 }
 
 impl Workload for EmojiLabels {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.tick += 1;
         self.session.submit(emoji_view(self.tick))?;
         self.session.draw()
@@ -533,7 +533,7 @@ impl MonitorRedraw {
 }
 
 impl Workload for MonitorRedraw {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.session.submit(self.app.view())?;
         self.session.draw()
     }
@@ -553,7 +553,7 @@ impl GalleryRedraw {
 }
 
 impl Workload for GalleryRedraw {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.session.submit(gallery::view())?;
         self.session.draw()
     }
@@ -572,7 +572,7 @@ impl LabelUpdate {
 }
 
 impl Workload for LabelUpdate {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.count += 1;
         self.session.update(&[Update {
             key: system_monitor::UPTIME,
@@ -644,7 +644,7 @@ impl TableScroll {
 }
 
 impl Workload for TableScroll {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.row = (self.row + 1) % LARGE_ROWS;
         self.move_to(self.row)?;
         self.session.draw()
@@ -676,7 +676,7 @@ impl LogScroll {
 }
 
 impl Workload for LogScroll {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.top = (self.top + 1) % (LARGE_ROWS as usize - 100);
         self.session.scroll_log(LOG, 0, self.top)?;
         self.session.draw()
@@ -735,7 +735,7 @@ impl ChartPush {
 }
 
 impl Workload for ChartPush {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.points.clear();
         for _ in 0..self.batch {
             self.points.push((self.next_x, wave(self.next_x)));
@@ -820,7 +820,7 @@ impl StylesheetSwap {
 }
 
 impl Workload for StylesheetSwap {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         self.session.set_stylesheet(&self.sheets[self.next])?;
         self.next = 1 - self.next;
         self.session.draw()
@@ -890,7 +890,7 @@ fn submit_json(session: &mut Session, request: &str) -> Result<(), Error> {
 }
 
 impl Workload for SceneJson {
-    fn frame(&mut self) -> Result<Frame, Error> {
+    fn frame(&mut self) -> Result<RenderedFrame, Error> {
         submit_json(&mut self.session, &self.requests[self.next])?;
         self.next = 1 - self.next;
         self.session.draw()

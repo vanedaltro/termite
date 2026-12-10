@@ -20,7 +20,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Color, Error, Frame, Key, Rect, Session, Style, ThemePalette};
+use crate::{Color, Error, Key, Rect, RenderedFrame, Session, Style, ThemePalette};
 
 /// The non-text contrast threshold (WCAG 1.4.11) for focus indicators,
 /// borders and other graphical cues.
@@ -374,7 +374,7 @@ pub struct ContrastAudit {
 /// Audit the painted text of a frame. `skip` reports components whose text
 /// is exempt, such as disabled controls.
 pub(crate) fn audit_frame(
-    frame: &Frame,
+    frame: &RenderedFrame,
     level: Level,
     mut skip: impl FnMut(Key) -> bool,
 ) -> ContrastAudit {

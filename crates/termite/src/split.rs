@@ -648,7 +648,7 @@ impl SplitPointer {
     pub(crate) fn retain_hover(
         &mut self,
         root: Option<&Node>,
-        frame: &crate::Frame,
+        frame: &crate::RenderedFrame,
         cell: Option<(u16, u16)>,
     ) -> bool {
         let Some((owner, divider)) = self.hover else {
@@ -1233,7 +1233,7 @@ impl Session {
 pub(crate) fn pointer_shape(
     split: &Split,
     key: Key,
-    frame: &crate::Frame,
+    frame: &crate::RenderedFrame,
     routing: &crate::routing::Routing,
     cell: Option<(u16, u16)>,
 ) -> Option<&'static str> {

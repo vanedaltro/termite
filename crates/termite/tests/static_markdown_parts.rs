@@ -1,6 +1,6 @@
 //! Markdown widget parts on static `markdown` text nodes.
 
-use termite::{Color, Frame, Session, Size, Theme, document};
+use termite::{Color, RenderedFrame, Session, Size, Theme, document};
 
 const SOURCE: &str = r"*em* **st** `cd` ~~x~~\n\n| H | I |\n|---|---|\n| a | b |\n";
 
@@ -23,17 +23,17 @@ fn mount(columns: u16, rows: u16, source: &str) -> Session {
     session
 }
 
-fn row(frame: &Frame, y: u16) -> String {
+fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
         .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
         .collect()
 }
 
-fn foreground(frame: &Frame, x: u16, y: u16) -> Color {
+fn foreground(frame: &RenderedFrame, x: u16, y: u16) -> Color {
     frame.cell(x, y).unwrap().style.foreground
 }
 
-fn background(frame: &Frame, x: u16, y: u16) -> Color {
+fn background(frame: &RenderedFrame, x: u16, y: u16) -> Color {
     frame.cell(x, y).unwrap().style.background
 }
 

@@ -7,8 +7,8 @@
 
 use serde_json::{Value, json};
 use termite::{
-    ColorPolicy, Frame, Key, NoColorPreference, Session, Size, Style, TextAttributes, Theme,
-    document,
+    ColorPolicy, Key, NoColorPreference, RenderedFrame, Session, Size, Style, TextAttributes,
+    Theme, document,
 };
 
 type Region = Vec<(String, Style, Option<TextAttributes>)>;
@@ -18,7 +18,7 @@ fn request(session: &mut Session, request: &Value) {
         .unwrap_or_else(|error| panic!("{request}: {error}"));
 }
 
-fn region(frame: &Frame, key: Key) -> Region {
+fn region(frame: &RenderedFrame, key: Key) -> Region {
     let bounds = frame
         .geometry()
         .iter()

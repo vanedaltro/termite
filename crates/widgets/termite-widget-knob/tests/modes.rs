@@ -11,24 +11,26 @@ use knob_mixer::{Mixer, THEME};
 use termite::immediate::ImmediateTerminal;
 use termite::testing::{Snapshots, compare_snapshots};
 use termite::widget_api::{WidgetHandle, testing};
-use termite::{Frame, InteractionInput, KeyPhase, KeySymbol, Modifiers, Size, WidgetOutcome};
+use termite::{
+    InteractionInput, KeyPhase, KeySymbol, Modifiers, RenderedFrame, Size, WidgetOutcome,
+};
 use termite_widget_knob::Knob;
 
-fn immediate_frame(mixer: &Mixer, size: Size) -> Frame {
+fn immediate_frame(mixer: &Mixer, size: Size) -> RenderedFrame {
     let mut terminal = ImmediateTerminal::headless(size, THEME).unwrap();
     terminal
         .draw(|frame| knob_mixer::draw(frame, mixer))
         .unwrap()
 }
 
-fn retained_frame(mixer: &Mixer, size: Size) -> Frame {
+fn retained_frame(mixer: &Mixer, size: Size) -> RenderedFrame {
     knob_mixer::retained_session(mixer, size)
         .unwrap()
         .draw()
         .unwrap()
 }
 
-fn assert_same(mixer: &Mixer, size: Size) -> Frame {
+fn assert_same(mixer: &Mixer, size: Size) -> RenderedFrame {
     let immediate = immediate_frame(mixer, size);
     let retained = retained_frame(mixer, size);
     let comparison = compare_snapshots(&retained.snapshot_text(), &immediate.snapshot_text());
