@@ -106,8 +106,8 @@ def test_a_reactive_change_sends_one_keyed_update() -> None:
         operations = sent(app)
         # One update batch with both keyed text changes and no resubmission.
         assert operations == [{"op": "update", "changes": [
-            {"property": "text", "key": meter._key, "value": "####"},
-            {"property": "text", "key": app.query_one("#title")._key, "value": "Level 4"},
+            {"property": "text", "key": meter.runtime_key, "value": "####"},
+            {"property": "text", "key": app.query_one("#title").runtime_key, "value": "Level 4"},
         ]}], operations
         assert pilot.screen_text().split("\n")[1].startswith("####")
         app.operation_log.clear()
@@ -135,12 +135,12 @@ def test_recompose_rebuilds_children_and_keeps_matching_keys() -> None:
     app.operation_log = []
     with app.headless(size=(20, 4)) as pilot:
         items = app.query_one("#items", Items)
-        before = {button.id: button._key for button in items.query(Button)}
+        before = {button.id: button.runtime_key for button in items.query(Button)}
         old_a = items.query_one("#item-a")
         app.operation_log.clear()
         items.names = ("a", "c")
         pilot.pause()
-        after = {button.id: button._key for button in items.query(Button)}
+        after = {button.id: button.runtime_key for button in items.query(Button)}
         assert list(after) == ["item-a", "item-c"], after
         assert after["item-a"] == before["item-a"], "a matching child keeps its runtime key"
         assert after["item-c"] not in before.values()
@@ -154,15 +154,15 @@ def test_assigning_a_control_value_remounts_it() -> None:
     app = Panel()
     with app.headless(size=(20, 4)) as pilot:
         field = app.query_one("#field", Input)
-        old = field._key
+        old = field.runtime_key
         field.focus()
         pilot.pause()
         pilot.type("!")
         assert field.value == "keep me!", field.value
         field.value = "fresh"
         pilot.pause()
-        assert field._key != old
-        assert pilot.call("widget_state", key=field._key)["value"] == "fresh"
+        assert field.runtime_key != old
+        assert pilot.call("widget_state", key=field.runtime_key)["value"] == "fresh"
         assert app.focused is field, "the remounted field keeps focus"
 
 

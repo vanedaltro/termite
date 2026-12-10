@@ -87,9 +87,10 @@ results there.
 
 ## Releases
 
-Bump the version in every published crate and in
-`bindings/python/pyproject.toml` together (`just version-check` fails when
-they differ), add a `CHANGELOG.md` section, and push a `vX.Y.Z` tag. The
+Bump the version in every published crate, in
+`bindings/python/pyproject.toml` and in `__version__` of
+`bindings/python/termite_tui/__init__.py` together (`just version-check`
+fails when they differ), add a `CHANGELOG.md` section, and push a `vX.Y.Z` tag. The
 [release workflow](.github/workflows/release.yml) builds the C library
 archives and the Python wheels, creates the GitHub release and publishes to
 crates.io and PyPI. Its header comment lists the one-time setup: the

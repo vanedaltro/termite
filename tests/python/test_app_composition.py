@@ -13,7 +13,7 @@ import asyncio
 from typing import Awaitable, Callable, List
 
 from termite_tui.app import App, ComposeResult, on
-from termite_tui.testing import Pilot, compose_input
+from termite_tui.testing import SessionPilot, compose_input
 from termite_tui.widgets import Input, TextArea
 
 
@@ -103,7 +103,7 @@ def test_session_pilot_and_input_shapes() -> None:
             pass
         else:
             raise AssertionError((phase, text, caret))
-    with Pilot(columns=10, rows=2) as pilot:
+    with SessionPilot(columns=10, rows=2) as pilot:
         pilot.call("submit", root={"kind": "editor", "key": 1, "mode": "field", "value": "a"})
         pilot.call("focus", key=1)
         routed = pilot.compose("update", "に")

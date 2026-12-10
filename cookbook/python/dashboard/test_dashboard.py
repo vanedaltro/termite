@@ -17,7 +17,7 @@ import asyncio
 from typing import Any, Awaitable, Callable, Iterator, List, Optional
 
 from dashboard import HISTORY, SAMPLE_SECONDS, Dashboard, Sample, Service
-from termite_tui.app import Pilot
+from termite_tui.app import Pilot, Severity
 from termite_tui.widgets import DataTable, ProgressBar, Sparkline
 
 
@@ -87,7 +87,7 @@ class Recording(Dashboard):
         self.alerts: List[str] = []
 
     def notify(self, message: str, *, title: Optional[str] = None,
-               severity: str = "information", timeout: Optional[float] = None) -> None:
+               severity: Severity = "information", timeout: Optional[float] = None) -> None:
         self.alerts.append(message)
         super().notify(message, title=title, severity=severity, timeout=timeout)
 

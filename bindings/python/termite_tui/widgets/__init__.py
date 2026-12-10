@@ -31,16 +31,24 @@ Container, Vertical         ``column``
 Horizontal                  ``row``
 Grid, VerticalScroll, ...   ``column`` / ``row`` with default CSS
 ==========================  =========================================
+
+The public names are those in ``__all__``.
+
+.. deprecated:: 0.6
+   ``ScrollView``: use ``VerticalScroll``.
 """
+
+from typing import TYPE_CHECKING as _TYPE_CHECKING, Any as _Any
+import warnings as _warnings
 
 from ._charts import BarChart, BigText, Chart, Heatmap, Histogram
 from ._containers import (
-    Center, Container, Grid, Horizontal, HorizontalScroll, Middle, ScrollView, Split,
+    Center, Container, Grid, Horizontal, HorizontalScroll, Middle, Orientation, Split,
     TabbedContent, TabPane, Tabs, Vertical, VerticalScroll,
 )
 from ._controls import (
-    Button, Checkbox, Editor, Input, Label, ListItem, ListView, RadioSet, Select, Static,
-    Switch, TextArea,
+    Button, ButtonVariant, Checkbox, Editor, Input, InputType, Label, ListItem, ListView,
+    RadioSet, Select, Static, Switch, TextArea,
 )
 from ._custom import Canvas, CustomEvent, CustomWidget, encode_color
 from ._data import (
@@ -48,12 +56,24 @@ from ._data import (
     Placeholder, ProgressBar, Rule, Sparkline, Tree, TreeNode,
 )
 
+if _TYPE_CHECKING:
+    from ._containers import ScrollView as ScrollView
+else:
+    def __getattr__(name: str) -> _Any:
+        if name == "ScrollView":
+            _warnings.warn("termite_tui.widgets.ScrollView is deprecated since 0.6 and will be "
+                           "removed in 0.7; use VerticalScroll", DeprecationWarning, stacklevel=2)
+            from ._containers import ScrollView
+            return ScrollView
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
-    "BarChart", "BigText", "Button", "Canvas", "Center", "Chart", "Checkbox", "Container",
-    "CustomEvent", "CustomWidget", "DataTable", "Digits", "Editor", "Footer", "Grid", "Header",
-    "Heatmap", "Histogram", "Horizontal", "HorizontalScroll", "Input", "Label", "ListItem",
-    "ListView", "LoadingIndicator", "Log", "Markdown", "MarkdownViewer", "Middle", "Placeholder",
-    "ProgressBar", "RadioSet", "Rule", "ScrollView", "Select", "Sparkline", "Split", "Static",
-    "Switch", "TabbedContent", "TabPane", "Tabs", "TextArea", "Tree", "TreeNode", "Vertical",
-    "VerticalScroll", "encode_color",
+    "BarChart", "BigText", "Button", "ButtonVariant", "Canvas", "Center", "Chart", "Checkbox",
+    "Container", "CustomEvent", "CustomWidget", "DataTable", "Digits", "Editor", "Footer", "Grid",
+    "Header", "Heatmap", "Histogram", "Horizontal", "HorizontalScroll", "Input", "InputType",
+    "Label", "ListItem", "ListView", "LoadingIndicator", "Log", "Markdown", "MarkdownViewer",
+    "Middle", "Orientation", "Placeholder", "ProgressBar", "RadioSet", "Rule", "Select",
+    "Sparkline", "Split", "Static", "Switch", "TabbedContent", "TabPane", "Tabs", "TextArea",
+    "Tree", "TreeNode", "Vertical", "VerticalScroll", "encode_color",
 ]

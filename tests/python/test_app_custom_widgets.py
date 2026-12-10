@@ -7,10 +7,19 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from termite_tui.app import App, ComposeResult
 from termite_tui.widgets import Button, Canvas, CustomEvent, CustomWidget, Label, encode_color
+
+
+def middle(inspected: Dict[str, Any], key: Optional[int]) -> Tuple[int, int]:
+    """The middle cell of a node's bounds in an ``inspect`` reply."""
+    for entry in inspected["geometry"]:
+        if entry["key"] == key:
+            x, y, width, height = entry["bounds"]
+            return x + (width - 1) // 2, y + (height - 1) // 2
+    raise LookupError(f"node {key} is not laid out")
 
 
 class Dial(CustomWidget):
@@ -119,7 +128,7 @@ def test_custom_widgets_paint_and_handle_events() -> None:
         # A press focuses the dial and arrives relative to its top-left cell.
         # The dial stretches to the 20-column screen, so its middle is
         # column 9 and the press lands on column 4.
-        x, y = pilot._pilot.click_point(dial._key or 0)
+        x, y = middle(pilot.call("inspect"), dial.runtime_key)
         pilot.send({"kind": "pointer", "column": x - 5, "row": y,
                     "pointer": {"down": "left"}, "modifiers": {}})
         assert focused(dial)

@@ -18,7 +18,7 @@ from ._reactive import reactive, reactives
 if TYPE_CHECKING:
     from typing_extensions import Unpack
 
-    from ._app import App, Timer
+    from ._app import App, Severity, Timer
     from ._worker import Worker, WorkType
 
 W = TypeVar("W", bound="Widget")
@@ -264,7 +264,7 @@ class DOMNode:
         """Seed computed values and run ``init`` watchers once, at mount."""
         for name, attribute in reactives(type(self)).items():
             compute = getattr(self, f"compute_{name}", None)
-            value = compute() if compute is not None else attribute.stored(self)
+            value = compute() if compute is not None else attribute._stored(self)
             if compute is not None:
                 self._computed[name] = value
             if attribute.init:
@@ -850,6 +850,113 @@ class Widget(DOMNode):
         if self._app is not None and self.has_focus:
             self._app._focus(None)
 
+    # Scrolling ----------------------------------------------------------------
+
+    @property
+    def runtime_key(self) -> Optional[int]:
+        """The integer key of the widget's runtime node while it is mounted, else ``None``.
+
+        Use it with :meth:`termite_tui.app.Pilot.call` (or ``Session.call``)
+        to send document operations about this widget from tests. It changes
+        when the widget is remounted.
+        """
+        return self._key if self._mounted else None
+
+    def _when_synced(self, action: Callable[[int], Any]) -> None:
+        """Run ``action(key)`` once the widget's pending changes have reached the runtime."""
+        app = self.app
+        if self._key is None:
+            raise MountError(f"{self!r} is not mounted")
+        try:
+            dirty = self.screen._dirty
+        except MountError:
+            dirty = True
+        if self._mounted and not dirty and id(self) not in app._refresh_queue \
+                and not app._pending_mounts:
+            action(self._key)
+            return
+
+        def deferred() -> None:
+            if self._mounted and self._key is not None and self._app is app:
+                action(self._key)
+
+        app._after_flush.append(deferred)
+        app._kick()
+
+    def _scroll_fields(self, animate: bool, duration: Optional[float],
+                       force: bool) -> Dict[str, Any]:
+        fields: Dict[str, Any] = {}
+        if force:
+            fields["force"] = True
+        if animate:
+            seconds = 0.3 if duration is None else duration
+            fields["motion"] = {"timing": {"millis": max(0, int(round(seconds * 1000)))}}
+        return fields
+
+    def scroll_to(self, x: Optional[int] = None, y: Optional[int] = None, *,
+                  animate: bool = False, duration: Optional[float] = None,
+                  force: bool = False) -> None:
+        """Scroll this scrolling container to the offset ``x``, ``y`` in cells.
+
+        An omitted axis stays where it is. ``animate=True`` moves over
+        ``duration`` seconds (0.3 by default) on the session clock; unlike
+        Textual, scrolling is immediate by default. ``force=True`` also moves
+        an axis that the stylesheet's overflow locks.
+        """
+        fields = self._scroll_fields(animate, duration, force)
+        if x is not None:
+            fields["x"] = int(x)
+        if y is not None:
+            fields["y"] = int(y)
+        self._when_synced(lambda key: self._call("scroll_to", key=key, **fields))
+
+    def scroll_relative(self, x: Optional[int] = None, y: Optional[int] = None, *,
+                        animate: bool = False, duration: Optional[float] = None,
+                        force: bool = False) -> None:
+        """Scroll this scrolling container by ``x`` and ``y`` cells (negative values go back)."""
+        fields = self._scroll_fields(animate, duration, force)
+        if x is not None:
+            fields["x"] = int(x)
+        if y is not None:
+            fields["y"] = int(y)
+        self._when_synced(lambda key: self._call("scroll_by", key=key, **fields))
+
+    def scroll_home(self, *, animate: bool = False, duration: Optional[float] = None,
+                    force: bool = False) -> None:
+        """Scroll this scrolling container to its top-left corner."""
+        self.scroll_to(0, 0, animate=animate, duration=duration, force=force)
+
+    def scroll_end(self, *, animate: bool = False, duration: Optional[float] = None,
+                   force: bool = False) -> None:
+        """Scroll this scrolling container to its bottom, at the left edge."""
+        fields = self._scroll_fields(animate, duration, force)
+
+        def scroll(key: int) -> None:
+            state = self._call("scroll_state", key=key)
+            self._call("scroll_to", key=key, x=0, y=int(state["max_y"]), **fields)
+
+        self._when_synced(scroll)
+
+    def scroll_visible(self, *, animate: bool = False, duration: Optional[float] = None,
+                       top: bool = False, force: bool = False) -> None:
+        """Scroll the containers around this widget until it is visible.
+
+        ``top=True`` puts it at the top of the nearest container instead of
+        the nearest edge.
+        """
+        fields = self._scroll_fields(animate, duration, force)
+        if top:
+            fields["align"] = {"y": "start"}
+        self._when_synced(lambda key: self._call("reveal_component", key=key, **fields))
+
+    @property
+    def scroll_offset(self) -> Tuple[int, int]:
+        """The scroll offset of this scrolling container as ``(x, y)`` cells."""
+        if self._key is None or not self._mounted:
+            raise MountError(f"{self!r} is not mounted")
+        state = self._call("scroll_state", key=self._key)
+        return int(state["x"]), int(state["y"])
+
     # Timers and scheduling -----------------------------------------------------
 
     def set_interval(self, interval: float, callback: Optional[Callable[..., Any]] = None, *,
@@ -886,7 +993,7 @@ class Widget(DOMNode):
         return self.call_later(callback, *args, **kwargs)
 
     def notify(self, message: str, *, title: Optional[str] = None,
-               severity: str = "information", timeout: Optional[float] = None) -> None:
+               severity: "Severity" = "information", timeout: Optional[float] = None) -> None:
         """Show a toast from the app (see :meth:`App.notify`)."""
         self.app.notify(message, title=title, severity=severity, timeout=timeout)
 

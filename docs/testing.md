@@ -40,10 +40,10 @@ In Python, `assert_snapshot` works under pytest or in a plain script and raises
 `snapshots` directory next to the calling test file:
 
 ```python
-from termite_tui.testing import Pilot, assert_snapshot
+from termite_tui.testing import SessionPilot, assert_snapshot
 
 def test_greeting():
-    with Pilot(columns=20, rows=3) as pilot:
+    with SessionPilot(columns=20, rows=3) as pilot:
         pilot.call("submit", root={"kind": "label", "key": 1, "text": "Hello"})
         assert_snapshot(pilot, "greeting")
 ```
@@ -164,24 +164,30 @@ Headless sessions are deterministic, so snapshots match on every machine:
 
 ## Drive the app with a pilot
 
-`Pilot` wraps a headless session. Each call injects one normalized input with
-`inject_interaction` and immediately routes it with `poll_interaction`, then
-returns the routed input so the test can pass actions to the app's own update
-logic.
+`Pilot` (Python: `SessionPilot`) wraps a headless session. Each call injects
+one normalized input with `inject_interaction` and immediately routes it with
+`poll_interaction`, then returns the routed input so the test can pass actions
+to the app's own update logic. Python keys use the Textual names of the app
+layer: `"enter"`, `"f2"`, `"shift+tab"`, `"ctrl+a"`.
+
+Python's `SessionPilot` was named `Pilot` before 0.6. `termite_tui.testing.Pilot`
+still works until 0.7 and warns with a `DeprecationWarning`. The old name keeps
+its millisecond `advance`. The `shift`, `control` and `alt` keywords of
+`press` and the `millis` keyword of `advance` are deprecated too.
 
 | Rust | Python | Does |
 | --- | --- | --- |
-| `Pilot::new(columns, rows)` | `Pilot(columns=, rows=)` | Opens a headless session with the default theme |
-| `press(KeySymbol::Enter)` | `press("enter")` | Presses one key |
-| `press_with(key, modifiers)` | `press("tab", shift=True)` | Presses a key with modifiers |
+| `Pilot::new(columns, rows)` | `SessionPilot(columns=, rows=)` | Opens a headless session with the default theme |
+| `press(KeySymbol::Enter)` | `press("enter")` | Presses one key; `press("a", "b")` presses several |
+| `press_with(key, modifiers)` | `press("shift+tab")` | Presses a key with modifiers |
 | `type_text("Ada")` | `type("Ada")` | Presses each character as a key; a cluster of several characters (an emoji sequence, a letter with combining marks) goes as one `text` input |
 | `paste("text")` | `paste("text")` | Sends one bracketed paste |
 | `session.inject_interaction(InteractionInput::Text { .. })` | `text("👍🏽")` | Sends committed text that no single key carries |
 | `session.inject_interaction(InteractionInput::Compose { .. })` | `compose("update", "かん", caret=1)` | Sends one input-method composition step (`start`, `update`, `commit`, `cancel`); the Python `caret` is a character index |
 | `click("#save")` | `click("#save")` | Clicks the middle of the first node matching a selector |
 | `click_key(key)`, `click_at(column, row)` | `click_key(key)`, `click_at(column, row)` | Clicks a node or a cell |
-| `resize(columns, rows)` | `resize(columns, rows)` | Resizes the viewport |
-| `advance(Duration)` | `advance(millis)` | Advances the virtual clock |
+| `resize(columns, rows)` | `resize(columns, rows)`, `resize_terminal(columns, rows)` | Resizes the viewport |
+| `advance(Duration)` | `advance(seconds)` | Advances the virtual clock |
 | `screen_text()` | `screen_text()` | Returns the symbols without styles |
 
 One `advance` longer than several periods of an interval delivers one tick,

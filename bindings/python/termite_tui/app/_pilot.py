@@ -12,6 +12,7 @@ from ._widget import Widget
 if TYPE_CHECKING:
     from ._app import App
     from .. import Session
+    from ..testing import ComposePhase, UpdateMode
 
 A = TypeVar("A", bound="App[Any]")
 
@@ -23,12 +24,12 @@ class Pilot(Generic[A]):
     app's loop has handled it and everything it caused: handlers (also
     ``async def`` ones), messages, actions and repaints. Workers keep
     running in the background; ``await pilot.wait_for_workers()`` waits for
-    them. It wraps :class:`termite_tui.testing.Pilot`, so snapshots match
-    the files Rust and the other bindings write.
+    them. It wraps :class:`termite_tui.testing.SessionPilot`, so snapshots
+    match the files Rust and the other bindings write.
     """
 
     def __init__(self, app: A, session: "Session", task: "asyncio.Future[Any]") -> None:
-        from ..testing import Pilot as SessionPilot
+        from ..testing import SessionPilot
         self._app = app
         self.session = session
         self._task = task
@@ -80,7 +81,8 @@ class Pilot(Generic[A]):
         """Send committed text that no single key carries (an emoji, an input-method commit)."""
         return await self.send({"kind": "text", "text": text})
 
-    async def compose(self, phase: str, text: str = "", caret: Optional[int] = None) -> bool:
+    async def compose(self, phase: "ComposePhase", text: str = "",
+                      caret: Optional[int] = None) -> bool:
         """Send one input-method composition step, as a browser or GUI host would.
 
         ``phase`` is ``"start"``, ``"update"`` (``text`` is the preedit),
@@ -130,6 +132,10 @@ class Pilot(Generic[A]):
     async def resize(self, columns: int, rows: int) -> None:
         """Resize the headless terminal to ``columns`` by ``rows``."""
         await self.send({"kind": "resize", "columns": columns, "rows": rows})
+
+    async def resize_terminal(self, columns: int, rows: int) -> None:
+        """Textual's name for :meth:`resize`."""
+        await self.resize(columns, rows)
 
     async def pause(self, delay: Optional[float] = None) -> None:
         """Let the app handle everything queued, after waiting ``delay`` real seconds if given."""
@@ -189,16 +195,17 @@ class Pilot(Generic[A]):
         return self._pilot.screen_text()
 
     def assert_snapshot(self, name: str, *, directory: Optional[Union[str, Path]] = None,
-                        update: Optional[str] = None) -> None:
+                        update: Optional["UpdateMode"] = None) -> None:
         """Compare the current frame with the stored snapshot ``name`` (see the testing guide)."""
         from ..testing import check_snapshot
         check_snapshot(self._pilot, name, directory=directory, update=update, _depth=2)
 
     # Accessibility ------------------------------------------------------------------
 
-    def accessibility_tree(self, *, bounds: bool = False) -> Dict[str, Any]:
+    def accessibility_tree(self, *, root: Optional[int] = None,
+                           bounds: bool = False) -> Dict[str, Any]:
         """The accessibility tree of the active screen, without cell bounds by default."""
-        return self._pilot.accessibility_tree(bounds=bounds)
+        return self._pilot.accessibility_tree(root=root, bounds=bounds)
 
     def accessibility_text(self, *, width: Optional[int] = None) -> str:
         """The linear rendering a screen reader hears."""
@@ -219,7 +226,8 @@ class Pilot(Generic[A]):
 
     def assert_accessibility_snapshot(self, name: str, *,
                                       directory: Optional[Union[str, Path]] = None,
-                                      tree: bool = True, update: Optional[str] = None) -> None:
+                                      tree: bool = True,
+                                      update: Optional["UpdateMode"] = None) -> None:
         """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
         from ..testing import check_accessibility_snapshot
         check_accessibility_snapshot(self._pilot, name, directory=directory, tree=tree,

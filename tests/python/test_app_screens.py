@@ -131,13 +131,13 @@ def test_screens_return_results_through_callbacks() -> None:
     with app.headless(size=(30, 6)) as pilot:
         app.push_screen("settings", app.remember)
         assert pilot.screen_text().startswith("Settings")
-        assert app._call("screen_stack") == ["root", app.screen._runtime_name]
+        assert pilot.call("screen_stack") == ["root", app.screen._runtime_name]
         pilot.press("s")
         assert app.results == ["saved"] and pilot.screen_text().startswith("Home")
         app.push_screen("settings", app.remember)
         pilot.click("#done")
         assert app.results == ["saved", "done"]
-        assert app._call("screen_stack") == ["root"]
+        assert pilot.call("screen_stack") == ["root"]
         # Escape on a pushed screen goes back.
         app.push_screen(Settings(), app.remember)
         pilot.press("escape")
@@ -156,7 +156,7 @@ def test_modal_results_and_escape() -> None:
         app.push_screen(Ask(), app.remember)
         pilot.press("escape")
         assert app.results == [True, None], "Escape dismisses a modal with None"
-        assert len(app.screen_stack) == 1 and app._call("screen_stack") == ["root"]
+        assert len(app.screen_stack) == 1 and pilot.call("screen_stack") == ["root"]
         assert "Delete" not in pilot.screen_text()
 
 

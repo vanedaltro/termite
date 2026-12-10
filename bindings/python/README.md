@@ -42,16 +42,24 @@ with Session() as session:
 
 Tab moves focus, Enter presses a button, and Escape exits.
 
+`session.call("query", selector=".error")` sends any operation of the
+[scene protocol](https://github.com/vanedaltro/termite/blob/main/docs/dashboard-protocol.md)
+and returns the decoded reply. A failed call raises `TermiteError` with the
+C ABI `status` (a `Status` value) and, from `call`, the `op` it ran. A
+missing feature raises `UnsupportedError`, which is a `TermiteError`. The
+public names of each module are listed in its `__all__`; the others are
+private.
+
 ## Testing your app
 
 `termite_tui.testing` drives a headless session and compares its frames with
 stored snapshot files, under pytest or in a plain script:
 
 ```python
-from termite_tui.testing import Pilot, assert_snapshot
+from termite_tui.testing import SessionPilot, assert_snapshot
 
 def test_greeting():
-    with Pilot(columns=20, rows=3) as pilot:
+    with SessionPilot(columns=20, rows=3) as pilot:
         pilot.call("submit", root={"kind": "label", "key": 1, "text": "Hello"})
         pilot.press("tab")
         assert_snapshot(pilot, "greeting")
@@ -68,9 +76,10 @@ set `TERMITE_UPDATE_SNAPSHOTS=1` to accept it. See the
 `libtermite_ffi.so` on Linux, `libtermite_ffi.dylib` on macOS and
 `termite_ffi.dll` on Windows. Set
 `TERMITE_LIBRARY` to the path of another build to use that one instead, for
-example a debug build from a source checkout. A session's `abi_version`
-property reports the packed C ABI version of the loaded library (major in
-the high 16 bits, minor in the low 16 bits).
+example a debug build from a source checkout. `termite_tui.abi_version()`
+reports the packed C ABI version of the loaded library (major in the high 16
+bits, minor in the low 16 bits) and `termite_tui.capabilities()` its `CAP_*`
+bits, before any session is open; a session has the same two properties.
 
 A session must be used from the OS thread that opened it.
 
