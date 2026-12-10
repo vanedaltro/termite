@@ -85,8 +85,13 @@ class termite.hpp::Error
 constructor termite.hpp::Error::Error
     explicit Error(TermiteStatus value);
     Error(TermiteStatus value, std::string_view message);
+    Error(TermiteStatus value, std::string_view operation, std::string_view message);
 field termite.hpp::Error::status
     TermiteStatus status;
+field termite.hpp::Error::op
+    std::string op;
+field termite.hpp::Error::detail
+    std::string detail;
 class termite.hpp::Waker
     class Waker
 method termite.hpp::Waker::wake

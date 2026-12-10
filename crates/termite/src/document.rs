@@ -4473,6 +4473,7 @@ pub const NAMED_FEATURES: &[(&str, u16)] = &[
     ("timer_continue", 148),
     ("choice_mode_names", 149),
     ("protocol_warnings", 149),
+    ("error_details", 150),
 ];
 
 /// Return the sorted, stable, lowercase names of the document features the

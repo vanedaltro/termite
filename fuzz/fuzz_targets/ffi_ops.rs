@@ -108,6 +108,11 @@ enum Op {
         capacity: u8,
         attributed: bool,
     },
+    LastError {
+        slot: u8,
+        capacity: u8,
+        thread: bool,
+    },
     Queries,
 }
 
@@ -384,6 +389,26 @@ fn run(state: &mut State, op: Op) {
                 }
             };
             check(status, "termite_snapshot");
+        }
+        Op::LastError {
+            slot,
+            capacity,
+            thread,
+        } => {
+            let handle = if thread { 0 } else { state.handle(slot) };
+            let mut buffer = vec![0_u8; usize::from(capacity)];
+            let mut required = 0;
+            let output = if capacity == 0 {
+                ptr::null_mut()
+            } else {
+                buffer.as_mut_ptr()
+            };
+            let status = unsafe { termite_last_error(handle, output, buffer.len(), &mut required) };
+            check(status, "termite_last_error");
+            if status == 0 && capacity != 0 && required != 0 {
+                let detail = std::str::from_utf8(&buffer[..required]).expect("UTF-8 detail");
+                assert!(detail.starts_with('{') && detail.ends_with('}'), "{detail}");
+            }
         }
         Op::Queries => {
             let _ = termite_abi_version();

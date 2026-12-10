@@ -767,6 +767,7 @@ dependencies = [
 name = "termite-tui-ffi"
 version = "0.6.0"
 dependencies = [
+ "serde_json",
  "termite-tui",
 ]
 

@@ -23,9 +23,9 @@ syntax = ["termite-tui/syntax"]
 
 [dependencies]
 termite-tui = { path = "../termite" }
+# termite_last_error encodes its detail object and reads a failed request's op.
+serde_json = "1"
 
 [dev-dependencies]
 # A caller-provided grammar outside the packaged catalog.
 tree-sitter-powershell = "0.26.6"
-# The event-loop tests read poll_posted replies.
-serde_json = "1"

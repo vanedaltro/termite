@@ -127,6 +127,17 @@ type github.com/vanedaltro/termite/bindings/go::Error
     type Error int32
 method github.com/vanedaltro/termite/bindings/go::Error.Error
     func (status Error) Error() string
+type github.com/vanedaltro/termite/bindings/go::ErrorDetail
+    type ErrorDetail struct {
+        Status Error `json:"status"`
+        Kind string `json:"kind"`
+        Op string `json:"op"`
+        Message string `json:"message"`
+    }
+method github.com/vanedaltro/termite/bindings/go::ErrorDetail.Error
+    func (detail *ErrorDetail) Error() string
+method github.com/vanedaltro/termite/bindings/go::ErrorDetail.Unwrap
+    func (detail *ErrorDetail) Unwrap() error
 type github.com/vanedaltro/termite/bindings/go::Event
     type Event struct {
         Kind EventKind

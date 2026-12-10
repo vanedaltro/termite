@@ -253,7 +253,9 @@ events (`termite.ACTION`, `termite.QUIT`), the `termite.LOOP_*` bits and
 the `termite.CAP_*` bits. A failed call raises an error table
 `{status = code, message = text}` whose `__tostring` returns the message,
 such as `Termite error 3 (wrong thread)`; compare `status` with the
-constants, because the message text is not part of the contract. A
+constants, because the message text is not part of the contract. When the
+library explains the failure (ABI 1.150), the message adds the operation
+and the detail, and the table has `op` and `detail` fields too. A
 missing feature and an ABI major mismatch raise `termite.UNSUPPORTED`. A
 bad argument (a wrong type or an out-of-range size) raises an ordinary Lua
 error string. A session closes on `<close>` and on garbage collection.
@@ -319,14 +321,16 @@ no binary interface of their own:
   counts as absent in all three.
 - **Errors.** `termite::Error::status` holds the status code;
   `termite::status_name` names it. A missing feature and an ABI major
-  mismatch are `TERMITE_UNSUPPORTED`. The `what()` text is not part of the
-  contract.
+  mismatch are `TERMITE_UNSUPPORTED`. From ABI 1.150,
+  `termite::Error::op` and `termite::Error::detail` carry the failed
+  operation and the library's detail, which `what()` also shows. The
+  `what()` and `detail` text is not part of the contract.
 
 ## The C ABI
 
 `termite_abi_version()` returns the ABI version packed into 32 bits: the
 major version in the high 16 bits and the minor version in the low 16
-bits. The current library reports **ABI 1.149**. C++, Python, Go and Lua
+bits. The current library reports **ABI 1.150**. C++, Python, Go and Lua
 expose the same value through `Session::abi_version()`,
 `Session.abi_version`, `ABIVersion()` and `termite.abi_version()`.
 
@@ -350,7 +354,7 @@ expose the same value through `Session::abi_version()`,
   [Checking the API](#checking-the-api)).
 
 **What ABI 1 freezes.** The exported functions and their signatures (the
-20 in `crates/termite-ffi/termite.symbols`); the layouts of
+21 in `crates/termite-ffi/termite.symbols`); the layouts of
 `TermiteNode`, `TermiteStyle` and `TermiteEvent`, which
 `crates/termite-ffi/src/wire.rs`, `tests/c/abi_layout.c` and the Python
 binding's tests assert; the status codes below; capability mask bits 0 to
@@ -388,9 +392,21 @@ or an ABI major mismatch is `TERMITE_UNSUPPORTED`. Python names every code
 them with `termite::status_name` and throws `termite::Error` with
 `TERMITE_UNSUPPORTED` for both; Lua has the constants `termite.OK` to
 `termite.QUEUE_FULL` and raises an error table whose `status` is
-`termite.UNSUPPORTED` for both. The Go binding gets named codes and the
-same mapping before the release candidate (API-17). The text of an error message is never part of the
-contract, in any language.
+`termite.UNSUPPORTED` for both. Go names them `termite.ErrInvalidArgument`
+to `termite.ErrQueueFull`, compared with `errors.Is`, and returns
+`ErrUnsupported` for both. The text of an error message is never part of
+the contract, in any language.
+
+**Error details.** From ABI 1.150, `termite_last_error` explains a failed
+call as `{"status","kind","op","message"}`: per session on its owner
+thread, and with handle 0 for the calling thread's last open or close. A
+successful call clears it. `status`, `kind` and `op` are frozen and later
+minors may add kinds; the message is not. Every binding reads it after a
+failure: Python's `TermiteError.details` and `message`, Go's
+`*termite.ErrorDetail` (which wraps the `termite.Error` code), C++'s
+`termite::Error::op` and `detail`, and the `op` and `detail` fields of
+Lua's error table. The [protocol page](dashboard-protocol.md#error-details)
+lists the kinds.
 
 **Release-to-ABI table.** Each release carries one ABI minor. A patch
 release never changes it.
@@ -402,7 +418,7 @@ release never changes it.
 | `0.3.0` | 1.135 |
 | `0.4.0`, `0.4.1` | 1.136 |
 | `0.5.0` | 1.147 |
-| `0.6.0` (unreleased) | 1.149 |
+| `0.6.0` (unreleased) | 1.150 |
 
 Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
 is not planned for the 1.x releases. `tests/verify_docs.py` checks that

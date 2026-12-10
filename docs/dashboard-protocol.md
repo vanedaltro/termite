@@ -128,6 +128,8 @@ ABI 1.N library, and a new minor only adds. ABI 2 is not planned for the
   [`feature_capabilities`](#discover-document-features);
 - the `TERMITE_LOOP_*` bits of `termite_event_loop_features`;
 - the handle, waker, thread-ownership and reply-lifetime rules;
+- the `status`, `kind` and `op` of a
+  [`termite_last_error`](#error-details) detail, and each kind's meaning;
 - the formats with their own version: the `termite_snapshot` encoding,
   the attributed snapshot, snapshot text version 1 and the transport
   options document version 1;
@@ -233,6 +235,61 @@ the terminal input, resize signals and the deadline.
 The [event-loop fixture](../tests/fixtures/event-loop.ndjson) replays
 these operations through all six APIs. Its two 20-second polls return at
 once because a post and a wake are pending.
+
+## Error details
+
+ABI 1.150 (feature name `error_details`) explains a failed call. A status
+code says only that a request was rejected; `termite_last_error` says why.
+It copies one UTF-8 JSON object with the same two-pass buffer contract as
+`termite_runtime_reply`: query the size with `output = NULL` and
+`capacity = 0`, then copy into a buffer of that size.
+
+```json
+{"status":1,"kind":"invalid_request","op":"submit","message":"unknown variant `lable`, expected one of ..."}
+```
+
+| C function | Thread | Reports |
+| --- | --- | --- |
+| `termite_last_error(handle, output, capacity, required)` | Owner | The last call on the session other than `termite_last_error` |
+| `termite_last_error(0, output, capacity, required)` | Any | The calling thread's last `termite_open`, `termite_open_with_options` or `termite_close` |
+
+- Each reported call replaces the detail: a failure records it and a
+  success clears it, so after a successful call `required` is 0 and
+  nothing is written. Read it right after the failed call. Reading does
+  not change it.
+- Calls from a thread that does not own the session, calls with a handle
+  no session has, and `termite_wake` and `termite_post` record nothing;
+  their status says all there is. `termite_close` reports on handle 0,
+  because it releases the handle even when it fails.
+- A session that is close-only after `TERMITE_PANIC` still reports the
+  panic, and then `kind: "closed"` for each later call.
+- The function returns `TERMITE_OK`, `TERMITE_INVALID_ARGUMENT` (a null
+  `required`, or a null `output` with a nonzero capacity),
+  `TERMITE_INVALID_HANDLE`, `TERMITE_WRONG_THREAD` or
+  `TERMITE_BUFFER_TOO_SMALL`.
+
+`status` is the code the call returned. `op` is the operation of a failed
+`termite_runtime` request when the request names one, otherwise the C
+function, such as `termite_draw`. `kind` names the cause:
+
+| Kind | Cause |
+| --- | --- |
+| `invalid_request` | the request or options document is not valid JSON, or does not match the protocol (an unknown operation, node kind or field, a bad value) |
+| `invalid_markup`, `invalid_color`, `invalid_pattern` | markup text, a color code or a log highlight pattern in the request |
+| `invalid_view`, `invalid_style`, `invalid_theme`, `invalid_size`, `invalid_task`, `invalid_motion`, `invalid_focus`, `invalid_screen`, `invalid_command`, `invalid_keymap`, `invalid_breakpoints`, `invalid_reactive`, `invalid_syntax`, `invalid_image`, `worker_limit`, `not_headless`, `terminal_in_use`, `no_terminal`, `io`, `unsupported_operation` | the runtime rejected the operation; each is the snake_case name of a `termite::Error` variant |
+| `invalid_argument`, `invalid_handle`, `buffer_too_small`, `invalid_utf8`, `unsupported`, `panic`, `closed`, `terminal_error`, `queue_full` | an argument the C function checks, or the status itself when there is no more to say; `panic` carries the panic message |
+
+`status`, `kind` and `op` are frozen, and a later minor may add kinds:
+treat an unknown kind like its status. The message text is not frozen,
+and a later minor may add keys.
+
+The bindings read the detail after every failed session call, so their
+errors explain themselves: Python sets `TermiteError.details` and
+`message`, Go returns a `*termite.ErrorDetail` that wraps the
+`termite.Error` code, C++ fills `termite::Error::op`, `detail` and
+`what()`, and Lua adds `op` and `detail` to the error table and its
+`message`. A rejected request reads `Termite error 1 (invalid argument)
+in submit: unknown variant ...` in every language.
 
 ## Discover document features
 
@@ -348,6 +405,7 @@ each such name and the ABI minor that first supported it.
 | `timer_continue` | 1.148 | the `continue` timer control |
 | `choice_mode_names` | 1.149 | `commit_on_move`, `sticky` and the default modes in `widget_state` |
 | `protocol_warnings` | 1.149 | the `protocol` inspector event for ignored request keys |
+| `error_details` | 1.150 | `termite_last_error` and the error details of every binding |
 
 Every user-visible feature since ABI 1.64 has a name, so a client can
 test for it by name instead of comparing ABI minors; ABI 1.100 added the

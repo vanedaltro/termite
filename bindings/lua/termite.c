@@ -76,23 +76,182 @@ static const char *status_text(TermiteStatus status) {
 }
 
 /* Raise the error table {status = code, message = text}, whose __tostring
- * returns the message: "Termite error 3 (wrong thread)", plus ": detail"
- * when detail is not NULL. The message text is not part of the contract. */
-static int raise_status(lua_State *lua, TermiteStatus status, const char *detail) {
-    lua_createtable(lua, 0, 2);
+ * returns the message: "Termite error 3 (wrong thread)", plus " in op" when
+ * op is not NULL and ": detail" when detail is not NULL. A non-NULL op and
+ * detail are also the table's op and detail fields. The message text is not
+ * part of the contract. */
+static int raise_error(lua_State *lua, TermiteStatus status, const char *op, const char *detail) {
+    lua_createtable(lua, 0, 4);
     lua_pushinteger(lua, status);
     lua_setfield(lua, -2, "status");
-    if (detail)
-        lua_pushfstring(lua, "Termite error %d (%s): %s", (int)status, status_text(status), detail);
-    else
-        lua_pushfstring(lua, "Termite error %d (%s)", (int)status, status_text(status));
+    luaL_Buffer message;
+    luaL_buffinit(lua, &message);
+    lua_pushfstring(lua, "Termite error %d (%s)", (int)status, status_text(status));
+    luaL_addvalue(&message);
+    if (op) {
+        luaL_addstring(&message, " in ");
+        luaL_addstring(&message, op);
+    }
+    if (detail) {
+        luaL_addstring(&message, ": ");
+        luaL_addstring(&message, detail);
+    }
+    luaL_pushresult(&message);
     lua_setfield(lua, -2, "message");
+    if (op) {
+        lua_pushstring(lua, op);
+        lua_setfield(lua, -2, "op");
+    }
+    if (detail) {
+        lua_pushstring(lua, detail);
+        lua_setfield(lua, -2, "detail");
+    }
     luaL_setmetatable(lua, ERROR_METATABLE);
     return lua_error(lua);
 }
 
+static int raise_status(lua_State *lua, TermiteStatus status, const char *detail) {
+    return raise_error(lua, status, NULL, detail);
+}
+
+/* Check a status that has no detail, such as termite_wake's. */
 static int check(lua_State *lua, TermiteStatus status) {
     return status == TERMITE_OK ? 0 : raise_status(lua, status, NULL);
+}
+
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static int json_hex(const char *text, size_t length, size_t *at, unsigned long *code) {
+    if (length - *at < 4) return 0;
+    *code = 0;
+    for (size_t end = *at + 4; *at < end; ++*at) {
+        int digit = hex_digit(text[*at]);
+        if (digit < 0) return 0;
+        *code = *code * 16 + (unsigned long)digit;
+    }
+    return 1;
+}
+
+/* Decode the JSON string at text[*at] in place: the decoded bytes, never
+ * longer than the escaped ones, start at *start and *end is past them.
+ * *at moves past the closing quote. Returns 0 on malformed input. */
+static int json_string(char *text, size_t length, size_t *at, size_t *start, size_t *end) {
+    if (*at >= length || text[*at] != '"') return 0;
+    size_t out = *start = ++*at;
+    while (*at < length) {
+        char c = text[(*at)++];
+        if (c == '"') {
+            *end = out;
+            return 1;
+        }
+        if (c != '\\') {
+            text[out++] = c;
+            continue;
+        }
+        if (*at >= length) return 0;
+        char escape = text[(*at)++];
+        switch (escape) {
+        case '"': case '\\': case '/': text[out++] = escape; break;
+        case 'b': text[out++] = '\b'; break;
+        case 'f': text[out++] = '\f'; break;
+        case 'n': text[out++] = '\n'; break;
+        case 'r': text[out++] = '\r'; break;
+        case 't': text[out++] = '\t'; break;
+        case 'u': {
+            unsigned long code = 0, low = 0;
+            if (!json_hex(text, length, at, &code)) return 0;
+            if (code >= 0xD800 && code < 0xDC00 && length - *at >= 2 && text[*at] == '\\' &&
+                text[*at + 1] == 'u') {
+                *at += 2;
+                if (!json_hex(text, length, at, &low) || low < 0xDC00 || low > 0xDFFF) return 0;
+                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+            }
+            if (code < 0x80) {
+                text[out++] = (char)code;
+            } else if (code < 0x800) {
+                text[out++] = (char)(0xC0 | code >> 6);
+                text[out++] = (char)(0x80 | (code & 0x3F));
+            } else if (code < 0x10000) {
+                text[out++] = (char)(0xE0 | code >> 12);
+                text[out++] = (char)(0x80 | (code >> 6 & 0x3F));
+                text[out++] = (char)(0x80 | (code & 0x3F));
+            } else {
+                text[out++] = (char)(0xF0 | code >> 18);
+                text[out++] = (char)(0x80 | (code >> 12 & 0x3F));
+                text[out++] = (char)(0x80 | (code >> 6 & 0x3F));
+                text[out++] = (char)(0x80 | (code & 0x3F));
+            }
+            break;
+        }
+        default: return 0;
+        }
+    }
+    return 0;
+}
+
+static void json_space(const char *text, size_t length, size_t *at) {
+    while (*at < length && (text[*at] == ' ' || text[*at] == '\n' || text[*at] == '\r' ||
+                            text[*at] == '\t'))
+        ++*at;
+}
+
+/* Find op and message in a termite_last_error object, a flat JSON object
+ * whose values are strings, numbers or null, decoding them in place and
+ * terminating each with a NUL. Returns 0 on malformed input. */
+static int parse_last_error(char *text, size_t length, const char **op, const char **message) {
+    size_t at = 0;
+    json_space(text, length, &at);
+    if (at >= length || text[at++] != '{') return 0;
+    for (;;) {
+        json_space(text, length, &at);
+        if (at < length && text[at] == '}') return 1;
+        size_t key_start, key_end, value_start, value_end;
+        if (!json_string(text, length, &at, &key_start, &key_end)) return 0;
+        json_space(text, length, &at);
+        if (at >= length || text[at++] != ':') return 0;
+        json_space(text, length, &at);
+        if (at < length && text[at] == '"') {
+            if (!json_string(text, length, &at, &value_start, &value_end)) return 0;
+            const char *key = text + key_start;
+            size_t key_length = key_end - key_start;
+            const char **field = key_length == 2 && memcmp(key, "op", 2) == 0 ? op
+                                 : key_length == 7 && memcmp(key, "message", 7) == 0 ? message
+                                                                                     : NULL;
+            /* The closing quote's byte, at or after value_end, takes the NUL. */
+            text[value_end] = '\0';
+            if (field) *field = text + value_start;
+        } else {
+            while (at < length && text[at] != ',' && text[at] != '}') ++at;
+        }
+        json_space(text, length, &at);
+        if (at < length && text[at] == ',') {
+            ++at;
+            continue;
+        }
+        return at < length && text[at] == '}';
+    }
+}
+
+/* Check a status of a call on handle, raising the error table with the
+ * library's detail (termite_last_error, ABI 1.150): of the last call on the
+ * session, or of this thread's open or close for handle 0. */
+static int check_on(lua_State *lua, TermiteHandle handle, TermiteStatus status) {
+    if (status == TERMITE_OK) return 0;
+    size_t length = 0;
+    if ((termite_abi_version() & 0xFFFF) < 150 ||
+        termite_last_error(handle, NULL, 0, &length) != TERMITE_OK || length == 0)
+        return raise_status(lua, status, NULL);
+    char *text = lua_newuserdatauv(lua, length, 0);
+    const char *op = NULL, *message = NULL;
+    if (termite_last_error(handle, (uint8_t *)text, length, &length) != TERMITE_OK ||
+        !parse_last_error(text, length, &op, &message))
+        return raise_status(lua, status, NULL);
+    return raise_error(lua, status, op, message);
 }
 
 static int error_string(lua_State *lua) {
@@ -126,7 +285,7 @@ static int open_session(lua_State *lua) {
     TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
     *handle = 0;
     luaL_setmetatable(lua, SESSION);
-    check(lua, termite_open(headless, columns, rows, handle));
+    check_on(lua, 0, termite_open(headless, columns, rows, handle));
     return 1;
 }
 
@@ -138,7 +297,7 @@ static int open_options(lua_State *lua) {
     TermiteHandle *handle = lua_newuserdatauv(lua, sizeof *handle, 0);
     *handle = 0;
     luaL_setmetatable(lua, SESSION);
-    check(lua, termite_open_with_options((const uint8_t *)input, length, handle));
+    check_on(lua, 0, termite_open_with_options((const uint8_t *)input, length, handle));
     return 1;
 }
 
@@ -147,7 +306,8 @@ static int close_session(lua_State *lua) {
     if (*handle == 0) return 0;
     TermiteStatus status = termite_close(*handle);
     if (status != TERMITE_WRONG_THREAD) *handle = 0;
-    return check(lua, status);
+    /* A released handle's detail is the thread's (handle 0). */
+    return check_on(lua, *handle, status);
 }
 
 static int collect_session(lua_State *lua) {
@@ -221,7 +381,7 @@ static int submit(lua_State *lua) {
         read_node(lua, &nodes[index]);
         lua_pop(lua, 1);
     }
-    return check(lua, termite_submit(handle, nodes, (uint32_t)length));
+    return check_on(lua, handle, termite_submit(handle, nodes, (uint32_t)length));
 }
 
 /* session:inject(kind[, columns, rows]): the size defaults to 0 by 0. */
@@ -230,14 +390,14 @@ static int inject(lua_State *lua) {
     uint32_t kind = (uint32_t)unsigned_arg(lua, 2, UINT32_MAX);
     uint16_t columns = (uint16_t)optional_unsigned_arg(lua, 3, UINT16_MAX);
     uint16_t rows = (uint16_t)optional_unsigned_arg(lua, 4, UINT16_MAX);
-    return check(lua, termite_inject(handle, kind, columns, rows));
+    return check_on(lua, handle, termite_inject(handle, kind, columns, rows));
 }
 
 static int poll(lua_State *lua) {
     TermiteHandle handle = *session(lua);
     uint32_t timeout = (uint32_t)unsigned_arg(lua, 2, UINT32_MAX);
     TermiteEvent event;
-    check(lua, termite_poll(handle, timeout, &event));
+    check_on(lua, handle, termite_poll(handle, timeout, &event));
     lua_pushinteger(lua, event.kind);
     lua_pushinteger(lua, (lua_Integer)event.action);
     lua_pushinteger(lua, event.columns);
@@ -245,15 +405,18 @@ static int poll(lua_State *lua) {
     return 4;
 }
 
-static int draw(lua_State *lua) { return check(lua, termite_draw(*session(lua))); }
+static int draw(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
+    return check_on(lua, handle, termite_draw(handle));
+}
 
 static int snapshot(lua_State *lua) {
     TermiteHandle handle = *session(lua);
     size_t length = 0;
-    check(lua, termite_snapshot(handle, NULL, 0, &length));
+    check_on(lua, handle, termite_snapshot(handle, NULL, 0, &length));
     luaL_Buffer buffer;
     char *data = luaL_buffinitsize(lua, &buffer, length);
-    check(lua, termite_snapshot(handle, (uint8_t *)data, length, &length));
+    check_on(lua, handle, termite_snapshot(handle, (uint8_t *)data, length, &length));
     luaL_pushresultsize(&buffer, length);
     return 1;
 }
@@ -265,10 +428,10 @@ static int snapshot_attributed(lua_State *lua) {
     if ((termite_capabilities() & TERMITE_CAP_ATTRIBUTED_SNAPSHOT) == 0)
         return raise_status(lua, TERMITE_UNSUPPORTED, "Termite library lacks attributed snapshots");
     size_t length = 0;
-    check(lua, termite_snapshot_attributed(handle, NULL, 0, &length));
+    check_on(lua, handle, termite_snapshot_attributed(handle, NULL, 0, &length));
     luaL_Buffer buffer;
     char *data = luaL_buffinitsize(lua, &buffer, length);
-    check(lua, termite_snapshot_attributed(handle, (uint8_t *)data, length, &length));
+    check_on(lua, handle, termite_snapshot_attributed(handle, (uint8_t *)data, length, &length));
     luaL_pushresultsize(&buffer, length);
     return 1;
 }
@@ -279,11 +442,11 @@ static int runtime_document(lua_State *lua) {
     const char *input = luaL_checklstring(lua, 2, &length);
     if ((termite_capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
         return raise_status(lua, TERMITE_UNSUPPORTED, "Termite library lacks dashboard document support");
-    check(lua, termite_runtime(handle, (const uint8_t *)input, length));
-    check(lua, termite_runtime_reply(handle, NULL, 0, &length));
+    check_on(lua, handle, termite_runtime(handle, (const uint8_t *)input, length));
+    check_on(lua, handle, termite_runtime_reply(handle, NULL, 0, &length));
     luaL_Buffer buffer;
     char *reply = luaL_buffinitsize(lua, &buffer, length);
-    check(lua, termite_runtime_reply(handle, (uint8_t *)reply, length, &length));
+    check_on(lua, handle, termite_runtime_reply(handle, (uint8_t *)reply, length, &length));
     luaL_pushresultsize(&buffer, length);
     return 1;
 }
@@ -299,7 +462,7 @@ static int register_syntax_grammar(lua_State *lua) {
     void *entry = lua_touserdata(lua, 3);
     TermiteSyntaxLanguage language;
     memcpy(&language, &entry, sizeof language);
-    check(lua, termite_register_syntax_grammar(handle, (const uint8_t *)name, length, language));
+    check_on(lua, handle, termite_register_syntax_grammar(handle, (const uint8_t *)name, length, language));
     return 0;
 }
 
@@ -307,15 +470,17 @@ static int register_syntax_grammar(lua_State *lua) {
  * integer waker id; termite.wake(id) and termite.post(id, tag[, payload])
  * may run on any thread (for example from another Lua state). */
 static int waker(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
     TermiteWaker id = 0;
-    check(lua, termite_waker(*session(lua), &id));
+    check_on(lua, handle, termite_waker(handle, &id));
     lua_pushinteger(lua, (lua_Integer)id);
     return 1;
 }
 
 static TermiteWaker session_waker(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
     TermiteWaker id = 0;
-    check(lua, termite_waker(*session(lua), &id));
+    check_on(lua, handle, termite_waker(handle, &id));
     return id;
 }
 
@@ -339,16 +504,18 @@ static int post_id(lua_State *lua) {
 }
 
 static int wait_handle(lua_State *lua) {
+    TermiteHandle owner = *session(lua);
     intptr_t handle = -1;
-    check(lua, termite_wait_handle(*session(lua), &handle));
+    check_on(lua, owner, termite_wait_handle(owner, &handle));
     lua_pushinteger(lua, (lua_Integer)handle);
     return 1;
 }
 
 /* Milliseconds until the session needs servicing, or nil. */
 static int next_deadline(lua_State *lua) {
+    TermiteHandle handle = *session(lua);
     int64_t milliseconds = -1;
-    check(lua, termite_next_deadline_ms(*session(lua), &milliseconds));
+    check_on(lua, handle, termite_next_deadline_ms(handle, &milliseconds));
     if (milliseconds < 0) lua_pushnil(lua);
     else lua_pushinteger(lua, (lua_Integer)milliseconds);
     return 1;
