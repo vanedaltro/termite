@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Literal, Optional, Sequence, Union
 
 from ..app._message import Message
 from ..app._widget import Widget
@@ -11,6 +11,10 @@ if TYPE_CHECKING:
     from typing_extensions import Unpack
 
     from ..app._accessibility import AccessibleOptions
+
+
+#: The ``orientation`` of :class:`Split` and :class:`Rule`.
+Orientation = Literal["horizontal", "vertical"]
 
 
 class Container(Widget):
@@ -36,7 +40,12 @@ class VerticalScroll(Vertical):
 
 
 class ScrollView(VerticalScroll):
-    """A scrolling column; alias of :class:`VerticalScroll`."""
+    """A scrolling column; another name for :class:`VerticalScroll`.
+
+    .. deprecated:: 0.6
+       Use :class:`VerticalScroll`. Textual's ``ScrollView`` is a different
+       widget (a base for content that draws itself), so 0.7 removes the name.
+    """
 
     DEFAULT_CSS = "ScrollView { overflow-y: auto; height: 1fr; }"
 
@@ -83,7 +92,7 @@ class Split(Widget):
             self.sizes = sizes
             self.collapsed = collapsed
 
-    def __init__(self, *children: Widget, orientation: str = "horizontal",
+    def __init__(self, *children: Widget, orientation: Orientation = "horizontal",
                  sizes: Optional[Sequence[Union[int, float, None]]] = None,
                  collapsible: bool = False, step: int = 1, name: Optional[str] = None,
                  id: Optional[str] = None, classes: Optional[str] = None,

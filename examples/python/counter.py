@@ -1,5 +1,5 @@
 import sys
-from termite_tui import EventKind, Input, Kind, Node, Session
+from termite_tui import EventKind, InputKind, Kind, Node, Session
 
 
 def view(count):
@@ -12,8 +12,8 @@ def view(count):
 
 def main():
     headless = "--headless" in sys.argv[1:]
-    replay = iter((Input.TAB, Input.ENTER, Input.RESIZE, Input.BACK_TAB,
-                   Input.ENTER, Input.BACK_TAB, Input.ESCAPE))
+    replay = iter((InputKind.TAB, InputKind.ENTER, InputKind.RESIZE, InputKind.BACK_TAB,
+                   InputKind.ENTER, InputKind.BACK_TAB, InputKind.ESCAPE))
     with Session(headless=headless, columns=16, rows=3) as session:
         count = 0
         session.submit(view(count))

@@ -17,8 +17,8 @@ from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import (
     Any, AsyncIterator, Awaitable, Callable, ClassVar, Deque, Dict, Generic, Iterable,
-    Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple, Type, TypeVar, Union, cast,
-    overload, TYPE_CHECKING,
+    Iterator, List, Literal, NamedTuple, Optional, Sequence, Set, Tuple, Type, TypeVar, Union,
+    cast, overload, TYPE_CHECKING,
 )
 
 from ._binding import Binding, key_name, make_bindings, parse_key
@@ -34,6 +34,8 @@ from ._widget import (
 from ._worker import WorkerManager
 
 if TYPE_CHECKING:
+    from .. import SessionOptions
+    from ..testing import ComposePhase, UpdateMode
     from ._pilot import Pilot
 
 
@@ -153,8 +155,15 @@ class Command(NamedTuple):
     action: str
 
 
+#: The ``severity`` of :meth:`App.notify`.
+Severity = Literal["information", "warning", "error"]
+
+
 class Timer:
-    """A session-clock timer created by ``set_interval`` or ``set_timer``."""
+    """A session-clock timer created by ``set_interval`` or ``set_timer``.
+
+    Create timers only through those methods; the constructor is internal.
+    """
 
     def __init__(self, owner: Widget, interval: float, callback: Optional[Callable[..., Any]], *,
                  repeat: Optional[int], repeating: bool, pause: bool,
@@ -297,6 +306,8 @@ class App(DOMNode, Generic[R]):
         self._call_later: List[Tuple[DOMNode, Callable[..., Any], Tuple[Any, ...],
                                      Dict[str, Any]]] = []
         self._refresh_queue: Dict[int, Widget] = {}
+        # Widget operations waiting until pending changes reach the runtime.
+        self._after_flush: List[Callable[[], None]] = []
         self._pending_mounts: List[Widget] = []
         self._timers: Dict[int, Timer] = {}
         self._focus_request: Optional[Tuple[Optional[Widget]]] = None
@@ -797,6 +808,7 @@ class App(DOMNode, Generic[R]):
             self._running = False
             self._driver = None
             self._screen_stack = []
+            self._after_flush = []
             self._release_thread_calls()
             driver.close()
 
@@ -868,8 +880,8 @@ class App(DOMNode, Generic[R]):
                  screen_reader: bool = False) -> Iterator["AppPilot"]:
         """Mount the app headless and yield a :class:`AppPilot` to drive it from tests.
 
-        The session clock moves only through ``pilot.advance(ms)``, so timers
-        are deterministic. ``screen_reader=True`` runs it in the
+        The session clock moves only through ``pilot.advance(seconds)``, so
+        timers are deterministic. ``screen_reader=True`` runs it in the
         screen-reader mode.
         """
         session = _open_session(True, size, screen_reader, False)
@@ -941,6 +953,7 @@ class App(DOMNode, Generic[R]):
             self._running = False
             self._driver = None
             self._screen_stack = []
+            self._after_flush = []
             self._release_thread_calls()
             driver.close()
 
@@ -1195,6 +1208,10 @@ class App(DOMNode, Generic[R]):
                 changed = True
             if not changed:
                 break
+        while self._after_flush:
+            waiting, self._after_flush = self._after_flush, []
+            for action in waiting:
+                action()
         if self._focus_request is not None:
             (target,), self._focus_request = self._focus_request, None
             if target is None:
@@ -1620,7 +1637,7 @@ class App(DOMNode, Generic[R]):
 
     def action_notify(self, message: str, title: str = "", severity: str = "information") -> None:
         """The ``notify`` action: show a toast (see :meth:`notify`)."""
-        self.notify(message, title=title or None, severity=severity)
+        self.notify(message, title=title or None, severity=cast(Severity, severity))
 
     def action_focus(self, widget_id: str) -> None:
         """The ``focus`` action: focus the widget with id ``widget_id``."""
@@ -1779,7 +1796,7 @@ class App(DOMNode, Generic[R]):
             call.finish(error=RuntimeError("the app exited before running the callback"))
 
     def notify(self, message: str, *, title: Optional[str] = None,
-               severity: str = "information", timeout: Optional[float] = None) -> None:
+               severity: Severity = "information", timeout: Optional[float] = None) -> None:
         """Show a toast in the lower-right corner (``severity``: information, warning, error)."""
         fields: Dict[str, Any] = {"body": message, "severity": severity}
         if title:
@@ -1839,7 +1856,7 @@ def _open_session(headless: bool, size: Optional[Tuple[int, int]], screen_reader
                   host_preferences: bool) -> Any:
     """Open the app's session, with accessibility options only when asked for."""
     from .. import Session
-    accessibility: Dict[str, Any] = {}
+    accessibility: Dict[str, bool] = {}
     if screen_reader:
         accessibility["screen_reader"] = True
     if host_preferences:
@@ -1851,7 +1868,7 @@ def _open_session(headless: bool, size: Optional[Tuple[int, int]], screen_reader
         return Session(options={
             "backend": "memory", "viewport": {"kind": "headless", "columns": columns, "rows": rows},
             "input": _ALL_INPUT, "accessibility": accessibility})
-    options: Dict[str, Any] = {"backend": "crossterm", "viewport": {"kind": "fullscreen"},
+    options: SessionOptions = {"backend": "crossterm", "viewport": {"kind": "fullscreen"},
                                "input": {"mouse": True, "paste": True}}
     if accessibility:
         options["accessibility"] = accessibility
@@ -1859,30 +1876,40 @@ def _open_session(headless: bool, size: Optional[Tuple[int, int]], screen_reader
 
 
 class AppPilot:
-    """Drive a headless app from a test: each input runs the app's handlers."""
+    """Drive a headless app from a synchronous test: each input runs the app's handlers.
+
+    :meth:`App.headless` yields it. It has the method set of the asynchronous
+    :class:`~termite_tui.app.Pilot` that :meth:`App.run_test` yields, without
+    ``await``; the input methods return the routed replies.
+    """
 
     def __init__(self, app: App[Any], session: RuntimeSession) -> None:
-        from ..testing import Pilot
+        from ..testing import SessionPilot
 
         outer = self
 
-        class _Routed(Pilot):
+        class _Routed(SessionPilot):
             def send(self, interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]:
                 return outer.send(interaction)
 
-        self.app = app
+        self._app = app
         self.session = session
-        self._pilot: Pilot = _Routed(session=session)
+        self._pilot: SessionPilot = _Routed(session=session)
+
+    @property
+    def app(self) -> App[Any]:
+        """The app under test."""
+        return self._app
 
     def call(self, op: str, **fields: Any) -> Any:
         """Send one document request directly (bypassing the app)."""
         return self._pilot.call(op, **fields)
 
     def send(self, interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Inject one input and let the app handle it."""
+        """Inject one input and let the app handle it; ``None`` if it was refused."""
         if not self.call("inject_interaction", input=interaction)["accepted"]:
             return None
-        return self.app._step(0.0)
+        return self._app._step(0.0)
 
     def press(self, *keys: str) -> List[Optional[Dict[str, Any]]]:
         """Press keys given as Textual-style names: ``"q"``, ``"enter"``, ``"ctrl+p"``."""
@@ -1894,10 +1921,12 @@ class AppPilot:
         return routed
 
     def type(self, text: str) -> None:
-        """Type ``text`` one character at a time, as key presses."""
-        for character in text:
-            self.send({"kind": "key", "key": {"character": character}, "phase": "press",
-                       "modifiers": {}})
+        """Type ``text`` one grapheme cluster at a time: a one-character
+        cluster as its key, a longer one (an emoji sequence, a letter with
+        combining marks) as one ``text`` input."""
+        from ..testing import _typed_inputs
+        for interaction in _typed_inputs(text):
+            self.send(interaction)
 
     def paste(self, text: str) -> Optional[Dict[str, Any]]:
         """Paste ``text`` as one bracketed paste."""
@@ -1907,31 +1936,88 @@ class AppPilot:
         """Send committed text that no single key carries (an emoji, an input-method commit)."""
         return self.send({"kind": "text", "text": text})
 
-    def compose(self, phase: str, text: str = "", caret: Optional[int] = None,
+    def compose(self, phase: "ComposePhase", text: str = "", caret: Optional[int] = None,
                 ) -> Optional[Dict[str, Any]]:
-        """Send one input-method composition step (see ``termite_tui.testing.Pilot.compose``)."""
+        """Send one input-method composition step (see ``termite_tui.testing.SessionPilot.compose``)."""
         from ..testing import compose_input
         return self.send(compose_input(phase, text, caret))
 
-    def click(self, selector: Union[str, Widget]) -> None:
-        """Click the middle of a widget given by app selector or instance."""
-        widget = selector if isinstance(selector, Widget) else self.app.query_one(selector)
-        if widget._key is None:
-            raise LookupError(f"{widget!r} is not mounted")
-        self._pilot.click_key(widget._key)
+    def _point(self, target: Union[str, Widget, None],
+               offset: Tuple[int, int]) -> Tuple[int, int]:
+        if target is None:
+            return offset
+        key = _mounted_key(self._app, target)
+        if offset != (0, 0):
+            for entry in self.call("inspect")["geometry"]:
+                if entry["key"] == key:
+                    x, y = entry["bounds"][0], entry["bounds"][1]
+                    return x + offset[0], y + offset[1]
+            raise LookupError(f"{target!r} is not visible")
+        return self._pilot.click_point(key)
+
+    def click(self, target: Union[str, Widget, None] = None,
+              offset: Tuple[int, int] = (0, 0)) -> None:
+        """Click a widget (an app selector such as ``"#inc"``, or an instance).
+
+        Without ``offset`` the middle of the widget is clicked; with it, the
+        cell ``offset`` from its top-left corner. With no target, ``offset``
+        is a screen cell.
+        """
+        column, row = self._point(target, offset)
+        for pointer in ({"down": "left"}, {"up": "left"}):
+            self.send({"kind": "pointer", "column": column, "row": row, "pointer": pointer})
+
+    def hover(self, target: Union[str, Widget, None] = None,
+              offset: Tuple[int, int] = (0, 0)) -> None:
+        """Move the pointer over a widget (see :meth:`click` for the arguments)."""
+        column, row = self._point(target, offset)
+        self.send({"kind": "pointer", "column": column, "row": row, "pointer": "move"})
 
     def resize(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
         """Resize the headless terminal to ``columns`` by ``rows``."""
         return self.send({"kind": "resize", "columns": columns, "rows": rows})
 
+    def resize_terminal(self, columns: int, rows: int) -> Optional[Dict[str, Any]]:
+        """Textual's name for :meth:`resize`."""
+        return self.resize(columns, rows)
+
     def advance(self, seconds: float) -> None:
         """Move the session clock forward and run the timers that fell due."""
         self.call("advance_clock", millis=int(round(seconds * 1000)))
-        self.app._process(None)
+        self._app._process(None)
 
-    def pause(self) -> None:
-        """Handle everything that is queued without new input."""
-        self.app._process(None)
+    def pause(self, delay: Optional[float] = None) -> None:
+        """Handle everything that is queued, after waiting ``delay`` real seconds if given."""
+        if delay:
+            time.sleep(delay)
+        self._app._process(None)
+
+    def wait_until(self, predicate: Callable[[], bool], *, timeout: float = 10.0,
+                   interval: float = 0.005) -> None:
+        """Let the app run until ``predicate()`` is true; raise ``TimeoutError`` after ``timeout``.
+
+        Use it instead of fixed sleeps when a test waits for work on other
+        threads, such as ``thread=True`` workers.
+        """
+        deadline = time.monotonic() + timeout
+        while True:
+            self._app._process(None)
+            if predicate():
+                return
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"the condition was not met within {timeout} seconds")
+            time.sleep(interval)
+
+    def wait_for_workers(self, *, timeout: float = 10.0) -> None:
+        """Wait until every running worker has finished, then let the app handle the results."""
+        self.wait_until(lambda: not any(worker.is_started for worker in self._app.workers),
+                        timeout=timeout)
+        self._app._process(None)
+
+    def exit(self, result: Any = None) -> None:
+        """Exit the app with ``result``; :meth:`App.headless` shuts it down when the block ends."""
+        self._app.exit(result)
+        self._app._process(None)
 
     def snapshot_text(self) -> str:
         """The current frame as snapshot text, with styles (see ``termite_tui.testing``)."""
@@ -1942,16 +2028,17 @@ class AppPilot:
         return self._pilot.screen_text()
 
     def assert_snapshot(self, name: str, *, directory: Optional[Union[str, Path]] = None,
-                        update: Optional[str] = None) -> None:
+                        update: Optional["UpdateMode"] = None) -> None:
         """Compare the current frame with the stored snapshot ``name`` (see the testing guide)."""
         from ..testing import check_snapshot
         check_snapshot(self._pilot, name, directory=directory, update=update, _depth=2)
 
     # Accessibility ------------------------------------------------------------------
 
-    def accessibility_tree(self, *, bounds: bool = False) -> Dict[str, Any]:
+    def accessibility_tree(self, *, root: Optional[int] = None,
+                           bounds: bool = False) -> Dict[str, Any]:
         """The accessibility tree of the active screen (see ``termite_tui.testing``)."""
-        return self._pilot.accessibility_tree(bounds=bounds)
+        return self._pilot.accessibility_tree(root=root, bounds=bounds)
 
     def accessibility_text(self, *, width: Optional[int] = None) -> str:
         """The linear rendering a screen reader hears."""
@@ -1961,9 +2048,9 @@ class AppPilot:
         """Tree changes and announcements since the previous call (the first starts them)."""
         return self._pilot.accessibility_events()
 
-    def accessible(self, selector: Union[str, Widget]) -> Dict[str, Any]:
+    def accessible(self, target: Union[str, Widget]) -> Dict[str, Any]:
         """The accessibility node of a widget (app selector or instance)."""
-        return self._pilot.accessible(_mounted_key(self.app, selector))
+        return self._pilot.accessible(_mounted_key(self._app, target))
 
     def screen_reader_transcript(self) -> List[Dict[str, str]]:
         """The screen-reader lines since the previous call (``headless(screen_reader=True)``)."""
@@ -1971,7 +2058,8 @@ class AppPilot:
 
     def assert_accessibility_snapshot(self, name: str, *,
                                       directory: Optional[Union[str, Path]] = None,
-                                      tree: bool = True, update: Optional[str] = None) -> None:
+                                      tree: bool = True,
+                                      update: Optional["UpdateMode"] = None) -> None:
         """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
         from ..testing import check_accessibility_snapshot
         check_accessibility_snapshot(self._pilot, name, directory=directory, tree=tree,

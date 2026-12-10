@@ -97,7 +97,7 @@ composition and the caret:
   both in all six languages.
 
 The binding helpers build these inputs: Python `Pilot.compose(phase,
-text, caret)` and `Pilot.text(text)` (in `termite_tui.testing` and the
+text, caret)` and `Pilot.text(text)` (`SessionPilot` in `termite_tui.testing`, and the
 `App.run_test` pilot, with `caret` as a character index) and the
 `preedit` property of `Input` and `TextArea`; Go `tui.Compose`,
 `tui.Text`, `App.Preedit` and the tuitest `Pilot.Compose` and

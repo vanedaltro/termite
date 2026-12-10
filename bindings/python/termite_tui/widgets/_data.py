@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from typing import (
-    TYPE_CHECKING, Any, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence, Tuple, TypeVar,
+    TYPE_CHECKING, Any, Callable, ClassVar, Dict, Generic, Iterable, List, Optional, Sequence,
+    Tuple, TypeVar,
 )
 
 from ..app._message import Message
-from ..app._widget import Widget
+from ..app._widget import MountError, Widget
+from ._containers import Orientation
 from ._controls import _Stateful
 
 if TYPE_CHECKING:
@@ -46,7 +48,7 @@ class Rule(Widget):
 
     _node_kind: ClassVar[str] = "rule"
 
-    def __init__(self, orientation: str = "horizontal", line_style: str = "solid", *,
+    def __init__(self, orientation: Orientation = "horizontal", line_style: str = "solid", *,
                  name: Optional[str] = None, id: Optional[str] = None,
                  classes: Optional[str] = None,
                  **accessibility: Unpack[AccessibleOptions]) -> None:
@@ -199,6 +201,10 @@ class MarkdownViewer(_Stateful):
             self._post(MarkdownViewer.LinkClicked(self, target["link"]))
 
 
+# Past the last line: the runtime clamps a log offset to its end.
+_LOG_END = 2**31 - 1
+
+
 class Log(Widget):
     """An append-only log (a ``log`` node).
 
@@ -219,7 +225,12 @@ class Log(Widget):
         self.rows = rows
         self._buffer: List[str] = []
         self._partial = ""
-        self.line_count = 0
+        self._line_count = 0
+
+    @property
+    def line_count(self) -> int:
+        """The number of complete lines written since the last :meth:`clear`."""
+        return self._line_count
 
     def write(self, text: str) -> "Log":
         """Write text; complete lines are shown, a trailing partial line waits."""
@@ -236,7 +247,7 @@ class Log(Widget):
     def write_lines(self, lines: Iterable[str]) -> "Log":
         """Append lines, scrolling to the end when ``auto_scroll`` is set; returns the log."""
         lines = [str(line) for line in lines]
-        self.line_count += len(lines)
+        self._line_count += len(lines)
         if self.is_mounted:
             self._call("append_log_lines", key=self._key, lines=lines,
                        scroll_end=self.auto_scroll)
@@ -248,10 +259,62 @@ class Log(Widget):
         """Remove every line; returns the log for chaining."""
         self._buffer = []
         self._partial = ""
-        self.line_count = 0
+        self._line_count = 0
         if self.is_mounted:
             self._call("clear_log", key=self._key)
         return self
+
+    def _scroll_log(self, x: Optional[int], y: Optional[int]) -> None:
+        def scroll(key: int) -> None:
+            if x is None or y is None:
+                current = self._call("widget_state", key=key)["scroll"]
+                fields = {"x": current[0] if x is None else x, "y": current[1] if y is None else y}
+            else:
+                fields = {"x": x, "y": y}
+            self._call("scroll_log", key=key, **fields)
+
+        self._when_synced(scroll)
+
+    def scroll_to(self, x: Optional[int] = None, y: Optional[int] = None, *,
+                  animate: bool = False, duration: Optional[float] = None,
+                  force: bool = False) -> None:
+        """Scroll the log to column ``x`` and line ``y``; an omitted axis stays where it is.
+
+        A log scrolls at once, so ``animate``, ``duration`` and ``force`` have
+        no effect. Scrolling back to the last line resumes following the tail
+        when ``auto_scroll`` is set.
+        """
+        self._scroll_log(None if x is None else max(0, int(x)),
+                         None if y is None else max(0, int(y)))
+
+    def scroll_relative(self, x: Optional[int] = None, y: Optional[int] = None, *,
+                        animate: bool = False, duration: Optional[float] = None,
+                        force: bool = False) -> None:
+        """Scroll the log by ``x`` columns and ``y`` lines (negative values go back)."""
+        def scroll(key: int) -> None:
+            current = self._call("widget_state", key=key)["scroll"]
+            self._call("scroll_log", key=key, x=max(0, current[0] + int(x or 0)),
+                       y=max(0, current[1] + int(y or 0)))
+
+        self._when_synced(scroll)
+
+    def scroll_home(self, *, animate: bool = False, duration: Optional[float] = None,
+                    force: bool = False) -> None:
+        """Scroll to the first line, which stops following the tail."""
+        self._scroll_log(0, 0)
+
+    def scroll_end(self, *, animate: bool = False, duration: Optional[float] = None,
+                   force: bool = False) -> None:
+        """Scroll to the last line, which resumes following the tail when ``auto_scroll`` is set."""
+        self._scroll_log(0, _LOG_END)
+
+    @property
+    def scroll_offset(self) -> Tuple[int, int]:
+        """The log's scroll offset as ``(column, line)``."""
+        if self._key is None or not self.is_mounted:
+            raise MountError(f"{self!r} is not mounted")
+        x, y = self._call("widget_state", key=self._key)["scroll"]
+        return int(x), int(y)
 
     def _on_mounted(self) -> None:
         if self._buffer:
@@ -487,6 +550,49 @@ class DataTable(_Stateful, Generic[T]):
             cells.append("")
         cells[index] = value
         self.refresh()
+
+    def sort(self, *columns: str, key: Optional[Callable[[Any], Any]] = None,
+             reverse: bool = False) -> "DataTable[T]":
+        """Sort the rows by the values in ``columns`` (column keys), in order of priority.
+
+        Without columns the rows sort by all their values. ``key`` receives
+        the value of the one column, or a tuple of the values of several, and
+        returns what to compare. The sort is stable; returns the table.
+        """
+        indexes = [self.columns.index(column) for column in columns]
+
+        def value(row: Dict[str, Any]) -> Any:
+            cells = row["cells"]
+            values = [cells[index] if index < len(cells) else None
+                      for index in (indexes or range(len(self._columns)))]
+            result: Any = values[0] if len(indexes) == 1 else tuple(values)
+            return key(result) if key is not None else result
+
+        self._rows.sort(key=value, reverse=reverse)
+        self.refresh()
+        return self
+
+    def move_cursor(self, *, row: Optional[int] = None, column: Optional[int] = None,
+                    animate: bool = False, scroll: bool = True) -> None:
+        """Move the cursor to the row and column indexes given; an omitted one stays.
+
+        ``scroll=False`` keeps the viewport where it is, and ``animate=True``
+        scrolls to the cursor over 200 ms of the session clock.
+        """
+        fields: Dict[str, Any] = {}
+        if row is not None:
+            if not 0 <= row < len(self._rows):
+                raise IndexError(f"row index {row} is out of range")
+            fields["row"] = self._rows[row]["id"]
+        if column is not None:
+            if not 0 <= column < len(self._columns):
+                raise IndexError(f"column index {column} is out of range")
+            fields["column"] = self._columns[column]["id"]
+        if not scroll:
+            fields["reveal"] = False
+        if animate:
+            fields["animate"] = True
+        self._when_synced(lambda key: self._call("move_table_cursor", key=key, **fields))
 
     def _node_fields(self) -> Dict[str, Any]:
         columns = []

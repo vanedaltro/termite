@@ -8,11 +8,11 @@ The expected screens match the native Rust tests in crates/termite/tests.
 """
 
 from termite_tui.authoring import bar_chart, column, heatmap, histogram
-from termite_tui.testing import Pilot
+from termite_tui.testing import SessionPilot
 
 
 def test_stacked_bars():
-    with Pilot(columns=24, rows=8) as pilot:
+    with SessionPilot(columns=24, rows=8) as pilot:
         pilot.call("submit", root=bar_chart(1, 8, [
             {"name": "cpu", "values": [3, 5.5, 2.25]},
             {"name": "mem", "values": [1, 2, 4]},
@@ -31,7 +31,7 @@ def test_stacked_bars():
 
 
 def test_histogram_reports_its_bins():
-    with Pilot(columns=20, rows=8) as pilot:
+    with SessionPilot(columns=20, rows=8) as pilot:
         pilot.call("submit", root=histogram(1, 8, [1, 2, 2.5, 3, 3.1, 3.2, 4, 4.5, 5, 9], bins=4))
         state = pilot.call("widget_state", key=1)
         assert state["edges"] == [1.0, 3.0, 5.0, 7.0, 9.0]
@@ -40,7 +40,7 @@ def test_histogram_reports_its_bins():
 
 
 def test_heatmap_shades_without_color():
-    with Pilot(columns=24, rows=5) as pilot:
+    with SessionPilot(columns=24, rows=5) as pilot:
         pilot.call("color_policy", no_color=True)
         pilot.call("submit", root=column(1, heatmap(
             2, [[0, 1, 2], [3, None, 5]], row_labels=["r1", "r2"], column_labels=["a", "b", "c"])))
@@ -54,7 +54,7 @@ def test_heatmap_shades_without_color():
 
 
 def test_calendar_preset():
-    with Pilot(columns=12, rows=8) as pilot:
+    with SessionPilot(columns=12, rows=8) as pilot:
         pilot.call("color_policy", no_color=True)
         pilot.call("submit", root=heatmap(
             1, calendar={"first_weekday": 2, "days": list(range(10))}, cell_width=1))

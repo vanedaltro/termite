@@ -1,4 +1,12 @@
-"""Python facade over Termite's versioned shared library."""
+"""Python facade over Termite's versioned shared library.
+
+The public names are those in ``__all__``. Names that start with an
+underscore and the imported standard-library modules are private.
+
+.. deprecated:: 0.6
+   ``Input``: use :class:`InputKind`, which no longer clashes with
+   ``termite_tui.widgets.Input``.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +18,13 @@ from pathlib import Path
 import os
 import sys
 import threading
-from typing import Any, Dict, List, Optional, Sequence, Union
+import warnings
+from typing import (
+    TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Sequence, TypedDict, Union,
+)
+
+#: The package version; the crates and the C library of a release share it.
+__version__ = "0.6.0"
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0
@@ -84,10 +98,31 @@ LOOP_WAIT_FD = 1 << 2
 LOOP_WAIT_HANDLE = 1 << 3
 LOOP_NEXT_DEADLINE = 1 << 4
 
-# Status codes with a meaning callers may want to test.
+# Status codes with a meaning callers may want to test (see :class:`Status`).
 STATUS_WRONG_THREAD = 3
 STATUS_CLOSED = 8
 STATUS_QUEUE_FULL = 11
+
+
+class Status(IntEnum):
+    """Every status code of the C ABI, as in :attr:`TermiteError.status`.
+
+    A code added in ABI 1.N is returned only by functions and operations
+    added in 1.N or later; treat any unknown nonzero code as a failure.
+    """
+
+    OK = 0
+    INVALID_ARGUMENT = 1
+    INVALID_HANDLE = 2
+    WRONG_THREAD = 3
+    BUFFER_TOO_SMALL = 4
+    INVALID_VIEW = 5
+    TERMINAL_ERROR = 6
+    PANIC = 7
+    CLOSED = 8
+    INVALID_UTF8 = 9
+    UNSUPPORTED = 10
+    QUEUE_FULL = 11
 
 
 class Kind(IntEnum):
@@ -99,8 +134,8 @@ class Kind(IntEnum):
     BUTTON = 4
 
 
-class Input(IntEnum):
-    """Inputs for :meth:`Session.inject`.
+class InputKind(IntEnum):
+    """Inputs for :meth:`Session.inject` (the C constants ``TERMITE_TAB`` and so on).
 
     ``RESIZE`` takes the new size and ``POINTER`` the clicked cell as columns and rows.
     """
@@ -184,12 +219,64 @@ class Posted:
         return None if self.payload is None else json.loads(self.payload)
 
 
-class TermiteError(RuntimeError):
-    """A status code from the C ABI other than success, in :attr:`status`."""
+def _status_name(status: int) -> str:
+    try:
+        return Status(status).name.lower().replace("_", " ")
+    except ValueError:
+        return "unknown status"
 
-    def __init__(self, status: int):
-        super().__init__(f"Termite error {status}")
+
+class TermiteError(RuntimeError):
+    """A failed call: the C ABI status code in :attr:`status`.
+
+    :attr:`op` names the document operation when the failure came from one,
+    and :attr:`message` carries the detail when one is known. The text of
+    the message is not part of the API; test :attr:`status` instead.
+    """
+
+    def __init__(self, status: int, op: Optional[str] = None,
+                 message: Optional[str] = None) -> None:
+        text = f"Termite error {status} ({_status_name(status)})"
+        if op:
+            text += f" in {op}"
+        if message:
+            text += f": {message}"
+        super().__init__(text)
         self.status = status
+        self.op = op
+        self.message = message
+
+
+class UnsupportedError(TermiteError):
+    """The loaded library lacks a feature or has another ABI major version.
+
+    Its :attr:`status` is :attr:`Status.UNSUPPORTED`. It is a
+    :class:`TermiteError`, so it is also a ``RuntimeError``.
+    """
+
+    def __init__(self, message: str, op: Optional[str] = None) -> None:
+        super().__init__(Status.UNSUPPORTED, op, message)
+
+
+class SupportsRuntime(Protocol):
+    """Anything that runs one JSON document request, such as a :class:`Session`."""
+
+    def runtime(self, request: str) -> str:
+        """Run one document request (JSON text) and return its JSON reply."""
+        ...
+
+
+class SessionOptions(TypedDict, total=False):
+    """The options mapping of ``Session(options=...)`` (transport options version 1).
+
+    Every key is optional; ``docs/transport-protocol.md`` describes the values.
+    """
+
+    backend: str
+    viewport: Dict[str, Any]
+    input: Dict[str, Any]
+    scrolling_regions: bool
+    accessibility: Dict[str, bool]
 
 
 class _Style(ct.Structure):
@@ -209,7 +296,11 @@ class _Event(ct.Structure):
                 ("columns", ct.c_uint16), ("rows", ct.c_uint16)]
 
 
-def _load() -> Any:
+_LIBRARIES: Dict[str, Any] = {}
+_LIBRARIES_LOCK = threading.Lock()
+
+
+def _library_path() -> str:
     if sys.platform == "win32":
         filename = "termite_ffi.dll"
     elif sys.platform == "darwin":
@@ -221,6 +312,21 @@ def _load() -> Any:
         # Windows resolves a relative DLL path against the search path, not
         # the working directory.
         path = os.path.abspath(path)
+    return path
+
+
+def _load() -> Any:
+    """The shared library, loaded once per path and then reused."""
+    path = _library_path()
+    with _LIBRARIES_LOCK:
+        lib = _LIBRARIES.get(path)
+        if lib is None:
+            lib = _open_library(path)
+            _LIBRARIES[path] = lib
+        return lib
+
+
+def _open_library(path: str) -> Any:
     lib: Any = ct.CDLL(path)
     signatures = {
         "abi_version": (ct.c_uint32, []),
@@ -238,7 +344,7 @@ def _load() -> Any:
         fn = getattr(lib, f"termite_{name}")
         fn.restype, fn.argtypes = result, args
     if lib.termite_abi_version() >> 16 != 1:
-        raise RuntimeError("Termite ABI major version must be 1")
+        raise UnsupportedError("Termite ABI major version must be 1")
     if lib.termite_abi_version() & 0xFFFF >= 1:
         lib.termite_capabilities.argtypes = []
         lib.termite_capabilities.restype = ct.c_uint64
@@ -251,6 +357,10 @@ def _load() -> Any:
         lib.termite_open_with_options.argtypes = [
             ct.c_char_p, ct.c_size_t, ct.POINTER(ct.c_uint64)]
         lib.termite_open_with_options.restype = ct.c_int32
+    if hasattr(lib, "termite_snapshot_attributed"):
+        lib.termite_snapshot_attributed.argtypes = [
+            ct.c_uint64, ct.c_void_p, ct.c_size_t, ct.POINTER(ct.c_size_t)]
+        lib.termite_snapshot_attributed.restype = ct.c_int32
     if hasattr(lib, "termite_event_loop_features"):
         loop = {
             "event_loop_features": (ct.c_uint64, []),
@@ -273,9 +383,24 @@ def event_loop_features() -> int:
     return int(query()) if query is not None else 0
 
 
-def _check(status: int) -> None:
+def abi_version() -> int:
+    """The loaded library's packed ABI version: the major in the high 16 bits.
+
+    Call it before opening a session to check for a feature, as with
+    :func:`capabilities`.
+    """
+    return int(_load().termite_abi_version())
+
+
+def capabilities() -> int:
+    """The loaded library's capability bits (the ``CAP_*`` constants), or 0 without any."""
+    query = getattr(_load(), "termite_capabilities", None)
+    return int(query()) if query is not None else 0
+
+
+def _check(status: int, op: Optional[str] = None) -> None:
     if status:
-        raise TermiteError(status)
+        raise TermiteError(status, op)
 
 
 def _unsigned(value: int, bits: int) -> int:
@@ -324,7 +449,7 @@ class Session:
     """Owner-thread terminal session with explicit or context-managed close."""
 
     def __init__(self, *, headless: bool = False, columns: int = 0, rows: int = 0,
-                 options: Optional[Dict[str, Any]] = None) -> None:
+                 options: Optional[SessionOptions] = None) -> None:
         self._lib = _load()
         handle = ct.c_uint64()
         if options is None:
@@ -334,7 +459,7 @@ class Session:
             if headless or columns or rows:
                 raise ValueError("pass session options or the legacy arguments")
             if not self.capabilities & CAP_TRANSPORT_OPTIONS:
-                raise RuntimeError("Termite library lacks transport options")
+                raise UnsupportedError("Termite library lacks transport options")
             data = json.dumps({"version": 1, "options": options}).encode("utf-8")
             _check(self._lib.termite_open_with_options(data, len(data), ct.byref(handle)))
         self._handle = handle.value
@@ -373,7 +498,7 @@ class Session:
                                          _unsigned(style.background, 32), style.bold))
         _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
 
-    def inject(self, kind: Input, columns: int = 0, rows: int = 0) -> None:
+    def inject(self, kind: InputKind, columns: int = 0, rows: int = 0) -> None:
         """Handle one input as if the terminal had sent it; read the outcome with :meth:`poll`."""
         _check(self._lib.termite_inject(self._handle, kind,
                                        _unsigned(columns, 16), _unsigned(rows, 16)))
@@ -397,6 +522,22 @@ class Session:
         _check(self._lib.termite_snapshot(self._handle, data, length, ct.byref(length)))
         return bytes(data)
 
+    def snapshot_attributed(self) -> bytes:
+        """The last drawn frame with text attributes (ABI 1.56; empty before the first draw).
+
+        The bytes use the attributed snapshot format of
+        ``docs/transport-protocol.md``. Raises :class:`UnsupportedError` on an
+        older library.
+        """
+        query = getattr(self._lib, "termite_snapshot_attributed", None)
+        if query is None:
+            raise UnsupportedError("Termite library lacks attributed snapshots")
+        length = ct.c_size_t()
+        _check(query(self._handle, None, 0, ct.byref(length)))
+        data = (ct.c_uint8 * length.value)()
+        _check(query(self._handle, data, length, ct.byref(length)))
+        return bytes(data)
+
     @property
     def capabilities(self) -> int:
         """The library's capability bits (the ``CAP_*`` constants), or 0 when it has none."""
@@ -409,19 +550,32 @@ class Session:
         return int(self._lib.termite_abi_version())
 
     def runtime(self, request: str) -> str:
-        """Execute one dashboard document and return its JSON reply."""
+        """Execute one document request (JSON text) and return its JSON reply."""
+        return self._runtime(request, None)
+
+    def _runtime(self, request: str, op: Optional[str]) -> str:
         if not self.capabilities & CAP_DASHBOARD_DOCUMENT:
-            raise RuntimeError("Termite library lacks dashboard document support")
+            raise UnsupportedError("Termite library lacks dashboard document support", op)
         data = request.encode("utf-8")
-        _check(self._lib.termite_runtime(self._handle, data, len(data)))
+        _check(self._lib.termite_runtime(self._handle, data, len(data)), op)
         length = ct.c_size_t()
-        _check(self._lib.termite_runtime_reply(self._handle, None, 0, ct.byref(length)))
+        _check(self._lib.termite_runtime_reply(self._handle, None, 0, ct.byref(length)), op)
         reply = (ct.c_uint8 * length.value)()
-        _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)))
+        _check(self._lib.termite_runtime_reply(self._handle, reply, length, ct.byref(length)),
+               op)
         return bytes(reply).decode("utf-8")
 
+    def call(self, op: str, **fields: Any) -> Any:
+        """Send one document operation with its fields and return the decoded reply.
+
+        ``session.call("query", selector=".error")`` is
+        ``json.loads(session.runtime('{"op": "query", "selector": ".error"}'))``.
+        A rejected request raises :class:`TermiteError` with :attr:`TermiteError.op` set.
+        """
+        return json.loads(self._runtime(json.dumps({"op": op, **fields}), op))
+
     def _request(self, op: str, **fields: Any) -> Any:
-        return json.loads(self.runtime(json.dumps({"op": op, **fields})))
+        return self.call(op, **fields)
 
     # Accessibility (ABI 1.140 and 1.146) --------------------------------------
 
@@ -430,11 +584,11 @@ class Session:
         self._request("announce", text=text, politeness="assertive" if assertive else "polite")
 
     def accessibility_tree(self, *, root: Optional[int] = None,
-                           bounds: bool = True) -> Dict[str, Any]:
+                           bounds: bool = False) -> Dict[str, Any]:
         """The active screen's accessibility tree: ``focus``, ``active`` and ``nodes``.
 
-        ``root`` limits it to one component's subtree; ``bounds=False``
-        leaves out cell bounds.
+        ``root`` limits it to one component's subtree; ``bounds=True`` adds
+        each node's cell bounds (the default leaves them out, as the pilots do).
         """
         fields: Dict[str, Any] = {} if bounds else {"bounds": False}
         if root is not None:
@@ -493,7 +647,7 @@ class Session:
             if self._waker is None:
                 waker = getattr(self._lib, "termite_waker", None)
                 if waker is None:
-                    raise RuntimeError("Termite library lacks cross-thread wakeups")
+                    raise UnsupportedError("Termite library lacks cross-thread wakeups")
                 output = ct.c_uint64()
                 _check(waker(self._handle, ct.byref(output)))
                 self._waker = Waker(self._lib, output.value)
@@ -509,7 +663,7 @@ class Session:
 
     def poll_posted(self) -> Optional[Posted]:
         """Read the oldest posted message on the owner thread, or None."""
-        reply = json.loads(self.runtime('{"op":"poll_posted"}'))
+        reply = self.call("poll_posted")
         if reply is None:
             return None
         return Posted(int(reply["tag"]), reply.get("payload"))
@@ -525,7 +679,7 @@ class Session:
         """
         query = getattr(self._lib, "termite_wait_handle", None)
         if query is None:
-            raise RuntimeError("Termite library lacks wait handles")
+            raise UnsupportedError("Termite library lacks wait handles")
         output = ct.c_ssize_t()
         _check(query(self._handle, ct.byref(output)))
         return int(output.value)
@@ -538,7 +692,7 @@ class Session:
         """
         query = getattr(self._lib, "termite_next_deadline_ms", None)
         if query is None:
-            raise RuntimeError("Termite library lacks deadlines")
+            raise UnsupportedError("Termite library lacks deadlines")
         output = ct.c_int64()
         _check(query(self._handle, ct.byref(output)))
         return None if output.value < 0 else output.value / 1000.0
@@ -552,7 +706,7 @@ class Session:
         """
         register = getattr(self._lib, "termite_register_syntax_grammar", None)
         if register is None:
-            raise RuntimeError("Termite library lacks syntax grammar registration")
+            raise UnsupportedError("Termite library lacks syntax grammar registration")
         register.argtypes = [ct.c_uint64, ct.c_char_p, ct.c_size_t, ct.c_void_p]
         register.restype = ct.c_int32
         address = language if isinstance(language, int) else ct.cast(language, ct.c_void_p).value
@@ -563,3 +717,43 @@ class Session:
 
 
 from .capture import OutputCapture, capture_output  # noqa: E402
+
+if TYPE_CHECKING:
+    #: Deprecated since 0.6: use :class:`InputKind`.
+    Input = InputKind
+else:
+    def __getattr__(name: str) -> Any:
+        if name == "Input":
+            warnings.warn("termite_tui.Input is deprecated since 0.6 and will be removed in "
+                          "0.7; use termite_tui.InputKind", DeprecationWarning, stacklevel=2)
+            return InputKind
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+__all__ = [
+    "CAP_ATTRIBUTED_SNAPSHOT", "CAP_ATTRIBUTED_TEXT", "CAP_BORDER_CAPTIONS",
+    "CAP_CALENDAR_EVENTS", "CAP_CALENDAR_PRESENTATION", "CAP_COMPONENT_QUERIES",
+    "CAP_CONTENT_DOCUMENT", "CAP_DASHBOARD_DOCUMENT", "CAP_FIELD_VALIDATORS",
+    "CAP_FOCUS_EVENTS", "CAP_FOOTER_ACTIONS", "CAP_FORCE_SCROLL", "CAP_HELP_PANELS",
+    "CAP_HOST_VALIDATORS", "CAP_INPUT_TEMPLATES", "CAP_INTERACTION_DOCUMENT",
+    "CAP_LINE_GAUGE", "CAP_LOG_ANIMATED_SCROLL", "CAP_LOG_DEFERRED_WRITES",
+    "CAP_LOG_HIGHLIGHT_RULES", "CAP_LOG_LINE_LIMIT", "CAP_LOG_OPERATIONS",
+    "CAP_LOG_RENDERABLE", "CAP_LOG_REPR_HIGHLIGHT", "CAP_LOG_TEXT_FORMAT",
+    "CAP_LOG_WIDTH_OPTIONS", "CAP_LOG_WRAP", "CAP_LOG_WRITE_SCROLL", "CAP_MESSAGE_ROUTING",
+    "CAP_OUTPUT_ROUTING", "CAP_PATTERN_VALIDATORS", "CAP_POINTER_BOUNDARIES",
+    "CAP_POINTER_SHAPES", "CAP_REACTIVE_REFRESH", "CAP_REACTIVE_STATE", "CAP_SCREEN_MODES",
+    "CAP_SCROLLBARS", "CAP_SCROLLBAR_INTERACTION", "CAP_SCROLLBAR_STYLESHEET",
+    "CAP_SCROLL_REGIONS", "CAP_SESSION_SUBTITLE", "CAP_SPARKLINE_PRESENTATION",
+    "CAP_STYLED_TABLE_CELLS", "CAP_TABLE_ANIMATED_REVEAL", "CAP_TABLE_CELL_GEOMETRY",
+    "CAP_TABLE_CLICK_ACTIVATION", "CAP_TABLE_CURSOR_MOVEMENT", "CAP_TABLE_CURSOR_STYLE",
+    "CAP_TABLE_LABELS", "CAP_TABLE_ROW_HEIGHTS", "CAP_TABLE_ROW_STYLES",
+    "CAP_TABLE_SORT_AND_WIDTHS", "CAP_TAB_STRIP", "CAP_TERMINAL_SUSPENSION",
+    "CAP_THEME_PALETTES", "CAP_TIMER_CONTROL", "CAP_TIMER_DIAGNOSTICS",
+    "CAP_TIMER_MISSED_TICKS", "CAP_TRANSPORT_OPTIONS", "CAP_VALIDATION_EVENTS",
+    "CAP_WORKER_GROUPS", "CAP_WORKER_PROGRESS", "CAP_WORKER_STATES",
+    "Event", "EventKind", "InputKind", "Kind", "LOOP_NEXT_DEADLINE", "LOOP_POST",
+    "LOOP_WAIT_FD", "LOOP_WAIT_HANDLE", "LOOP_WAKE", "Node", "OutputCapture", "Posted",
+    "STATUS_CLOSED", "STATUS_QUEUE_FULL", "STATUS_WRONG_THREAD", "Session", "SessionOptions",
+    "Status", "Style", "SupportsRuntime", "TermiteError", "UnsupportedError", "Waker",
+    "abi_version", "capabilities", "capture_output", "event_loop_features",
+]

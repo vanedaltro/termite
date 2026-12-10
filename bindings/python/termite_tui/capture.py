@@ -10,6 +10,8 @@ import sys
 import threading
 from typing import Any, Deque, Dict, Iterator, Literal, Optional, TextIO, Tuple
 
+__all__ = ["OutputCapture", "capture_output"]
+
 _RECORD_BYTES = 16 * 1024
 
 
@@ -132,9 +134,13 @@ class OutputCapture:
     def _submit(self, name: str, text: str) -> None:
         if not self.session._handle:
             raise BrokenPipeError(errno.EPIPE, "the Termite session is closed")
+        call = getattr(self.session, "call", None)
         for record in _records(text):
-            self.session.runtime(json.dumps({"op": "write_output", "stream": name,
-                                             "text": record}))
+            if call is not None:
+                call("write_output", stream=name, text=record)
+            else:
+                self.session.runtime(json.dumps({"op": "write_output", "stream": name,
+                                                 "text": record}))
 
 
 def capture_output(session: Any, *, stdout: bool = True, stderr: bool = True,

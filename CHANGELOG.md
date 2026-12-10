@@ -77,6 +77,37 @@ operations, so clients built against an older 1.x ABI keep working.
   due at once. A timer created paused starts its initial delay on
   `continue`, as on `resume`. Rust exposes `TimerControl::Continue`; the
   `timer-continue` replay checks it in all six languages.
+- Python API for 1.0 (the `prepare-1-0-api` change). Every public module
+  (`termite_tui`, `app`, `widgets`, `testing`, `authoring` and `capture`)
+  lists its surface in `__all__`, and `tests/python/test_public_api.py`
+  fails when a public name is missing from it. New in `termite_tui`:
+  `__version__`; module-level `abi_version()` and `capabilities()`, which
+  work before a session opens (the library is now loaded once and reused);
+  `Session.call(op, **fields)`, which sends one document operation and
+  decodes the reply; `Session.snapshot_attributed()`, which wraps
+  `termite_snapshot_attributed` (ABI 1.56); a `Status` enum with every C
+  status code; `UnsupportedError`; `TermiteError.op` and
+  `TermiteError.message`; `InputKind`; the `SessionOptions` `TypedDict`;
+  and the `SupportsRuntime` protocol. `Literal` aliases type the parameters
+  with fixed values: `app.Severity`, `widgets.ButtonVariant`, `InputType`
+  and `Orientation`, and `testing.UpdateMode` and `ComposePhase`. The
+  stability policy now covers the six modules, and any documented `str`
+  parameter may be narrowed to a `Literal` in a minor release.
+- Python scrolling and table methods: Textual's `scroll_to`,
+  `scroll_relative`, `scroll_home`, `scroll_end`, `scroll_visible` and
+  `scroll_offset` on widgets, which work on scrolling containers. `Log` has
+  the same methods. `DataTable` gains `move_cursor(row=, column=)` and
+  `sort(*columns, key=, reverse=)`. `Widget.runtime_key` is the read-only
+  key of a mounted widget's node. The repository's tests and the Python
+  benchmark app no longer use private attributes.
+- Python pilots: `termite_tui.testing.SessionPilot` (the session pilot that
+  was named `Pilot`) presses several keys given as Textual names
+  (`press("shift+tab")`) and its `advance` takes seconds. The synchronous
+  `AppPilot` of `App.headless()` has the asynchronous pilot's method set:
+  `hover`, `exit`, `wait_until`, `wait_for_workers`, `click` with a
+  `target` and `offset`, `pause(delay)` and grapheme-cluster `type`. Every
+  pilot has `resize_terminal` and `accessibility_tree(root=)`.
+  `docs/python-apps.md` has a "Differences from Textual" table.
 - Constructors and chainable setters for the Rust option and presentation
   structs (1.0 API review, API-01 and API-02): `SessionOptions::new()` with
   `with_backend`, `with_viewport`, `with_input`, `with_scrolling_regions`
@@ -147,6 +178,42 @@ operations, so clients built against an older 1.x ABI keep working.
   including the C status codes, node, input and event kinds, `termite_close`,
   `termite_inject`, `termite_poll` and `termite_draw`. Go's capability
   constants are grouped in one documented block. No behaviour or ABI change.
+- Python, breaking: `Session.accessibility_tree()` now leaves out cell
+  bounds by default, like the pilots and `testing.accessibility_tree`.
+  Migration: pass `bounds=True` where the bounds are read.
+- Python, breaking: `Log.line_count` is read-only. Migration: write or
+  `clear()` the log instead of assigning the count.
+- Python, breaking: `reactive.stored(obj)` is now the private `_stored`. It
+  was an implementation detail of the descriptor. Migration: read the
+  attribute instead.
+- Python, breaking for type-checked code: `App.notify(severity=)`, Button
+  `variant`, Input `type`, Split and Rule `orientation`, the snapshot
+  `update` modes and `compose(phase)` take `Literal` types, and
+  `Session(options=)` takes `SessionOptions`. `mypy --strict` now rejects a
+  plain `str` or `Dict[str, Any]` variable there. Migration: annotate the
+  variable with the alias, such as `severity: Severity = "error"`.
+- Python: errors read `Termite error 3 (wrong thread)`, plus `in OP` when
+  `Session.call` sent the operation. A missing feature or an ABI major
+  mismatch raises `UnsupportedError` (status 10) instead of a plain
+  `RuntimeError`. It is still a `RuntimeError`, so existing handlers catch
+  it.
+### Deprecated
+
+- Python: `termite_tui.Input`, removed in 0.7. Use `InputKind`, which does
+  not clash with `termite_tui.widgets.Input`.
+- Python: `termite_tui.testing.Pilot`, removed in 0.7. Use `SessionPilot`,
+  whose `advance(seconds)` takes seconds. The deprecated name keeps its
+  millisecond `advance`, so existing tests run unchanged. The `shift`,
+  `control` and `alt` keywords of `press` (write `"ctrl+a"`) and the
+  `millis` keyword of `advance` are deprecated as well.
+- Python: `EventDriver`, `TerminalDriver`, `HeadlessDriver`,
+  `ManualDriver`, `RuntimeSession` and `rewrite_type_selectors` in
+  `termite_tui.app`, removed in 0.7. No public API takes a driver:
+  `App.run`, `App.run_test` and `App.headless` choose one.
+- Python: `termite_tui.widgets.ScrollView`, removed in 0.7. Use
+  `VerticalScroll`. Textual's `ScrollView` is a different widget.
+- Each deprecated Python name still works and raises a
+  `DeprecationWarning` that names its replacement.
 
 ### Fixed
 

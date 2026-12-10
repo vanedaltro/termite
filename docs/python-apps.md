@@ -134,7 +134,28 @@ Add and remove widgets while the app runs with `mount()`, `remove()` and
 | `Split` | `split` | `Split.Resized` |
 | `Container`, `Vertical` | `column` | |
 | `Horizontal` | `row` | |
-| `Grid`, `VerticalScroll`, `ScrollView`, `HorizontalScroll`, `Center`, `Middle` | `column` or `row` with default CSS | |
+| `Grid`, `VerticalScroll`, `HorizontalScroll`, `Center`, `Middle` | `column` or `row` with default CSS | |
+
+`ScrollView` is deprecated since 0.6 and is removed in 0.7. Use
+`VerticalScroll`, which it only renamed. Importing it raises a
+`DeprecationWarning`.
+
+### Scrolling, cursors and runtime keys
+
+A scrolling container (`VerticalScroll`, `HorizontalScroll` or any widget
+whose CSS sets `overflow`) has Textual's scroll methods: `scroll_to(x, y)`,
+`scroll_relative(x, y)`, `scroll_home()`, `scroll_end()` and the
+`scroll_offset` property. Any widget has `scroll_visible(top=False)`, which
+scrolls the containers around it until it shows. Unlike Textual, scrolling
+is immediate unless you pass `animate=True` (with an optional `duration` in
+seconds on the session clock). A `Log` has the same methods. Scrolling it
+back to the last line resumes following the tail. `DataTable` adds
+`move_cursor(row=, column=)` with indexes and
+`sort(*columns, key=None, reverse=False)`.
+
+`widget.runtime_key` is the integer key of a mounted widget's runtime node
+(`None` before it mounts). It lets a test send its own document requests
+about a widget, such as `pilot.call("widget_state", key=log.runtime_key)`.
 
 Assigning a value to a mounted control (`input.value = ""`,
 `checkbox.value = True`, `list_view.set_items(...)`) remounts that one
@@ -355,7 +376,13 @@ earliest timer, animation frame or toast expiry) instead of polling, and
 timer callbacks may be `async def`. `call_later(callback, *args)` runs a
 callback after the current message.
 `notify(message, title=None, severity="information", timeout=None)` shows a
-toast; severity is `information`, `warning` or `error`.
+toast; severity is `information`, `warning` or `error` (the `Severity` type).
+
+Parameters with a fixed set of string values are typed with `Literal`
+aliases that `mypy --strict` checks: `termite_tui.app.Severity`,
+`termite_tui.widgets.ButtonVariant`, `InputType` and `Orientation`, and
+`termite_tui.testing.UpdateMode` and `ComposePhase`. Other documented
+string parameters may be narrowed the same way in a later minor release.
 
 ## Accessibility
 
@@ -487,9 +514,8 @@ with `WaitForSingleObject` and hands readiness to the loop with
 `call_soon_threadsafe`. The loop then reads every queued input with
 non-blocking polls, runs the handlers, repaints, re-arms the handle and
 sleeps until the next wakeup or the session's `next_deadline`, so an idle
-app does not poll. The `EventDriver` that owns the session is the
-same for the synchronous and the asyncio loop, so widgets never see the
-difference.
+app does not poll. The driver that owns the session is the same for the
+synchronous and the asyncio loop, so widgets never see the difference.
 
 ## Test apps with `run_test`
 
@@ -559,11 +585,15 @@ def test_counter():
         assert_snapshot(pilot, "counter")
 ```
 
-The pilot also has `type`, `paste`, `text`, `compose`, `resize`, `pause` (handle queued work),
-`screen_text`, `snapshot_text` and `call` for raw document requests.
-`assert_snapshot` stores the same `.snap` files as Rust and Go; see the
-[testing guide](testing.md). Set `app.operation_log = []` before starting
-to record every request the app sends.
+This pilot (`AppPilot`) has the same methods as the asynchronous one,
+without `await`: `type`, `paste`, `text`, `compose`, `click`, `hover`,
+`resize` (or `resize_terminal`), `advance`, `pause` (handle queued work),
+`wait_until`, `wait_for_workers`, `exit`, `screen_text`, `snapshot_text`,
+the accessibility checks and `call` for raw document requests. Its input
+methods return the routed replies. `assert_snapshot` stores the same
+`.snap` files as Rust and Go; see the [testing guide](testing.md). Set
+`app.operation_log = []` before starting to record every request the app
+sends.
 
 ## How it maps onto the runtime
 
@@ -579,11 +609,15 @@ to record every request the app sends.
 | Timers | `timer`, `control_timer`, `cancel_task`, `poll_runtime` |
 | `notify()` | `notify` |
 
-The loop asks an `EventDriver` for input: `poll(timeout)` returns one routed
-input or `None`, and `wake()` interrupts a wait and makes the wait handle
-ready from any thread. `TerminalDriver`, `HeadlessDriver` and `ManualDriver`
-cover terminals, headless runs and tests, for both the synchronous loop and
-the asyncio loop, which adds `wait_handle()` and `loop_timeout()`.
+Internally, the loop asks a driver for input: it returns one routed input
+at a time, and a wake from any thread interrupts its wait and makes the
+wait handle ready. One driver each covers terminals, headless runs and
+tests, for both the synchronous loop and the asyncio loop. `App.run`,
+`App.run_test` and `App.headless` choose the driver. The driver classes
+(`EventDriver`, `TerminalDriver`, `HeadlessDriver`, `ManualDriver`), the
+`RuntimeSession` protocol and `rewrite_type_selectors` were exported from
+`termite_tui.app` until 0.5. Since 0.6 importing them raises a
+`DeprecationWarning`, and 0.7 removes them.
 
 | Async layer | Event loop API |
 | --- | --- |
@@ -646,6 +680,25 @@ The apps match in function, not line for line:
   link history, and `code_browser.py` pairs a `DirectoryTree` with a code
   view. Termite's browser does both jobs in one app, so it is compared with
   each.
+
+## Differences from Textual
+
+The application layer follows Textual's names, but a few things work
+differently on purpose. Each difference is listed here, so a port from
+Textual does not discover them one at a time.
+
+| Topic | Textual | Termite |
+| --- | --- | --- |
+| Rendering | Widgets render Rich renderables in Python | Each widget maps onto a scene-protocol node that the Rust runtime lays out and paints |
+| `query()` | Returns a `DOMQuery` | Returns a `list`. A future `DOMQuery` would subclass `list` |
+| `ScrollView` | A base class for widgets that scroll content they draw themselves | Deprecated alias of `VerticalScroll`, removed in 0.7 |
+| Scrolling | `scroll_to` and the other scroll methods animate by default | Scrolling is immediate. Pass `animate=True` to animate it on the session clock |
+| Time in tests | Timers follow the real clock while a test runs | The session clock moves only through `pilot.advance(seconds)`, so timers are deterministic |
+| Timers | `Timer` objects run on asyncio | Timers run on the session clock; missed ticks of an interval coalesce into one |
+| Synchronous tests | Not available | `App.headless()` yields an `AppPilot` with the async pilot's methods |
+| Reactive attributes | `reactive` with `layout`, `repaint`, `init`, `always_update`, `recompose` | The same, and `var`. Assigning a mounted control's value remounts that control |
+| Key names | Textual's names | The same names, sent as protocol key symbols. A name Termite does not know raises `ValueError` |
+| String parameters | Plain `str` | `Literal` aliases where the values are fixed (`Severity`, `ButtonVariant` and others) |
 
 ## Compared with the scene protocol
 

@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "examples" / "python"))
 import todo  # noqa: E402
 from termite_tui import Session  # noqa: E402
 from termite_tui.testing import (  # noqa: E402
-    ALWAYS, NEVER, NEW, Pilot, SnapshotMismatch, SnapshotMissing, assert_snapshot,
+    ALWAYS, NEVER, NEW, SessionPilot, SnapshotMismatch, SnapshotMissing, assert_snapshot,
     check_snapshot, clusters, snapshot_text, update_mode,
 )
 
@@ -44,7 +44,7 @@ C fg=white bg=default
 
 def greeting(text):
     """The same scene as the Rust snapshot tests' greeting."""
-    pilot = Pilot(columns=8, rows=3)
+    pilot = SessionPilot(columns=8, rows=3)
     pilot.call("submit", root={"kind": "column", "key": 1, "children": [
         {"kind": "label", "key": 2, "text": "Hi",
          "style": {"foreground": 0x0167e8c0, "background": 0, "bold": True}},
@@ -215,7 +215,7 @@ def test_svg_companions_are_stored_and_compared():
 
 def test_snapshots_are_deterministic_across_sessions_and_clocks():
     def scene(advance):
-        with Pilot(columns=30, rows=2) as pilot:
+        with SessionPilot(columns=30, rows=2) as pilot:
             pilot.call("submit", root={
                 "kind": "header", "key": 1, "options": {}, "clock": {"format": "%H:%M:%S"}})
             pilot.advance(advance)
@@ -224,8 +224,8 @@ def test_snapshots_are_deterministic_across_sessions_and_clocks():
     first, second = scene(0), scene(0)
     assert first == second
     assert "00:00:00" in first, first
-    assert scene(61_000) == scene(61_000)
-    assert "00:01:01" in scene(61_000)
+    assert scene(61) == scene(61)
+    assert "00:01:01" in scene(61)
 
 
 FORM = {"kind": "column", "key": 1, "children": [
@@ -236,7 +236,7 @@ FORM = {"kind": "column", "key": 1, "children": [
 
 
 def test_the_pilot_types_presses_and_clicks():
-    with Pilot(columns=20, rows=4) as pilot:
+    with SessionPilot(columns=20, rows=4) as pilot:
         pilot.call("submit", root=FORM)
         pilot.call("focus", key=2)
         assert len(pilot.type("Ada")) == 3
@@ -248,7 +248,7 @@ def test_the_pilot_types_presses_and_clicks():
         assert len(clicks) == 2
         assert {"kind": "action", "action": 7} in [routed["outcome"] for routed in clicks]
         assert pilot.click_point(3) == (9, 1)
-        assert pilot.press("tab", shift=True)["target"] == 3
+        assert pilot.press("shift+tab")["target"] == 3
         assert pilot.call("draw")["focus"] == 2
         try:
             pilot.click("#missing")
@@ -266,7 +266,7 @@ def test_the_pilot_types_multi_character_clusters_as_text_inputs():
         expected = [grapheme["text"] for grapheme in entry["graphemes"]]
         assert clusters(entry["text"]) == expected, entry["id"]
     typed = "a\U0001F44D\U0001F3FDé\U0001F1EF\U0001F1F5b"
-    with Pilot(columns=20, rows=2) as pilot:
+    with SessionPilot(columns=20, rows=2) as pilot:
         pilot.call("submit", root={"kind": "editor", "mode": "field", "key": 2})
         pilot.call("focus", key=2)
         routed = pilot.type(typed)
@@ -279,7 +279,7 @@ def test_the_pilot_types_multi_character_clusters_as_text_inputs():
 
 
 def test_the_pilot_pastes_and_resizes():
-    with Pilot(columns=20, rows=4) as pilot:
+    with SessionPilot(columns=20, rows=4) as pilot:
         pilot.call("submit", root=FORM)
         pilot.call("focus", key=2)
         pilot.paste("Grace")
@@ -290,7 +290,7 @@ def test_the_pilot_pastes_and_resizes():
 
 def test_chart_scenes_match_the_rust_snapshots():
     """Candlestick and pie scenes match the files the Rust chart tests store."""
-    with Pilot(columns=7, rows=6) as pilot:
+    with SessionPilot(columns=7, rows=6) as pilot:
         pilot.call("submit", root={"kind": "chart", "key": 1, "presentation": {
             "rows": 6, "x": {"min": 0, "max": 2}, "y": {"min": 0, "max": 5}, "legend": None,
             "datasets": [{"kind": "candlestick", "candles": [
@@ -302,7 +302,7 @@ def test_chart_scenes_match_the_rust_snapshots():
         assert_snapshot(pilot, "chart_candlestick", directory=RUST_SNAPSHOTS, update=NEVER)
         state = pilot.call("widget_state", key=1)
         assert state["datasets"][0]["doji"] == 1, state
-    with Pilot(columns=30, rows=10) as pilot:
+    with SessionPilot(columns=30, rows=10) as pilot:
         pilot.call("submit", root={
             "kind": "pie", "key": 1, "rows": 10, "hole": 0.6, "center_label": "52",
             "other_threshold": 0.1, "slices": [

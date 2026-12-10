@@ -52,7 +52,7 @@ class reactive(Generic[T]):
             return self._default()
         return self._default
 
-    def stored(self, obj: Any) -> T:
+    def _stored(self, obj: Any) -> T:
         """The stored value, initialising it from the default on first use."""
         value = obj.__dict__.get(self._attribute, _MISSING)
         if value is _MISSING:
@@ -72,7 +72,7 @@ class reactive(Generic[T]):
         compute = getattr(obj, f"compute_{self.name}", None)
         if compute is not None:
             return compute()
-        return self.stored(obj)
+        return self._stored(obj)
 
     def __set__(self, obj: Any, value: T) -> None:
         if getattr(obj, f"compute_{self.name}", None) is not None:
@@ -80,7 +80,7 @@ class reactive(Generic[T]):
         validate = getattr(obj, f"validate_{self.name}", None)
         if validate is not None:
             value = validate(value)
-        old = self.stored(obj)
+        old = self._stored(obj)
         obj.__dict__[self._attribute] = value
         if self.always_update or old != value:
             changed = getattr(obj, "_reactive_changed", None)
