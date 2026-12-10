@@ -6,16 +6,15 @@ use alloc::{
     vec,
 };
 
-use serde::Deserialize;
-
 use crate::{
     AttributedRichText, AttributedTextSpan, Color, RichText, TextAlign, TextAttributeOverrides,
     TextOverflow, TextSpan, TextStyle,
 };
 
 /// How a [`Progress`] is drawn.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ProgressKind {
     /// A `█░` bar followed by the percentage.
     #[default]

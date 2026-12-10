@@ -8,16 +8,15 @@
 
 use alloc::{string::String, vec::Vec};
 
-use serde::Deserialize;
-
 use crate::{
     AttributedRichText, AttributedTextSpan, TextAlign, TextAttributeOverrides, TextOverflow,
     TextSpan, TextStyle,
 };
 
 /// The pixel font of a [`BigText`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum BigTextFont {
     /// A 3 by 5 pixel font with one full block per pixel: five rows.
     #[default]

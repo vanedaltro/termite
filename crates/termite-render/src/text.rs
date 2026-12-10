@@ -26,10 +26,9 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 pub const TAB_STOP: usize = 8;
 
 /// How a cluster's width is derived when no class override applies.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
-)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum WidthBase {
     /// `unicode-width` applied to the whole cluster (Termite's default).
     #[default]
@@ -43,10 +42,9 @@ pub enum WidthBase {
 }
 
 /// The width of East Asian ambiguous characters such as `±`, `°` and `①`.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
-)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum AmbiguousWidth {
     /// One cell (the Unicode recommendation outside East Asian contexts).
     #[default]
@@ -412,10 +410,9 @@ pub fn word_bounds(text: &str) -> impl Iterator<Item = (usize, &str)> {
 }
 
 /// Where word-wrapped text may end a line.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
-)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 #[non_exhaustive]
 pub enum LineBreaks {
     /// After a run of breakable spaces (Termite's word wrap). A word wider

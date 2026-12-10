@@ -227,6 +227,8 @@ pub use chart_presentation::{
     ChartLegendPosition, ChartPresentation,
 };
 // Candlestick, box plot and pie charts (ABI 1.135).
+// Also `accessibility::AccessibilityOptions`; the root path is kept on purpose for `SessionOptions`.
+#[doc(no_inline)]
 pub use accessibility::AccessibilityOptions;
 pub use chart_presentation::{
     BoxStats, Candle, CandleDirection, ChartBox, ChartBoxData, ChartOrientation, PieChart, PieFill,

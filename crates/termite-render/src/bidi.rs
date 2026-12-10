@@ -34,10 +34,9 @@ use crate::bidi_mirroring::MIRRORS;
 pub type Direction = TextDirection;
 
 /// The paragraph direction of a text: the `direction` style property.
-#[derive(
-    Debug, Default, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
-)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum TextDirection {
     /// The first strong character decides (rules P2 and P3), left to right
     /// when there is none.

@@ -3,16 +3,15 @@
 use alloc::{string::ToString, vec::Vec};
 use core::ops::Range;
 
-use serde::Deserialize;
-
 use crate::{
     AttributedRichText, AttributedTextSpan, TextAlign, TextAttributeOverrides, TextOverflow,
     TextSpan, TextStyle,
 };
 
 /// Which end of a sparkline the first sample is drawn at.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum SparklineDirection {
     /// First sample at the left.
     #[default]
@@ -22,8 +21,9 @@ pub enum SparklineDirection {
 }
 
 /// Reducer for the opt-in bucket summary of a full sample series.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum SparklineSummary {
     /// The largest sample in each bucket.
     Maximum,

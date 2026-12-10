@@ -56,8 +56,9 @@ impl RgbaImage {
 }
 
 /// How an image fills the area it is laid out in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ImageFit {
     /// Scale to fit inside the area, keeping the aspect ratio.
     #[default]
@@ -71,8 +72,9 @@ pub enum ImageFit {
 }
 
 /// Where a fitted image sits on one axis of its area.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ImageAlign {
     /// At the start: left or top.
     Start,
@@ -260,8 +262,9 @@ fn average(image: &RgbaImage, xs: (i64, i64), ys: (i64, i64)) -> [u8; 4] {
 }
 
 /// The subcell resolution used to show an image with text cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ImageCellMode {
     /// Two vertical pixels per cell, each with its own color.
     #[default]
