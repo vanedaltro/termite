@@ -1,0 +1,13 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"choice","key":2,"control":"radio","items":[{"key":21,"label":"Red"},{"key":22,"label":"Blue"}]},{"kind":"choice","key":3,"control":"radio","radio_mode":"commit_on_move","items":[{"key":31,"label":"Red"},{"key":32,"label":"Blue"}]},{"kind":"choice","key":4,"control":"radio","radio_mode":"legacy","items":[{"key":41,"label":"Red"},{"key":42,"label":"Blue"}]},{"kind":"choice","key":5,"control":"select","items":[{"key":51,"label":"One"}]},{"kind":"choice","key":6,"control":"select","value_policy":"sticky","items":[{"key":61,"label":"One"}]},{"kind":"choice","key":7,"control":"select","value_policy":"legacy","items":[{"key":71,"label":"One"}]},{"kind":"choice","key":8,"control":"select","value_policy":"clearable","items":[{"key":81,"label":"One"}]}]}},"expect":{}}
+{"request":{"op":"widget_state","key":2},"expect":{"kind":"choice","control":"radio","radio_mode":"commit_on_move","selected":[21]}}
+{"request":{"op":"widget_state","key":3},"expect":{"kind":"choice","control":"radio","radio_mode":"commit_on_move","selected":[31]}}
+{"request":{"op":"widget_state","key":4},"expect":{"kind":"choice","control":"radio","radio_mode":"commit_on_move","selected":[41]}}
+{"request":{"op":"widget_state","key":5},"expect":{"kind":"choice","control":"select","value_policy":"sticky"}}
+{"request":{"op":"widget_state","key":6},"expect":{"kind":"choice","control":"select","value_policy":"sticky"}}
+{"request":{"op":"widget_state","key":7},"expect":{"kind":"choice","control":"select","value_policy":"sticky"}}
+{"request":{"op":"widget_state","key":8},"expect":{"kind":"choice","control":"select","value_policy":"clearable"}}
+{"request":{"op":"devtools_start","server":false},"expect":{"active":true}}
+{"request":{"op":"theme_names","unknown":1},"expect":{}}
+{"request":{"op":"theme_names"},"expect":{}}
+{"request":{"op":"devtools_events","kinds":["protocol"]},"expect":{"dropped":0,"events":[{"detail":{"op":"theme_names","ignored":["unknown"]},"key":null,"kind":"protocol"}],"retained":1}}
+{"request":{"op":"devtools_stop"},"expect":{"stopped":true}}

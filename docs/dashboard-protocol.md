@@ -89,6 +89,81 @@ Use integers for IDs and action values. Native components and tickets use unsign
 | `wake` | None | `null`. The next poll returns at once ([event loop](#event-loop), ABI 1.136) |
 | `next_deadline` | None | `deadline_ms`, the milliseconds (rounded up) until the session needs servicing, or `null` ([event loop](#event-loop), ABI 1.136) |
 
+## What ABI 1 freezes
+
+Termite 1.0 continues ABI 1. Everything below keeps its meaning for every
+ABI 1.N library, and a new minor only adds. ABI 2 is not planned for the
+1.x releases.
+
+**The C ABI** ([termite.h](../crates/termite-ffi/include/termite.h)):
+
+- the exported functions, their signatures and the platform's default C
+  calling convention;
+- the layouts of `TermiteNode`, `TermiteStyle` and `TermiteEvent`;
+- status codes 0 to 11. Codes 12 to 255 are reserved. A function returns
+  only codes that existed in the ABI minor that added it, so a code added
+  in ABI 1.N comes only from functions and operations added in 1.N or
+  later. Treat any other nonzero code as a failure;
+- capability mask bits 0 to 62, which cover the features of ABI 1.1 to
+  1.63. The mask is complete: bit 63 is reserved and always zero, and no
+  bit is added. Later features have a name in
+  [`feature_capabilities`](#discover-document-features);
+- the `TERMITE_LOOP_*` bits of `termite_event_loop_features`;
+- the handle, waker, thread-ownership and reply-lifetime rules;
+- the formats with their own version: the `termite_snapshot` encoding,
+  the attributed snapshot, snapshot text version 1 and the transport
+  options document version 1;
+- the `TERMITE_ABI_MAJOR` and `TERMITE_ABI_MINOR` macros, which give the
+  version the header describes. Compare them with `termite_abi_version()`
+  at run time, because the loaded library can be older or newer.
+
+**The scene protocol:**
+
+- every operation name, request field, enum value and reply key that a
+  release has documented, and each `feature_capabilities` name with its
+  first ABI minor;
+- whether an existing reply key is omitted or `null` in a given state;
+- replies may gain keys in a later minor. A client ignores reply keys it
+  does not know, and does not depend on the order or the number of keys
+  in a reply;
+- request keys an operation does not define are rejected. Operations
+  with fields reject them already. Termite 0.6 still accepts extra keys on
+  an operation that takes no fields (such as `{"op":"draw","extra":1}`),
+  on a legacy `input` kind that takes no fields, and on scene nodes, where
+  a misspelled field such as `"toltip"` is ignored. Termite 0.7 rejects
+  these too, as a listed breaking change. From ABI 1.149, while the
+  [live inspector](devtools.md) runs, each ignored key of an operation or
+  `input` kind is logged as a `protocol` event with the operation and the
+  `ignored` keys, so a client can find its stray keys before 0.7;
+- the descriptive defaults `radio_mode: "commit_on_move"` and
+  `value_policy: "sticky"`. ABI 1.149 added these names, and `widget_state`
+  reports the mode of every radio and the policy of every select. The old
+  value `legacy` is still accepted for both until 0.7.
+
+**Not frozen:** error message text, the order of keys in a reply, the
+browser inspector's `{"ok": ...}`/`{"error": ...}` envelope, which is
+internal to `termite-web`, and the inspector's records (the `devtools_*`
+replies and events), which are declared unstable. The browser transport's
+version 1 message protocol (`connect`, `input`, `refresh`, `preferences`,
+`accessibility_action` and `disconnect`) is frozen like the other
+versioned formats: an incompatible change would add version 2 beside it.
+
+### Legacy surface
+
+The basic view of ABI 1.0 is labeled legacy and frozen, not deprecated:
+it works and is tested for the life of ABI 1, but it never gains fields,
+kinds or values. New code uses the replacements.
+
+| Legacy | Use instead |
+| --- | --- |
+| `termite_submit` and the `TermiteNode` tree | the `submit` operation through `termite_runtime` |
+| `termite_inject` and the `input` operation | `inject_interaction` |
+| `termite_poll` and the `poll` operation | `poll_interaction` with `pointer_boundaries: true` |
+| `termite_snapshot` | `termite_snapshot_attributed` or `snapshot_text` |
+| the `chart` field | the `presentation` object (ABI 1.99) |
+| the `theme` operation | `register_theme` and `switch_theme` |
+| `radio_mode: "legacy"` and `value_policy: "legacy"` | `commit_on_move` and `sticky` (accepted until 0.7) |
+
 ## Event loop
 
 ABI 1.136 lets other threads and external event loops drive a session.
@@ -158,18 +233,112 @@ values, so older consumers can continue to negotiate those bits. A
 feature added without a mask bit is listed by name only. The table gives
 each such name and the ABI minor that first supported it.
 
-| Name | First ABI |
-| --- | --- |
-| `radio_modes` | 1.93 |
-| `text_input` | 1.141 |
-| `input_composition` | 1.141 |
-| `text_width_probe` | 1.142 |
-| `text_width_profiles` | 1.142 |
-| `frame_caret` | 1.144 |
-| `bidi_text` | 1.145 |
-| `screen_reader_mode` | 1.146 |
-| `unicode_line_breaks` | 1.147 |
-| `timer_continue` | 1.148 |
+| Name | First ABI | Covers |
+| --- | --- | --- |
+| `screen_titles` | 1.64 | `set_screen_titles` and `screen_titles` |
+| `footer_scrolling` | 1.65 | horizontal footer scrolling by wheel |
+| `header_options` | 1.66 | header `options` with `tall` and `expand_on_click` |
+| `footer_animated_scroll` | 1.67 | footer `options.animated_scroll` |
+| `footer_compact_hints` | 1.68 | footer `compact` and `deduplicate_actions` |
+| `header_actions` | 1.69 | the header `action` |
+| `footer_groups` | 1.70 | footer `options.groups` objects |
+| `footer_palette_hint` | 1.71 | footer `options.palette` |
+| `paragraph_trimming` | 1.72 | `trim_wrap` on `rich_text` |
+| `editor_tab_width` | 1.72 | editor literal tabs and `options.tab_width` |
+| `chart_marker_modes` | 1.72 | chart `marker_modes` |
+| `collapsible_symbols` | 1.73 | `collapsible_symbols` of collapsible panes |
+| `switcher_empty_selection` | 1.74 | `allow_empty_selection` of switcher panes |
+| `option_list_paging` | 1.75 | Home, End and paging in option lists |
+| `choice_indicator_position` | 1.76 | `button_first` on checkbox and radio controls |
+| `tree_navigation` | 1.77 | tree Space toggling, paging and Shift navigation |
+| `select_presentation` | 1.78 | `select` `presentation` and its options |
+| `click_chains` | 1.79 | click chains, `poll_click` and the click interval |
+| `screen_maximize` | 1.80 | `maximize`, `restore_maximized` and `maximizable` |
+| `incremental_markdown` | 1.81 | `append_markdown` |
+| `notifications` | 1.82 | managed, timed `notify` notifications |
+| `selectable_text` | 1.83 | `selectable` text nodes |
+| `tooltips` | 1.84 | node `tooltip` and hover tooltips |
+| `output_subscriptions` | 1.85 | `subscribe_output` |
+| `transport_effects` | 1.86 | clipboard export, `copy_to_clipboard` and `bell` |
+| `aligned_reveal` | 1.87 | reveal `align` and timed scrolling |
+| `template_placeholders` | 1.88 | positional template field placeholders |
+| `template_groups` | 1.89 | template field group commands |
+| `completion_providers` | 1.90 | host completion providers |
+| `color_policy` | 1.91 | `color_policy` |
+| `footer_key_styles` | 1.92 | footer `key_style` and `description_style` |
+| `header_title_styles` | 1.92 | header `title_style` and `subtitle_style` |
+| `radio_modes` | 1.93 | `radio_mode` on radio choices |
+| `oriented_rules` | 1.94 | rule `orientation` and `stroke` |
+| `formatted_digits` | 1.94 | formatted `digits` and `selectable` digits |
+| `header_clock` | 1.95 | the header `clock` |
+| `tree_sibling_expansion` | 1.96 | Shift+Space sibling expansion in trees |
+| `tab_strip_track` | 1.97 | `tab_strip.track` |
+| `chart_bucket_summary` | 1.98 | chart `presentation.summary` |
+| `chart_presentation` | 1.99 | the chart `presentation` object |
+| `progress_bar` | 1.101 | the `progress_bar` presentation |
+| `component_notifications` | 1.102 | component notifications |
+| `keymaps` | 1.103 | binding `id`, `set_keymap` and `keymap` |
+| `mount_modes` | 1.104 | node `mount`: `immediate`, `deferred` or `staged` |
+| `fuzzy_command_search` | 1.105 | the `fuzzy` command query mode |
+| `maximize_escape` | 1.106 | Escape restoration and `:maximized-view` |
+| `system_commands` | 1.107 | `set_system_commands` |
+| `item_grids` | 1.108 | `item_grid` rows and columns |
+| `breakpoint_classes` | 1.109 | `set_breakpoints` classes |
+| `screen_selection` | 1.110 | `set_screen_selection` and `screen_selection` |
+| `editor_cursor_decorations` | 1.111 | editor cursor line, column and bracket decorations |
+| `styled_labels` | 1.112 | `styled_label` and `styled_prompt` |
+| `loading_indicators` | 1.113 | `loading_indicator` and node `loading` |
+| `style_transitions` | 1.114 | stylesheet `transition` |
+| `binding_tables` | 1.115 | `table` on key and help panels |
+| `structured_list_items` | 1.116 | structured `list` items |
+| `anchor_scroll` | 1.117 | `anchor_scroll` |
+| `widget_parts` | 1.118 | widget part properties |
+| `option_separators` | 1.118 | option `separator` items |
+| `syntax_highlighting` | 1.119 | grammar syntax highlighting and `syntax_catalog` |
+| `input_restrictions` | 1.120 | field `restrict` |
+| `markdown_parts` | 1.121 | Markdown parts on static `markdown` nodes |
+| `tree_expanded_keys` | 1.122 | tree `expanded` |
+| `syntax_token_parts` | 1.123 | editor `syntax-*` token parts |
+| `cursor_parts` | 1.124 | tab, tree and table cursor parts |
+| `suggestion_menus` | 1.125 | field suggestion menus |
+| `focusable_containers` | 1.126 | container `focusable` |
+| `snapshot_testing` | 1.127 | `snapshot_text` and `snapshot_diff` |
+| `live_inspector` | 1.128 | the `devtools_*` operations |
+| `images` | 1.129 | the `image` node |
+| `split_panes` | 1.130 | the `split` node |
+| `bar_charts` | 1.131 | `bar_chart`, `histogram` and `heatmap` |
+| `live_series` | 1.132 | `append_chart_points` and `append_sparkline_samples` |
+| `big_text` | 1.132 | `big_text` and `set_big_text` |
+| `interactive_charts` | 1.133 | interactive charts and `set_chart_view` |
+| `chart_annotations` | 1.134 | axis scales, value ticks and annotations |
+| `candlestick_charts` | 1.135 | `candlestick` and `box_plot` datasets |
+| `pie_charts` | 1.135 | the `pie` chart |
+| `event_loop` | 1.136 | `post`, `poll_posted`, wakers and deadlines |
+| `fallback_tokens` | 1.137 | `fallback` on `token` |
+| `custom_widgets` | 1.138 | the `custom` node |
+| `contrast_checks` | 1.139 | `theme_contrast`, `contrast_audit` and accessible palettes |
+| `accessibility_tree` | 1.140 | `accessibility_tree` and node `accessible` |
+| `text_input` | 1.141 | the `text` interaction input |
+| `input_composition` | 1.141 | `compose`, `preedit` and the terminal caret |
+| `text_width_probe` | 1.142 | the text width probe |
+| `text_width_profiles` | 1.142 | text width profiles |
+| `cluster_editing` | 1.143 | cluster and column units in editor state, `word_movement` |
+| `frame_caret` | 1.144 | `frame_state` and the frame caret |
+| `bidi_text` | 1.145 | bidirectional text |
+| `screen_reader_mode` | 1.146 | the screen-reader mode |
+| `unicode_line_breaks` | 1.147 | `text-wrap: unicode` |
+| `timer_continue` | 1.148 | the `continue` timer control |
+| `choice_mode_names` | 1.149 | `commit_on_move`, `sticky` and the default modes in `widget_state` |
+| `protocol_warnings` | 1.149 | the `protocol` inspector event for ignored request keys |
+
+Every user-visible feature since ABI 1.64 has a name, so a client can
+test for it by name instead of comparing ABI minors; ABI 1.100 added the
+operation itself. The names for ABI 1.64 to 1.140 were added in ABI
+1.149 and report the minor that first shipped each feature, so a library
+from ABI 1.100 to 1.148 supports these features without listing their
+names: compare the ABI minor with the table there. A name is never
+removed or renamed within ABI 1, and `tests/verify_docs.py` fails when a
+page introduces an ABI minor that has no name here.
 
 `text_input` covers the `text` interaction input, and
 `input_composition` covers the `compose` input, the `preedit` part and
@@ -1535,12 +1704,20 @@ outcome includes the selected keys in view order.
   option and a clearable select clears its value. Rust exposes
   `Choice::with_presentation`, `with_appearance`, `with_search`,
   `with_prompt` and `with_value_policy`.
+  The default policy is `sticky`: the select starts empty and keeps a
+  committed value once one is chosen. ABI 1.149 names it; before, the
+  default was called `legacy`, which stays accepted until 0.7.
+  `widget_state` reports the `value_policy` of every select from ABI
+  1.149, including the default.
 - ABI 1.93 adds `radio_mode` to `radio` choices. Other controls
-  reject it. The default `legacy` keeps the existing contract: an
-  enabled item is always committed and arrow keys commit as they move.
+  reject it. The default `commit_on_move` keeps the existing contract:
+  an enabled item is always committed and arrow keys commit as they move.
+  ABI 1.149 names it; before, the default was called `legacy`, which stays
+  accepted until 0.7.
   Both opt-in modes start unchecked unless `selected` names keys, accept
   an empty `selected`, and may commit a disabled item. `widget_state`
-  reports the `radio_mode` of an opt-in radio.
+  reports the `radio_mode` of every radio from ABI 1.149, and of an
+  opt-in radio before.
   `standalone` requires exactly one item. Space, Enter and a click on
   the enabled item toggle it and emit one `chosen` outcome with the item
   key and the resulting `[]` or one-key selection. Arrow keys leave the
@@ -1565,7 +1742,7 @@ outcome includes the selected keys in view order.
   the cursor to it when it is enabled, and `false` on the committed item
   keeps it. A change queues one `chosen` widget event. A `generation`
   that is not the current mount of `key` changes nothing. Unknown items,
-  legacy radios and other controls are rejected without changing state.
+  `commit_on_move` radios and other controls are rejected without changing state.
   Rust exposes `RadioMode`, `Choice::with_radio_mode` and
   `Session::set_radio_value`.
 
@@ -3428,7 +3605,11 @@ The `accessible` node field overrides the built-in mapping:
 Its fields are `role` (an ARIA role name), `name`, `description`,
 `value_text`, `live` (`off`, `polite`, `assertive`), `role_description`,
 `labelled_by`, `described_by` and `controls` (component keys) and `hidden`
-(drop the node and its subtree). An unknown role or live value, an unknown
+(drop the node and its subtree). An absent or `null` field keeps the
+derived value. A present string replaces it, and an empty string `""`
+replaces it with empty text, so `"name": ""` gives an unnamed node.
+Helpers that build the object follow the same rule: leave a field out to
+derive it, and send an empty string as is. An unknown role or live value, an unknown
 field, or a relationship to a key that is not in the submitted view rejects
 the update as an invalid view and keeps the previous scene. Rendering never
 changes. `custom` nodes' `accessibility` metadata, and a Rust

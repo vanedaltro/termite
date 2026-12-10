@@ -61,48 +61,47 @@ fn named_features_have_no_legacy_bit() {
         assert!(minor > 63, "{name}");
         assert!(document::feature_capabilities().contains(&name));
     }
-    let names: Vec<_> = document::NAMED_FEATURES
+    // Released names keep their first minor for the life of ABI 1.
+    for released in [
+        ("radio_modes", 93),
+        ("text_input", 141),
+        ("input_composition", 141),
+        ("text_width_probe", 142),
+        ("text_width_profiles", 142),
+        ("frame_caret", 144),
+        ("bidi_text", 145),
+        ("screen_reader_mode", 146),
+        ("unicode_line_breaks", 147),
+        ("timer_continue", 148),
+    ] {
+        assert!(document::NAMED_FEATURES.contains(&released), "{released:?}");
+    }
+    let minors: Vec<u16> = document::NAMED_FEATURES
         .iter()
-        .map(|(name, _)| *name)
+        .map(|(_, minor)| *minor)
         .collect();
-    assert_eq!(
-        names,
-        [
-            "radio_modes",
-            "text_input",
-            "input_composition",
-            "text_width_probe",
-            "text_width_profiles",
-            "frame_caret",
-            "bidi_text",
-            "screen_reader_mode",
-            "unicode_line_breaks",
-            "timer_continue",
-        ]
-    );
-    assert_eq!(document::NAMED_FEATURES[0], ("radio_modes", 93));
-    // Text and composition inputs arrived in ABI 1.141.
     assert!(
-        document::NAMED_FEATURES[1..3]
-            .iter()
-            .all(|(_, minor)| *minor == 141)
+        minors.windows(2).all(|pair| pair[0] <= pair[1]),
+        "ordered by minor"
     );
-    // Text width profiles and the width probe arrived in ABI 1.142.
-    assert!(
-        document::NAMED_FEATURES[3..5]
+}
+
+#[test]
+fn every_minor_after_the_mask_names_a_feature() {
+    // ABI 1.64 to 1.140 were backfilled (D-11); 1.100 added the catalog
+    // operation itself, which a client cannot discover by name.
+    let last = document::NAMED_FEATURES.last().unwrap().1;
+    assert!(last >= 149);
+    for minor in 64..=last {
+        let named = document::NAMED_FEATURES
             .iter()
-            .all(|(_, minor)| *minor == 142)
-    );
-    // The frame caret, `frame_state` and the editor preedit arrived in ABI 1.144.
-    assert_eq!(document::NAMED_FEATURES[5], ("frame_caret", 144));
-    // Bidirectional text arrived in ABI 1.145.
-    assert_eq!(document::NAMED_FEATURES[6], ("bidi_text", 145));
-    // The screen-reader mode arrived in ABI 1.146.
-    assert_eq!(document::NAMED_FEATURES[7], ("screen_reader_mode", 146));
-    // `text-wrap: unicode` (UAX #14 line breaking) arrived in ABI 1.147.
-    assert_eq!(document::NAMED_FEATURES[8], ("unicode_line_breaks", 147));
-    // The `continue` timer control arrived in ABI 1.148.
-    assert_eq!(document::NAMED_FEATURES[9], ("timer_continue", 148));
+            .any(|(_, first)| *first == minor);
+        assert_eq!(named, minor != 100, "ABI 1.{minor}");
+    }
+    assert!(document::NAMED_FEATURES.contains(&("keymaps", 103)));
+    assert!(document::NAMED_FEATURES.contains(&("event_loop", 136)));
+    assert!(document::NAMED_FEATURES.contains(&("contrast_checks", 139)));
+    assert!(document::NAMED_FEATURES.contains(&("accessibility_tree", 140)));
 }
 
 #[test]

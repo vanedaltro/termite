@@ -360,7 +360,11 @@ class Session:
             _check(status)
 
     def submit(self, nodes: Sequence[Node]) -> None:
-        """Replace the view with ``nodes``: the root first, then each node after its parent."""
+        """Replace the view with ``nodes``: the root first, then each node after its parent.
+
+        Legacy (ABI 1.0), frozen but supported: prefer :meth:`runtime` with
+        the ``submit`` operation.
+        """
         wire = (_Node * len(nodes))()
         for index, node in enumerate(nodes):
             text = node.text.encode()
@@ -374,12 +378,20 @@ class Session:
         _check(self._lib.termite_submit(self._handle, wire, _unsigned(len(wire), 32)))
 
     def inject(self, kind: Input, columns: int = 0, rows: int = 0) -> None:
-        """Handle one input as if the terminal had sent it; read the outcome with :meth:`poll`."""
+        """Handle one input as if the terminal had sent it; read the outcome with :meth:`poll`.
+
+        Legacy (ABI 1.0), frozen but supported: prefer the
+        ``inject_interaction`` operation.
+        """
         _check(self._lib.termite_inject(self._handle, kind,
                                        _unsigned(columns, 16), _unsigned(rows, 16)))
 
     def poll(self, timeout_ms: int = 0) -> Event:
-        """Wait up to ``timeout_ms`` for the next input and handle it; nothing to handle is ``IDLE``."""
+        """Wait up to ``timeout_ms`` for the next input and handle it; nothing to handle is ``IDLE``.
+
+        Legacy (ABI 1.0), frozen but supported: prefer the
+        ``poll_interaction`` operation with ``pointer_boundaries: true``.
+        """
         native = _Event()
         _check(self._lib.termite_poll(self._handle, _unsigned(timeout_ms, 32),
                                       ct.byref(native)))
@@ -390,7 +402,11 @@ class Session:
         _check(self._lib.termite_draw(self._handle))
 
     def snapshot(self) -> bytes:
-        """The last drawn frame in the ``termite_snapshot`` encoding (empty before the first draw)."""
+        """The last drawn frame in the ``termite_snapshot`` encoding (empty before the first draw).
+
+        Legacy (ABI 1.0), frozen but supported: prefer the attributed
+        snapshot or the ``snapshot_text`` operation.
+        """
         length = ct.c_size_t()
         _check(self._lib.termite_snapshot(self._handle, None, 0, ct.byref(length)))
         data = (ct.c_uint8 * length.value)()

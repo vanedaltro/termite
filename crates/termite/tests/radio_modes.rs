@@ -192,7 +192,8 @@ fn rust_builders_configure_both_modes_in_either_order() {
     assert_eq!(unchecked.selected().count(), 0);
     assert_eq!(unchecked.cursor(), Some(2));
     // Returning to the legacy mode keeps the legacy default value.
-    let legacy = Choice::new(ChoiceKind::Radio, set_items(), 3).with_radio_mode(RadioMode::Legacy);
+    let legacy =
+        Choice::new(ChoiceKind::Radio, set_items(), 3).with_radio_mode(RadioMode::CommitOnMove);
     assert_eq!(legacy, Choice::new(ChoiceKind::Radio, set_items(), 3));
     assert_eq!(legacy.selected().collect::<Vec<_>>(), vec![2]);
 
@@ -250,4 +251,50 @@ fn rust_builders_configure_both_modes_in_either_order() {
         panic!("radio set is mounted");
     };
     assert_eq!(choice.selected().collect::<Vec<_>>(), vec![3]);
+}
+
+#[test]
+fn widget_state_names_the_default_radio_mode_and_select_policy() {
+    let mut session = Session::headless(Size::new(20, 6), Theme::default()).unwrap();
+    let state =
+        |session: &mut Session| execute(session, json!({"op":"widget_state","key":1})).unwrap();
+    // The default radio mode has a descriptive name (ABI 1.149, D-15).
+    execute(&mut session, radio(json!({}))).unwrap();
+    assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
+    execute(&mut session, radio(json!({"radio_mode":"commit_on_move"}))).unwrap();
+    assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
+    // `legacy` stays an accepted alias until 0.7.
+    execute(&mut session, radio(json!({"radio_mode":"legacy"}))).unwrap();
+    assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
+    assert_eq!(RadioMode::default(), RadioMode::CommitOnMove);
+
+    let select = |extra: Value| {
+        let mut request = radio(extra);
+        request["root"]["children"][0]["control"] = json!("select");
+        request
+    };
+    for (policy, reported) in [
+        (None, "sticky"),
+        (Some("sticky"), "sticky"),
+        (Some("legacy"), "sticky"),
+        (Some("clearable"), "clearable"),
+        (Some("required"), "required"),
+    ] {
+        let extra = policy.map_or(json!({}), |policy| json!({ "value_policy": policy }));
+        execute(&mut session, select(extra)).unwrap();
+        let state = state(&mut session);
+        assert_eq!(state["value_policy"], reported, "{policy:?}");
+        assert!(state.get("radio_mode").is_none());
+    }
+    assert_eq!(
+        termite::SelectValuePolicy::default(),
+        termite::SelectValuePolicy::Sticky
+    );
+    // Other controls report neither.
+    let mut checkbox = radio(json!({}));
+    checkbox["root"]["children"][0]["control"] = json!("checkbox");
+    checkbox["root"]["children"][0]["items"] = json!([{"key":11,"label":"One"}]);
+    execute(&mut session, checkbox).unwrap();
+    let state = state(&mut session);
+    assert!(state.get("radio_mode").is_none() && state.get("value_policy").is_none());
 }

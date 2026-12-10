@@ -459,7 +459,8 @@ C_SUMMARIES = {
     "termite_authoring.hpp": "Header-only C++ helpers that build document-protocol requests as strings.",
 }
 # #define groups with a title, keyed by prefix.
-C_DEFINE_GROUPS = [("TERMITE_CAP_", "Capability bits"), ("TERMITE_LOOP_", "Event-loop features")]
+C_DEFINE_GROUPS = [("TERMITE_CAP_", "Capability bits"), ("TERMITE_LOOP_", "Event-loop features"),
+                   ("TERMITE_ABI_", "ABI version")]
 
 
 class CParser:

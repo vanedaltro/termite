@@ -77,6 +77,42 @@ operations, so clients built against an older 1.x ABI keep working.
   due at once. A timer created paused starts its initial delay on
   `continue`, as on `resume`. Rust exposes `TimerControl::Continue`; the
   `timer-continue` replay checks it in all six languages.
+- Feature names for every user-visible feature since ABI 1.64 (C ABI
+  1.149, decision D-11). `feature_capabilities` and
+  `termite::document::NAMED_FEATURES` now name 83 more features from ABI 1.64
+  to 1.140 and 1.143, such as `keymaps` (1.103), `event_loop` (1.136),
+  `contrast_checks` (1.139) and `accessibility_tree` (1.140), each with
+  the minor that first shipped it, so a client tests a feature by name
+  instead of comparing ABI minors. The protocol page's
+  [feature table](docs/dashboard-protocol.md#discover-document-features)
+  lists them with what each covers. `tests/verify_docs.py` now fails when
+  a page introduces an ABI minor after 1.63 that has no feature name.
+- Descriptive names for the default choice modes (C ABI 1.149, feature
+  name `choice_mode_names`): `radio_mode: "commit_on_move"` and
+  `value_policy: "sticky"`. `widget_state` reports the `radio_mode` of
+  every radio and the `value_policy` of every select, including the
+  defaults (decision D-15). The `choice-mode-names` replay checks them in
+  all six languages.
+- The `protocol` live-inspector event (C ABI 1.149, feature name
+  `protocol_warnings`): while the inspector runs, a request key that the
+  runtime ignores (on an operation or a legacy `input` kind that takes no
+  fields) is logged with the operation and the `ignored` keys. Termite 0.7
+  rejects those keys (decision D-12), so this finds a client's stray keys
+  first. Rust exposes `DevtoolsEventKind::Protocol`.
+- `TERMITE_ABI_MAJOR` and `TERMITE_ABI_MINOR` macros in `termite.h`
+  (decision D-29), checked against `termite_abi_version()` by a test and by
+  `tests/verify_docs.py`.
+- A "What ABI 1 freezes" section in the
+  [protocol page](docs/dashboard-protocol.md#what-abi-1-freezes) and a
+  matching comment at the top of `termite.h`: the exported functions,
+  struct layouts, status codes 0 to 11 (12 to 255 reserved), the complete
+  capability mask (bit 63 reserved and always zero), the versioned
+  formats, the reply-key rule (replies may gain keys and clients ignore
+  unknown ones, decision D-14), the browser transport's frozen version 1
+  with the inspector envelope internal to `termite-web` (D-16), and the
+  legacy surface table (D-13). The accessibility override rule is written
+  down: an absent or `null` field is derived, and an empty string is sent
+  as empty text (D-28).
 
 ### Changed
 
@@ -84,6 +120,31 @@ operations, so clients built against an older 1.x ABI keep working.
   including the C status codes, node, input and event kinds, `termite_close`,
   `termite_inject`, `termite_poll` and `termite_draw`. Go's capability
   constants are grouped in one documented block. No behaviour or ABI change.
+- **Breaking (Rust):** `RadioMode::Legacy` is now `RadioMode::CommitOnMove`
+  and `SelectValuePolicy::Legacy` is now `SelectValuePolicy::Sticky`
+  (API-22). Both stay the defaults. Migration: rename the variant; on the
+  wire, `legacy` is still accepted for both fields until 0.7.
+- **Breaking (Rust):** `DevtoolsEventKind` has a new `Protocol` variant. The
+  inspector records are declared unstable; add a wildcard arm to an
+  exhaustive `match`.
+- `widget_state` replies for a default radio now carry
+  `"radio_mode": "commit_on_move"`, and every select's reply carries its
+  `value_policy`. Replies may gain keys in a minor release, so clients that
+  ignore unknown keys need no change.
+- The ABI 1.0 basic view is labeled legacy-frozen, not deprecated
+  (decision D-13): `termite_submit`, `termite_inject`, `termite_poll` and
+  `termite_snapshot` in `termite.h`, and the matching `submit`, `inject`,
+  `poll` and `snapshot` wrappers of Python, Go, C++ and Lua, point to their
+  replacements. They keep working for the life of ABI 1.
+
+### Deprecated
+
+- The wire value `legacy` for `radio_mode` and `value_policy`. Use
+  `commit_on_move` and `sticky`; `legacy` is removed in 0.7.
+- Unknown request keys on operations and legacy `input` kinds that take
+  no fields, and on scene nodes, are still ignored in 0.6 and are rejected
+  from 0.7 (decision D-12). The `protocol` inspector event lists the ones
+  a client sends.
 
 ### Fixed
 

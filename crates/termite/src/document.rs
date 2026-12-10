@@ -4334,19 +4334,109 @@ pub const LEGACY_FEATURES: [&str; 63] = [
 /// Named document features without a bit in the ABI 1 capability mask,
 /// with the ABI minor version that first supported each one.
 ///
+/// The list is ordered by ABI minor. Every user-visible feature since ABI
+/// 1.64, the minor after the last mask bit, has at least one name here,
+/// except ABI 1.100, which added the `feature_capabilities` operation
+/// itself. A name keeps its first minor for the life of ABI 1.
+///
 /// A consumer that loads a library older than the `feature_capabilities`
 /// operation can compare the loaded ABI minor with these versions instead.
-pub const NAMED_FEATURES: [(&str, u16); 10] = [
+pub const NAMED_FEATURES: [(&str, u16); 95] = [
+    ("screen_titles", 64),
+    ("footer_scrolling", 65),
+    ("header_options", 66),
+    ("footer_animated_scroll", 67),
+    ("footer_compact_hints", 68),
+    ("header_actions", 69),
+    ("footer_groups", 70),
+    ("footer_palette_hint", 71),
+    ("paragraph_trimming", 72),
+    ("editor_tab_width", 72),
+    ("chart_marker_modes", 72),
+    ("collapsible_symbols", 73),
+    ("switcher_empty_selection", 74),
+    ("option_list_paging", 75),
+    ("choice_indicator_position", 76),
+    ("tree_navigation", 77),
+    ("select_presentation", 78),
+    ("click_chains", 79),
+    ("screen_maximize", 80),
+    ("incremental_markdown", 81),
+    ("notifications", 82),
+    ("selectable_text", 83),
+    ("tooltips", 84),
+    ("output_subscriptions", 85),
+    ("transport_effects", 86),
+    ("aligned_reveal", 87),
+    ("template_placeholders", 88),
+    ("template_groups", 89),
+    ("completion_providers", 90),
+    ("color_policy", 91),
+    ("footer_key_styles", 92),
+    ("header_title_styles", 92),
     ("radio_modes", 93),
+    ("oriented_rules", 94),
+    ("formatted_digits", 94),
+    ("header_clock", 95),
+    ("tree_sibling_expansion", 96),
+    ("tab_strip_track", 97),
+    ("chart_bucket_summary", 98),
+    ("chart_presentation", 99),
+    ("progress_bar", 101),
+    ("component_notifications", 102),
+    ("keymaps", 103),
+    ("mount_modes", 104),
+    ("fuzzy_command_search", 105),
+    ("maximize_escape", 106),
+    ("system_commands", 107),
+    ("item_grids", 108),
+    ("breakpoint_classes", 109),
+    ("screen_selection", 110),
+    ("editor_cursor_decorations", 111),
+    ("styled_labels", 112),
+    ("loading_indicators", 113),
+    ("style_transitions", 114),
+    ("binding_tables", 115),
+    ("structured_list_items", 116),
+    ("anchor_scroll", 117),
+    ("widget_parts", 118),
+    ("option_separators", 118),
+    ("syntax_highlighting", 119),
+    ("input_restrictions", 120),
+    ("markdown_parts", 121),
+    ("tree_expanded_keys", 122),
+    ("syntax_token_parts", 123),
+    ("cursor_parts", 124),
+    ("suggestion_menus", 125),
+    ("focusable_containers", 126),
+    ("snapshot_testing", 127),
+    ("live_inspector", 128),
+    ("images", 129),
+    ("split_panes", 130),
+    ("bar_charts", 131),
+    ("live_series", 132),
+    ("big_text", 132),
+    ("interactive_charts", 133),
+    ("chart_annotations", 134),
+    ("candlestick_charts", 135),
+    ("pie_charts", 135),
+    ("event_loop", 136),
+    ("fallback_tokens", 137),
+    ("custom_widgets", 138),
+    ("contrast_checks", 139),
+    ("accessibility_tree", 140),
     ("text_input", 141),
     ("input_composition", 141),
     ("text_width_probe", 142),
     ("text_width_profiles", 142),
+    ("cluster_editing", 143),
     ("frame_caret", 144),
     ("bidi_text", 145),
     ("screen_reader_mode", 146),
     ("unicode_line_breaks", 147),
     ("timer_continue", 148),
+    ("choice_mode_names", 149),
+    ("protocol_warnings", 149),
 ];
 
 /// Return the sorted, stable, lowercase names of the document features the
@@ -4386,10 +4476,58 @@ fn deadline_millis(deadline: Duration) -> u64 {
 /// See the dashboard document protocol for request fields and response shapes.
 pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
     let command: Request = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
+    if session.devtools.is_some()
+        && let Some((op, ignored)) = ignored_fields(request)
+    {
+        session.record_devtools(
+            crate::DevtoolsEventKind::Protocol,
+            None,
+            || json!({ "op": op, "ignored": ignored }),
+        );
+    }
     let file_root = session.image_file_root().map(std::path::Path::to_path_buf);
     crate::image::with_file_root(file_root.as_deref(), || {
         session.with_text_width(|session| command.execute(session))
     })
+}
+
+/// Whether a request type ignores unknown keys. Each probe carries a key no
+/// request type declares; the request types with fields already deny
+/// unknown keys and reject it, so no hand-written list is needed.
+fn accepts_probe(probe: Value) -> bool {
+    serde_json::from_value::<Request>(probe).is_ok()
+}
+
+/// The keys of an accepted request that the runtime ignored, with the
+/// operation name, or `None` when it ignored none.
+///
+/// Termite 0.6 still accepts extra keys on an operation that takes no fields
+/// and on a legacy `input` kind that takes no fields; 0.7 rejects them
+/// (API-05). Scene node keys are checked in 0.7, when a node stops
+/// flattening its kind's fields.
+fn ignored_fields(request: &str) -> Option<(String, Vec<String>)> {
+    let Ok(Value::Object(object)) = serde_json::from_str::<Value>(request) else {
+        return None;
+    };
+    let op = object.get("op")?.as_str()?.to_owned();
+    let ignored: Vec<String> =
+        if object.len() > 1 && accepts_probe(json!({"op": op, "\u{0}probe": null})) {
+            object.keys().filter(|key| *key != "op").cloned().collect()
+        } else if op == "input"
+            && let Some(Value::Object(input)) = object.get("input")
+            && input.len() > 1
+            && let Some(kind) = input.get("kind")
+            && accepts_probe(json!({"op": op, "input": {"kind": kind, "\u{0}probe": null}}))
+        {
+            input
+                .keys()
+                .filter(|key| *key != "kind")
+                .map(|key| format!("input.{key}"))
+                .collect()
+        } else {
+            Vec::new()
+        };
+    (!ignored.is_empty()).then_some((op, ignored))
 }
 
 /// The document operations the browser inspector may run.
@@ -5490,8 +5628,12 @@ impl Request {
                         "kind": "choice", "control": choice.kind(), "cursor": choice.cursor(),
                         "selected": choice.selected().collect::<Vec<_>>(), "expanded": choice.expanded(),
                     });
-                    if choice.radio_mode() != RadioMode::Legacy {
-                        state["radio_mode"] = json!(choice.radio_mode());
+                    // ABI 1.149 reports the default modes too, so a reply
+                    // names the behavior of every radio and select.
+                    match choice.kind() {
+                        ChoiceKind::Radio => state["radio_mode"] = json!(choice.radio_mode()),
+                        ChoiceKind::Select => state["value_policy"] = json!(choice.value_policy()),
+                        _ => {}
                     }
                     if choice.value_policy() == SelectValuePolicy::Clearable {
                         state["blank_highlighted"] = json!(choice.blank_highlighted());

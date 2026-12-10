@@ -6,6 +6,35 @@
 extern "C" {
 #endif
 
+/* The C ABI of Termite, version 1.
+ *
+ * What ABI 1 freezes. Each item keeps its meaning for every 1.N release, and
+ * a later minor only adds:
+ *   - the exported functions declared here, their signatures and the
+ *     platform's default C calling convention;
+ *   - the layouts of TermiteNode, TermiteStyle and TermiteEvent;
+ *   - status codes 0 to 11 (codes 12 to 255 are reserved) and the rule that
+ *     a function returns only codes that existed in the minor that added it;
+ *     treat any other nonzero code as a failure;
+ *   - capability mask bits 0 to 62, with bit 63 reserved and always zero;
+ *   - the TERMITE_LOOP_* bits;
+ *   - the handle, waker, thread-ownership and reply-lifetime rules;
+ *   - the snapshot encodings (termite_snapshot, the attributed snapshot and
+ *     snapshot text version 1) and the transport options document version 1;
+ *   - every document operation name, request field, enum value and reply key
+ *     released so far, and each feature_capabilities name with its first
+ *     minor.
+ *
+ * Not frozen: error message text, the order of keys in a reply, and new
+ * reply keys, which a later minor may add (ignore keys you do not know).
+ * docs/dashboard-protocol.md#what-abi-1-freezes gives the full rules.
+ *
+ * TERMITE_ABI_MAJOR and TERMITE_ABI_MINOR give the version this header
+ * describes. Compare them with termite_abi_version() at run time: the
+ * library may be older or newer than the header. */
+#define TERMITE_ABI_MAJOR 1
+#define TERMITE_ABI_MINOR 149
+
 /* A session handle written by termite_open or termite_open_with_options.
  * Zero is never a valid handle. */
 typedef uint64_t TermiteHandle;
@@ -96,8 +125,13 @@ typedef struct {
     uint16_t columns, rows;
 } TermiteEvent;
 
-/* Capability bits reported by termite_capabilities, one per ABI 1 feature.
- * Test a bit before using its feature, so an older library is detected. */
+/* Capability bits reported by termite_capabilities, one per feature of ABI
+ * 1.1 to 1.63. Test a bit before using its feature, so an older library is
+ * detected. The mask is complete: bits 0 to 62 keep their meaning for the
+ * life of ABI 1, bit 63 is reserved and always zero, and no bit is added.
+ * Features from ABI 1.64 on are named by the feature_capabilities document
+ * operation (ABI 1.100), with the first minor of each name listed in
+ * docs/dashboard-protocol.md. */
 #define TERMITE_CAP_DASHBOARD_DOCUMENT UINT64_C(1)
 #define TERMITE_CAP_INTERACTION_DOCUMENT UINT64_C(2)
 #define TERMITE_CAP_CONTENT_DOCUMENT UINT64_C(4)
@@ -194,24 +228,34 @@ TermiteStatus termite_open_with_options(const uint8_t *input, size_t length,
  * handle is released even when restoring the terminal fails. */
 TermiteStatus termite_close(TermiteHandle handle);
 
-/* Nodes have unique keys. The root is first and uses parent UINT32_MAX. Each
+/* Legacy (ABI 1.0): prefer the submit document operation through
+ * termite_runtime. termite_submit, termite_inject, termite_poll and
+ * termite_snapshot are frozen: they work for the life of ABI 1 and are
+ * tested, but never gain fields, kinds or values.
+ *
+ * Nodes have unique keys. The root is first and uses parent UINT32_MAX. Each
  * later parent is an earlier container's index. Siblings are in array order.
  * Inputs remain valid and unmodified until the call returns. Termite copies
  * the node data and text. Nonempty text needs readable UTF-8 bytes. */
 TermiteStatus termite_submit(TermiteHandle handle, const TermiteNode *nodes,
                              uint32_t count);
-/* Handle one input (an input kind) as if the terminal had sent it, mainly
+/* Legacy (ABI 1.0): prefer the inject_interaction document operation.
+ * Handle one input (an input kind) as if the terminal had sent it, mainly
  * for headless sessions and tests. Read the outcome with termite_poll. */
 TermiteStatus termite_inject(TermiteHandle handle, uint32_t kind, uint16_t columns,
                              uint16_t rows);
-/* Wait up to timeout_ms for the next input and handle it. output points to
+/* Legacy (ABI 1.0): prefer the poll_interaction document operation with
+ * pointer_boundaries: true.
+ * Wait up to timeout_ms for the next input and handle it. output points to
  * one writable TermiteEvent; nothing to handle reports TERMITE_IDLE. */
 TermiteStatus termite_poll(TermiteHandle handle, uint32_t timeout_ms, TermiteEvent *output);
 /* Lay out and paint the submitted tree to the terminal (or the headless
  * buffer) and keep the frame for termite_snapshot. */
 TermiteStatus termite_draw(TermiteHandle handle);
 
-/* Copy the last successful draw. Query with output = NULL and capacity = 0.
+/* Legacy (ABI 1.0): prefer termite_snapshot_attributed or the
+ * snapshot_text document operation.
+ * Copy the last successful draw. Query with output = NULL and capacity = 0.
  * required points to one writable size and cannot overlap output. No partial
  * copy is made when capacity is too small. Empty before the first draw.
  * Encoding: little-endian u16 columns, u16 rows, then row-major cells.

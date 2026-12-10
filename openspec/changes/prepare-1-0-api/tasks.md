@@ -50,10 +50,14 @@ Work packages:
 - [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
   fields, on scene nodes and on the kinds of the legacy `input` operation.
   Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
-  sends a stray key.
-- [ ] 1.8 [PROTO] API-22: rename `RadioMode::Legacy` and
+  sends a stray key. Scheduled for 0.7 (D-12). 0.6 groundwork done: ABI
+  1.149 logs ignored keys of no-field operations and `input` kinds as a
+  `protocol` inspector event, and the protocol page documents the rule.
+- [x] 1.8 [PROTO] API-22: rename `RadioMode::Legacy` and
   `SelectValuePolicy::Legacy` to descriptive names, keeping `legacy` as a
   serde alias. Per D-15, report the defaults in `widget_state`.
+  Done in ABI 1.149: `commit_on_move` and `sticky`, with the
+  `choice-mode-names` replay.
 - [ ] 1.9 [PY] API-06: add `__all__` to `termite_tui`, `testing`,
   `authoring` and `capture`, plus the test that compares each module's
   `dir()` with its `__all__`.
@@ -130,7 +134,7 @@ Work packages:
   `tui/tuitest` and deprecate the `ui` copies (D-23).
 - [ ] 2.12 [CL] API-28: C++ and C `row`/`column`, deprecate `group`, and
   add `initializer_list` overloads.
-- [ ] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
+- [x] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
@@ -139,7 +143,7 @@ Work packages:
 
 - [ ] 3.1 [PROTO] API-17: `termite_last_error` in ABI 1.149, plus the
   `error_details` feature name. Bindings fill the error detail from it.
-- [ ] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
+- [x] 3.2 [PROTO] API-21: backfill the `NAMED_FEATURES` entries for ABI
   1.64 to 1.140 (D-11), and add the `verify_docs.py` rule.
 - [ ] 3.3 [PY] API-17 and API-26: `Status` names, `UnsupportedError`,
   `TermiteError.op`, module-level `abi_version()`/`capabilities()`, a
