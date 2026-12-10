@@ -53,6 +53,8 @@ fn key(key: KeySymbol) -> InteractionInput {
 
 /// Queue the keys as the terminal would report them, then run every queued
 /// event through the app, exactly as the event loop does, and draw.
+// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
+#[allow(deprecated)]
 fn send(
     terminal: &mut ImmediateTerminal,
     app: &mut App,
@@ -153,6 +155,8 @@ fn scrolling_up_stops_following_and_end_resumes() {
 }
 
 #[test]
+// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
+#[allow(deprecated)]
 fn q_quits() {
     let (mut terminal, mut app) = start(log_file("quit.log", SAMPLE));
     terminal.inject(key(KeySymbol::Character('q'))).unwrap();

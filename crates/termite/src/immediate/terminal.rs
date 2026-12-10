@@ -55,7 +55,7 @@ impl ImmediateEvent {
 ///         frame.render_widget(text.as_str(), frame.area());
 ///     })?;
 ///     if let Some(ImmediateEvent::Input(InteractionInput::Key { key, .. })) =
-///         terminal.next_event(Duration::from_millis(250))?
+///         terminal.poll_event(Duration::from_millis(250))?
 ///     {
 ///         if key == KeySymbol::Character('q') {
 ///             break;
@@ -278,9 +278,21 @@ impl ImmediateTerminal {
         self.session.inspect_frame().cloned()
     }
 
-    /// Wait up to `timeout` for the next event. Returns `None` when the
-    /// timeout passes or a [`Waker`] woke the loop without a message.
+    /// Wait up to `timeout` for the next event.
+    ///
+    /// Deprecated since 0.6: the same method is now
+    /// [`ImmediateTerminal::poll_event`]. In 0.7 the name `next_event` moves
+    /// to the asynchronous read that is [`ImmediateTerminal::next_event_async`]
+    /// today, matching [`Session::next_event`](crate::Session::next_event).
+    #[deprecated(since = "0.6.0", note = "renamed to `poll_event`")]
     pub fn next_event(&mut self, timeout: Duration) -> Result<Option<ImmediateEvent>, Error> {
+        self.poll_event(timeout)
+    }
+
+    /// Wait up to `timeout` for the next event, blocking the thread. Returns
+    /// `None` when the timeout passes or a [`Waker`] woke the loop without a
+    /// message.
+    pub fn poll_event(&mut self, timeout: Duration) -> Result<Option<ImmediateEvent>, Error> {
         if let Some(message) = self.session.poll_posted()? {
             return Ok(Some(ImmediateEvent::Posted(message)));
         }

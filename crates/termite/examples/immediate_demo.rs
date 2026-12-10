@@ -603,7 +603,7 @@ fn main() -> Result<(), Error> {
                 return Ok(());
             }
             let wait = next_tick.saturating_duration_since(Instant::now());
-            match terminal.next_event(wait)? {
+            match terminal.poll_event(wait)? {
                 Some(ImmediateEvent::Input(InteractionInput::Key {
                     key,
                     phase: KeyPhase::Press,

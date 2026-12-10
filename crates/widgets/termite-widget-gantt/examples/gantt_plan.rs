@@ -149,7 +149,7 @@ fn immediate(plan: &Plan) -> Result<(), termite::Error> {
     let mut terminal = ImmediateTerminal::live(THEME)?;
     loop {
         terminal.draw(|frame| draw(frame, plan))?;
-        let Some(ImmediateEvent::Input(input)) = terminal.next_event(Duration::from_millis(250))?
+        let Some(ImmediateEvent::Input(input)) = terminal.poll_event(Duration::from_millis(250))?
         else {
             continue;
         };

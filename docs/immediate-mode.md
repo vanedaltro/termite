@@ -21,7 +21,7 @@ fn main() -> Result<(), termite::Error> {
             frame.render_widget(Paragraph::plain(format!("{presses} keys pressed")).block(block), body);
             frame.render_widget("q quits", help);
         })?;
-        match terminal.next_event(Duration::from_millis(250))? {
+        match terminal.poll_event(Duration::from_millis(250))? {
             Some(ImmediateEvent::Input(InteractionInput::Key { key: KeySymbol::Character('q'), .. })) => break,
             Some(ImmediateEvent::Input(InteractionInput::Key { .. })) => presses += 1,
             _ => {}
@@ -171,7 +171,7 @@ height. The node mounts as a `buffer` component.
 
 ## Events, wakers and async
 
-`next_event(timeout)` waits for the next `ImmediateEvent`:
+`poll_event(timeout)` waits for the next `ImmediateEvent`:
 
 | Event | When |
 | --- | --- |

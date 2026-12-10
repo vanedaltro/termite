@@ -45,7 +45,7 @@ Termite frame.
 | `Sparkline`, `Chart`, `BarChart` | `termite::Sparkline`, `ChartPresentation`, `BarChart` | Immediate widgets by reference |
 | `Table`, `Calendar`, `Canvas`, `Scrollbar` | the retained `Table`, `Calendar`, `Drawing` and scroll nodes, drawn with `frame.render_node(node, area)` | Or keep them in a retained view |
 | `Text`, `Line`, `Span` | `RichText`, `TextSpan`, markup (`AttributedRichText::from_markup`) | |
-| `crossterm::event::read` | `terminal.next_event(timeout)` | Keys, mouse, paste, focus and resize decoded by Termite |
+| `crossterm::event::read` | `terminal.poll_event(timeout)` | Keys, mouse, paste, focus and resize decoded by Termite |
 | a channel from worker threads | `terminal.waker()` and `ImmediateEvent::Posted` | Wakes a blocked `next_event` |
 | `TestBackend` | `ImmediateTerminal::headless(size, theme)` | Plus `testing::Snapshots` |
 
@@ -79,7 +79,7 @@ fn main() -> Result<(), termite::Error> {
     loop {
         terminal.draw(|frame| frame.render_widget("Hello (q quits)", frame.area()))?;
         if let Some(ImmediateEvent::Input(InteractionInput::Key { key, .. })) =
-            terminal.next_event(Duration::from_secs(60))?
+            terminal.poll_event(Duration::from_secs(60))?
         {
             if key == KeySymbol::Character('q') {
                 break;
@@ -176,7 +176,7 @@ std::thread::spawn(move || {
     waker.post_text(1, result).ok();
 });
 // ...
-match terminal.next_event(Duration::from_millis(250))? {
+match terminal.poll_event(Duration::from_millis(250))? {
     Some(ImmediateEvent::Posted(message)) => status = message.payload.unwrap_or_default(),
     _ => {}
 }

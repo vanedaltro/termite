@@ -162,7 +162,7 @@ fn a_resize_is_reported_and_the_next_frame_has_the_new_size() {
             .unwrap()
     );
     assert_eq!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Resized(Size::new(30, 7)))
     );
     assert_eq!(terminal.size().unwrap(), Size::new(30, 7));
@@ -177,16 +177,16 @@ fn keys_posts_and_wakes_reach_the_loop() {
     let mut terminal = terminal(20, 5);
     assert!(terminal.inject(key(KeySymbol::Character('q'))).unwrap());
     assert_eq!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Input(key(KeySymbol::Character('q'))))
     );
-    assert_eq!(terminal.next_event(Duration::ZERO).unwrap(), None);
+    assert_eq!(terminal.poll_event(Duration::ZERO).unwrap(), None);
 
     // A post from another thread ends a long wait with the message.
     let waker = terminal.waker();
     let sender = std::thread::spawn(move || waker.post_text(7, "done").unwrap());
     let started = std::time::Instant::now();
-    let event = terminal.next_event(Duration::from_secs(30)).unwrap();
+    let event = terminal.poll_event(Duration::from_secs(30)).unwrap();
     sender.join().unwrap();
     assert!(started.elapsed() < Duration::from_secs(10));
     match event {
@@ -200,13 +200,13 @@ fn keys_posts_and_wakes_reach_the_loop() {
     let waker = terminal.waker();
     let sender = std::thread::spawn(move || assert!(waker.wake()));
     let started = std::time::Instant::now();
-    assert_eq!(terminal.next_event(Duration::from_secs(30)).unwrap(), None);
+    assert_eq!(terminal.poll_event(Duration::from_secs(30)).unwrap(), None);
     sender.join().unwrap();
     assert!(started.elapsed() < Duration::from_secs(10));
 
     terminal.post(9, None).unwrap();
     assert!(matches!(
-        terminal.next_event(Duration::ZERO).unwrap(),
+        terminal.poll_event(Duration::ZERO).unwrap(),
         Some(ImmediateEvent::Posted(message)) if message.tag == 9
     ));
 }
