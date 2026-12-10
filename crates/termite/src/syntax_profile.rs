@@ -314,7 +314,7 @@ mod registry {
     use super::*;
 
     const UNAVAILABLE: crate::Error =
-        crate::Error::UnsupportedOperation("syntax profiles require the syntax feature");
+        crate::Error::unsupported("syntax profiles require the syntax feature");
 
     #[derive(Default)]
     pub(crate) struct SyntaxRegistry;
@@ -444,7 +444,7 @@ mod registry {
     }
 
     fn invalid(message: impl Into<String>) -> crate::Error {
-        crate::Error::InvalidSyntax(message.into())
+        crate::Error::invalid_syntax(message)
     }
 
     impl SyntaxRegistry {
@@ -454,7 +454,7 @@ mod registry {
         }
 
         pub(crate) fn unavailable() -> crate::Error {
-            crate::Error::UnsupportedOperation("syntax profiles require the syntax feature")
+            crate::Error::unsupported("syntax profiles require the syntax feature")
         }
 
         pub(crate) fn catalog(&self) -> SyntaxCatalog {
@@ -819,10 +819,26 @@ mod packaged {
 pub(crate) use registry::SyntaxRegistry;
 
 /// A typed Tree-sitter language for caller-provided grammar registration.
+///
+/// Deprecated: every Tree-sitter minor release changes this type, so it
+/// cannot be part of the 1.0 API. Register the grammar's
+/// [`SyntaxLanguageFn`] (the `LANGUAGE` constant of a grammar crate) with
+/// [`Session::register_syntax_grammar`](crate::Session::register_syntax_grammar).
+/// Removal is planned for 0.7.
 #[cfg(feature = "syntax")]
 #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
-pub use tree_sitter::Language as SyntaxLanguage;
-/// A generated parser entry point, for registering a native grammar module.
+#[deprecated(
+    since = "0.6.0",
+    note = "register the grammar's `SyntaxLanguageFn` (its `LANGUAGE` constant) instead"
+)]
+pub type SyntaxLanguage = tree_sitter::Language;
+/// A generated parser entry point, for registering a native grammar module:
+/// the `LANGUAGE` constant of a grammar crate, or
+/// [`SyntaxLanguageFn::from_raw`] over a symbol loaded at run time.
+///
+/// It is the stable `tree-sitter-language` 0.1 shim, so grammar crates built
+/// for any Tree-sitter release that uses it keep working across termite
+/// releases.
 #[cfg(feature = "syntax")]
 #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
 pub use tree_sitter_language::LanguageFn as SyntaxLanguageFn;
@@ -847,12 +863,41 @@ impl crate::Session {
     /// earlier caller-provided grammar after recompiling its profiles' queries.
     /// The language and any native module behind it must stay valid until the
     /// registration is removed or the session is dropped.
+    ///
+    /// `language` is the grammar crate's `LANGUAGE` constant, or
+    /// [`SyntaxLanguageFn::from_raw`] over a parser entry point loaded at run
+    /// time.
     #[cfg(feature = "syntax")]
     #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
     pub fn register_syntax_grammar(
         &mut self,
         name: &str,
+        language: SyntaxLanguageFn,
+    ) -> Result<(), crate::Error> {
+        self.register_tree_sitter_language(name, tree_sitter::Language::new(language))
+    }
+
+    /// Register a grammar from a typed Tree-sitter language.
+    #[cfg(feature = "syntax")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `register_syntax_grammar` with the grammar's `SyntaxLanguageFn`"
+    )]
+    #[allow(deprecated)]
+    pub fn register_syntax_language(
+        &mut self,
+        name: &str,
         language: SyntaxLanguage,
+    ) -> Result<(), crate::Error> {
+        self.register_tree_sitter_language(name, language)
+    }
+
+    #[cfg(feature = "syntax")]
+    fn register_tree_sitter_language(
+        &mut self,
+        name: &str,
+        language: tree_sitter::Language,
     ) -> Result<(), crate::Error> {
         self.ensure_open()?;
         self.syntax.register_grammar(name, language)?;
@@ -908,7 +953,7 @@ impl crate::Session {
             visit_profiles(root, &mut |profile| referenced |= profile == name);
         }
         if referenced {
-            return Err(crate::Error::InvalidSyntax(format!(
+            return Err(crate::Error::invalid_syntax(format!(
                 "profile {name:?} is selected by a mounted editor"
             )));
         }
@@ -921,7 +966,7 @@ impl crate::Session {
         visit_profiles(root, &mut |profile| {
             if result.is_ok() && !self.syntax.has_profile(profile) {
                 result = Err(if syntax_highlighting_available() {
-                    crate::Error::InvalidSyntax(format!("unknown profile {profile:?}"))
+                    crate::Error::invalid_syntax(format!("unknown profile {profile:?}"))
                 } else {
                     SyntaxRegistry::unavailable()
                 });

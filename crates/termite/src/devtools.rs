@@ -389,7 +389,7 @@ pub const fn server_available() -> bool {
 }
 
 fn inactive() -> Error {
-    Error::UnsupportedOperation("devtools is not active")
+    Error::unsupported("devtools is not active")
 }
 
 fn rect(rect: Rect) -> [i64; 4] {
@@ -410,10 +410,10 @@ impl Session {
     pub fn start_devtools(&mut self, options: DevtoolsOptions) -> Result<DevtoolsStatus, Error> {
         self.ensure_open()?;
         if !(1..=MAX_EVENT_LIMIT).contains(&options.event_limit) {
-            return Err(Error::UnsupportedOperation("devtools event limit"));
+            return Err(Error::unsupported("devtools event limit"));
         }
         if options.server && !server_available() {
-            return Err(Error::UnsupportedOperation(
+            return Err(Error::unsupported(
                 "devtools server needs the devtools feature",
             ));
         }

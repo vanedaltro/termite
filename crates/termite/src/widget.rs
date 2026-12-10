@@ -1465,7 +1465,7 @@ impl Session {
                         self.queue_widget(
                             key,
                             WidgetOutcome::LogWriteFailed {
-                                message: error.to_string(),
+                                message: error.detail(),
                             },
                         );
                     }

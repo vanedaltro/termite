@@ -164,7 +164,7 @@ impl Session {
             Ok(css) => {
                 if let Err(error) = self.set_stylesheet(css) {
                     diagnostic.level = DiagnosticLevel::Error;
-                    diagnostic.message = error.to_string();
+                    diagnostic.message = error.detail();
                     if let Error::InvalidStyle(error) = error {
                         let (line, column) = location(css, error.offset);
                         diagnostic.line = Some(line);

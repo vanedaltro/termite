@@ -569,7 +569,7 @@ impl Session {
             return Ok(());
         }
         if !matches!(self.mode, crate::Mode::Headless) {
-            return Err(Error::UnsupportedOperation(
+            return Err(Error::unsupported(
                 "switching the screen-reader mode of a live session",
             ));
         }
@@ -614,7 +614,7 @@ impl Session {
         let reader = self
             .screen_reader
             .as_deref_mut()
-            .ok_or(Error::UnsupportedOperation("screen-reader mode"))?;
+            .ok_or(Error::unsupported("screen-reader mode"))?;
         reader.sink = sink;
         Ok(())
     }
@@ -626,7 +626,7 @@ impl Session {
         let reader = self
             .screen_reader
             .as_deref_mut()
-            .ok_or(Error::UnsupportedOperation("screen-reader mode"))?;
+            .ok_or(Error::unsupported("screen-reader mode"))?;
         reader.reviews.push(review);
         Ok(())
     }
@@ -636,7 +636,7 @@ impl Session {
     pub fn take_screen_reader_lines(&mut self) -> Result<Vec<TranscriptLine>, Error> {
         self.ensure_open()?;
         if self.screen_reader.is_none() {
-            return Err(Error::UnsupportedOperation("screen-reader mode"));
+            return Err(Error::unsupported("screen-reader mode"));
         }
         self.refresh_frame()?;
         self.write_screen_reader()?;

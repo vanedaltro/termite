@@ -604,7 +604,7 @@ fn register_grammar(
     // SAFETY: the caller guarantees a generated parser entry point.
     let language = unsafe { termite::SyntaxLanguageFn::from_raw(language) };
     session
-        .register_syntax_grammar(name, language.into())
+        .register_syntax_grammar(name, language)
         .map_err(map_error)
 }
 

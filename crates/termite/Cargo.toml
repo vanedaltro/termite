@@ -78,7 +78,8 @@ tree-sitter-sequel = { version = "=0.3.13", optional = true }
 tree-sitter-toml-ng = { version = "=0.7.0", optional = true }
 tree-sitter-xml = { version = "=0.7.0", optional = true }
 tree-sitter-yaml = { version = "=0.7.2", optional = true }
-termite-render = { path = "../termite-render", version = "0.6.0", features = ["std"] }
+# Released in lockstep and pinned exactly (docs/stability.md); `just version-check` checks the pin.
+termite-render = { path = "../termite-render", version = "=0.6.0", features = ["std"] }
 csscolorparser = "0.9.2"
 unicode-segmentation = "1.12"
 unicode-width = "0.2"

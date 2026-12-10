@@ -47,7 +47,7 @@ pub enum DocumentError {
     /// A color code does not name a color.
     InvalidColor(u32),
     /// A log highlight rule's regular expression is invalid.
-    InvalidLogHighlight(regex::Error),
+    InvalidLogHighlight(crate::PatternError),
 }
 
 impl From<Error> for DocumentError {
@@ -57,18 +57,44 @@ impl From<Error> for DocumentError {
 }
 
 impl std::fmt::Display for DocumentError {
+    /// A short context message; the wrapped error is the
+    /// [`source`](std::error::Error::source), so error reporters print each
+    /// message once.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Syntax(error) => error.fmt(formatter),
-            Self::Runtime(error) => error.fmt(formatter),
-            Self::Markup(error) => error.fmt(formatter),
+            Self::Syntax(_) => formatter.write_str("invalid scene document"),
+            Self::Runtime(_) => formatter.write_str("scene operation failed"),
+            Self::Markup(_) => formatter.write_str("invalid markup in scene document"),
             Self::InvalidColor(color) => write!(formatter, "invalid dashboard color code {color}"),
-            Self::InvalidLogHighlight(error) => error.fmt(formatter),
+            Self::InvalidLogHighlight(_) => formatter.write_str("invalid log highlight pattern"),
         }
     }
 }
 
-impl std::error::Error for DocumentError {}
+impl std::error::Error for DocumentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Syntax(error) => Some(error),
+            Self::Runtime(error) => Some(error),
+            Self::Markup(error) => Some(error),
+            Self::InvalidLogHighlight(error) => Some(error),
+            Self::InvalidColor(_) => None,
+        }
+    }
+}
+
+impl DocumentError {
+    /// The most specific message, which scene protocol replies carry.
+    pub(crate) fn detail(&self) -> String {
+        match self {
+            Self::Syntax(error) => error.to_string(),
+            Self::Runtime(error) => error.detail(),
+            Self::Markup(error) => error.to_string(),
+            Self::InvalidColor(_) => self.to_string(),
+            Self::InvalidLogHighlight(error) => error.to_string(),
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -4376,7 +4402,7 @@ pub fn feature_capabilities() -> Vec<&'static str> {
 pub fn open(request: &str) -> Result<Session, DocumentError> {
     let request: OpenRequest = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
     if request.version != 1 {
-        return Err(Error::UnsupportedOperation("session options version").into());
+        return Err(Error::unsupported("session options version").into());
     }
     Ok(Session::open(request.options, Theme::default())?)
 }
@@ -4437,7 +4463,7 @@ pub(crate) fn execute_inspector(session: &mut Session, request: &str) -> (Value,
     );
     match execute(session, request) {
         Ok(reply) => (json!({ "ok": reply }), mutates),
-        Err(error) => (json!({ "error": error.to_string() }), false),
+        Err(error) => (json!({ "error": error.detail() }), false),
     }
 }
 
@@ -4522,7 +4548,7 @@ pub fn replay(
         let reply = execute(session, &request).map_err(|error| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                format!("request on line {line}: {error}"),
+                format!("request on line {line}: {}", error.detail()),
             )
         })?;
         writeln!(output, "{reply}")?;
@@ -4739,7 +4765,7 @@ impl Request {
                     None => crate::DEFAULT_PROBE_TIMEOUT,
                     Some(millis @ 1..=5000) => Duration::from_millis(millis),
                     Some(_) => {
-                        return Err(Error::UnsupportedOperation("text width probe timeout").into());
+                        return Err(Error::unsupported("text width probe timeout").into());
                     }
                 };
                 let setting = crate::TextWidth {

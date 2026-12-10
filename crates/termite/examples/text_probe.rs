@@ -19,7 +19,7 @@ use std::{fmt::Write as _, time::Duration};
 use termite::{
     Backend, InputModes, Node, RichText, Session, SessionOptions, TextSpan, TextTarget, TextWidth,
     Theme, Viewport, document,
-    text::{self, ClusterClass, TerminalIdentity, WidthProfile},
+    text::{self, ClusterClass, WidthProfile},
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -80,14 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// of measured, fallback and default widths per class.
 fn table(out: &mut String, state: &termite::TextWidthState) -> std::fmt::Result {
     let terminal = state.terminal.clone().unwrap_or_default();
-    let identity = TerminalIdentity {
-        term_program: terminal.term_program.as_deref(),
-        term: terminal.term.as_deref(),
-        vte: terminal.vte,
-        windows_terminal: terminal.windows_terminal,
-        xtversion: terminal.xtversion.as_deref(),
-    };
-    let row = text::fallback_row(&identity);
+    let row = terminal.fallback_row();
     writeln!(
         out,
         "terminal: TERM_PROGRAM={} TERM={} VTE={} WT_SESSION={} XTVERSION={}",

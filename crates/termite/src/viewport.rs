@@ -297,7 +297,7 @@ impl Session {
     fn open_resolved(options: SessionOptions, theme: Theme) -> Result<Self, Error> {
         options.viewport.validate()?;
         if !options.backend.accepts(options.viewport) {
-            return Err(Error::UnsupportedOperation(
+            return Err(Error::unsupported(
                 "backend and viewport combination",
             ));
         }
@@ -328,7 +328,7 @@ impl Session {
         let crate::Mode::Live(_) = &self.mode else {
             return match &self.mode {
                 crate::Mode::Suspended(_) => Ok(false),
-                _ => Err(Error::UnsupportedOperation("terminal suspension")),
+                _ => Err(Error::unsupported("terminal suspension")),
             };
         };
         let crate::Mode::Live(mut terminal) =
@@ -353,7 +353,7 @@ impl Session {
         let crate::Mode::Suspended(_) = &self.mode else {
             return match &self.mode {
                 crate::Mode::Live(_) => Ok(false),
-                _ => Err(Error::UnsupportedOperation("terminal suspension")),
+                _ => Err(Error::unsupported("terminal suspension")),
             };
         };
         let crate::Mode::Suspended(mut terminal) =
@@ -472,7 +472,7 @@ impl Session {
         self.ensure_open()?;
         let cursor = self.cursor()?;
         let crate::Mode::Live(terminal) = &mut self.mode else {
-            return Err(Error::UnsupportedOperation("terminal scrolling regions"));
+            return Err(Error::unsupported("terminal scrolling regions"));
         };
         match terminal.scroll_rows(top, bottom, amount, cursor) {
             Err(error @ Error::Io(_)) => {
@@ -487,7 +487,7 @@ impl Session {
     pub fn insert_before(&mut self, text: &str) -> Result<(), Error> {
         self.ensure_open()?;
         let crate::Mode::Live(terminal) = &mut self.mode else {
-            return Err(Error::UnsupportedOperation("inline scrollback"));
+            return Err(Error::unsupported("inline scrollback"));
         };
         match terminal.insert_before(text) {
             Err(error @ Error::Io(_)) => {

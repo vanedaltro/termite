@@ -3220,7 +3220,7 @@ use the editor's normal geometry.
 
 Native grammars are registered outside the scene protocol through
 `termite_register_syntax_grammar`, Rust's
-`Session::register_syntax_grammar` with a `SyntaxLanguage`, C++
+`Session::register_syntax_grammar` with a `SyntaxLanguageFn`, C++
 `Session::register_syntax_grammar`, Python
 `Session.register_syntax_grammar(name, entry)`, Go
 `Session.RegisterSyntaxGrammar` and Lua

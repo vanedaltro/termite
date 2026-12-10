@@ -246,7 +246,7 @@ impl Fullscreen {
                 let caps = Capabilities::new_from_env().map_err(io::Error::other)?;
                 Device::Termwiz(SystemTerminal::new_from_stdio(caps).map_err(io::Error::other)?)
             }
-            _ => return Err(Error::UnsupportedOperation("fullscreen backend")),
+            _ => return Err(Error::unsupported("fullscreen backend")),
         };
         Ok(Self {
             device,

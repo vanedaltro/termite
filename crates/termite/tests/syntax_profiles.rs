@@ -41,7 +41,7 @@ fn foreground(session: &mut Session, column: u16, row: u16) -> Color {
 #[cfg(feature = "syntax")]
 fn invalid_syntax(result: Result<impl std::fmt::Debug, Error>) -> String {
     match result {
-        Err(Error::InvalidSyntax(message)) => message,
+        Err(Error::InvalidSyntax(problem)) => problem.message().to_owned(),
         other => panic!("expected an invalid syntax error, got {other:?}"),
     }
 }

@@ -12,9 +12,7 @@ use std::time::Duration;
 
 use crate::{
     Error, Session,
-    text::{
-        self, AmbiguousWidth, ClassWidth, ClusterClass, TerminalIdentity, WidthBase, WidthProfile,
-    },
+    text::{self, AmbiguousWidth, ClassWidth, ClusterClass, WidthBase, WidthProfile},
 };
 
 /// Rendered clusters of `text` under the active width profile, with tabs to
@@ -261,6 +259,22 @@ impl TerminalInfo {
         }
     }
 
+    /// The text width fallback table row this terminal matches. XTVERSION
+    /// wins over the environment (it names the terminal that answers, also
+    /// through SSH), then `TERM_PROGRAM`, `WT_SESSION`, `VTE_VERSION` and
+    /// `TERM`; an unrecognised terminal gets the `unknown` row.
+    ///
+    /// ```
+    /// use termite::TerminalInfo;
+    ///
+    /// let tmux = TerminalInfo { term_program: Some("tmux".into()), ..TerminalInfo::default() };
+    /// assert_eq!(tmux.fallback_row().name, "tmux");
+    /// assert_eq!(TerminalInfo::default().fallback_row().name, "unknown");
+    /// ```
+    pub fn fallback_row(&self) -> WidthFallbackRow {
+        fallback_row(&self.identity())
+    }
+
     pub(crate) fn identity(&self) -> TerminalIdentity<'_> {
         TerminalIdentity {
             term_program: self.term_program.as_deref(),
@@ -397,7 +411,7 @@ pub(crate) fn resolve(
                 .as_ref()
                 .map(TerminalInfo::identity)
                 .unwrap_or_default();
-            let row = text::fallback_row(&identity);
+            let row = fallback_row(&identity);
             fallback = Some(row.name);
             let mut profile = row.profile;
             profile.ambiguous = setting.ambiguous;
@@ -435,6 +449,215 @@ pub(crate) fn resolve(
     }
 }
 
+// ─── Fallback table ─────────────────────────────────────────────────────────
+//
+// Terminal identification lives here rather than in the alloc-only
+// renderer, so `termite-render` exposes no hidden items to this crate.
+
+/// What a session knows about the terminal it writes to, borrowed for the
+/// fallback table match. Every field is optional; the table matches on
+/// whichever are present.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TerminalIdentity<'a> {
+    /// `TERM_PROGRAM`.
+    pub(crate) term_program: Option<&'a str>,
+    /// `TERM`.
+    pub(crate) term: Option<&'a str>,
+    /// `VTE_VERSION` is set.
+    pub(crate) vte: bool,
+    /// `WT_SESSION` is set.
+    pub(crate) windows_terminal: bool,
+    /// The XTVERSION reply (`ESC P > | text ESC \`), when the terminal answered.
+    pub(crate) xtversion: Option<&'a str>,
+}
+
+/// One row of the text width fallback table: the profile Termite assumes
+/// for a terminal it recognises, as [`TerminalInfo::fallback_row`] reports.
+///
+/// The rows are data, not API: they change when a support-matrix run of the
+/// `text_probe` example measures a terminal. New fields may be added in a
+/// minor release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WidthFallbackRow {
+    /// The row's name, as [`TextWidthState::fallback`] reports it.
+    pub name: &'static str,
+    /// The profile to use without mode 2027.
+    pub profile: WidthProfile,
+    /// Whether the terminal uses grapheme widths when DEC mode 2027 is on.
+    pub mode_2027: bool,
+}
+
+/// The default profile with fixed class overrides.
+fn overridden(overrides: &[(ClusterClass, ClassWidth)]) -> WidthProfile {
+    overrides
+        .iter()
+        .fold(WidthProfile::DEFAULT, |profile, &(class, width)| {
+            profile.with_override(class, Some(width))
+        })
+}
+
+const fn cells(cells: u8) -> ClassWidth {
+    ClassWidth::Cells(cells)
+}
+
+const CODEPOINTS: ClassWidth = ClassWidth::Codepoints;
+
+/// The fallback rows (docs/support-matrix.md lists each row's source).
+fn fallback_table() -> [WidthFallbackRow; 8] {
+    let row = |name, profile, mode_2027| WidthFallbackRow {
+        name,
+        profile,
+        mode_2027,
+    };
+    [
+        // Kitty, WezTerm, Ghostty, foot, Contour (design; not measured yet).
+        row("modern", WidthProfile::DEFAULT, true),
+        // iTerm2 (design; not measured yet).
+        row("iterm2", WidthProfile::DEFAULT, false),
+        // Windows Terminal (design; not measured yet).
+        row("windows_terminal", WidthProfile::DEFAULT, false),
+        // GNOME Terminal, Tilix and other VTE terminals (design; not measured yet).
+        row(
+            "vte",
+            overridden(&[
+                (ClusterClass::EmojiVs16, cells(1)),
+                (ClusterClass::EmojiZwj, CODEPOINTS),
+            ]),
+            false,
+        ),
+        // Measured with tmux 3.8.
+        row(
+            "tmux",
+            overridden(&[
+                (ClusterClass::EmojiVs15, cells(2)),
+                (ClusterClass::IndicSpacing, cells(1)),
+            ]),
+            false,
+        ),
+        // Measured with GNU Screen 4.00.03.
+        row(
+            "screen",
+            overridden(&[
+                (ClusterClass::EmojiVs16, cells(1)),
+                (ClusterClass::EmojiZwj, cells(3)),
+                (ClusterClass::Keycap, cells(1)),
+                (ClusterClass::EmojiTag, cells(7)),
+            ]),
+            false,
+        ),
+        // Measured with xterm.js 5.5.0 (also the VS Code terminal).
+        row(
+            "xterm_js",
+            overridden(&[
+                (ClusterClass::EmojiVs16, cells(1)),
+                (ClusterClass::EmojiZwj, cells(3)),
+                (ClusterClass::Keycap, cells(1)),
+                (ClusterClass::EmojiTag, cells(1)),
+            ]),
+            false,
+        ),
+        // xterm, the Linux console, conhost and anything unrecognised (design).
+        row(
+            "unknown",
+            overridden(&[
+                (ClusterClass::EmojiVs16, cells(1)),
+                (ClusterClass::EmojiZwj, CODEPOINTS),
+                (ClusterClass::EmojiModifier, CODEPOINTS),
+                (ClusterClass::EmojiTag, CODEPOINTS),
+                (ClusterClass::HangulJamo, CODEPOINTS),
+            ]),
+            false,
+        ),
+    ]
+}
+
+fn row(name: &str) -> WidthFallbackRow {
+    let table = fallback_table();
+    table
+        .into_iter()
+        .find(|row| row.name == name)
+        .unwrap_or(table[table.len() - 1])
+}
+
+fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
+    text.len() >= prefix.len()
+        && text.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+}
+
+/// The fallback row for a terminal. XTVERSION wins over the environment
+/// (it names the terminal that answers, also through SSH), then
+/// `TERM_PROGRAM`, `WT_SESSION`, `VTE_VERSION` and `TERM`.
+pub(crate) fn fallback_row(identity: &TerminalIdentity<'_>) -> WidthFallbackRow {
+    const MODERN: [&str; 6] = [
+        "kitty",
+        "wezterm",
+        "ghostty",
+        "foot",
+        "contour",
+        "xterm-kitty",
+    ];
+    if let Some(version) = identity.xtversion {
+        if MODERN
+            .iter()
+            .any(|name| starts_with_ignore_case(version, name))
+        {
+            return row("modern");
+        }
+        for (prefix, name) in [
+            ("iterm2", "iterm2"),
+            ("tmux", "tmux"),
+            ("screen", "screen"),
+            ("vte", "vte"),
+            ("xterm.js", "xterm_js"),
+            ("xterm", "unknown"),
+        ] {
+            if starts_with_ignore_case(version, prefix) {
+                return row(name);
+            }
+        }
+    }
+    if let Some(program) = identity.term_program {
+        if program.eq_ignore_ascii_case("iTerm.app") {
+            return row("iterm2");
+        }
+        if ["WezTerm", "ghostty", "kitty", "contour"]
+            .iter()
+            .any(|name| program.eq_ignore_ascii_case(name))
+        {
+            return row("modern");
+        }
+        if program.eq_ignore_ascii_case("tmux") {
+            return row("tmux");
+        }
+        if program.eq_ignore_ascii_case("vscode") {
+            return row("xterm_js");
+        }
+    }
+    if identity.windows_terminal {
+        return row("windows_terminal");
+    }
+    if identity.vte {
+        return row("vte");
+    }
+    if let Some(term) = identity.term {
+        if ["xterm-kitty", "xterm-ghostty", "foot", "contour", "wezterm"]
+            .iter()
+            .any(|name| starts_with_ignore_case(term, name))
+        {
+            return row("modern");
+        }
+        if starts_with_ignore_case(term, "tmux") {
+            return row("tmux");
+        }
+        if starts_with_ignore_case(term, "screen") {
+            return row("screen");
+        }
+    }
+    row("unknown")
+}
+
+
 impl Session {
     /// Apply a text width setting and return the resulting state.
     ///
@@ -463,7 +686,7 @@ impl Session {
             if class == ClusterClass::Other
                 || matches!(width, ClassWidth::Cells(cells) if cells > ClassWidth::MAX_CELLS)
             {
-                return Err(Error::UnsupportedOperation("text width override"));
+                return Err(Error::unsupported("text width override"));
             }
         }
         let (terminal, probe) = self.measure_terminal(&setting)?;
@@ -536,6 +759,144 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_fallback_table_matches_identities() {
+        let name = |identity: TerminalIdentity<'_>| fallback_row(&identity).name;
+        assert_eq!(name(TerminalIdentity::default()), "unknown");
+        assert_eq!(
+            name(TerminalIdentity {
+                xtversion: Some("kitty(0.39.1)"),
+                term: Some("xterm-256color"),
+                ..Default::default()
+            }),
+            "modern"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                xtversion: Some("tmux 3.5a"),
+                ..Default::default()
+            }),
+            "tmux"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                term_program: Some("iTerm.app"),
+                ..Default::default()
+            }),
+            "iterm2"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                term_program: Some("WezTerm"),
+                ..Default::default()
+            }),
+            "modern"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                windows_terminal: true,
+                vte: true,
+                ..Default::default()
+            }),
+            "windows_terminal"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                vte: true,
+                term: Some("xterm-256color"),
+                ..Default::default()
+            }),
+            "vte"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                term: Some("screen-256color"),
+                ..Default::default()
+            }),
+            "screen"
+        );
+        assert_eq!(
+            name(TerminalIdentity {
+                term: Some("xterm-ghostty"),
+                ..Default::default()
+            }),
+            "modern"
+        );
+        let unknown = fallback_row(&TerminalIdentity::default()).profile;
+        assert_eq!(
+            unknown.override_for(ClusterClass::EmojiVs16),
+            Some(ClassWidth::Cells(1))
+        );
+        assert_eq!(
+            unknown.override_for(ClusterClass::HangulJamo),
+            Some(ClassWidth::Codepoints)
+        );
+        assert_eq!(unknown.override_for(ClusterClass::Flag), None);
+        assert!(
+            fallback_row(&TerminalIdentity {
+                term_program: Some("ghostty"),
+                ..Default::default()
+            })
+            .mode_2027
+        );
+    }
+
+    #[test]
+    fn measured_rows_reproduce_their_terminal_runs() {
+        // The text_probe results the rows came from, in ClusterClass::UNCERTAIN order.
+        let runs: [(&str, TerminalIdentity<'_>, [usize; 12]); 3] = [
+            (
+                "tmux",
+                TerminalIdentity {
+                    term_program: Some("tmux"),
+                    ..Default::default()
+                },
+                [2, 2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 1],
+            ),
+            (
+                "screen",
+                TerminalIdentity {
+                    term: Some("screen"),
+                    ..Default::default()
+                },
+                [1, 1, 3, 2, 2, 1, 1, 7, 2, 2, 2, 1],
+            ),
+            (
+                "xterm_js",
+                TerminalIdentity {
+                    term_program: Some("vscode"),
+                    ..Default::default()
+                },
+                [1, 1, 3, 2, 2, 1, 1, 1, 2, 2, 2, 1],
+            ),
+        ];
+        for (name, identity, measured) in runs {
+            let row = fallback_row(&identity);
+            assert_eq!(row.name, name);
+            let widths: Vec<_> = ClusterClass::UNCERTAIN
+                .iter()
+                .map(|class| text::cluster_width(class.probe_cluster(), &row.profile))
+                .collect();
+            assert_eq!(widths, measured, "{name}");
+        }
+        assert_eq!(
+            fallback_row(&TerminalIdentity {
+                xtversion: Some("xterm.js(5.5.0)"),
+                ..Default::default()
+            })
+            .name,
+            "xterm_js"
+        );
+        assert_eq!(
+            fallback_row(&TerminalIdentity {
+                xtversion: Some("XTerm(390)"),
+                ..Default::default()
+            })
+            .name,
+            "unknown"
+        );
+    }
 
     #[test]
     fn the_default_setting_is_the_default_profile_without_resync() {

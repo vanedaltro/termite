@@ -150,8 +150,8 @@ task A.9 of the Unicode text handling change stays open.
 ### What a result changes
 
 When a measured row differs from the fallback row it maps to, change that
-row in `FALLBACK_TABLE` in
-[`crates/termite-render/src/text.rs`](../crates/termite-render/src/text.rs)
+row in `fallback_table` in
+[`crates/termite/src/text_width.rs`](../crates/termite/src/text_width.rs)
 (or add a row and its identity match in `fallback_row`), update the
 **Source** column of the fallback table in the
 [text handling guide](text-handling.md#the-fallback-table) to "Measured,

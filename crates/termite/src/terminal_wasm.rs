@@ -21,7 +21,7 @@ pub(crate) struct DrawCursors {
 
 impl LiveTerminal {
     pub(crate) fn open(_options: SessionOptions) -> Result<Self, Error> {
-        Err(Error::UnsupportedOperation("live terminal on WebAssembly"))
+        Err(Error::unsupported("live terminal on WebAssembly"))
     }
 
     pub(crate) fn resume(&mut self, _requested: InputModes) -> Result<Size, Error> {

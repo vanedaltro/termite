@@ -42,12 +42,47 @@ impl NumberBound {
 #[serde(try_from = "String")]
 pub struct FieldPattern(regex::Regex);
 
+/// A regular expression that does not compile, from [`FieldPattern::new`]
+/// or [`LogHighlightRule::new`](crate::LogHighlightRule::new).
+///
+/// It wraps the regular expression engine's error, so the engine is not part
+/// of the API.
+///
+/// ```
+/// use termite::FieldPattern;
+///
+/// let error = FieldPattern::new("[").unwrap_err();
+/// assert!(error.to_string().contains("unclosed character class"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatternError {
+    message: String,
+}
+
+impl PatternError {
+    pub(crate) fn new(error: regex::Error) -> Self {
+        Self {
+            message: error.to_string(),
+        }
+    }
+}
+
+impl std::fmt::Display for PatternError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for PatternError {}
+
 impl FieldPattern {
     /// Compile `pattern`, which must match the whole field value.
-    pub fn new(pattern: &str) -> Result<Self, regex::Error> {
+    pub fn new(pattern: &str) -> Result<Self, PatternError> {
         // Verify the supplied expression before adding the surrounding group.
-        regex::Regex::new(pattern)?;
-        regex::Regex::new(&format!("\\A(?:{pattern})\\z")).map(Self)
+        regex::Regex::new(pattern).map_err(PatternError::new)?;
+        regex::Regex::new(&format!("\\A(?:{pattern})\\z"))
+            .map(Self)
+            .map_err(PatternError::new)
     }
 
     pub(crate) fn matches(&self, value: &str) -> bool {
@@ -56,7 +91,7 @@ impl FieldPattern {
 }
 
 impl TryFrom<String> for FieldPattern {
-    type Error = regex::Error;
+    type Error = PatternError;
 
     fn try_from(pattern: String) -> Result<Self, Self::Error> {
         Self::new(&pattern)

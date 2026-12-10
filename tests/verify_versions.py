@@ -4,6 +4,10 @@ The published crates (termite-render, termite-tui, termite-tui-ffi) and the
 Python package (bindings/python/pyproject.toml) must all carry the same
 version. Exits non-zero, naming each version, when they differ.
 
+termite-render and termite-tui release in lockstep, so termite-tui must pin
+termite-render exactly (`version = "=X.Y.Z"`, docs/stability.md); the check
+also fails when that requirement is anything else.
+
 Usage: python3 tests/verify_versions.py [repository root]
 """
 
@@ -46,7 +50,15 @@ def main():
         listing = ", ".join(f"{name} {version}" for name, version in versions.items())
         print(f"package versions differ: {listing}", file=sys.stderr)
         return 1
-    print(versions["termite-tui"])
+    version = versions["termite-tui"]
+    tui = next(package for package in metadata["packages"] if package["name"] == "termite-tui")
+    pins = [dependency["req"] for dependency in tui["dependencies"]
+            if dependency["name"] == "termite-render"]
+    if not pins or any(pin != f"={version}" for pin in pins):
+        print(f"termite-tui must pin termite-render exactly (\"={version}\"), found {pins}",
+              file=sys.stderr)
+        return 1
+    print(version)
     return 0
 
 

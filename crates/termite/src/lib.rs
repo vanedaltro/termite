@@ -269,7 +269,7 @@ pub use field_suggestion_menu::{
     DEFAULT_SUGGESTION_MENU_ROWS, FieldSuggestionMenu, FieldSuggestionMenuState,
 };
 pub use field_validation::{
-    FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
+    FieldPattern, PatternError, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
     FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
 };
 pub use heatmap::{HEATMAP_SHADES, Heatmap, HeatmapCells, HeatmapShading};
@@ -339,6 +339,7 @@ pub use syntax_profile::{
     syntax_highlighting_available,
 };
 #[cfg(feature = "syntax")]
+#[allow(deprecated)]
 pub use syntax_profile::{SyntaxLanguage, SyntaxLanguageFn};
 pub use system_commands::{CommandInvocation, SYSTEM_COMMAND_PROVIDER, SystemCommands};
 pub use table::{
@@ -364,7 +365,7 @@ pub use termite_render::{BigText, BigTextFont};
 pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement, Direction};
 pub use text_width::{
     DEFAULT_PROBE_TIMEOUT, Mode2027, ProbeReport, TEXT_WIDTH_ENV, TerminalInfo, TextWidth,
-    TextWidthBase, TextWidthState,
+    TextWidthBase, TextWidthState, WidthFallbackRow,
 };
 pub use theme::{BUILT_IN_THEMES, Theme, ThemeAppearance, ThemePalette, ThemeState};
 #[cfg(all(feature = "tokio", not(target_arch = "wasm32")))]
@@ -393,8 +394,9 @@ pub enum Error {
     InvalidTheme,
     /// A size with no cells or too many cells.
     InvalidSize,
-    /// The operation is not available in this session or build; the text names it.
-    UnsupportedOperation(&'static str),
+    /// The operation is not available in this session or build;
+    /// [`Unsupported::operation`] names it.
+    UnsupportedOperation(Unsupported),
     /// An unknown timer or worker, or an owner that is not mounted.
     InvalidTask,
     /// An invalid transition value or timing.
@@ -412,7 +414,7 @@ pub enum Error {
     /// A reactive definition, edit or expression was rejected.
     InvalidReactive(ReactiveError),
     /// An invalid or rejected syntax grammar, theme, query or profile operation.
-    InvalidSyntax(String),
+    InvalidSyntax(SyntaxProblem),
     /// An image that could not be decoded, loaded or accepted.
     InvalidImage(ImageError),
     /// The session reached its worker limit.
@@ -430,36 +432,67 @@ pub enum Error {
 }
 
 impl fmt::Display for Error {
+    /// A short context message. The wrapped error of `InvalidView`,
+    /// `InvalidStyle`, `InvalidMarkup`, `InvalidReactive`, `InvalidImage` and
+    /// `Io` is not repeated here: it is the [`source`](StdError::source), so
+    /// error reporters such as `anyhow` print each message once.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidView(error) => error.fmt(f),
-            Self::InvalidStyle(error) => error.fmt(f),
-            Self::InvalidMarkup(error) => error.fmt(f),
+            Self::InvalidView(_) => f.write_str("invalid view"),
+            Self::InvalidStyle(_) => f.write_str("invalid stylesheet or style value"),
+            Self::InvalidMarkup(_) => f.write_str("invalid markup"),
+            Self::InvalidReactive(_) => f.write_str("invalid reactive definition or edit"),
+            Self::InvalidImage(_) => f.write_str("invalid image"),
+            Self::Io(_) => f.write_str("terminal or file input or output failed"),
             Self::InvalidTheme => {
                 f.write_str("invalid theme name, token name or palette selection")
             }
             Self::InvalidSize => f.write_str("invalid viewport dimensions"),
-            Self::UnsupportedOperation(operation) => {
-                write!(f, "unsupported operation: {operation}")
-            }
+            Self::UnsupportedOperation(unsupported) => unsupported.fmt(f),
             Self::InvalidCommand => f.write_str("invalid command provider, match, or search"),
             Self::InvalidKeymap => f.write_str("invalid binding identifier or keymap entry"),
             Self::InvalidBreakpoints => f.write_str(
                 "breakpoint thresholds must ascend and classes must be unique identifiers",
             ),
-            Self::InvalidReactive(error) => error.fmt(f),
             Self::InvalidScreen => f.write_str("invalid screen name, result, or stack operation"),
             Self::InvalidFocus(key) => write!(f, "component {key} cannot receive focus"),
             Self::InvalidMotion => f.write_str("invalid transition value or timing"),
             Self::InvalidTask => f.write_str("invalid timer, worker, or component owner"),
-            Self::InvalidSyntax(message) => write!(f, "invalid syntax profile: {message}"),
-            Self::InvalidImage(error) => error.fmt(f),
+            Self::InvalidSyntax(problem) => problem.fmt(f),
             Self::WorkerLimit => f.write_str("session has reached its worker limit"),
             Self::Closed => f.write_str("session is closed"),
             Self::NotHeadless => f.write_str("input injection requires a headless session"),
             Self::TerminalInUse => f.write_str("a live session already owns the terminal"),
             Self::NoTerminal => f.write_str("live mode requires terminal input and output"),
-            Self::Io(error) => error.fmt(f),
+        }
+    }
+}
+
+impl Error {
+    /// An [`Error::UnsupportedOperation`] naming `operation`.
+    pub(crate) fn unsupported(operation: &'static str) -> Self {
+        Self::UnsupportedOperation(Unsupported { operation })
+    }
+
+    /// An [`Error::InvalidSyntax`] with `message`.
+    pub(crate) fn invalid_syntax(message: impl Into<String>) -> Self {
+        Self::InvalidSyntax(SyntaxProblem {
+            message: message.into(),
+        })
+    }
+
+    /// The most specific message: the wrapped error's text for the wrapper
+    /// variants, otherwise the [`Display`](fmt::Display) text. Scene protocol
+    /// replies and diagnostics carry this text, which is unchanged since 0.5.
+    pub(crate) fn detail(&self) -> String {
+        match self {
+            Self::InvalidView(error) => error.to_string(),
+            Self::InvalidStyle(error) => error.to_string(),
+            Self::InvalidMarkup(error) => error.to_string(),
+            Self::InvalidReactive(error) => error.to_string(),
+            Self::InvalidImage(error) => error.to_string(),
+            Self::Io(error) => error.to_string(),
+            other => other.to_string(),
         }
     }
 }
@@ -475,6 +508,64 @@ impl StdError for Error {
             Self::Io(error) => Some(error),
             _ => None,
         }
+    }
+}
+
+/// The payload of [`Error::UnsupportedOperation`]: which operation this
+/// session or build does not support.
+///
+/// ```
+/// use termite::{Error, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), Error> {
+/// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+/// match session.suspend_terminal() {
+///     Err(Error::unsupported(unsupported)) => {
+///         assert_eq!(unsupported.operation(), "terminal suspension");
+///         assert_eq!(unsupported.to_string(), "unsupported operation: terminal suspension");
+///     }
+///     other => panic!("{other:?}"),
+/// }
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unsupported {
+    operation: &'static str,
+}
+
+impl Unsupported {
+    /// A short name of the operation, such as `"terminal suspension"`. The
+    /// text is for people and may change in any release.
+    pub fn operation(&self) -> &str {
+        self.operation
+    }
+}
+
+impl fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unsupported operation: {}", self.operation)
+    }
+}
+
+/// The payload of [`Error::InvalidSyntax`]: why a syntax grammar, theme,
+/// query or profile operation was rejected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyntaxProblem {
+    message: String,
+}
+
+impl SyntaxProblem {
+    /// What was wrong, such as `unknown profile "x"`. The text is for people
+    /// and may change in any release.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for SyntaxProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "invalid syntax profile: {}", self.message)
     }
 }
 

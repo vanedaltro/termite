@@ -376,7 +376,7 @@ impl LiveTerminal {
         cursor: Option<Cursor>,
     ) -> Result<(), Error> {
         if !self.scrolling_regions {
-            return Err(Error::UnsupportedOperation("terminal scrolling regions"));
+            return Err(Error::unsupported("terminal scrolling regions"));
         }
         let rows = self.size()?.rows;
         if bottom > rows || bottom.saturating_sub(top) < 2 {
@@ -413,7 +413,7 @@ impl LiveTerminal {
 
     pub(crate) fn insert_before(&mut self, text: &str) -> Result<(), Error> {
         if !matches!(self.viewport, Viewport::Inline { .. }) {
-            return Err(Error::UnsupportedOperation("inline scrollback"));
+            return Err(Error::unsupported("inline scrollback"));
         }
         if matches!(self.surface, Some(Surface::Transcript)) {
             let lines: Vec<_> = text
