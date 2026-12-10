@@ -24,6 +24,11 @@ snapshots instead of comparing them (``just api-snapshots``).
   crates/termite-ffi/termite.symbols and with the ``#[unsafe(no_mangle)]``
   functions of crates/termite-ffi/src/lib.rs. ``--library PATH`` also
   compares the symbols a built library exports.
+* bindings: the header-only C authoring and C++ headers (headers.txt, read
+  like the website's reference), the Lua module and termite_authoring
+  (lua.txt), and binding-exports.txt, the termite.h exports that the C++,
+  Lua, Python and Go bindings do not wrap. A new export lands there for
+  every binding, so leaving one unwrapped is a reviewed decision (API-27).
 * exhaustive: the non_exhaustive rule (API-01). Every public enum, and every
   public struct with a public field, in the Rust snapshots is either
   ``#[non_exhaustive]`` or listed in tests/public-api/exhaustive.txt. It
@@ -242,6 +247,66 @@ def check_c_exports(library: Optional[Path]) -> List[str]:
     return problems
 
 
+# ─── C authoring, C++ and Lua (API-06, API-27) ────────────────────────────
+
+LUA_MODULE = ROOT / "bindings/lua/termite.c"
+LUA_AUTHORING = ROOT / "bindings/lua/termite_authoring.lua"
+# Where each binding calls the C ABI, and how a call to an export looks there.
+BINDING_SOURCES: List[Tuple[str, List[str], str]] = [
+    ("c++", ["bindings/cpp/termite.hpp"], r"\b{name}\("),
+    ("lua", ["bindings/lua/termite.c"], r"\b{name}\("),
+    ("python", ["bindings/python/termite_tui/__init__.py"], r"\b{name}\b"),
+    ("go", ["bindings/go/*.go"], r"\bC\.{name}\("),
+]
+
+
+def header_surfaces() -> Dict[str, str]:
+    """termite_authoring.h, termite.hpp and termite_authoring.hpp, read the way the website's reference does."""
+    apiref = _apiref()
+    try:
+        modules = [module for module in apiref.c_reference() if module.title != "termite.h"]
+    except apiref.ApiReferenceError as error:
+        raise DriftError(str(error)) from error
+    return {"headers.txt": "\n".join(_surface_lines(modules)) + "\n"}
+
+
+def lua_surface_lines(module: str, authoring: str) -> List[str]:
+    """The Lua module's functions, session methods and constants, and the termite_authoring functions."""
+    tables = dict(re.findall(r"const luaL_Reg (\w+)\[\] = \{(.*?)\{NULL, NULL\}", module, re.DOTALL))
+    if set(tables) != {"methods", "module"}:
+        raise DriftError(f"{LUA_MODULE.relative_to(ROOT)}: expected the luaL_Reg tables methods and module")
+    lines = ["## termite"]
+    lines += [f"function termite.{name}" for name in sorted(re.findall(r'\{"(\w+)",', tables["module"]))]
+    lines += [f"method session:{name}" for name in sorted(re.findall(r'\{"(\w+)",', tables["methods"]))]
+    lines += [f"constant termite.{name}" for name in sorted(re.findall(r"CONSTANT\(([A-Z]\w*)\)", module))]
+    metamethods = re.findall(r'lua_setfield\(lua, -2, "(__\w+)"\)', module)
+    lines += [f"metamethod {name}" for name in sorted(set(metamethods))]
+    lines.append("## termite_authoring")
+    lines += [f"function termite_authoring.{name}({args})"
+              for name, args in sorted(re.findall(r"^function authoring\.(\w+)\(([^)]*)\)", authoring, re.MULTILINE))]
+    return lines
+
+
+def binding_export_lines() -> List[str]:
+    """Every termite.h export a binding does not call: the allowlist of known gaps (API-27)."""
+    exports = symbol_names(SYMBOLS.read_text(encoding="utf-8"))
+    lines = ["# The termite.h exports each binding does not wrap. A new export appears here",
+             "# for every binding until it is wrapped, so a gap is a reviewed decision."]
+    for binding, patterns, call in BINDING_SOURCES:
+        text = "\n".join(path.read_text(encoding="utf-8") for pattern in patterns
+                         for path in sorted(ROOT.glob(pattern)))
+        lines += [f"{binding} {name}" for name in exports if not re.search(call.format(name=name), text)]
+    return lines
+
+
+def binding_surfaces() -> Dict[str, str]:
+    surfaces = header_surfaces()
+    surfaces["lua.txt"] = "\n".join(lua_surface_lines(LUA_MODULE.read_text(encoding="utf-8"),
+                                                      LUA_AUTHORING.read_text(encoding="utf-8"))) + "\n"
+    surfaces["binding-exports.txt"] = "\n".join(binding_export_lines()) + "\n"
+    return surfaces
+
+
 # ─── The non_exhaustive rule (API-01) ─────────────────────────────────────
 
 EXHAUSTIVE = SNAPSHOTS / "exhaustive.txt"
@@ -300,6 +365,7 @@ SURFACES: Dict[str, Callable[[], Dict[str, str]]] = {
     "python": python_surfaces,
     "go": go_surfaces,
     "c": c_surfaces,
+    "bindings": binding_surfaces,
     # Reads the committed (or, with rust, the regenerated) Rust snapshots.
     "exhaustive": dict,
 }
@@ -333,7 +399,7 @@ def compare(surface: str, generated: Dict[str, str], update: bool) -> List[str]:
 
 def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("surfaces", nargs="*", metavar="surface", help="rust, python, go, c or exhaustive (default: all)")
+    parser.add_argument("surfaces", nargs="*", metavar="surface", help="rust, python, go, c, bindings or exhaustive (default: all)")
     parser.add_argument("--update", action="store_true", help="rewrite the snapshots")
     parser.add_argument("--library", type=Path, help="a built termite_ffi library to compare with termite.symbols")
     args = parser.parse_args(argv)

@@ -1,3 +1,7 @@
+-- termite_authoring: pure-Lua builders for scene protocol requests. Every
+-- function returns a JSON string: a node document to nest in another, or a
+-- request for session:runtime. The functions below are the module's public
+-- surface (docs/stability.md); local functions are not.
 local authoring = {}
 
 local function quote(text)
@@ -8,11 +12,14 @@ local function quote(text)
     return '"' .. escaped .. '"'
 end
 
+-- A style object: foreground and background color codes (as in termite.h)
+-- and bold.
 function authoring.style(style)
     return string.format('{"foreground":%d,"background":%d,"bold":%s}',
         style.foreground or 0, style.background or 0, style.bold and "true" or "false")
 end
 
+-- A label node, styled when style (a table as for authoring.style) is given.
 function authoring.label(key, text, style)
     local format = '{"kind":"label","key":%d,"text":%s%s}'
     return string.format(format, key, quote(text), style and ',"style":' .. authoring.style(style) or '')
@@ -22,14 +29,17 @@ local function group(kind, key, children)
     return string.format('{"kind":"%s","key":%d,"children":[%s]}', kind, key, table.concat(children, ","))
 end
 
+-- A row node holding finished node documents, laid out side by side.
 function authoring.row(key, children)
     return group("row", key, children)
 end
 
+-- A column node holding finished node documents, stacked top to bottom.
 function authoring.column(key, children)
     return group("column", key, children)
 end
 
+-- A table row whose cells map column keys to text.
 function authoring.table_row(key, cells)
     local columns = {}
     for column, text in pairs(cells) do
@@ -75,8 +85,9 @@ end
 -- ABI 1.140: the value of a node's "accessible" field. The table takes
 -- name, description, role (a WAI-ARIA 1.2 role such as "img"), live ("off",
 -- "polite" or "assertive"), value_text, role_description, the keys
--- labelled_by, described_by and controls, and hidden; absent fields keep
--- the built-in mapping.
+-- labelled_by, described_by and controls, and hidden. An absent (nil) field
+-- keeps the built-in mapping; a string is sent as it is, even when empty,
+-- and a key of 0 counts as absent, as in the C and C++ helpers.
 function authoring.accessible(fields)
     local parts = {}
     for _, name in ipairs({"name", "description", "role", "live", "value_text", "role_description"}) do
@@ -85,7 +96,7 @@ function authoring.accessible(fields)
         end
     end
     for _, name in ipairs({"labelled_by", "described_by", "controls"}) do
-        if fields[name] ~= nil then
+        if fields[name] ~= nil and fields[name] ~= 0 then
             parts[#parts + 1] = string.format('%s:%d', quote(name), fields[name])
         end
     end
@@ -159,6 +170,7 @@ function authoring.screen_reader_transcript()
     return '{"op":"screen_reader_transcript"}'
 end
 
+-- A submit request whose root is a finished node document.
 function authoring.submit(root)
     return '{"op":"submit","root":' .. root .. '}'
 end

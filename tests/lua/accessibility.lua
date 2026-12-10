@@ -15,6 +15,9 @@ end
 check(authoring.accessible({}), "{}")
 check(authoring.accessible({name = 'Save "now"', role = "img", live = "polite", described_by = 4, hidden = true}),
     '{"name":"Save \\"now\\"","role":"img","live":"polite","described_by":4,"hidden":true}')
+-- nil keeps the derived value, an empty string is sent and a key of 0 is
+-- left out, as in the C and C++ helpers (D-28).
+check(authoring.accessible({name = "", labelled_by = 0, controls = 5}), '{"name":"","controls":5}')
 check(authoring.button(2, "OK", 7), '{"kind":"button","key":2,"text":"OK","action":7}')
 check(authoring.button(2, "★", 7, {name = "Favourite"}),
     '{"kind":"button","key":2,"text":"★","action":7,"accessible":{"name":"Favourite"}}')

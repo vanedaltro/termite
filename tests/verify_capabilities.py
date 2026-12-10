@@ -16,6 +16,16 @@ def capability_catalog(prefix):
     return declared
 
 
+def constant_catalog(prefix):
+    """The enum constants and TERMITE_LOOP_* bits of termite.h, without the TERMITE_ prefix."""
+    header = (prefix / "include" / "termite.h").read_text()
+    constants = re.findall(r"^\s+TERMITE_(\w+) = (\d+),?$", header, re.M)
+    constants += re.findall(r"^#define TERMITE_(LOOP_\w+) UINT64_C\((\d+)\)$", header, re.M)
+    declared = {name: int(value) for name, value in constants}
+    assert len(declared) == len(constants) and {"OK", "QUEUE_FULL", "TARGETED", "LOOP_WAKE"} <= set(declared)
+    return declared
+
+
 def compare(binding, expected, observed):
     assert observed == expected, (binding, expected.items() - observed.items(),
                                   observed.items() - expected.items())
@@ -57,14 +67,17 @@ def main():
     python = {name: value for name, value in vars(termite_tui).items() if name.startswith("CAP_")}
     compare("Python", expected, dict(python, mask=api.termite_capabilities()))
 
+    # Lua names every constant of termite.h without the TERMITE_ prefix:
+    # statuses, node kinds and flags, inputs, events, loop bits and
+    # capabilities (API-27).
     lua_probe = """
         local termite = require("termite")
         print("mask", termite.capabilities())
         for name, value in pairs(termite) do
-            if name:match("^CAP_") then print(name, value) end
+            if name:match("^[A-Z][A-Z0-9_]*$") then print(name, value) end
         end
     """
-    compare("Lua", expected, probe([lua, "-e", lua_probe], prefix))
+    compare("Lua", dict(expected, **constant_catalog(prefix)), probe([lua, "-e", lua_probe], prefix))
     compare("Go", expected, probe_go(go, prefix, declared))
 
 

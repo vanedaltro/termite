@@ -3,6 +3,7 @@
 
 #include "termite_authoring.h"
 #include <functional>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <streambuf>
@@ -34,13 +35,43 @@ inline std::string label(uint64_t key, const std::string &text,
     return detail::write([&](auto writer) { termite_document_label(writer, key, text.c_str(), style); });
 }
 
-/// A column (`vertical`) or row node document holding finished node documents.
-inline std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes) {
+namespace detail {
+inline std::string container(uint64_t key, bool vertical, std::span<const std::string> nodes) {
     std::vector<const char *> children;
+    children.reserve(nodes.size());
     for (const auto &node : nodes) children.push_back(node.c_str());
-    return detail::write([&](auto writer) {
-        termite_document_group(writer, key, vertical, children.data(), children.size());
+    return write([&](auto writer) {
+        if (vertical)
+            termite_document_column(writer, key, children.data(), children.size());
+        else
+            termite_document_row(writer, key, children.data(), children.size());
     });
+}
+}
+
+/// A row node document holding finished node documents, laid out side by side.
+inline std::string row(uint64_t key, std::span<const std::string> nodes) {
+    return detail::container(key, false, nodes);
+}
+/// A row from a braced list: `row(1, {label(2, "a"), label(3, "b")})`.
+inline std::string row(uint64_t key, std::initializer_list<std::string> nodes) {
+    return detail::container(key, false, std::span(nodes.begin(), nodes.size()));
+}
+
+/// A column node document holding finished node documents, stacked top to bottom.
+inline std::string column(uint64_t key, std::span<const std::string> nodes) {
+    return detail::container(key, true, nodes);
+}
+/// A column from a braced list: `column(1, {label(2, "a"), label(3, "b")})`.
+inline std::string column(uint64_t key, std::initializer_list<std::string> nodes) {
+    return detail::container(key, true, std::span(nodes.begin(), nodes.size()));
+}
+
+/// Deprecated since 0.6: use column() when `vertical` is true and row()
+/// otherwise. Removed in 0.7.
+[[deprecated("use termite::authoring::row or termite::authoring::column")]]
+inline std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes) {
+    return detail::container(key, vertical, nodes);
 }
 
 /// A table row document whose cells are keyed by column.
@@ -48,6 +79,10 @@ inline std::string table_row(uint64_t key, std::span<const TermiteTableCell> cel
     return detail::write([&](auto writer) {
         termite_document_table_row(writer, key, cells.data(), cells.size());
     });
+}
+/// A table row from a braced list: `table_row(10, {{1, "a"}, {2, "b"}})`.
+inline std::string table_row(uint64_t key, std::initializer_list<TermiteTableCell> cells) {
+    return table_row(key, std::span(cells.begin(), cells.size()));
 }
 
 /// A `submit` request for a finished root node document.
@@ -79,18 +114,19 @@ inline std::string compose(const std::string &phase, const std::string &text = "
 }
 
 /// ABI 1.140. How assistive technology sees a node, on top of the built-in
-/// mapping: empty strings and zero keys keep the derived values. `role` is a
-/// WAI-ARIA 1.2 role name such as "img"; `live` is "off", "polite" or
-/// "assertive"; the relationships name other mounted nodes by key. The
-/// chainable setters build one in an expression:
+/// mapping. An absent string (`std::nullopt`) keeps the derived value, and
+/// a present one is sent as it is, even when empty; a zero key keeps the
+/// derived relationship. `role` is a WAI-ARIA 1.2 role name such as "img";
+/// `live` is "off", "polite" or "assertive"; the relationships name other
+/// mounted nodes by key. The chainable setters build one in an expression:
 /// `Accessible().with_name("Play").with_description("Starts the track")`.
 struct Accessible {
-    std::string name;
-    std::string description;
-    std::string role;
-    std::string live;
-    std::string value_text;
-    std::string role_description;
+    std::optional<std::string> name;
+    std::optional<std::string> description;
+    std::optional<std::string> role;
+    std::optional<std::string> live;
+    std::optional<std::string> value_text;
+    std::optional<std::string> role_description;
     uint64_t labelled_by = 0;
     uint64_t described_by = 0;
     uint64_t controls = 0;
@@ -123,7 +159,9 @@ struct Accessible {
 
 namespace detail {
 inline TermiteAccessible native(const Accessible &accessible) {
-    const auto text = [](const std::string &value) { return value.empty() ? nullptr : value.c_str(); };
+    const auto text = [](const std::optional<std::string> &value) {
+        return value ? value->c_str() : nullptr;
+    };
     return TermiteAccessible{text(accessible.name), text(accessible.description), text(accessible.role),
                              text(accessible.live), text(accessible.value_text),
                              text(accessible.role_description), accessible.labelled_by,

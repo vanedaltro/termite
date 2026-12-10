@@ -20,7 +20,7 @@ void mount(termite::Session &session) {
         button(2, "▶", 1, &play), button(3, "★", 2, &favourite),
         R"({"kind":"label","key":4,"text":"Ready","accessible":)" + accessible(Accessible().with_live("polite")) + "}"};
     session.runtime(R"({"op":"set_title","title":"Player"})");
-    session.runtime(submit(group(1, true, children)));
+    session.runtime(submit(column(1, children)));
 }
 
 void headless(termite::Session &session) {
@@ -54,7 +54,7 @@ int main(int argc, char **argv) try {
     const bool scripted = argc > 1 && std::string_view(argv[1]) == "--headless";
     // The environment (TERMITE_SCREEN_READER, TERMITE_ACCESSIBILITY) is read
     // only because the options ask for it.
-    auto session = scripted ? termite::Session(true, 40, 6)
+    auto session = scripted ? termite::Session::headless(40, 6)
                             : termite::Session::with_options(
                                   R"({"version":1,"options":{"backend":"crossterm","viewport":{"kind":"fullscreen"},)"
                                   R"("accessibility":{"environment":true}}})");

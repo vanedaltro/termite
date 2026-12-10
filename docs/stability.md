@@ -23,7 +23,7 @@ it in place, and [Toward 1.0](#toward-10) the release candidate process.
 | C library and `termite.h` (`libtermite_ffi`) | Release archives, Homebrew formula, vcpkg port | Package version and a separate ABI version |
 | C authoring header `termite_authoring.h` | Release archives, Homebrew formula, vcpkg port | Package version; header-only (see [Header-only C and C++](#header-only-c-and-c)) |
 | C++ headers `termite.hpp` and `termite_authoring.hpp` | Release archives, Homebrew formula, vcpkg port | Package version; source compatibility only |
-| Lua module `termite` and `termite_authoring.lua` | Source tree and a LuaRocks rockspec on each release | Package version and the ABI version |
+| Lua module `termite` and `termite_authoring.lua` | Source tree and the `termite-tui` LuaRocks rockspec on each release | Package version and the ABI version |
 | JSON scene protocol | Part of the runtime | ABI minor version |
 
 The published crates and the Python package share one version number, and
@@ -235,22 +235,53 @@ with a compiler error that names the fix.
 ### Lua
 
 The Lua module (`termite.c`, built as `termite`) is a thin binding of the C
-ABI. It wraps `termite_abi_version`, `termite_capabilities`,
-`termite_event_loop_features`, `termite_open`, `termite_open_with_options`
-(`open_options`) and the cross-thread `termite_wake` and `termite_post` as
-module functions, and every session function as a method: `close`,
-`submit`, `inject`, `poll`, `draw`, `snapshot`, `runtime` (which returns
-the `termite_runtime_reply` text), `register_syntax_grammar`, `waker`,
-`wake`, `post`, `wait_handle` and `next_deadline`. It does not wrap
-`termite_snapshot_attributed` yet; that is additive. A session closes on
-`<close>` and on garbage collection. The pure-Lua `termite_authoring`
-module builds scene requests.
+ABI that wraps every export of `termite.h`. Its module functions are
+`abi_version`, `capabilities`, `event_loop_features`, `open`,
+`open_options` (`termite_open_with_options`) and the cross-thread `wake`
+and `post`; every session function is a method: `close`, `submit`,
+`inject`, `poll`, `draw`, `snapshot`, `snapshot_attributed`, `runtime`
+(which returns the `termite_runtime_reply` text),
+`register_syntax_grammar`, `waker`, `wake`, `post`, `wait_handle` and
+`next_deadline`. `termite.open(headless[, columns, rows])` and
+`session:inject(kind[, columns, rows])` default the size to 0 by 0.
+
+The module also carries every constant of `termite.h` under its C name
+without the `TERMITE_` prefix: the status codes (`termite.OK` to
+`termite.QUEUE_FULL`), the node kinds and flags (`termite.COLUMN`,
+`termite.STYLED`), the inputs (`termite.TAB`, `termite.RESIZE`), the
+events (`termite.ACTION`, `termite.QUIT`), the `termite.LOOP_*` bits and
+the `termite.CAP_*` bits. A failed call raises an error table
+`{status = code, message = text}` whose `__tostring` returns the message,
+such as `Termite error 3 (wrong thread)`; compare `status` with the
+constants, because the message text is not part of the contract. A
+missing feature and an ABI major mismatch raise `termite.UNSUPPORTED`. A
+bad argument (a wrong type or an out-of-range size) raises an ordinary Lua
+error string. A session closes on `<close>` and on garbage collection.
+
+In `session:submit`, a node's `parent` is a 0-based index into the node
+array. That is deprecated in 0.6: 0.7 makes it the 1-based Lua index of the
+parent node (D-26), so `parent = 1` will name the first node. With Lua
+warnings on (`lua -W` or `warn("@on")`), the first node with a `parent`
+field prints a notice once per Lua state.
+
+The pure-Lua `termite_authoring` module builds scene requests: `style`,
+`label`, `row`, `column`, `table_row`, `submit`, `write_output`,
+`output_printer`, `text_input`, `compose`, `accessible`, `button`,
+`announce`, `accessibility_tree`, `accessibility_text`,
+`accessibility_events`, `reduced_motion`, `screen_reader` and
+`screen_reader_transcript`. Its local functions are not part of the
+surface. In `accessible`, a `nil` field keeps the derived value, a string
+is sent as it is (even when empty) and a key of 0 counts as absent, the
+same rule as the C and C++ helpers (D-28).
 
 The Lua module follows the C ABI rules below. A new Lua function appears
 in a minor release, either with the ABI minor that adds its operation or
 later, when it wraps an export that already exists. Removing or renaming a
-function, or changing the shape of its errors, is breaking. Lua 5.4 is
-supported (`lua >= 5.4, < 5.5` in the rockspec).
+function or a constant, or changing the shape of its errors, is breaking.
+Lua 5.4 and 5.5 are supported (`lua >= 5.4, < 5.6` in the rockspec), and
+CI builds and tests the module with both. The rock is published as
+`termite-tui` from 0.6 (D-27); the modules it installs keep the names
+`termite` and `termite_authoring`.
 
 ## Header-only C and C++
 
@@ -272,8 +303,24 @@ no binary interface of their own:
   The `termite::` and `termite::authoring::` namespaces are covered;
   `detail` namespaces are not.
 - **Language levels.** The C headers need C11 (and compile as C++17); the
-  C++ headers need C++20. Either minimum rises only in a minor release,
-  announced one release ahead in the changelog.
+  C++ headers need C++20 (D-25). Either minimum rises only in a minor
+  release, announced one release ahead in the changelog.
+- **The surface.** In `termite_authoring.h`: `TermiteDocument`,
+  `TermiteTableCell`, `TermiteAccessible` and the `termite_document_*`
+  functions; names that end in `_` are private. In `termite.hpp`:
+  `termite::status_name`, `termite::Error` (with `status`), `termite::Waker`
+  and `termite::Session`. In `termite_authoring.hpp`: the functions,
+  `Accessible` and `OutputBuffer` in `termite::authoring`. The
+  `tests/public-api/headers.txt` snapshot records all three headers.
+- **Accessibility overrides (D-28).** An absent string keeps the derived
+  value and a present one is sent as it is, even when empty: `NULL` in
+  `TermiteAccessible`, `std::nullopt` in the `std::optional` fields of
+  `termite::authoring::Accessible`, `nil` in Lua. A relationship key of 0
+  counts as absent in all three.
+- **Errors.** `termite::Error::status` holds the status code;
+  `termite::status_name` names it. A missing feature and an ABI major
+  mismatch are `TERMITE_UNSUPPORTED`. The `what()` text is not part of the
+  contract.
 
 ## The C ABI
 
@@ -337,9 +384,12 @@ The rule: a code added in ABI 1.N is returned only by functions and
 operations added in 1.N or later, so older code never sees a code it does
 not know. Treat any unknown nonzero code as a failure. A missing feature
 or an ABI major mismatch is `TERMITE_UNSUPPORTED`. Python names every code
-(`termite_tui.Status`) and raises `UnsupportedError` for both; the Go, C++
-and Lua bindings get named codes and the same mapping before the release
-candidate (API-17). The text of an error message is never part of the
+(`termite_tui.Status`) and raises `UnsupportedError` for both. C++ names
+them with `termite::status_name` and throws `termite::Error` with
+`TERMITE_UNSUPPORTED` for both; Lua has the constants `termite.OK` to
+`termite.QUEUE_FULL` and raises an error table whose `status` is
+`termite.UNSUPPORTED` for both. The Go binding gets named codes and the
+same mapping before the release candidate (API-17). The text of an error message is never part of the
 contract, in any language.
 
 **Release-to-ABI table.** Each release carries one ABI minor. A patch
@@ -495,6 +545,8 @@ blocker.
 | Python surface | each public module's `__all__` with signatures, against `tests/public-api/python.txt`; `__all__` against `dir()` in `tests/python/test_public_api.py` | `api-drift` and `consumers` jobs | `just api-snapshots python` |
 | Go surface | the exported declarations of the Go packages, against `tests/public-api/go.txt` | `api-drift` job | `just api-snapshots go` |
 | C exports | the prototypes in `termite.h`, the `#[unsafe(no_mangle)]` functions and the built library's symbols, against `crates/termite-ffi/termite.symbols` | `api-drift` and `consumers` jobs | `just api-snapshots c` |
+| C authoring, C++ and Lua surfaces | the declarations of `termite_authoring.h`, `termite.hpp` and `termite_authoring.hpp` (`tests/public-api/headers.txt`), the Lua functions, methods and constants and the `termite_authoring` functions (`lua.txt`) | `api-drift` job, `just preflight bindings` | `just api-snapshots bindings` |
+| Binding coverage | the `termite.h` exports that the C++, Lua, Python and Go bindings do not call, against the reviewed gaps in `tests/public-api/binding-exports.txt` | `api-drift` job, `just preflight bindings` | `just api-snapshots bindings` |
 | C struct layouts | sizes and offsets of `TermiteNode`, `TermiteStyle` and `TermiteEvent`: compile-time assertions in `crates/termite-ffi/src/wire.rs` and `tests/c/abi_layout.c` (with the current and the ABI 1.0 header), and `ctypes` sizes in the Python tests | every Rust build, `consumers` job | never: a layout change breaks ABI 1 |
 | ABI 1.0 clients | the ABI 1.0 counter clients in five languages, run against the current library | `consumers` job | never |
 | Protocol | every registered replay fixture, through all six languages | `consumers` and `windows` jobs | never: fixtures replay unchanged |
@@ -514,7 +566,7 @@ linux/amd64 with cgo, so the host does not matter.
 | Go | 1.22 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
 | C | C11 | Raised only in a minor release, announced one release ahead |
 | C++ | C++20 | Raised only in a minor release, announced one release ahead |
-| Lua | 5.4 | Raised or widened in a minor release |
+| Lua | 5.4 (5.4 and 5.5 tested) | Raised or widened in a minor release |
 
 **Names.** The Rust runtime is published as `termite-tui` and imported as
 `termite` (its `[lib] name`). The Python distribution is `termite-tui` and
@@ -564,7 +616,9 @@ deprecated item keeps working until then, and the changelog lists it under
   document point to the replacement. Because ABI 1 is frozen, a deprecated
   C function or protocol operation keeps working for the whole life of ABI 1.
 - **C++ headers:** `[[deprecated("use ... instead")]]`.
-- **Lua:** a note in the module documentation and the changelog.
+- **Lua:** a note in the module documentation and the changelog, and,
+  where the module can tell, a one-time `warn` notice that Lua prints when
+  warnings are on (`lua -W`).
 
 ### The deprecation schedule to 1.0
 
@@ -574,7 +628,7 @@ plans the last breaking changes in two minor releases:
 
 | Release | What happens |
 | --- | --- |
-| 0.6 | The breaking changes that need no deprecation are made directly and listed under "Changed" in the changelog: `#[non_exhaustive]` on the growth-prone `termite-tui` types, slices for public lists, error sources, the Python `__all__` lists. Deprecations start, each with its replacement: the `Session` method chains, the basic `Input` event model, duplicate type names, the old builder names, `SyntaxLanguage`, the Python driver exports, `testing.Pilot` and its `millis` and flag keywords, Python `Input`, `ScrollView`, and the root text helpers. |
+| 0.6 | The breaking changes that need no deprecation are made directly and listed under "Changed" in the changelog: `#[non_exhaustive]` on the growth-prone `termite-tui` types, slices for public lists, error sources, the Python `__all__` lists. Deprecations start, each with its replacement: the `Session` method chains, the basic `Input` event model, duplicate type names, the old builder names, `SyntaxLanguage`, the Python driver exports, `testing.Pilot` and its `millis` and flag keywords, Python `Input`, `ScrollView`, the root text helpers, the C++ `Session(bool, ...)` constructor and `group` helper, the C `termite_document_group`, and the 0-based Lua `parent` (a notice only: the 1-based switch is in 0.7). |
 | 0.7 | Every 0.6 deprecation is removed and listed under "Removed". The remaining breaking changes land: protocol strictness on unknown request keys, the `termite-render` style and cell types, the `legacy` value aliases, the 1-based Lua `parent`, and Python 3.9 is dropped. A deprecation added in 0.7 may be removed in 1.0.0-rc.1, because 0.7 to 1.0.0 is also a breaking boundary. |
 | 1.0.0-rc.N | No new API. |
 | 1.0.0 | The same API as the last release candidate. Anything still deprecated stays, with its compiler or run-time warning, until 2.0. |

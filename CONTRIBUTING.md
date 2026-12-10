@@ -70,7 +70,8 @@ just preflight c sleeps   # chosen steps
 
 | Step | What it runs |
 | --- | --- |
-| `c` | The C examples and tests with `-std=c11 -Wall -Wextra -Werror -pedantic`, the C headers as C++17, the C++ wrapper and examples as C++20, and the Lua module. With [zig](https://ziglang.org) installed, the C sources are also compiled against glibc and MinGW-w64 headers, which catches a missing `_POSIX_C_SOURCE` on macOS. |
+| `c` | The C examples and tests with `-std=c11 -Wall -Wextra -Werror -pedantic`, the C headers as C++17, the C++ wrapper and examples as C++20, and the Lua module against each Lua 5.4 and 5.5 that pkg-config finds. With [zig](https://ziglang.org) installed, the C sources are also compiled against glibc and MinGW-w64 headers, which catches a missing `_POSIX_C_SOURCE` on macOS. |
+| `bindings` | The C authoring, C++ and Lua surface snapshots and the binding coverage check: the `termite.h` exports each binding lacks, against `tests/public-api/binding-exports.txt` (`python3 tests/verify_api_drift.py bindings`). |
 | `rust` | `cargo clippy -D warnings` (the CI pin, 1.99.1) and `cargo check` (Rust 1.88) for `x86_64-pc-windows-msvc`, `x86_64-pc-windows-gnu` and `x86_64-unknown-linux-gnu`, type-checking only. Tests and examples compile C dev-dependencies, so they are included when a C compiler for the target exists (MinGW-w64 or zig) and the step reports when they are skipped. The `syntax` feature is checked natively and in CI. |
 | `mypy` | `mypy --strict` over `termite_tui` (`bindings/python/mypy.ini`). |
 | `go-vet` | `go vet` for `GOOS=windows` and `GOOS=linux`, compiling cgo through zig. |

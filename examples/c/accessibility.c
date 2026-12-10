@@ -52,7 +52,7 @@ static TermiteStatus mount(TermiteHandle session) {
     const char *children[] = {buttons[0], buttons[1], label};
     char column[2048];
     TermiteDocument root = {column, sizeof column, 0};
-    termite_document_group(&root, 1, 1, children, 3);
+    termite_document_column(&root, 1, children, 3);
     if (!termite_document_finish(&root)) return TERMITE_INVALID_ARGUMENT;
     TermiteStatus status_code = request(session, "{\"op\":\"set_title\",\"title\":\"Player\"}", 0);
     if (status_code != TERMITE_OK) return status_code;

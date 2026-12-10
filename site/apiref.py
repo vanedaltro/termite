@@ -752,6 +752,11 @@ class CParser:
 
     def function(self, decl: str, doc: str, line: int, prefix: str, scope: str) -> Optional[Item]:
         decl = re.sub(r"\s+", " ", decl).strip()
+        # A leading [[deprecated(...)]] or TERMITE_AUTHORING_DEPRECATED(...)
+        # stays in the displayed declaration but not in the name lookup.
+        attributes = re.match(r"(?:(?:\[\[.*?\]\]|TERMITE_\w*DEPRECATED\([^)]*\))\s*)*", decl)
+        prefix_attributes = attributes.group(0) if attributes else ""
+        decl = decl[len(prefix_attributes):]
         # Drop a constructor's member initializer list.
         depth = 0
         for index, char in enumerate(decl):
@@ -786,6 +791,7 @@ class CParser:
         elif not decl.split("(")[0].strip().count(" ") and "(" in decl:
             return None
         display = qual.replace("termite::", "")
+        decl = prefix_attributes + decl
         return Item(kind=kind, name=display, anchor=display.replace("::", "."), code=decl + ";", doc=doc, source=self.path,
                     line=line, documented=bool(doc))
 

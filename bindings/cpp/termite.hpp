@@ -12,14 +12,59 @@
 #include <vector>
 
 namespace termite {
+// The name of a TermiteStatus code, such as "TERMITE_WRONG_THREAD", or an
+// empty view for a code this header does not know. A code added in ABI 1.N
+// is returned only by functions and operations added in 1.N or later; treat
+// any unknown nonzero code as a failure.
+constexpr std::string_view status_name(TermiteStatus status) noexcept {
+    switch (status) {
+    case TERMITE_OK: return "TERMITE_OK";
+    case TERMITE_INVALID_ARGUMENT: return "TERMITE_INVALID_ARGUMENT";
+    case TERMITE_INVALID_HANDLE: return "TERMITE_INVALID_HANDLE";
+    case TERMITE_WRONG_THREAD: return "TERMITE_WRONG_THREAD";
+    case TERMITE_BUFFER_TOO_SMALL: return "TERMITE_BUFFER_TOO_SMALL";
+    case TERMITE_INVALID_VIEW: return "TERMITE_INVALID_VIEW";
+    case TERMITE_TERMINAL_ERROR: return "TERMITE_TERMINAL_ERROR";
+    case TERMITE_PANIC: return "TERMITE_PANIC";
+    case TERMITE_CLOSED: return "TERMITE_CLOSED";
+    case TERMITE_INVALID_UTF8: return "TERMITE_INVALID_UTF8";
+    case TERMITE_UNSUPPORTED: return "TERMITE_UNSUPPORTED";
+    case TERMITE_QUEUE_FULL: return "TERMITE_QUEUE_FULL";
+    default: return {};
+    }
+}
+
+namespace detail {
+inline std::string error_text(TermiteStatus status, std::string_view detail) {
+    std::string text = "Termite error " + std::to_string(status) + " (";
+    std::string_view name = status_name(status);
+    if (name.empty()) {
+        text += "unknown status";
+    } else {
+        for (char c : name.substr(8))
+            text += c == '_' ? ' ' : c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    }
+    text += ')';
+    if (!detail.empty()) text.append(": ").append(detail);
+    return text;
+}
+}
+
 // The exception every wrapper call throws when the C ABI reports a status
-// other than TERMITE_OK.
+// other than TERMITE_OK. what() reads "Termite error 3 (wrong thread)",
+// followed by a detail when there is one; the text is not part of the
+// contract, so compare status instead.
 class Error : public std::runtime_error {
 public:
     // An error for a TermiteStatus code; what() names the code.
     explicit Error(TermiteStatus value)
-        : std::runtime_error("Termite error " + std::to_string(value)), status(value) {}
-    // The status code, such as TERMITE_WRONG_THREAD.
+        : std::runtime_error(detail::error_text(value, {})), status(value) {}
+    // An error for a TermiteStatus code with a detail, such as which
+    // feature the library lacks.
+    Error(TermiteStatus value, std::string_view message)
+        : std::runtime_error(detail::error_text(value, message)), status(value) {}
+    // The status code, such as TERMITE_WRONG_THREAD. A missing feature and
+    // an ABI major mismatch are TERMITE_UNSUPPORTED.
     TermiteStatus status;
 };
 
@@ -53,12 +98,20 @@ private:
 // status other than TERMITE_OK.
 class Session {
 public:
-    // Open a live terminal session, or a headless one of columns by rows.
-    // Throws Error when the library's ABI major version is not 1.
-    Session(bool headless, uint16_t columns = 0, uint16_t rows = 0) {
-        if (termite_abi_version() >> 16 != 1) throw Error(TERMITE_INVALID_ARGUMENT);
-        check(termite_open(headless, columns, rows, &handle_));
+    // Open a live terminal session (termite_open). Throws
+    // Error(TERMITE_UNSUPPORTED) when the library's ABI major version is not
+    // the header's TERMITE_ABI_MAJOR.
+    static Session live() { return Session(OpenTag{}, false, 0, 0); }
+    // Open a headless session of columns by rows (termite_open), for tests
+    // and replays. Throws like live().
+    static Session headless(uint16_t columns, uint16_t rows) {
+        return Session(OpenTag{}, true, columns, rows);
     }
+    // Deprecated since 0.6: use Session::live() or Session::headless(columns,
+    // rows). Removed in 0.7.
+    [[deprecated("use termite::Session::live() or termite::Session::headless(columns, rows)")]]
+    explicit Session(bool headless_session, uint16_t columns = 0, uint16_t rows = 0)
+        : Session(OpenTag{}, headless_session, columns, rows) {}
     // Open with a transport options document (termite_open_with_options).
     // Throws Error(TERMITE_UNSUPPORTED) when the library lacks the feature.
     static Session with_options(std::string_view document) {
@@ -69,14 +122,19 @@ public:
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
     Session(Session &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
-    // Close this session, then take over other's.
-    Session &operator=(Session &&other) {
+    // Close this session the way the destructor does (ignoring errors; call
+    // close() first to see them), then take over other's.
+    Session &operator=(Session &&other) noexcept {
         if (this != &other) {
-            close();
+            if (handle_) termite_close(handle_);
             handle_ = std::exchange(other.handle_, 0);
         }
         return *this;
     }
+
+    // The session handle, for code that calls the C ABI directly. It stays
+    // owned by this object; 0 after close().
+    TermiteHandle handle() const noexcept { return handle_; }
 
     // Close now (termite_close). After TERMITE_WRONG_THREAD the session stays
     // open so the owner thread can close it.
@@ -125,15 +183,32 @@ public:
         return bytes;
     }
 
+    // ABI 1.56. The bytes of the last draw with text attributes
+    // (termite_snapshot_attributed; the format is in
+    // docs/transport-protocol.md). Throws Error(TERMITE_UNSUPPORTED) when the
+    // library lacks the feature.
+    std::vector<uint8_t> snapshot_attributed() {
+        if ((capabilities() & TERMITE_CAP_ATTRIBUTED_SNAPSHOT) == 0)
+            throw Error(TERMITE_UNSUPPORTED, "Termite library lacks attributed snapshots");
+        size_t size = 0;
+        check(termite_snapshot_attributed(handle_, nullptr, 0, &size));
+        std::vector<uint8_t> bytes(size);
+        check(termite_snapshot_attributed(handle_, bytes.data(), bytes.size(), &size));
+        return bytes;
+    }
+
     // The library's TERMITE_CAP_* bits (termite_capabilities).
     static uint64_t capabilities() { return termite_capabilities(); }
     // The library's ABI version: major in the high 16 bits, minor in the low.
     static uint32_t abi_version() { return termite_abi_version(); }
+    // ABI 1.136. The event-loop calls the library supports, as TERMITE_LOOP_*
+    // bits (termite_event_loop_features). Safe on any thread.
+    static uint64_t event_loop_features() { return termite_event_loop_features(); }
 
     // Run one document request and return its JSON reply (termite_runtime).
     std::string runtime(std::string_view request) {
         if ((capabilities() & TERMITE_CAP_DASHBOARD_DOCUMENT) == 0)
-            throw Error(TERMITE_INVALID_ARGUMENT);
+            throw Error(TERMITE_UNSUPPORTED, "Termite library lacks dashboard document support");
         check(termite_runtime(handle_,
                               reinterpret_cast<const uint8_t *>(request.data()), request.size()));
         size_t size = 0;
@@ -174,13 +249,23 @@ public:
     }
 
 private:
+    struct OpenTag {};
     struct OptionsTag {};
+    Session(OpenTag, bool headless_session, uint16_t columns, uint16_t rows) {
+        check_abi();
+        check(termite_open(headless_session, columns, rows, &handle_));
+    }
     Session(OptionsTag, std::string_view document) {
-        if (termite_abi_version() >> 16 != 1 ||
-            (capabilities() & TERMITE_CAP_TRANSPORT_OPTIONS) == 0)
-            throw Error(TERMITE_UNSUPPORTED);
+        check_abi();
+        if ((capabilities() & TERMITE_CAP_TRANSPORT_OPTIONS) == 0)
+            throw Error(TERMITE_UNSUPPORTED, "Termite library lacks transport options");
         check(termite_open_with_options(reinterpret_cast<const uint8_t *>(document.data()),
                                         document.size(), &handle_));
+    }
+    static void check_abi() {
+        if (termite_abi_version() >> 16 != TERMITE_ABI_MAJOR)
+            throw Error(TERMITE_UNSUPPORTED, "Termite ABI major version must be " +
+                                                 std::to_string(TERMITE_ABI_MAJOR));
     }
 
     TermiteHandle handle_ = 0;

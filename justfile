@@ -242,6 +242,11 @@ consumers revision="HEAD":
     LUA="$lua" LUA_PKG_CONFIG="$lua_pkg" GO="{{ go }}" RUSTUP_TOOLCHAIN={{ msrv }} \
         tests/verify-consumers.sh --installed {{ revision }}
 
+# Build the Lua module against LUA and LUA_PKG_CONFIG (default lua5.4; Lua 5.4 and 5.5 are supported) and run the Lua tests, counter and fixture replays.
+[group('test')]
+lua:
+    LUA="{{ lua }}" LUA_PKG_CONFIG="{{ lua_pkg }}" tests/verify-lua.sh
+
 # Run the Python and Go snapshot tests against the C ABI library.
 [group('test')]
 snapshot-bindings:

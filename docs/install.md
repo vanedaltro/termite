@@ -23,7 +23,7 @@ the port, the rockspec and the Go installer start with 0.5.0.
 | C and C++ (vcpkg) | `vcpkg install termite --overlay-ports=vcpkg` | From the unpacked `termite-VERSION-vcpkg-port.tar.gz`. |
 | C and C++ (any) | unpack `termite-VERSION-TARGET.tar.gz` | Then use `pkg-config termite` with `PKG_CONFIG_PATH=<dir>/lib/pkgconfig`. |
 | Go | `eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"` | Downloads and verifies the library, then sets the cgo flags. |
-| Lua 5.4 | `luarocks install termite TERMITE_DIR=<prefix>` | Builds the module against an installed C library. |
+| Lua 5.4 and 5.5 | `luarocks install termite-tui TERMITE_DIR=<prefix>` | Builds the module against an installed C library. Up to 0.5 the rock was named `termite`. |
 
 Prebuilt artifacts by platform:
 
@@ -126,21 +126,28 @@ takes the flags from `termite.pc`.
 
 ### LuaRocks
 
-The release's `termite-VERSION-1.rockspec` (and
-`packaging/luarocks/termite-scm-1.rockspec` in a checkout) compiles
+The rock is named `termite-tui`, like the crate and the Python
+distribution. The release's `termite-tui-VERSION-1.rockspec` (and
+`packaging/luarocks/termite-tui-scm-1.rockspec` in a checkout) compiles
 `bindings/lua/termite.c` against an installed C library and installs the
-`termite` and `termite_authoring` modules for Lua 5.4. Point it at the
-library's prefix:
+`termite` and `termite_authoring` modules for Lua 5.4 or 5.5. Point it at
+the library's prefix:
 
 ```sh
-luarocks install termite TERMITE_DIR="$(brew --prefix termite)"
+luarocks install termite-tui TERMITE_DIR="$(brew --prefix termite)"
 # a release archive, or a library built from a checkout:
-luarocks make termite-VERSION-1.rockspec TERMITE_DIR=/path/to/termite-VERSION-TARGET
-luarocks make packaging/luarocks/termite-scm-1.rockspec \
+luarocks make termite-tui-VERSION-1.rockspec TERMITE_DIR=/path/to/termite-VERSION-TARGET
+luarocks make packaging/luarocks/termite-tui-scm-1.rockspec \
     TERMITE_INCDIR="$PWD/crates/termite-ffi/include" TERMITE_LIBDIR="$PWD/target/release"
 ```
 
-`luarocks install termite` works once the rock is uploaded to
+Releases up to 0.5 attached the same rockspec as
+`termite-VERSION-1.rockspec`, with the rock name `termite`; from 0.6 use
+`termite-tui`. The module names in `require` did not change, so code that
+loads `termite` and `termite_authoring` keeps working. If an older
+`termite` rock is installed in the same tree, remove it first
+(`luarocks remove termite`), because both install the same modules.
+`luarocks install termite-tui` works once the rock is uploaded to
 luarocks.org; until then use `luarocks make` with the rockspec. On Linux
 LuaRocks adds an rpath to `TERMITE_LIBDIR`. On macOS it does not: with an
 archive or a checkout build, also pass
@@ -314,8 +321,11 @@ the same way; the [Go application guide](go.md) describes the package.
 
 ## Lua
 
-Use the Lua 5.4 interpreter, its development headers, a C compiler,
-and pkg-config. On macOS with Homebrew Lua, set `LUA` to the formula's
+Use a Lua 5.4 or 5.5 interpreter, its development headers, a C compiler,
+and pkg-config (the commands below use 5.4; for 5.5 set `LUA` and
+`LUA_PKG_CONFIG` to `lua5.5` and use `5.5` in the module paths).
+`tests/verify-lua.sh` (`just lua`) builds the module against either
+release and runs the Lua tests. On macOS with Homebrew Lua, set `LUA` to the formula's
 interpreter, `LUA_PKG_CONFIG=lua`, and include the formula's
 `lib/pkgconfig` directory in `PKG_CONFIG_PATH`.
 

@@ -160,7 +160,7 @@ jobs:
             "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v$SEMVER_CHECKS_VERSION/cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz" |
             tar -xz -C "$HOME/.cargo/bin" cargo-semver-checks
           cargo semver-checks --version
-      - name: Compare the Rust, Python, Go and C public API with the snapshots
+      - name: Compare the Rust, Python, Go, C, C++ and Lua public API with the snapshots
         run: python3 tests/verify_api_drift.py
       - name: Check the Rust crates against the last release with cargo-semver-checks
         env:
@@ -493,6 +493,41 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.88.0
           TERMITE_FEATURES: syntax
         run: tests/verify-consumers.sh --installed
+
+  lua:
+    # The Lua module against each Lua release the rockspec allows
+    # (`lua >= 5.4, < 5.6`): Ubuntu's Lua 5.4 and Lua 5.5 built from the
+    # checksummed lua.org source. tests/verify-lua.sh runs the Lua tests with
+    # the native module, the headless counter, the `parent` notice and every
+    # registered fixture through examples/lua/dashboard.lua.
+    strategy:
+      fail-fast: false
+      matrix:
+        lua: ['5.4', '5.5']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust 1.88
+        run: rustup install 1.88.0 --profile minimal
+      - name: Install Lua 5.4
+        if: matrix.lua == '5.4'
+        run: |
+          sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
+          echo "LUA=lua5.4" >> "$GITHUB_ENV"
+          echo "LUA_PKG_CONFIG=lua5.4" >> "$GITHUB_ENV"
+      - name: Build Lua 5.5 from source
+        if: matrix.lua == '5.5'
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/lua.tar.gz" https://www.lua.org/ftp/lua-5.5.1.tar.gz
+          echo "1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce  $RUNNER_TEMP/lua.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/lua.tar.gz" -C "$RUNNER_TEMP"
+          make -C "$RUNNER_TEMP/lua-5.5.1" -j"$(nproc)" linux
+          echo "LUA=$RUNNER_TEMP/lua-5.5.1/src/lua" >> "$GITHUB_ENV"
+          echo "LUA_CFLAGS=-I$RUNNER_TEMP/lua-5.5.1/src" >> "$GITHUB_ENV"
+      - name: Build the Lua module and run the Lua checks
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: tests/verify-lua.sh
 
   windows:
     # Windows 10/11 with the MSVC toolchain. Live terminal behaviour runs in a
