@@ -564,7 +564,7 @@ fn explicit_transitions_keep_their_handles_and_events() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Cancelled {
-            id: 1,
+            id: termite::TransitionId::new(1),
             value: MotionValue::Number(5),
         })
     );
@@ -573,7 +573,7 @@ fn explicit_transitions_keep_their_handles_and_events() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Completed {
-            id: 0,
+            id: termite::TransitionId::new(0),
             value: MotionValue::Number(10),
         })
     );
