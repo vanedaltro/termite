@@ -3,8 +3,12 @@ use std::collections::HashMap;
 use crate::{Key, ViewError};
 
 /// The kind of a mounted component, as its node was built.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ComponentKind {
     /// A horizontal container.
     Row,

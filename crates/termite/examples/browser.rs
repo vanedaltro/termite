@@ -27,10 +27,7 @@ use termite::{Candle, PieChart, PieLegendPosition, PieSlice};
 /// Automatic tooltips over a button whose hits remain reachable beneath the surface.
 fn tooltips() -> Result<Session, Box<dyn std::error::Error>> {
     let mut session = Session::headless(Size::new(40, 8), Theme::default())?;
-    session.set_tooltip_options(TooltipOptions {
-        delay: Duration::from_millis(200),
-        ..TooltipOptions::default()
-    })?;
+    session.set_tooltip_options(TooltipOptions::new().with_delay(Duration::from_millis(200)))?;
     session.submit(Node::column(
         1,
         vec![
@@ -812,10 +809,7 @@ fn configure_system_commands(session: &mut Session) -> Result<(), termite::Error
             KeyBinding {
                 shortcut: Shortcut {
                     key,
-                    modifiers: Modifiers {
-                        control,
-                        ..Modifiers::default()
-                    },
+                    modifiers: Modifiers::NONE.with_control(control),
                 },
                 action,
                 label: label.into(),
@@ -1126,10 +1120,7 @@ fn configure_header_clock(session: &mut Session) -> Result<(), Box<dyn std::erro
         vec![
             Node::header_with_action(
                 2,
-                HeaderOptions {
-                    expand_on_click: true,
-                    ..HeaderOptions::default()
-                },
+                HeaderOptions::new().with_expand_on_click(true),
                 HeaderAction {
                     label: "Menu".into(),
                     action: 71,
@@ -1532,23 +1523,19 @@ fn configure_workspace(session: &mut Session) -> Result<(), Box<dyn std::error::
         vec![
             Node::header(
                 2,
-                HeaderOptions {
-                    tall: false,
-                    expand_on_click: true,
-                },
+                HeaderOptions::new()
+                    .with_tall(false)
+                    .with_expand_on_click(true),
             )
             .identified("heading"),
             Node::widget(3, Widget::editor(editor, 1)),
             Node::button(4, "Action", 42),
             Node::footer_with_groups(
                 5,
-                FooterOptions {
-                    animated_scroll: true,
-                },
-                FooterPresentation {
-                    compact: true,
-                    deduplicate_actions: true,
-                },
+                FooterOptions::new().with_animated_scroll(true),
+                FooterPresentation::new()
+                    .with_compact(true)
+                    .with_deduplicate_actions(true),
                 vec![FooterGroup {
                     label: "Commands".into(),
                     actions: vec![43, 44],

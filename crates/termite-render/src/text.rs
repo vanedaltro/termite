@@ -93,7 +93,7 @@ pub enum ClusterClass {
 
 impl ClusterClass {
     /// Every class that can carry an override, in a stable order.
-    pub const UNCERTAIN: [Self; 12] = [
+    pub const UNCERTAIN: &[Self] = &[
         Self::EmojiVs16,
         Self::EmojiVs15,
         Self::EmojiZwj,
@@ -130,7 +130,8 @@ impl ClusterClass {
     /// The class with a protocol name.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::UNCERTAIN
-            .into_iter()
+            .iter()
+            .copied()
             .chain([Self::Other])
             .find(|class| class.name() == name)
     }
@@ -278,7 +279,8 @@ impl WidthProfile {
     /// Every override, in [`ClusterClass::UNCERTAIN`] order.
     pub fn overrides(&self) -> impl Iterator<Item = (ClusterClass, ClassWidth)> + '_ {
         ClusterClass::UNCERTAIN
-            .into_iter()
+            .iter()
+            .copied()
             .filter_map(|class| Some((class, self.override_for(class)?)))
     }
 
@@ -1206,7 +1208,8 @@ mod tests {
     #[test]
     fn every_probe_cluster_is_one_cluster_of_its_class() {
         for class in ClusterClass::UNCERTAIN
-            .into_iter()
+            .iter()
+            .copied()
             .chain([ClusterClass::Other])
         {
             let cluster = class.probe_cluster();
@@ -1390,8 +1393,10 @@ mod tests {
         for (name, identity, measured) in runs {
             let row = fallback_row(&identity);
             assert_eq!(row.name, name);
-            let widths = ClusterClass::UNCERTAIN
-                .map(|class| cluster_width(class.probe_cluster(), &row.profile));
+            let widths: Vec<_> = ClusterClass::UNCERTAIN
+                .iter()
+                .map(|class| cluster_width(class.probe_cluster(), &row.profile))
+                .collect();
             assert_eq!(widths, measured, "{name}");
         }
         assert_eq!(

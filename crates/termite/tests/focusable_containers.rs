@@ -51,14 +51,7 @@ fn press(session: &mut Session, symbol: KeySymbol) -> Event {
 }
 
 fn back_tab(session: &mut Session) -> Event {
-    key(
-        session,
-        KeySymbol::Tab,
-        Modifiers {
-            shift: true,
-            ..Modifiers::default()
-        },
-    )
+    key(session, KeySymbol::Tab, Modifiers::SHIFT)
 }
 
 fn click(session: &mut Session, column: u16, row: u16) {
@@ -81,10 +74,7 @@ fn click(session: &mut Session, column: u16, row: u16) {
 fn mouse_session() -> Session {
     let mut session = session();
     session
-        .set_headless_input_modes(termite::InputModes {
-            mouse: true,
-            ..termite::InputModes::default()
-        })
+        .set_headless_input_modes(termite::InputModes::default().with_mouse(true))
         .unwrap();
     session
 }
@@ -175,14 +165,7 @@ fn enter_and_space_activate_the_focused_container() {
     );
     // Modified keys and other keys do not activate.
     assert_eq!(
-        key(
-            &mut session,
-            KeySymbol::Enter,
-            Modifiers {
-                control: true,
-                ..Modifiers::default()
-            }
-        ),
+        key(&mut session, KeySymbol::Enter, Modifiers::CONTROL),
         Event::Updated
     );
     assert_eq!(

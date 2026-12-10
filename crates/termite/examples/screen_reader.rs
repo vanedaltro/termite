@@ -51,11 +51,9 @@ fn main() -> Result<(), Error> {
         AccessibilityOptions::new().with_screen_reader(true)
     };
     let mut session = Session::open(
-        SessionOptions {
-            viewport,
-            accessibility,
-            ..SessionOptions::default()
-        },
+        SessionOptions::new()
+            .with_viewport(viewport)
+            .with_accessibility(accessibility),
         Theme::default(),
     )?;
     session.set_title("Settings")?;

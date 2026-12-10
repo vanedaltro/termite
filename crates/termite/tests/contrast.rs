@@ -336,10 +336,7 @@ fn the_inspector_overlay_marks_contrast_findings() {
         .unwrap();
     assert!(session.set_contrast_overlay(Some(Level::Aa)).is_err());
     session
-        .start_devtools(DevtoolsOptions {
-            server: false,
-            ..DevtoolsOptions::default()
-        })
+        .start_devtools(DevtoolsOptions::new().with_server(false))
         .unwrap();
     let plain = session.draw().unwrap();
     assert_eq!(

@@ -44,13 +44,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let mut session = Session::open(
-        SessionOptions {
-            backend: Backend::Crossterm,
-            viewport: Viewport::Fullscreen,
-            input: InputModes::default(),
-            scrolling_regions: false,
-            ..SessionOptions::default()
-        },
+        SessionOptions::new()
+            .with_backend(Backend::Crossterm)
+            .with_viewport(Viewport::Fullscreen)
+            .with_input(InputModes::default())
+            .with_scrolling_regions(false),
         Theme::default(),
     )?;
     let state = session.set_text_width(TextWidth {
@@ -115,7 +113,7 @@ fn table(out: &mut String, state: &termite::TextWidthState) -> std::fmt::Result 
     writeln!(out)?;
     writeln!(out, "| Class | Cluster | Measured | Fallback | Default |")?;
     writeln!(out, "| --- | --- | --- | --- | --- |")?;
-    for class in ClusterClass::UNCERTAIN {
+    for &class in ClusterClass::UNCERTAIN {
         let cluster = class.probe_cluster();
         let measured = probe
             .widths
@@ -136,7 +134,7 @@ fn table(out: &mut String, state: &termite::TextWidthState) -> std::fmt::Result 
 /// shows a width the terminal disagrees with.
 fn samples() -> Node {
     let rows = ClusterClass::UNCERTAIN
-        .into_iter()
+        .iter()
         .enumerate()
         .map(|(index, class)| {
             Node::label(

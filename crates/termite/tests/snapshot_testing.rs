@@ -481,13 +481,7 @@ fn the_pilot_types_presses_and_clicks() {
     assert_eq!(pilot.focused_key(), Some(3));
 
     let back = pilot
-        .press_with(
-            KeySymbol::Tab,
-            Modifiers {
-                shift: true,
-                ..Modifiers::default()
-            },
-        )
+        .press_with(KeySymbol::Tab, Modifiers::SHIFT)
         .unwrap()
         .unwrap();
     assert_eq!(back.target, Some(3));

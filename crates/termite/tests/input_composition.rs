@@ -105,10 +105,7 @@ fn preedit_paints_at_the_caret_without_touching_the_value() {
     assert_eq!(value(&session), "a漢字b");
     assert!(session.widget_value(1).unwrap().preedit().is_none());
     assert!(underlined(&mut session, 0, 12).is_empty());
-    let control = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
+    let control = Modifiers::CONTROL;
     send(
         &mut session,
         InteractionInput::Key {

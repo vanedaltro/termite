@@ -13,13 +13,39 @@ use crate::{
 };
 
 /// Initial height and pointer behavior for a session header.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct HeaderOptions {
     /// Start three rows tall instead of one.
     pub tall: bool,
     /// Let a click on the header toggle its height.
     pub expand_on_click: bool,
+}
+
+impl HeaderOptions {
+    /// A one-row header that ignores clicks, the same as `Default`.
+    pub const fn new() -> Self {
+        Self {
+            tall: false,
+            expand_on_click: false,
+        }
+    }
+
+    /// Start three rows tall, or not.
+    pub const fn with_tall(mut self, tall: bool) -> Self {
+        self.tall = tall;
+        self
+    }
+
+    /// Let a click toggle the height, or not.
+    pub const fn with_expand_on_click(mut self, enabled: bool) -> Self {
+        self.expand_on_click = enabled;
+        self
+    }
 }
 
 /// A visible action at the start of a session header.
@@ -223,20 +249,65 @@ impl HeaderClock {
 }
 
 /// Presentation options for a footer that displays key bindings.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct FooterOptions {
     /// Animate wheel scrolling over the footer, unless motion is reduced.
     pub animated_scroll: bool,
 }
 
+impl FooterOptions {
+    /// A footer that scrolls without animation, the same as `Default`.
+    pub const fn new() -> Self {
+        Self {
+            animated_scroll: false,
+        }
+    }
+
+    /// Animate wheel scrolling, or not.
+    pub const fn with_animated_scroll(mut self, animated: bool) -> Self {
+        self.animated_scroll = animated;
+        self
+    }
+}
+
 /// Density and alias options for footer hints.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FooterPresentation {
     /// Use single spaces between hints and their parts.
     pub compact: bool,
     /// Show each action once even when several bindings report it.
     pub deduplicate_actions: bool,
+}
+
+impl FooterPresentation {
+    /// Spaced hints with every binding shown, the same as `Default`.
+    pub const fn new() -> Self {
+        Self {
+            compact: false,
+            deduplicate_actions: false,
+        }
+    }
+
+    /// Use single spaces between hints and their parts, or not.
+    pub const fn with_compact(mut self, compact: bool) -> Self {
+        self.compact = compact;
+        self
+    }
+
+    /// Show each action once, or not.
+    pub const fn with_deduplicate_actions(mut self, deduplicate: bool) -> Self {
+        self.deduplicate_actions = deduplicate;
+        self
+    }
 }
 
 /// A shared description for consecutive, visible footer actions.

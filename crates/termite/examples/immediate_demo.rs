@@ -298,15 +298,7 @@ pub fn process_table(state: &DemoState) -> Table {
             .collect(),
         })
         .collect();
-    Table::new(
-        columns,
-        rows,
-        TableOptions {
-            height: 8,
-            ..TableOptions::default()
-        },
-    )
-    .with_cursor_visible(false)
+    Table::new(columns, rows, TableOptions::new().with_height(8)).with_cursor_visible(false)
 }
 
 /// The node key of the process table, shared by both versions.
@@ -589,15 +581,13 @@ fn main() -> Result<(), Error> {
     let mut terminal = match number_after(&arguments, "--inline") {
         // An inline viewport below the shell prompt instead of the whole screen.
         Some(rows) => ImmediateTerminal::with_options(
-            SessionOptions {
-                backend: Backend::Crossterm,
-                viewport: Viewport::Inline {
+            SessionOptions::new()
+                .with_backend(Backend::Crossterm)
+                .with_viewport(Viewport::Inline {
                     rows: u16::try_from(rows).unwrap_or(u16::MAX),
-                },
-                input: InputModes::default(),
-                scrolling_regions: false,
-                ..SessionOptions::default()
-            },
+                })
+                .with_input(InputModes::default())
+                .with_scrolling_regions(false),
             THEME,
         )?,
         None => ImmediateTerminal::live(THEME)?,

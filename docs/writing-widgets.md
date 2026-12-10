@@ -264,7 +264,7 @@ their usual meaning (Escape is still reported).
 
 `termite::widget_api` follows semantic versioning more strictly than the
 rest of the crate, and `widget_api::CONTRACT_VERSION` names its revision
-(1). Breaking changes need a new contract version and a new major (before
+(2 since 0.6.0, when the input types became `#[non_exhaustive]`). Breaking changes need a new contract version and a new major (before
 1.0, minor) release:
 
 - removing or renaming an item, or changing a signature;
@@ -274,10 +274,12 @@ rest of the crate, and `widget_api::CONTRACT_VERSION` names its revision
 - changing how type and part selectors resolve.
 
 These are not breaking: new defaulted methods, new variants of the
-`#[non_exhaustive]` enums (`WidgetInput`, `Role`), new fields of the
-`#[non_exhaustive]` structs (`Measure`, `Accessibility`), and new helpers.
-Match the enums with a wildcard arm and build the structs with their
-constructors. The scene protocol's `custom` node follows the ABI rules in
+`#[non_exhaustive]` enums (`WidgetInput`, `Role`, `KeySymbol`,
+`PointerKind`, `PointerButton`, `InteractionInput`), new fields of the
+`#[non_exhaustive]` structs (`Measure`, `Accessibility`, `Modifiers`,
+`InputModes`, `CellStyle`), and new helpers. Match the enums with a
+wildcard arm and build the structs with their constructors, constants and
+setters, such as `Modifiers::CONTROL.with_shift(true)`. The scene protocol's `custom` node follows the ABI rules in
 [CONTRIBUTING.md](../CONTRIBUTING.md): later ABI versions only add fields.
 
 ## Example widgets

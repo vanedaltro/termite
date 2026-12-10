@@ -7,8 +7,12 @@ use crate::{
 };
 
 /// The terminal I/O library a session writes through.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum Backend {
     /// No terminal: a headless session in memory.
     Memory,
@@ -24,7 +28,7 @@ pub enum Backend {
 
 impl Backend {
     /// Every backend, available in this build or not.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: &[Self] = &[
         Self::Memory,
         Self::Crossterm,
         Self::Termina,
@@ -56,8 +60,12 @@ impl Backend {
 }
 
 /// Where a session draws.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[non_exhaustive]
 pub enum Viewport {
     /// No terminal: an in-memory screen of this size.
     Headless {
@@ -122,8 +130,22 @@ impl Viewport {
 }
 
 /// How [`Session::open`] opens a session.
+///
+/// New fields may be added in a minor release, so build it with its
+/// constructor or `Default` and the setters rather than a struct literal,
+/// which does not compile outside the crate:
+///
+/// ```compile_fail,E0639
+/// use termite::{Backend, SessionOptions};
+///
+/// let options = SessionOptions {
+///     backend: Backend::Memory,
+///     ..SessionOptions::default()
+/// };
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SessionOptions {
     /// The terminal I/O library.
     pub backend: Backend,
@@ -154,7 +176,57 @@ impl Default for SessionOptions {
     }
 }
 
+impl SessionOptions {
+    /// A fullscreen Crossterm session with the default input reports, the
+    /// same as `Default`.
+    ///
+    /// ```
+    /// use termite::{Backend, SessionOptions, Viewport};
+    ///
+    /// let options = SessionOptions::new()
+    ///     .with_backend(Backend::Memory)
+    ///     .with_viewport(Viewport::Headless { columns: 40, rows: 10 });
+    /// assert_eq!(options.backend, Backend::Memory);
+    /// ```
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Write through `backend`.
+    pub fn with_backend(mut self, backend: Backend) -> Self {
+        self.backend = backend;
+        self
+    }
+
+    /// Draw in `viewport`.
+    pub fn with_viewport(mut self, viewport: Viewport) -> Self {
+        self.viewport = viewport;
+        self
+    }
+
+    /// Request the optional input reports in `input`.
+    pub fn with_input(mut self, input: InputModes) -> Self {
+        self.input = input;
+        self
+    }
+
+    /// Enable scroll margins when the fullscreen terminal supports them, or not.
+    pub fn with_scrolling_regions(mut self, enabled: bool) -> Self {
+        self.scrolling_regions = enabled;
+        self
+    }
+
+    /// Open with the screen-reader mode and reduced motion in `accessibility`.
+    pub fn with_accessibility(mut self, accessibility: AccessibilityOptions) -> Self {
+        self.accessibility = accessibility;
+        self
+    }
+}
+
 /// A cell position in the viewport.
+///
+/// This type is closed: it stays exhaustive and gains no field or variant
+/// before a major release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cursor {
@@ -165,7 +237,10 @@ pub struct Cursor {
 }
 
 /// What a session's transport supports, from [`Session::transport_capabilities`].
+///
+/// New fields may be added in a minor release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct TransportCapabilities {
     /// The terminal I/O library in use.
     pub backend: Backend,
@@ -198,11 +273,9 @@ impl Session {
     /// use termite::{Backend, Session, SessionOptions, Theme, Viewport};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let options = SessionOptions {
-    ///     backend: Backend::Memory,
-    ///     viewport: Viewport::Headless { columns: 40, rows: 10 },
-    ///     ..SessionOptions::default()
-    /// };
+    /// let options = SessionOptions::new()
+    ///     .with_backend(Backend::Memory)
+    ///     .with_viewport(Viewport::Headless { columns: 40, rows: 10 });
     /// let session = Session::open(options, Theme::default())?;
     /// assert_eq!(session.transport_capabilities()?.backend, Backend::Memory);
     /// # Ok(())

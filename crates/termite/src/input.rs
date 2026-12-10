@@ -5,8 +5,20 @@ use serde::{Deserialize, Serialize};
 use crate::{Event, Input, Key, Size};
 
 /// Optional terminal reporting modes. Enabling one requests reports from the emulator.
+///
+/// New modes may be added in a minor release, so build the value from
+/// [`InputModes::NONE`], [`InputModes::ALL`] or `Default` and the `with_*`
+/// setters rather than a struct literal:
+///
+/// ```
+/// use termite::InputModes;
+///
+/// let modes = InputModes::NONE.with_mouse(true).with_paste(true);
+/// assert!(modes.mouse && !modes.focus);
+/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct InputModes {
     /// Report pointer presses, releases, drags, motion and wheel turns.
     pub mouse: bool,
@@ -19,6 +31,14 @@ pub struct InputModes {
 }
 
 impl InputModes {
+    /// No reporting mode enabled, the default.
+    pub const NONE: Self = Self {
+        mouse: false,
+        paste: false,
+        focus: false,
+        key_phases: false,
+    };
+
     /// Every reporting mode enabled.
     pub const ALL: Self = Self {
         mouse: true,
@@ -26,6 +46,30 @@ impl InputModes {
         focus: true,
         key_phases: true,
     };
+
+    /// Request pointer reports or not.
+    pub const fn with_mouse(mut self, enabled: bool) -> Self {
+        self.mouse = enabled;
+        self
+    }
+
+    /// Request bracketed paste or not.
+    pub const fn with_paste(mut self, enabled: bool) -> Self {
+        self.paste = enabled;
+        self
+    }
+
+    /// Request terminal focus reports or not.
+    pub const fn with_focus(mut self, enabled: bool) -> Self {
+        self.focus = enabled;
+        self
+    }
+
+    /// Request key repeat and release reports or not.
+    pub const fn with_key_phases(mut self, enabled: bool) -> Self {
+        self.key_phases = enabled;
+        self
+    }
 
     pub(crate) fn accepts(self, event: &InteractionInput) -> bool {
         match event {
@@ -39,8 +83,20 @@ impl InputModes {
 }
 
 /// The modifier keys held during a key or pointer input.
+///
+/// New modifiers (such as the Caps Lock and Num Lock states) may be added in
+/// a minor release, so build the value from the constants and the `with_*`
+/// setters rather than a struct literal:
+///
+/// ```
+/// use termite::Modifiers;
+///
+/// let modifiers = Modifiers::CONTROL.with_shift(true);
+/// assert!(modifiers.control && modifiers.shift && !modifiers.alt);
+/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Modifiers {
     /// A Shift key is held.
     pub shift: bool,
@@ -56,9 +112,86 @@ pub struct Modifiers {
     pub meta: bool,
 }
 
+impl Modifiers {
+    /// No modifier held, the default.
+    pub const NONE: Self = Self {
+        shift: false,
+        control: false,
+        alt: false,
+        super_key: false,
+        hyper: false,
+        meta: false,
+    };
+    /// Only Shift held.
+    pub const SHIFT: Self = Self::NONE.with_shift(true);
+    /// Only Control held.
+    pub const CONTROL: Self = Self::NONE.with_control(true);
+    /// Only Alt held.
+    pub const ALT: Self = Self::NONE.with_alt(true);
+    /// Only Super held.
+    pub const SUPER: Self = Self::NONE.with_super_key(true);
+
+    /// Hold Shift or not.
+    pub const fn with_shift(mut self, held: bool) -> Self {
+        self.shift = held;
+        self
+    }
+
+    /// Hold Control or not.
+    pub const fn with_control(mut self, held: bool) -> Self {
+        self.control = held;
+        self
+    }
+
+    /// Hold Alt or not.
+    pub const fn with_alt(mut self, held: bool) -> Self {
+        self.alt = held;
+        self
+    }
+
+    /// Hold Super or not.
+    pub const fn with_super_key(mut self, held: bool) -> Self {
+        self.super_key = held;
+        self
+    }
+
+    /// Hold Hyper or not.
+    pub const fn with_hyper(mut self, held: bool) -> Self {
+        self.hyper = held;
+        self
+    }
+
+    /// Hold Meta or not.
+    pub const fn with_meta(mut self, held: bool) -> Self {
+        self.meta = held;
+        self
+    }
+}
+
 /// A key, independent of its modifiers.
+///
+/// New keys may be added in a minor release, so a `match` needs a wildcard
+/// arm. One without it does not compile outside the crate:
+///
+/// ```compile_fail,E0004
+/// use termite::KeySymbol;
+///
+/// fn named(key: &KeySymbol) -> bool {
+///     match key {
+///         KeySymbol::Backspace | KeySymbol::Enter | KeySymbol::Left | KeySymbol::Right
+///         | KeySymbol::Up | KeySymbol::Down | KeySymbol::Home | KeySymbol::End
+///         | KeySymbol::PageUp | KeySymbol::PageDown | KeySymbol::Tab | KeySymbol::Delete
+///         | KeySymbol::Insert | KeySymbol::Null | KeySymbol::Escape | KeySymbol::CapsLock
+///         | KeySymbol::ScrollLock | KeySymbol::NumLock | KeySymbol::PrintScreen
+///         | KeySymbol::Pause | KeySymbol::Menu | KeySymbol::KeypadBegin => true,
+///         KeySymbol::Function(_) | KeySymbol::Character(_) => false,
+///         KeySymbol::Media(_) | KeySymbol::Modifier(_) => true,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum KeySymbol {
     /// Backspace.
     Backspace,
@@ -115,6 +248,9 @@ pub enum KeySymbol {
 }
 
 /// Whether a key input is a press, an auto-repeat or a release.
+///
+/// This set is closed and stays exhaustive, so a `match` needs no wildcard
+/// arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum KeyPhase {
@@ -138,6 +274,9 @@ pub enum TerminalCaret {
 }
 
 /// The step of an input-method composition.
+///
+/// This set is closed and stays exhaustive, so a `match` needs no wildcard
+/// arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ComposePhase {
@@ -152,8 +291,12 @@ pub enum ComposePhase {
 }
 
 /// A pointer (mouse) button.
+///
+/// More buttons (such as back and forward) may be added in a minor release,
+/// so a `match` needs a wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PointerButton {
     /// The primary (left) button.
     Left,
@@ -164,8 +307,12 @@ pub enum PointerButton {
 }
 
 /// What happened at a pointer input's cell.
+///
+/// New kinds may be added in a minor release, so a `match` needs a wildcard
+/// arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PointerKind {
     /// A button went down.
     Down(PointerButton),
@@ -185,8 +332,12 @@ pub enum PointerKind {
 }
 
 /// One input from a terminal, a browser page or a test, before routing.
+///
+/// New inputs may be added in a minor release, so a `match` needs a wildcard
+/// arm.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[non_exhaustive]
 pub enum InteractionInput {
     /// A key press, repeat or release.
     Key {

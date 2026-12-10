@@ -202,10 +202,7 @@ fn rapid_edits_accept_only_the_current_revision_and_one_undo_restores_the_value(
         InteractionInput::Key {
             key: KeySymbol::Character('z'),
             phase: KeyPhase::Press,
-            modifiers: Modifiers {
-                control: true,
-                ..Modifiers::default()
-            },
+            modifiers: Modifiers::CONTROL,
         },
     );
     let editor = session.widget_value(1).unwrap();

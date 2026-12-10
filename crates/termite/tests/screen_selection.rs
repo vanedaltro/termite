@@ -58,10 +58,7 @@ fn ctrl_c(session: &mut Session) -> Event {
             .inject_interaction(InteractionInput::Key {
                 key: KeySymbol::Character('c'),
                 phase: KeyPhase::Press,
-                modifiers: Modifiers {
-                    control: true,
-                    ..Modifiers::default()
-                },
+                modifiers: Modifiers::CONTROL,
             })
             .unwrap()
     );
@@ -140,10 +137,7 @@ fn an_application_ctrl_c_binding_takes_precedence_over_copy() {
             KeyBinding::new(
                 Shortcut {
                     key: KeySymbol::Character('c'),
-                    modifiers: Modifiers {
-                        control: true,
-                        ..Modifiers::default()
-                    },
+                    modifiers: Modifiers::CONTROL,
                 },
                 9,
                 "Mine",

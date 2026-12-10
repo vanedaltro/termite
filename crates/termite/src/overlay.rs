@@ -3,8 +3,12 @@ use serde::{Deserialize, Serialize};
 use crate::{ComponentId, Error, Frame, Invalidation, Key, Rect, Session, Style};
 
 /// What an [`Overlay`] is.
+///
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum OverlayKind {
     /// A surface anchored to its owner; it can take pointer input.
     Popover,

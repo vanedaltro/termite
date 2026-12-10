@@ -618,10 +618,7 @@ impl TableScroll {
         let table = Table::new(
             columns,
             rows,
-            TableOptions {
-                height: size.rows.saturating_sub(2),
-                ..TableOptions::default()
-            },
+            TableOptions::new().with_height(size.rows.saturating_sub(2)),
         );
         let mut session = Session::headless(size, Theme::default())?;
         session.submit(Node::widget(TABLE, Widget::table(table)))?;

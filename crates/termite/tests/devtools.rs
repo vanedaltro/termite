@@ -18,10 +18,9 @@ fn serial() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-const CAPTURE: DevtoolsOptions = DevtoolsOptions {
-    server: false,
-    event_limit: devtools::DEFAULT_EVENT_LIMIT,
-};
+const CAPTURE: DevtoolsOptions = DevtoolsOptions::new()
+    .with_server(false)
+    .with_event_limit(devtools::DEFAULT_EVENT_LIMIT);
 
 fn scene() -> Node {
     Node::column(
@@ -230,10 +229,11 @@ fn computed_style_reports_matched_rules_specificity_and_winning_values() {
 fn the_event_log_is_a_bounded_ring_buffer_with_kind_filters() {
     let mut session = session();
     session
-        .start_devtools(DevtoolsOptions {
-            server: false,
-            event_limit: 4,
-        })
+        .start_devtools(
+            DevtoolsOptions::new()
+                .with_server(false)
+                .with_event_limit(4),
+        )
         .unwrap();
     route(&mut session, key(KeySymbol::Tab));
     let all = session.devtools_events(0, &[]).unwrap();
@@ -270,10 +270,11 @@ fn the_event_log_is_a_bounded_ring_buffer_with_kind_filters() {
     // Limits outside 1..=MAX are rejected.
     for event_limit in [0, devtools::MAX_EVENT_LIMIT + 1] {
         assert!(matches!(
-            session.start_devtools(DevtoolsOptions {
-                server: false,
-                event_limit
-            }),
+            session.start_devtools(
+                DevtoolsOptions::new()
+                    .with_server(false)
+                    .with_event_limit(event_limit)
+            ),
             Err(Error::UnsupportedOperation(_))
         ));
     }
