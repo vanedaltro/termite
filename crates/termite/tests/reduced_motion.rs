@@ -99,7 +99,7 @@ fn row_01_programmatic_transitions_jump_to_the_target() {
     assert_eq!(
         session.poll_motion().unwrap(),
         Some(MotionEvent::Completed {
-            id: 1,
+            id: termite::TransitionId::new(1),
             value: MotionValue::Number(100)
         })
     );

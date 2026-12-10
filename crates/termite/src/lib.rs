@@ -470,7 +470,7 @@ impl fmt::Display for Error {
 
 impl Error {
     /// An [`Error::UnsupportedOperation`] naming `operation`.
-    pub(crate) fn unsupported(operation: &'static str) -> Self {
+    pub(crate) const fn unsupported(operation: &'static str) -> Self {
         Self::UnsupportedOperation(Unsupported { operation })
     }
 

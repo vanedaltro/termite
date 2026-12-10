@@ -377,7 +377,13 @@ impl Node {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn animated(key: Key, id: TransitionId, property: MotionProperty, child: Node) -> Self {
+    pub fn animated(
+        key: Key,
+        id: impl Into<TransitionId>,
+        property: MotionProperty,
+        child: Node,
+    ) -> Self {
+        let id = id.into();
         Self::new(
             key,
             Kind::Animated {

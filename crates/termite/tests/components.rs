@@ -140,7 +140,7 @@ fn timer_validation_and_failed_reset_leave_pending_timers_intact() {
     let id = session
         .schedule_timer(9, Duration::from_secs(1), None, 42)
         .unwrap();
-    assert_eq!(id, 1);
+    assert_eq!(id.get(), 1);
     session.advance_clock(Duration::MAX).unwrap();
     assert!(matches!(
         session.control_timer(id, TimerControl::Reset),

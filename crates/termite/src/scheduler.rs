@@ -9,7 +9,46 @@ use std::{
 use crate::{ComponentId, Error};
 
 /// Identifies a timer or worker within its session.
-pub type TaskId = u64;
+///
+/// The session assigns it: [`Session::schedule_timer`](crate::Session::schedule_timer),
+/// [`Session::spawn_worker`](crate::Session::spawn_worker) and the host
+/// worker methods return one, and callers pass it back. [`TaskId::get`] is
+/// the number the scene protocol and the C ABI use for the same task.
+///
+/// ```
+/// use std::time::Duration;
+/// use termite::{Node, Session, Size, Theme};
+///
+/// # fn main() -> Result<(), termite::Error> {
+/// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+/// session.submit(Node::label(1, "tick"))?;
+/// let timer = session.schedule_timer(1, Duration::from_secs(1), None, 7)?;
+/// assert_eq!(timer.get(), 1);
+/// assert!(session.cancel_task(timer)?);
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[serde(transparent)]
+pub struct TaskId(u64);
+
+impl TaskId {
+    /// A task id from its protocol number. Only the session assigns ids.
+    pub(crate) const fn from_raw(id: u64) -> Self {
+        Self(id)
+    }
+
+    /// The id's number, as the scene protocol and the C ABI report it.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl std::fmt::Display for TaskId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
 
 /// Scheduling options for a one-shot or repeating owner-scoped timer.
 ///
@@ -531,7 +570,7 @@ impl Scheduler {
             } else {
                 Clock::Realtime(Instant::now())
             },
-            next_id: 1,
+            next_id: TaskId(1),
             timers: BTreeMap::new(),
             workers: BTreeMap::new(),
             running: HashSet::new(),
@@ -566,7 +605,7 @@ impl Scheduler {
 
     fn allocate_id(&mut self) -> Result<TaskId, Error> {
         let id = self.next_id;
-        self.next_id = id.checked_add(1).ok_or(Error::InvalidTask)?;
+        self.next_id = TaskId(id.0.checked_add(1).ok_or(Error::InvalidTask)?);
         Ok(id)
     }
 
@@ -1130,7 +1169,7 @@ mod tests {
         let mut scheduler = Scheduler::new(true);
         let id = interval_timer(&mut scheduler, 10, false);
         assert!(!scheduler.control_timer(id, TimerControl::Continue).unwrap());
-        assert!(!scheduler.control_timer(99, TimerControl::Continue).unwrap());
+        assert!(!scheduler.control_timer(TaskId(99), TimerControl::Continue).unwrap());
         assert_eq!(
             scheduler.timer_info(id).unwrap().deadline,
             Some(Duration::from_millis(10))
@@ -1273,7 +1312,7 @@ mod tests {
         let replacement = scheduler
             .begin_host_worker(owner, host_options, WorkerLaunch::default())
             .unwrap();
-        assert_eq!(replacement, (MAX_WORKERS + 1) as TaskId);
+        assert_eq!(replacement, TaskId((MAX_WORKERS + 1) as u64));
         assert!(!scheduler.finish_host_worker(host, WorkResult::Completed(42)));
         assert_eq!(
             scheduler.poll(),

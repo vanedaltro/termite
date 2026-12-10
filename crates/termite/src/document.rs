@@ -4838,25 +4838,25 @@ impl Request {
                     paused,
                 }, missed_ticks, action, name)?
             }),
-            Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(ticket, control)?}),
-            Self::TimerState { ticket } => json!(session.timer_info(ticket)?),
+            Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(crate::TaskId::from_raw(ticket), control)?}),
+            Self::TimerState { ticket } => json!(session.timer_info(crate::TaskId::from_raw(ticket))?),
             Self::BeginWorker { owner, group, exclusive, deferred, notify } => json!({
                 "ticket": session.register_host_worker(owner, crate::WorkerOptions {
                     group,
                     exclusive: exclusive.unwrap_or(group.is_some()),
                 }, crate::WorkerLaunch { deferred, notify })?
             }),
-            Self::StartWorker { ticket } => json!({"started": session.start_host_worker(ticket)?}),
-            Self::WorkerState { ticket } => json!(session.worker_status(ticket)?),
+            Self::StartWorker { ticket } => json!({"started": session.start_host_worker(crate::TaskId::from_raw(ticket))?}),
+            Self::WorkerState { ticket } => json!(session.worker_status(crate::TaskId::from_raw(ticket))?),
             Self::PollWorkerState => json!(session.poll_worker_state()?),
             Self::Workers => json!({ "workers": session.workers()? }),
-            Self::WorkerProgress { ticket } => session.worker_progress(ticket)?.map_or(Value::Null, |progress| json!({
+            Self::WorkerProgress { ticket } => session.worker_progress(crate::TaskId::from_raw(ticket))?.map_or(Value::Null, |progress| json!({
                 "completed_steps": progress.completed_steps,
                 "total_steps": progress.total_steps,
                 "percent": progress.percent(),
             })),
             Self::UpdateWorkerProgress { ticket, advance, total } => json!({
-                "accepted": session.update_host_worker_progress(ticket, advance, total)?,
+                "accepted": session.update_host_worker_progress(crate::TaskId::from_raw(ticket), advance, total)?,
             }),
             Self::CancelWorkers { owner, group } => json!({ "tickets": session.cancel_workers(owner, group)? }),
             Self::FinishWorker { ticket, outcome } => {
@@ -4864,9 +4864,9 @@ impl Request {
                     WorkerOutcome::Completed { value } => WorkResult::Completed(value),
                     WorkerOutcome::Failed { message } => WorkResult::Failed(message),
                 };
-                json!({ "accepted": session.finish_host_worker(ticket, result)? })
+                json!({ "accepted": session.finish_host_worker(crate::TaskId::from_raw(ticket), result)? })
             }
-            Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(ticket)? }),
+            Self::CancelTask { ticket } => json!({ "cancelled": session.cancel_task(crate::TaskId::from_raw(ticket))? }),
             Self::PollRuntime { timer_details: false } => session.poll_runtime()?.map_or(Value::Null, runtime_event),
             Self::PollRuntime { timer_details: true } => {
                 session.poll_runtime_with_timer_tick()?.map_or(Value::Null, |(event, tick)| {
