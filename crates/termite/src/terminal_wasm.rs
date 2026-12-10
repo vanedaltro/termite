@@ -6,7 +6,9 @@
 
 use std::{convert::Infallible, io, time::Duration};
 
-use crate::{Backend, Cursor, Error, Frame, InputModes, Rect, SessionOptions, Size, Viewport};
+use crate::{
+    Backend, Cursor, Error, InputModes, Rect, RenderedFrame, SessionOptions, Size, Viewport,
+};
 
 pub(crate) struct LiveTerminal(Infallible);
 
@@ -106,7 +108,7 @@ impl LiveTerminal {
 
     pub(crate) fn draw(
         &mut self,
-        _frame: &Frame,
+        _frame: &RenderedFrame,
         _hyperlinks: bool,
         _cursors: DrawCursors,
         _pointer_shape: Option<&'static str>,
