@@ -962,12 +962,17 @@ fn main() -> Result<(), Error> {
     let no_color = arguments.iter().any(|argument| argument == "--no-color");
     let ticks = number_after(&arguments, "--ticks");
     let mut session = if svg {
-        let mut session =
-            Session::headless_with_input(Size::new(120, 44), Theme::default(), InputModes::ALL)?;
+        let mut session = Session::open(
+            termite::SessionOptions::headless(Size::new(120, 44)).with_input(InputModes::ALL),
+            Theme::default(),
+        )?;
         session.set_wall_time(WallTime::new(FIXED_CLOCK, 0).expect("valid wall time"))?;
         session
     } else {
-        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::NONE.with_mouse(true)),
+            Theme::default(),
+        )?
     };
     if no_color {
         session.set_color_policy(ColorPolicy::new().with_no_color(NoColorPreference::Enabled))?;

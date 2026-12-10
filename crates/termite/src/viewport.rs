@@ -192,6 +192,29 @@ impl SessionOptions {
         Self::default()
     }
 
+    /// A headless session `size` cells large on the memory backend, with
+    /// every optional input report on, as [`Session::headless`] opens.
+    ///
+    /// ```
+    /// use termite::{InputModes, Session, SessionOptions, Size, Theme};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let options = SessionOptions::headless(Size::new(20, 4)).with_input(InputModes::NONE);
+    /// let session = Session::open(options, Theme::default())?;
+    /// assert_eq!(session.input_modes()?, InputModes::NONE);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn headless(size: Size) -> Self {
+        Self::new()
+            .with_backend(Backend::Memory)
+            .with_viewport(Viewport::Headless {
+                columns: size.columns,
+                rows: size.rows,
+            })
+            .with_input(InputModes::ALL)
+    }
+
     /// Write through `backend`.
     pub fn with_backend(mut self, backend: Backend) -> Self {
         self.backend = backend;
@@ -297,13 +320,11 @@ impl Session {
     fn open_resolved(options: SessionOptions, theme: Theme) -> Result<Self, Error> {
         options.viewport.validate()?;
         if !options.backend.accepts(options.viewport) {
-            return Err(Error::unsupported(
-                "backend and viewport combination",
-            ));
+            return Err(Error::unsupported("backend and viewport combination"));
         }
         match options.viewport {
             Viewport::Headless { columns, rows } => {
-                Self::headless_with_input(Size::new(columns, rows), theme, options.input)
+                Self::headless_session(Size::new(columns, rows), theme, options.input)
             }
             _ => {
                 let terminal = LiveTerminal::open(options)?;

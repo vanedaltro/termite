@@ -61,10 +61,10 @@ fn row(frame: &termite::Frame, y: u16) -> String {
 
 #[test]
 fn table_retains_keys_and_keeps_pinned_bands_visible_when_scrolled() {
-    let mut session = Session::headless_with_input(
-        Size::new(15, 4),
+    let mut session = Session::open(
+        termite::SessionOptions::headless(Size::new(15, 4))
+            .with_input(InputModes::NONE.with_mouse(true)),
         Theme::default(),
-        InputModes::NONE.with_mouse(true),
     )
     .unwrap();
     session

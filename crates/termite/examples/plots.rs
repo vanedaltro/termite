@@ -214,7 +214,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 38), Theme::default())?
     } else {
-        Session::live_with_input(Theme::default(), InputModes::default())?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::default()),
+            Theme::default(),
+        )?
     };
     if no_color {
         session.set_color_policy(ColorPolicy::new().with_no_color(NoColorPreference::Enabled))?;

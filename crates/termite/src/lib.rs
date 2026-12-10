@@ -269,8 +269,8 @@ pub use field_suggestion_menu::{
     DEFAULT_SUGGESTION_MENU_ROWS, FieldSuggestionMenu, FieldSuggestionMenuState,
 };
 pub use field_validation::{
-    FieldPattern, PatternError, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
-    FieldValidator, NumberBound, ValidationFailure, ValidationTrigger,
+    FieldPattern, FieldValidationRequest, FieldValidationResult, FieldValidationTicket,
+    FieldValidator, NumberBound, PatternError, ValidationFailure, ValidationTrigger,
 };
 pub use heatmap::{HEATMAP_SHADES, Heatmap, HeatmapCells, HeatmapShading};
 pub use image::{
@@ -287,7 +287,7 @@ pub use item_grid::ItemGrid;
 pub use layout::{Dock, DrawText, Edge, Geometry, Grid, GridItem, Layer, Track};
 pub use list::{ListItem, StructuredList};
 pub use loading::LoadingCover;
-pub use log_view::{LogScroll, LogView, LogWidth, display_value};
+pub use log_view::{LogScroll, LogView, LogWidth, WriteLogOptions, display_value};
 pub use markdown::{Heading, MarkdownDocument, MarkdownView};
 pub use message::{Message, MessageControl, MessageDelivery, MessageDeliveryKind};
 use motion::Timeline;
@@ -777,11 +777,23 @@ impl Session {
     ///
     /// Every optional input mode is on. Headless sessions back tests, snapshots and browser hosts.
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
-        Self::headless_with_input(size, theme, InputModes::ALL)
+        Self::headless_session(size, theme, InputModes::ALL)
     }
 
     /// Open a headless session that accepts only the input reports `modes` enables.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `Session::open(SessionOptions::headless(size).with_input(modes), theme)`"
+    )]
     pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
+        Self::headless_session(size, theme, modes)
+    }
+
+    pub(crate) fn headless_session(
+        size: Size,
+        theme: Theme,
+        modes: InputModes,
+    ) -> Result<Self, Error> {
         cell_count(size)?;
         let mut session = Self::new(size, theme, Mode::Headless);
         session.headless_modes = modes;
@@ -792,22 +804,20 @@ impl Session {
     /// Open a live, full-screen session on the process's terminal with the default input modes.
     ///
     /// Fails with [`Error::NoTerminal`] without a terminal and with [`Error::TerminalInUse`] when another live session is open.
+    ///
+    /// [`Session::open`] takes the other options: the backend, an inline
+    /// viewport, the input reports and accessibility.
     pub fn live(theme: Theme) -> Result<Self, Error> {
-        Self::live_with_input(theme, InputModes::default())
+        Self::open(SessionOptions::new(), theme)
     }
 
     /// Open a live terminal, requesting only the selected optional reports.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `Session::open(SessionOptions::new().with_input(modes), theme)`"
+    )]
     pub fn live_with_input(theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        Self::open(
-            SessionOptions {
-                backend: Backend::Crossterm,
-                viewport: Viewport::Fullscreen,
-                input: modes,
-                scrolling_regions: false,
-                accessibility: AccessibilityOptions::default(),
-            },
-            theme,
-        )
+        Self::open(SessionOptions::new().with_input(modes), theme)
     }
 
     fn new(size: Size, theme: Theme, mode: Mode) -> Self {
@@ -1149,6 +1159,9 @@ impl Session {
     }
 
     /// Schedule a timer for the current generation of an owner node.
+    ///
+    /// The timer fires `action` after `delay`, then every `repeat` if given.
+    /// [`Session::schedule_timer_with`] takes the other options.
     pub fn schedule_timer(
         &mut self,
         owner: Key,
@@ -1156,28 +1169,59 @@ impl Session {
         repeat: Option<Duration>,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_with_options(
-            owner,
-            TimerOptions {
-                delay,
-                repeat,
-                ..TimerOptions::default()
-            },
-            action,
-        )
+        let mut options = TimerOptions::new(delay);
+        options.repeat = repeat;
+        self.schedule_timer_with(owner, options, action)
+    }
+
+    /// Schedule a timer with every option: an initial pause, a finite tick
+    /// count, the missed-tick policy and a diagnostic name.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use termite::{Node, Session, Size, Theme, TimerMissedTicks, TimerOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::label(1, "clock"))?;
+    /// let options = TimerOptions::new(Duration::from_secs(1))
+    ///     .with_repeat(Duration::from_secs(1))
+    ///     .with_missed_ticks(TimerMissedTicks::Skip)
+    ///     .with_name("clock");
+    /// let timer = session.schedule_timer_with(1, options, 9)?;
+    /// assert_eq!(session.timer_info(timer)?.unwrap().name.as_deref(), Some("clock"));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn schedule_timer_with(
+        &mut self,
+        owner: Key,
+        options: TimerOptions,
+        action: ActionId,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        let missed_ticks = options.missed_ticks;
+        let name = options.name.clone();
+        self.scheduler
+            .timer(owner, options, missed_ticks, action, name)
     }
 
     /// Schedule a timer with an optional initial pause and finite tick count.
+    #[deprecated(since = "0.6.0", note = "use `schedule_timer_with`")]
     pub fn schedule_timer_with_options(
         &mut self,
         owner: Key,
         options: TimerOptions,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_with_policy(owner, options, TimerMissedTicks::Coalesce, action)
+        self.schedule_timer_with(owner, options, action)
     }
 
     /// Schedule a timer with an explicit missed-tick policy.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `schedule_timer_with` and `TimerOptions::with_missed_ticks`"
+    )]
     pub fn schedule_timer_with_policy(
         &mut self,
         owner: Key,
@@ -1185,21 +1229,25 @@ impl Session {
         missed_ticks: TimerMissedTicks,
         action: ActionId,
     ) -> Result<TaskId, Error> {
-        self.schedule_timer_named(owner, options, missed_ticks, action, None)
+        self.schedule_timer_with(owner, options.with_missed_ticks(missed_ticks), action)
     }
 
     /// Schedule a timer with an optional name for diagnostics.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `schedule_timer_with`, `TimerOptions::with_missed_ticks` and `TimerOptions::with_name`"
+    )]
     pub fn schedule_timer_named(
         &mut self,
         owner: Key,
-        options: TimerOptions,
+        mut options: TimerOptions,
         missed_ticks: TimerMissedTicks,
         action: ActionId,
         name: Option<String>,
     ) -> Result<TaskId, Error> {
-        let owner = self.task_owner(owner)?;
-        self.scheduler
-            .timer(owner, options, missed_ticks, action, name)
+        options.missed_ticks = missed_ticks;
+        options.name = name;
+        self.schedule_timer_with(owner, options, action)
     }
 
     /// Inspect a pending timer without consuming a runtime event.
@@ -1214,45 +1262,87 @@ impl Session {
         self.scheduler.control_timer(id, control)
     }
 
-    /// Start background work. The closure can observe cooperative cancellation.
-    /// A nonempty group replaces earlier running work in the same owner and group.
+    /// Start background work on a native thread. The closure can observe
+    /// cooperative cancellation. A nonempty group replaces earlier running
+    /// work in the same owner and group.
+    ///
+    /// The closure returns `Ok(value)` or `Err(message)`, which
+    /// [`Session::poll_runtime`] reports as [`WorkResult::Completed`] or
+    /// [`WorkResult::Failed`]. The `u64` value is a status by design: it is
+    /// the shape every binding and the C ABI share. Keep larger results on
+    /// the application side (for example behind an `Arc<Mutex<_>>` or a
+    /// channel) and use the value to find them.
     pub fn spawn_worker(
         &mut self,
         owner: Key,
         group: Option<u64>,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_options(
-            owner,
-            WorkerOptions {
-                group,
-                exclusive: group.is_some(),
-            },
-            work,
-        )
+        let mut options = WorkerOptions::new();
+        options.group = group;
+        options.exclusive = group.is_some();
+        self.spawn_worker_with(owner, options, move |context| work(context.cancellation()))
+    }
+
+    /// Start a native thread worker with every option: the group, the
+    /// replacement policy and state notifications. The closure gets a
+    /// thread-safe [`WorkerContext`] for progress and cancellation. The
+    /// result shape is described at [`Session::spawn_worker`].
+    ///
+    /// ```
+    /// use termite::{Node, Session, Size, Theme, WorkerOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(10, 1), Theme::default())?;
+    /// session.submit(Node::label(1, "busy"))?;
+    /// let options = WorkerOptions::new().with_group(2).with_exclusive(true);
+    /// let worker = session.spawn_worker_with(1, options, |context| {
+    ///     if context.cancellation().is_cancelled() {
+    ///         return Err("cancelled".into());
+    ///     }
+    ///     Ok(42)
+    /// })?;
+    /// assert_eq!(worker.get(), 1);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn spawn_worker_with(
+        &mut self,
+        owner: Key,
+        options: WorkerOptions,
+        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
+    ) -> Result<TaskId, Error> {
+        let owner = self.task_owner(owner)?;
+        self.scheduler.worker(owner, options, options.notify, work)
     }
 
     /// Start a native thread worker with an explicit group replacement policy.
+    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
     pub fn spawn_worker_with_options(
         &mut self,
         owner: Key,
         options: WorkerOptions,
         work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_context(owner, options, move |context| work(context.cancellation()))
+        self.spawn_worker_with(owner, options, move |context| work(context.cancellation()))
     }
 
     /// Start a native worker with a thread-safe progress and cancellation context.
+    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
     pub fn spawn_worker_with_context(
         &mut self,
         owner: Key,
         options: WorkerOptions,
         work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        self.spawn_worker_with_notifications(owner, options, false, work)
+        self.spawn_worker_with(owner, options, work)
     }
 
     /// Spawn a worker and optionally publish status changes to the session queue.
+    #[deprecated(
+        since = "0.6.0",
+        note = "use `spawn_worker_with` and `WorkerOptions::with_notify`"
+    )]
     pub fn spawn_worker_with_notifications(
         &mut self,
         owner: Key,
@@ -1260,19 +1350,15 @@ impl Session {
         notify: bool,
         work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
     ) -> Result<TaskId, Error> {
-        let owner = self.task_owner(owner)?;
-        self.scheduler.worker(owner, options, notify, work)
+        self.spawn_worker_with(owner, options.with_notify(notify), work)
     }
 
     /// Register work performed by the host and return its generation-scoped ticket.
     pub fn begin_host_worker(&mut self, owner: Key, group: Option<u64>) -> Result<TaskId, Error> {
-        self.begin_host_worker_with_options(
-            owner,
-            WorkerOptions {
-                group,
-                exclusive: group.is_some(),
-            },
-        )
+        let mut options = WorkerOptions::new();
+        options.group = group;
+        options.exclusive = group.is_some();
+        self.begin_host_worker_with_options(owner, options)
     }
 
     /// Track a worker run by the host with an explicit group replacement policy.

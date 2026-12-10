@@ -18,7 +18,7 @@ use crate::{
     AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, Frame,
     InteractionInput, Invalidation, Key, KeyPhase, KeySymbol, LogScroll, LogView, LogWidth, Node,
     PointerButton, PointerKind, Rect, RichText, Session, Size, TextSpan, TextStyle, TextTarget,
-    Tree, TreeEntry, ViewError,
+    Tree, TreeEntry, ViewError, WriteLogOptions,
     editor::{EditorCaret, EditorLayout, ScrollAnchor},
     log_view::LogWrite,
     view::Kind,
@@ -1167,10 +1167,40 @@ impl Session {
         wrap: bool,
         width: Option<NonZeroU16>,
     ) -> Result<(), Error> {
-        self.write_log_with_scroll(key, source, wrap, width, None)
+        let width = LogWidth {
+            width,
+            ..LogWidth::default()
+        };
+        self.write_log_formatted(key, source, wrap, width, LogScroll::default())
+    }
+
+    /// Write text with every option: wrapping, the width controls and the
+    /// scroll behavior.
+    ///
+    /// ```
+    /// use termite::{LogScroll, LogView, Node, Session, Size, Theme, Widget, WriteLogOptions};
+    ///
+    /// # fn main() -> Result<(), termite::Error> {
+    /// let mut session = Session::headless(Size::new(20, 3), Theme::default())?;
+    /// session.submit(Node::widget(1, Widget::log(LogView::new(100, true), 3)))?;
+    /// let options = WriteLogOptions::new()
+    ///     .with_wrap(true)
+    ///     .with_scroll(LogScroll { scroll_end: Some(true), animate: false });
+    /// session.write_log_with(1, "[b]ready[/b]", options)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn write_log_with(
+        &mut self,
+        key: Key,
+        source: &str,
+        options: WriteLogOptions,
+    ) -> Result<(), Error> {
+        self.write_log_formatted(key, source, options.wrap, options.width, options.scroll)
     }
 
     /// Format a text write and optionally override its vertical scroll behavior.
+    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
     pub fn write_log_with_scroll(
         &mut self,
         key: Key,
@@ -1179,19 +1209,15 @@ impl Session {
         width: Option<NonZeroU16>,
         scroll_end: Option<bool>,
     ) -> Result<(), Error> {
-        self.write_log_with_options(
-            key,
-            source,
-            wrap,
-            LogWidth {
-                width,
-                ..LogWidth::default()
-            },
-            scroll_end,
-        )
+        let width = LogWidth {
+            width,
+            ..LogWidth::default()
+        };
+        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
     }
 
     /// Format and append text with optional width and vertical scroll controls.
+    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
     pub fn write_log_with_options(
         &mut self,
         key: Key,
@@ -1199,6 +1225,17 @@ impl Session {
         wrap: bool,
         width: LogWidth,
         scroll_end: impl Into<LogScroll>,
+    ) -> Result<(), Error> {
+        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
+    }
+
+    fn write_log_formatted(
+        &mut self,
+        key: Key,
+        source: &str,
+        wrap: bool,
+        width: LogWidth,
+        scroll_end: LogScroll,
     ) -> Result<(), Error> {
         let spans = self
             .log_mut(key)?

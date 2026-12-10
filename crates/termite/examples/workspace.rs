@@ -346,7 +346,10 @@ impl Workspace {
 
 fn main() -> Result<(), Error> {
     let trace = std::env::args().any(|argument| argument == "--trace-input");
-    let mut session = Session::live_with_input(Theme::default(), InputModes::ALL)?;
+    let mut session = Session::open(
+        termite::SessionOptions::new().with_input(InputModes::ALL),
+        Theme::default(),
+    )?;
     let mut workspace = Workspace {
         text: String::new(),
         query: String::new(),

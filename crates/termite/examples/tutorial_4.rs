@@ -211,9 +211,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(64, 18), Theme::default())?
     } else {
-        Session::live_with_input(
+        Session::open(
+            termite::SessionOptions::new()
+                .with_input(InputModes::NONE.with_mouse(true).with_paste(true)),
             Theme::default(),
-            InputModes::NONE.with_mouse(true).with_paste(true),
         )?
     };
     session.set_stylesheet(CSS)?;

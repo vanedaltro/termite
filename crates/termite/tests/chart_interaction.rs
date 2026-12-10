@@ -9,8 +9,11 @@ use termite::{
 };
 
 fn session(columns: u16, rows: u16) -> Session {
-    Session::headless_with_input(Size::new(columns, rows), Theme::default(), InputModes::ALL)
-        .unwrap()
+    Session::open(
+        termite::SessionOptions::headless(Size::new(columns, rows)).with_input(InputModes::ALL),
+        Theme::default(),
+    )
+    .unwrap()
 }
 
 fn screen(session: &mut Session) -> Vec<String> {

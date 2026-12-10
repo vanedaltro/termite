@@ -40,10 +40,20 @@ fn skipping_nanosecond_intervals_handles_the_full_virtual_clock_range() {
     session.submit(Node::label(1, "owner")).unwrap();
     let options = TimerOptions::default().with_repeat(Duration::from_nanos(1));
     let repeating = session
-        .schedule_timer_with_policy(1, options, TimerMissedTicks::Skip, 10)
+        .schedule_timer_with(
+            1,
+            options.clone().with_missed_ticks(TimerMissedTicks::Skip),
+            10,
+        )
         .unwrap();
     let finite = session
-        .schedule_timer_with_policy(1, options.with_ticks(u64::MAX), TimerMissedTicks::Skip, 20)
+        .schedule_timer_with(
+            1,
+            options
+                .with_ticks(u64::MAX)
+                .with_missed_ticks(TimerMissedTicks::Skip),
+            20,
+        )
         .unwrap();
     session.advance_clock(Duration::MAX).unwrap();
     assert!(
@@ -132,7 +142,7 @@ fn timer_validation_and_failed_reset_leave_pending_timers_intact() {
         TimerOptions::default().with_ticks(2),
     ] {
         assert!(matches!(
-            session.schedule_timer_with_options(9, options, 42),
+            session.schedule_timer_with(9, options, 42),
             Err(Error::InvalidTask)
         ));
     }

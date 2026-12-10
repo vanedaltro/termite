@@ -54,7 +54,7 @@ impl std::fmt::Display for TaskId {
 ///
 /// New fields may be added in a minor release, so build it with its
 /// constructor or `Default` and the setters rather than a struct literal.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 #[non_exhaustive]
 pub struct TimerOptions {
     /// Time before the first tick after scheduling or reset.
@@ -65,6 +65,10 @@ pub struct TimerOptions {
     pub ticks: Option<u64>,
     /// Wait for the first resume before starting the initial delay.
     pub paused: bool,
+    /// How a repeating timer handles deadlines that have already passed.
+    pub missed_ticks: TimerMissedTicks,
+    /// A name for diagnostics, such as the inspector's timer list.
+    pub name: Option<String>,
 }
 
 impl TimerOptions {
@@ -85,6 +89,8 @@ impl TimerOptions {
             repeat: None,
             ticks: None,
             paused: false,
+            missed_ticks: TimerMissedTicks::Coalesce,
+            name: None,
         }
     }
 
@@ -103,6 +109,18 @@ impl TimerOptions {
     /// Wait for the first resume before starting the initial delay, or not.
     pub const fn with_paused(mut self, paused: bool) -> Self {
         self.paused = paused;
+        self
+    }
+
+    /// Handle passed deadlines of a repeating timer with `policy`.
+    pub const fn with_missed_ticks(mut self, policy: TimerMissedTicks) -> Self {
+        self.missed_ticks = policy;
+        self
+    }
+
+    /// Name the timer for diagnostics.
+    pub fn with_name(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
         self
     }
 }
@@ -240,6 +258,9 @@ pub struct WorkerOptions {
     pub group: Option<u64>,
     /// Cancel existing workers with the same mounted owner and group.
     pub exclusive: bool,
+    /// Publish the worker's state changes to the session queue
+    /// ([`Session::poll_worker_state`](crate::Session::poll_worker_state)).
+    pub notify: bool,
 }
 
 impl WorkerOptions {
@@ -249,6 +270,7 @@ impl WorkerOptions {
         Self {
             group: None,
             exclusive: false,
+            notify: false,
         }
     }
 
@@ -261,6 +283,12 @@ impl WorkerOptions {
     /// Cancel the owner's other workers in the same group, or not.
     pub const fn with_exclusive(mut self, exclusive: bool) -> Self {
         self.exclusive = exclusive;
+        self
+    }
+
+    /// Publish the worker's state changes to the session queue, or not.
+    pub const fn with_notify(mut self, notify: bool) -> Self {
+        self.notify = notify;
         self
     }
 }
@@ -476,7 +504,7 @@ enum TimerState {
 }
 
 impl Timer {
-    fn remaining_for(options: TimerOptions) -> Option<u64> {
+    fn remaining_for(options: &TimerOptions) -> Option<u64> {
         options
             .ticks
             .or_else(|| options.repeat.is_none().then_some(1))
@@ -655,8 +683,8 @@ impl Scheduler {
             Timer {
                 owner,
                 state,
+                remaining: Timer::remaining_for(&options),
                 options,
-                remaining: Timer::remaining_for(options),
                 missed_ticks,
                 action,
                 name,
@@ -719,7 +747,7 @@ impl Scheduler {
             }
             (TimerControl::Reset, _) => {
                 let deadline = from_now()?;
-                timer.remaining = Timer::remaining_for(timer.options);
+                timer.remaining = Timer::remaining_for(&timer.options);
                 timer.delivered = 0;
                 timer.skipped = 0;
                 TimerState::Scheduled(deadline)
@@ -1086,6 +1114,8 @@ mod tests {
             repeat: Some(Duration::from_millis(10)),
             ticks: None,
             paused,
+            missed_ticks: TimerMissedTicks::Coalesce,
+            name: None,
         };
         scheduler
             .timer(owner, options, TimerMissedTicks::Coalesce, 7, None)
@@ -1169,7 +1199,11 @@ mod tests {
         let mut scheduler = Scheduler::new(true);
         let id = interval_timer(&mut scheduler, 10, false);
         assert!(!scheduler.control_timer(id, TimerControl::Continue).unwrap());
-        assert!(!scheduler.control_timer(TaskId(99), TimerControl::Continue).unwrap());
+        assert!(
+            !scheduler
+                .control_timer(TaskId(99), TimerControl::Continue)
+                .unwrap()
+        );
         assert_eq!(
             scheduler.timer_info(id).unwrap().deadline,
             Some(Duration::from_millis(10))
@@ -1222,6 +1256,7 @@ mod tests {
         let options = WorkerOptions {
             group: Some(42),
             exclusive: true,
+            notify: false,
         };
         let (release, wait) = mpsc::channel();
         let (observed, notices) = mpsc::channel();
@@ -1283,6 +1318,7 @@ mod tests {
         let native_options = WorkerOptions {
             group: Some(1),
             exclusive: true,
+            notify: false,
         };
         let native = scheduler
             .worker(owner, native_options, false, move |cancel| {
@@ -1293,6 +1329,7 @@ mod tests {
         let host_options = WorkerOptions {
             group: Some(2),
             exclusive: true,
+            notify: false,
         };
         let host = scheduler
             .begin_host_worker(owner, host_options, WorkerLaunch::default())

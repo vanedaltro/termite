@@ -657,7 +657,6 @@ pub(crate) fn fallback_row(identity: &TerminalIdentity<'_>) -> WidthFallbackRow 
     row("unknown")
 }
 
-
 impl Session {
     /// Apply a text width setting and return the resulting state.
     ///

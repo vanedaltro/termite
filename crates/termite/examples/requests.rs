@@ -624,7 +624,10 @@ fn main() -> Result<(), Error> {
     let mut session = if svg {
         Session::headless(Size::new(120, 40), Theme::default())?
     } else {
-        Session::live_with_input(Theme::default(), InputModes::NONE.with_mouse(true))?
+        Session::open(
+            termite::SessionOptions::new().with_input(InputModes::NONE.with_mouse(true)),
+            Theme::default(),
+        )?
     };
     session.set_stylesheet(CSS)?;
     session.submit(view())?;

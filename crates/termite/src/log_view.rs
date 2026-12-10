@@ -54,6 +54,57 @@ pub(crate) enum LogWrite {
     Node(Node, LogWidth, Option<NonZeroU16>, NonZeroU16),
 }
 
+/// The options of [`Session::write_log_with`](crate::Session::write_log_with).
+///
+/// New fields may be added in a minor release, so build it with
+/// [`WriteLogOptions::new`] and the setters rather than a struct literal.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct WriteLogOptions {
+    /// Wrap the text to the log's width. A width in `width` also wraps.
+    pub wrap: bool,
+    /// The width controls of the written entry.
+    pub width: LogWidth,
+    /// The vertical scroll behavior after the write.
+    pub scroll: LogScroll,
+}
+
+impl WriteLogOptions {
+    /// No wrapping, the viewport width and the default scroll behavior.
+    pub const fn new() -> Self {
+        Self {
+            wrap: false,
+            width: LogWidth {
+                width: None,
+                expand: None,
+                shrink: None,
+            },
+            scroll: LogScroll {
+                scroll_end: None,
+                animate: false,
+            },
+        }
+    }
+
+    /// Wrap the text, or not.
+    pub const fn with_wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
+
+    /// Use the width controls `width`.
+    pub const fn with_width(mut self, width: LogWidth) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Scroll as `scroll` says after the write.
+    pub fn with_scroll(mut self, scroll: impl Into<LogScroll>) -> Self {
+        self.scroll = scroll.into();
+        self
+    }
+}
+
 /// Vertical scroll behavior for an individual log write.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LogScroll {

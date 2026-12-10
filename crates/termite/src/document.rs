@@ -4831,12 +4831,14 @@ impl Request {
                 action,
                 name,
             } => json!({
-                "ticket": session.schedule_timer_named(owner, crate::TimerOptions {
+                "ticket": session.schedule_timer_with(owner, crate::TimerOptions {
                     delay: Duration::from_millis(delay_ms),
                     repeat: repeat_ms.map(Duration::from_millis),
                     ticks,
                     paused,
-                }, missed_ticks, action, name)?
+                    missed_ticks,
+                    name,
+                }, action)?
             }),
             Self::ControlTimer { ticket, control } => json!({"changed": session.control_timer(crate::TaskId::from_raw(ticket), control)?}),
             Self::TimerState { ticket } => json!(session.timer_info(crate::TaskId::from_raw(ticket))?),
@@ -4844,6 +4846,7 @@ impl Request {
                 "ticket": session.register_host_worker(owner, crate::WorkerOptions {
                     group,
                     exclusive: exclusive.unwrap_or(group.is_some()),
+                    notify: false,
                 }, crate::WorkerLaunch { deferred, notify })?
             }),
             Self::StartWorker { ticket } => json!({"started": session.start_host_worker(crate::TaskId::from_raw(ticket))?}),
@@ -5360,7 +5363,11 @@ impl Request {
                 Value::Null
             }
             Self::WriteLog { key, text, wrap, width, expand, shrink, scroll_end, animate } => {
-                session.write_log_with_options(key, &text, wrap, LogWidth { width, expand, shrink }, LogScroll { scroll_end, animate })?;
+                let options = crate::WriteLogOptions::new()
+                    .with_wrap(wrap)
+                    .with_width(LogWidth { width, expand, shrink })
+                    .with_scroll(LogScroll { scroll_end, animate });
+                session.write_log_with(key, &text, options)?;
                 Value::Null
             }
             Self::AppendLogLines { key, lines, scroll_end, animate } => {

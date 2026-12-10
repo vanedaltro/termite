@@ -787,13 +787,18 @@ fn main() -> Result<(), Error> {
     let svg = args.iter().any(|arg| arg == "--svg");
     let mut session = if svg && scene == Scene::Explore {
         // The scene drives the chart with injected keys before the export.
-        Session::headless_with_input(Size::new(94, 24), Theme::default(), InputModes::ALL)?
+        Session::open(
+            termite::SessionOptions::headless(Size::new(94, 24)).with_input(InputModes::ALL),
+            Theme::default(),
+        )?
     } else if svg {
         Session::headless(Size::new(94, 24), Theme::default())?
     } else {
-        Session::live_with_input(
+        Session::open(
+            termite::SessionOptions::new().with_input(
+                InputModes::NONE.with_mouse(!matches!(scene, Scene::Signals | Scene::Markets)),
+            ),
             Theme::default(),
-            InputModes::NONE.with_mouse(!matches!(scene, Scene::Signals | Scene::Markets)),
         )?
     };
     if matches!(scene, Scene::Controls | Scene::Editor) {
