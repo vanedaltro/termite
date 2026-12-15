@@ -10,7 +10,7 @@ publish = false
 
 [dependencies]
 termite-tui = { path = "../termite" }
-serde_json = "1"
+serde_json = "1.0.145"
 
 [dev-dependencies]
 # Statistics-driven timing for `cargo bench -p termite-bench`. Without its

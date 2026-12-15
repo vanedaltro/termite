@@ -17,4 +17,4 @@ crate-type = ["cdylib", "rlib"]
 termite-tui = { path = "../termite", version = "0.7.0", features = ["web"] }
 
 [dev-dependencies]
-serde_json = "1"
+serde_json = "1.0.145"

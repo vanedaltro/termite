@@ -54,7 +54,36 @@ just api-snapshots    # after an intended change: regenerate, review the diff, c
 CI runs the same checks on Ubuntu and macOS, the Rust tests and headless
 binding checks on Windows, plus Chromium, the optional terminal backends, the
 embedded build, the API drift checks (`api-drift` job) and a dependency and
-license audit (`cargo deny check`).
+license audit (`cargo deny check`). The `minimal-versions` job builds
+`termite-tui` and `termite-render` at the MSRV (Rust 1.88) with every direct
+dependency at the lowest version its `Cargo.toml` requirement allows, so
+raise a lower bound when code starts to need a newer release of a dependency.
+
+### CI retries
+
+GitHub sometimes fails or cancels a job, most often on macOS, before any
+runner picks it up. Such a job has no completed steps, not even "Set up job".
+The `Re-run jobs that never got a runner` workflow
+([`rerun-infra.yml`](.github/workflows/rerun-infra.yml)) runs when a run of
+another workflow completes and re-runs its failed jobs only when all of
+these hold:
+
+- the run failed, was cancelled, timed out or failed to start, and its
+  attempt is below 3, so a broken runner pool gets two retries and then a
+  person;
+- no newer run of the same workflow exists for the same branch and event, so
+  a run superseded by a later push stays cancelled;
+- every failed or cancelled job has zero completed steps.
+
+One job that ran and failed, or was cancelled while running, blocks the
+retry: real failures are never re-run. The workflow has `actions: write` and
+`contents: read`, and runs the default branch's copy of
+[`.github/scripts/rerun_infra.py`](.github/scripts/rerun_infra.py), never the
+triggering run's code. Its job summary says what it decided and why. A new
+workflow is covered once its `name:` is added to the `workflows:` list in
+`rerun-infra.yml`. Test a change to the rules with
+`python3 .github/scripts/test_rerun_infra.py` (the `openspec` CI job runs it
+and lints the workflow with actionlint).
 
 ### Catch CI-only failures locally
 
