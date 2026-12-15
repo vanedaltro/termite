@@ -121,7 +121,7 @@ jobs:
           fi
           rustup target add ${{ matrix.target }}
           if ! command -v pkg-config >/dev/null 2>&1; then
-              if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config; else brew install pkgconf; fi
+              if [ "$RUNNER_OS" = Linux ]; then sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config; else brew install pkgconf; fi
           fi
       - name: Build the C ABI library
         run: cargo build --locked --release -p termite-tui-ffi --target ${{ matrix.target }}
@@ -462,7 +462,7 @@ jobs:
         run: |
           python3 tests/verify_packaging.py
           python3 packaging/render.py --version "$VERSION" --archives archives --out rendered --require-all
-          sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
           luarocks lint "rendered/luarocks/termite-tui-$VERSION-1.rockspec"
           mkdir -p release-files
           cp rendered/homebrew/termite.rb "rendered/luarocks/termite-tui-$VERSION-1.rockspec" release-files/
@@ -701,5 +701,5 @@ jobs:
               echo "::notice::LuaRocks upload skipped: it needs the LUAROCKS_API_KEY secret and PUBLISH_LUAROCKS=true"
               exit 0
           fi
-          sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
           luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$VERSION-1.rockspec"
