@@ -8,6 +8,17 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Fixed
+
+- A syntax profile whose highlight query put a capture behind an unknown
+  field name, such as `(pair valum: (string) @s)`, leaked memory in
+  tree-sitter's query parser on every rejected definition (found by the
+  `scene_document` fuzzer). Termite now rejects an unknown field name
+  before compiling the query, with the error tree-sitter reports for it.
+  The fuzz workflow symbolizes crash and leak reports, replays the inputs
+  in `fuzz/regressions` before fuzzing, and can reproduce one committed
+  input on demand.
+
 ## [0.6.0] - 2026-12-10
 
 Prepares the API for 1.0, following the 1.0 API review. Rust enums and
@@ -695,14 +706,6 @@ removed in 0.7.
   CONTRIBUTING names the Windows CI job, the guides index says the guides
   follow the main branch, and SECURITY.md lists 0.5.x as the supported
   release line.
-- A syntax profile whose highlight query put a capture behind an unknown
-  field name, such as `(pair valum: (string) @s)`, leaked memory in
-  tree-sitter's query parser on every rejected definition (found by the
-  `scene_document` fuzzer). Termite now rejects an unknown field name
-  before compiling the query, with the error tree-sitter reports for it.
-  The fuzz workflow symbolizes crash and leak reports, replays the inputs
-  in `fuzz/regressions` before fuzzing, and can reproduce one committed
-  input on demand.
 
 ## [0.5.0] - 2026-12-09
 
