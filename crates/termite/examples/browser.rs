@@ -473,10 +473,7 @@ fn live_series() -> Node {
 
 /// A bordered chart presentation whose button toggles the overlay legend.
 fn chart_presentation(legend: bool) -> Node {
-    let style = |index| TextStyle {
-        foreground: Some(Color::Indexed(index)),
-        ..TextStyle::default()
-    };
+    let style = |index| TextStyle::new().with_foreground(Color::Indexed(index));
     let high = RichText::new(vec![TextSpan::plain("高").styled(style(5))]);
     let chart = ChartPresentation::new(
         7,
@@ -520,10 +517,7 @@ fn chart_presentation(legend: bool) -> Node {
 
 /// A stacked bar chart over a heatmap (ABI 1.131).
 fn plots() -> Node {
-    let style = |index| TextStyle {
-        foreground: Some(Color::Indexed(index)),
-        ..TextStyle::default()
-    };
+    let style = |index| TextStyle::new().with_foreground(Color::Indexed(index));
     let bars = termite::BarChart::new(6)
         .with_categories(["read", "write"])
         .with_series(
@@ -680,10 +674,8 @@ fn command_fuzzy_rows(matches: &[termite::CommandMatch]) -> Node {
             .chars()
             .enumerate()
             .map(|(offset, character)| {
-                TextSpan::plain(character).styled(TextStyle {
-                    bold: Some(offsets.contains(&offset)),
-                    ..TextStyle::default()
-                })
+                TextSpan::plain(character)
+                    .styled(TextStyle::new().with_bold(offsets.contains(&offset)))
             })
             .collect();
         rows.push(Node::rich_text(10 + index as u64, RichText::new(spans)));
@@ -1176,10 +1168,7 @@ fn configure_deferred_mount(session: &mut Session) -> Result<(), termite::Error>
 /// A focused editor with a cursor line, bracket matching and a blinking caret.
 fn configure_editor_decorations(session: &mut Session) -> Result<(), Box<dyn std::error::Error>> {
     let mut editor = Editor::new(EditMode::Document, "f(x) {\n}");
-    let background = |index| TextStyle {
-        background: Some(Color::Indexed(index)),
-        ..TextStyle::default()
-    };
+    let background = |index| TextStyle::new().with_background(Color::Indexed(index));
     editor.set_cursor_decorations(Some(background(236)), Some(background(3)))?;
     editor.caret_blink = true;
     session.submit(Node::widget(1, Widget::editor(editor, 3)))?;
@@ -1338,10 +1327,7 @@ fn configure_screen_overlay(session: &mut Session) -> Result<(), termite::Error>
                     y: offset as i32,
                 },
             },
-            style: TextStyle {
-                foreground: Some(color),
-                ..TextStyle::default()
-            },
+            style: TextStyle::new().with_foreground(color),
         })
         .collect();
     let drawing = Node::drawing_with_steps(

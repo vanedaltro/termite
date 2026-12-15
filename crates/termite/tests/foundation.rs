@@ -35,15 +35,17 @@ fn verify_checkpoint(session: &mut Session, width: u16, count: i32, focus: u64) 
         (width + width / 2, "[+]".into(), focus == 5),
     ] {
         for (index, character) in text.chars().enumerate() {
-            cells[usize::from(offset) + index] = Cell {
-                symbol: character.into(),
-                width: 1,
-                style: Style {
-                    foreground: if focused { Color::Cyan } else { Color::White },
-                    bold: focused,
-                    ..Style::default()
-                },
-            };
+            cells[usize::from(offset) + index] = Cell::new(
+                character,
+                Style::new()
+                    .with_foreground(if focused {
+                        Color::BrightCyan
+                    } else {
+                        Color::BrightWhite
+                    })
+                    .with_bold(focused),
+                1,
+            );
         }
     }
     assert_eq!(frame.cells(), cells);
@@ -137,9 +139,9 @@ fn wide_and_combining_graphemes_clip_cleanly() {
     let mut session = Session::headless(Size::new(3, 1), Theme::default()).unwrap();
     session.submit(Node::label(1, "e\u{301}界")).unwrap();
     let wide = session.draw().unwrap();
-    assert_eq!(wide.cell(0, 0).unwrap().symbol, "e\u{301}");
-    assert_eq!(wide.cell(1, 0).unwrap().width, 2);
-    assert_eq!(wide.cell(2, 0).unwrap().width, 0);
+    assert_eq!(wide.cell(0, 0).unwrap().symbol(), "e\u{301}");
+    assert_eq!(wide.cell(1, 0).unwrap().width(), 2);
+    assert_eq!(wide.cell(2, 0).unwrap().width(), 0);
     step(
         &mut session,
         InteractionInput::Resize {
@@ -156,7 +158,7 @@ fn wide_and_combining_graphemes_clip_cleanly() {
         },
     );
     session.submit(Node::label(1, "abc")).unwrap();
-    assert_eq!(session.draw().unwrap().cell(2, 0).unwrap().symbol, "c");
+    assert_eq!(session.draw().unwrap().cell(2, 0).unwrap().symbol(), "c");
     step(
         &mut session,
         InteractionInput::Resize {

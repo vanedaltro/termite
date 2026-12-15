@@ -18,7 +18,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -44,7 +44,7 @@ fn foreground(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .foreground
 }
 
@@ -175,14 +175,14 @@ fn volumes_draw_eighth_bars_under_the_candles() {
     assert_eq!(rows[7], "█▆▁ ");
     let frame = session.draw().unwrap();
     let peak = frame.cell(0, 7).unwrap();
-    assert_eq!(peak.style.foreground, Color::Indexed(2));
+    assert_eq!(peak.style().foreground, Color::Indexed(2));
     assert!(frame.text_attributes(0, 7).unwrap().dim);
     assert_eq!(
-        frame.cell(1, 7).unwrap().style.foreground,
+        frame.cell(1, 7).unwrap().style().foreground,
         Color::Indexed(1)
     );
     // Three of eight is six of the band's sixteen eighths.
-    assert_eq!(frame.cell(1, 6).unwrap().symbol, " ");
+    assert_eq!(frame.cell(1, 6).unwrap().symbol(), " ");
 }
 
 #[test]
@@ -197,12 +197,12 @@ fn stylesheet_parts_restyle_candles_and_volumes() {
     submit(&mut session, candles()).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 2).unwrap().style.foreground,
+        frame.cell(0, 2).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
     let falling = frame.cell(3, 2).unwrap();
-    assert_eq!(falling.style.foreground, Color::Rgb(255, 0, 0));
-    assert!(falling.style.bold);
+    assert_eq!(falling.style().foreground, Color::Rgb(255, 0, 0));
+    assert!(falling.style().bold);
     assert_eq!(screen(&mut session), CANDLES);
 }
 
@@ -400,9 +400,9 @@ fn vertical_boxes_draw_whiskers_medians_outliers_and_labels() {
     let frame = session.draw().unwrap();
     // Boxes use the palette color, and the median is bold.
     let edge = frame.cell(5, 4).unwrap();
-    assert_eq!(edge.style.foreground, Color::Indexed(6));
-    assert!(!edge.style.bold);
-    assert!(frame.cell(6, 5).unwrap().style.bold);
+    assert_eq!(edge.style().foreground, Color::Indexed(6));
+    assert!(!edge.style().bold);
+    assert!(frame.cell(6, 5).unwrap().style().bold);
     assert_eq!(
         widget_state(&mut session)["datasets"][0]["boxes"][1],
         json!({"position": 1.0, "label": "bb", "min": 1.0, "q1": 3.0, "median": 5.0,
@@ -536,14 +536,14 @@ fn stylesheet_parts_restyle_boxes_medians_and_outliers() {
     assert_eq!(screen(&mut session), BOXES);
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(5, 4).unwrap().style.foreground,
+        frame.cell(5, 4).unwrap().style().foreground,
         Color::Rgb(0, 0, 255)
     );
     let median = frame.cell(6, 5).unwrap();
-    assert_eq!(median.style.foreground, Color::Rgb(255, 0, 0));
-    assert!(!median.style.bold);
+    assert_eq!(median.style().foreground, Color::Rgb(255, 0, 0));
+    assert!(!median.style().bold);
     assert_eq!(
-        frame.cell(6, 0).unwrap().style.foreground,
+        frame.cell(6, 0).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
 }

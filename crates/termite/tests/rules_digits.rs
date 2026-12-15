@@ -13,7 +13,7 @@ fn session(columns: u16, rows: u16) -> Session {
 fn line(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect()
 }
 
@@ -204,7 +204,7 @@ fn integer_digits_switch_to_the_formatted_mode_on_update() {
         .submit(Node::chrome(1, Chrome::Digits(12)).with_text_selection(true))
         .unwrap();
     let frame = session.draw().unwrap();
-    assert!(frame.cell(1, 0).unwrap().style.bold);
+    assert!(frame.cell(1, 0).unwrap().style().bold);
     drag(&mut session, (0, 1), (11, 1));
     assert_eq!(session.text_selection().unwrap().unwrap().text, "12");
     assert!(session.set_digits(1, "12").unwrap());
@@ -212,8 +212,8 @@ fn integer_digits_switch_to_the_formatted_mode_on_update() {
     // The selection highlight is bold, so clear it before checking the stroke weight.
     assert!(session.clear_text_selection().unwrap());
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(1, 0).unwrap().symbol, "╷");
-    assert!(!frame.cell(1, 0).unwrap().style.bold);
+    assert_eq!(frame.cell(1, 0).unwrap().symbol(), "╷");
+    assert!(!frame.cell(1, 0).unwrap().style().bold);
 }
 
 #[test]

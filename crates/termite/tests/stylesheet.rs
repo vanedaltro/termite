@@ -33,8 +33,8 @@ fn text_flags_cascade_and_follow_wide_action_spans_and_captions() {
     session.set_stylesheet(css).unwrap();
     let frame = session.draw().unwrap();
     let attributes = frame.text_attributes(1, 1).unwrap();
-    assert_eq!(frame.cell(1, 1).unwrap().symbol, "界");
-    assert!(!frame.cell(1, 1).unwrap().style.bold);
+    assert_eq!(frame.cell(1, 1).unwrap().symbol(), "界");
+    assert!(!frame.cell(1, 1).unwrap().style().bold);
     assert_eq!(frame.text_attributes(2, 1), Some(attributes));
     assert_eq!(frame.text_target(2, 1), Some((2, &TextTarget::Action(42))));
     assert!(attributes.italic && attributes.overline);
@@ -42,7 +42,7 @@ fn text_flags_cascade_and_follow_wide_action_spans_and_captions() {
     assert_eq!(attributes.underline_color, Color::Rgb(18, 52, 86));
     assert_eq!(attributes.blink, Blink::Slow);
     let title_column = (0..12)
-        .find(|&column| frame.cell(column, 0).unwrap().symbol == "T")
+        .find(|&column| frame.cell(column, 0).unwrap().symbol() == "T")
         .unwrap();
     let title = frame.text_attributes(title_column, 0).unwrap();
     assert!(title.dim && title.reverse);
@@ -79,10 +79,7 @@ fn important_state_rules_apply_tokens_and_reject_malformed_replacement() {
                     Node::button(2, "Go", 1)
                         .with_id("go")
                         .with_class("primary")
-                        .with_style(Style {
-                            foreground: Color::White,
-                            ..Style::default()
-                        }),
+                        .with_style(Style::new().with_foreground(Color::BrightWhite)),
                 ],
             )
             .with_id("root"),
@@ -100,10 +97,10 @@ fn important_state_rules_apply_tokens_and_reject_malformed_replacement() {
 
     let before = session.draw().unwrap();
     assert_eq!(
-        before.cell(0, 0).unwrap().style.foreground,
+        before.cell(0, 0).unwrap().style().foreground,
         Color::Indexed(196)
     );
-    assert!(before.cell(0, 0).unwrap().style.bold);
+    assert!(before.cell(0, 0).unwrap().style().bold);
     assert!(matches!(
         session.set_stylesheet("#go { color: unknown; }"),
         Err(Error::InvalidStyle(_))
@@ -114,7 +111,13 @@ fn important_state_rules_apply_tokens_and_reject_malformed_replacement() {
         .set_color_token("accent", Color::Rgb(0, 255, 0))
         .unwrap();
     assert_eq!(
-        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Indexed(46)
     );
 }
@@ -141,7 +144,13 @@ fn descendant_and_child_match_with_nonmatching_intermediate_ancestor() {
         .set_stylesheet("#root > column label { color: #112233; }")
         .unwrap();
     assert_eq!(
-        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Rgb(17, 34, 51)
     );
 }
@@ -154,7 +163,13 @@ fn a_nested_rule_follows_its_enclosing_rule_in_the_cascade() {
         .set_stylesheet("label { & { color: #112233; } color: white; }")
         .unwrap();
     assert_eq!(
-        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Rgb(17, 34, 51)
     );
 }

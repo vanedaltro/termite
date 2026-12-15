@@ -239,10 +239,7 @@ impl Session {
         let chord = crate::chrome::chord_label(&binding.shortcut);
         let body = RichText::new(vec![
             TextSpan::plain("Press "),
-            TextSpan::plain(chord).styled(TextStyle {
-                bold: Some(true),
-                ..TextStyle::default()
-            }),
+            TextSpan::plain(chord).styled(TextStyle::new().with_bold(true)),
             TextSpan::plain(" to quit the app"),
         ]);
         self.notify(Notification::new(body).with_title("Do you want to quit?"))?;

@@ -27,31 +27,25 @@ fn bind(session: &mut Session, key: char, label: &str, action: u64) {
 fn row_text(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
 fn underlined() -> TextAttributeOverrides {
-    TextAttributeOverrides {
-        underline: Some(Underline::Single),
-        ..TextAttributeOverrides::default()
-    }
+    TextAttributeOverrides::NONE.with_underline(Underline::Single)
 }
 
 fn hint_styles() -> FooterHintStyles {
     FooterHintStyles {
-        key: FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
-            background: Some(Color::Indexed(4)),
-            bold: Some(true),
-            ..TextStyle::default()
-        }))
+        key: FooterRunStyle::new(ChromeTextStyle::new(
+            TextStyle::new()
+                .with_background(Color::Indexed(4))
+                .with_bold(true),
+        ))
         .with_padding(1, 1),
         description: FooterRunStyle::new(
-            ChromeTextStyle::new(TextStyle {
-                foreground: Some(Color::Indexed(2)),
-                ..TextStyle::default()
-            })
-            .with_attributes(underlined()),
+            ChromeTextStyle::new(TextStyle::new().with_foreground(Color::Indexed(2)))
+                .with_attributes(underlined()),
         )
         .with_padding(2, 1),
     }
@@ -63,22 +57,16 @@ fn styled_header_keeps_literal_titles_and_styles_each_field() {
     session.set_title("[b]App").unwrap();
     session.set_subtitle("Sub").unwrap();
     let styles = HeaderTitleStyles {
-        title: ChromeTextStyle::new(TextStyle {
-            foreground: Some(Color::Indexed(2)),
-            ..TextStyle::default()
-        }),
-        subtitle: ChromeTextStyle::new(TextStyle {
-            foreground: Some(Color::Indexed(3)),
-            ..TextStyle::default()
-        })
-        .with_attributes(underlined()),
+        title: ChromeTextStyle::new(TextStyle::new().with_foreground(Color::Indexed(2))),
+        subtitle: ChromeTextStyle::new(TextStyle::new().with_foreground(Color::Indexed(3)))
+            .with_attributes(underlined()),
     };
     session
         .submit(Node::header(1, HeaderOptions::default()).with_header_title_styles(styles))
         .unwrap();
     assert_eq!(row_text(&mut session, 0), "[b]App — Sub            ");
     let frame = session.draw().unwrap();
-    let title = frame.cell(0, 0).unwrap().style;
+    let title = frame.cell(0, 0).unwrap().style();
     assert_eq!(title.foreground, Color::Indexed(2));
     assert!(title.bold, "the title keeps its default weight");
     assert_eq!(
@@ -87,7 +75,7 @@ fn styled_header_keeps_literal_titles_and_styles_each_field() {
     );
     // The separator takes the subtitle colors but not its attributes.
     assert_eq!(
-        frame.cell(7, 0).unwrap().style.foreground,
+        frame.cell(7, 0).unwrap().style().foreground,
         Color::Indexed(3)
     );
     assert_eq!(
@@ -95,7 +83,7 @@ fn styled_header_keeps_literal_titles_and_styles_each_field() {
         Underline::None
     );
     assert_eq!(
-        frame.cell(9, 0).unwrap().style.foreground,
+        frame.cell(9, 0).unwrap().style().foreground,
         Color::Indexed(3)
     );
     assert_eq!(
@@ -106,9 +94,9 @@ fn styled_header_keeps_literal_titles_and_styles_each_field() {
     // A title that starts like the separator is still the title.
     session.set_title(" — x").unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(1, 0).unwrap().symbol, "—");
+    assert_eq!(frame.cell(1, 0).unwrap().symbol(), "—");
     assert_eq!(
-        frame.cell(1, 0).unwrap().style.foreground,
+        frame.cell(1, 0).unwrap().style().foreground,
         Color::Indexed(2)
     );
 
@@ -118,7 +106,7 @@ fn styled_header_keeps_literal_titles_and_styles_each_field() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_ne!(
-        frame.cell(1, 0).unwrap().style.foreground,
+        frame.cell(1, 0).unwrap().style().foreground,
         Color::Indexed(2)
     );
     assert_eq!(
@@ -148,7 +136,7 @@ fn styled_footer_runs_share_padded_extents_with_targets_and_scrolling() {
     assert_eq!(target(9), None, "the gap between hints is not a target");
     assert_eq!(target(11), Some(TextTarget::Action(32)));
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Indexed(4)
     );
     assert_eq!(
@@ -220,7 +208,7 @@ fn malformed_inline_chrome_styles_are_rejected() {
             "{malformed}"
         );
     }
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "K");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "K");
 }
 
 #[test]
@@ -246,14 +234,14 @@ fn styled_footer_mutes_listed_unavailable_hints_without_targets() {
     for column in [0, 1, 3, 5] {
         assert_eq!(frame.text_target(column, 0), None, "column {column}");
         assert_eq!(
-            frame.cell(column, 0).unwrap().style.foreground,
+            frame.cell(column, 0).unwrap().style().foreground,
             Color::Indexed(8),
             "column {column}"
         );
     }
     // The configured background and the available hint are unchanged.
     assert_eq!(
-        frame.cell(1, 0).unwrap().style.background,
+        frame.cell(1, 0).unwrap().style().background,
         Color::Indexed(4)
     );
     assert_eq!(
@@ -261,7 +249,7 @@ fn styled_footer_mutes_listed_unavailable_hints_without_targets() {
         Some(TextTarget::Action(32))
     );
     assert_eq!(
-        frame.cell(15, 0).unwrap().style.foreground,
+        frame.cell(15, 0).unwrap().style().foreground,
         Color::Indexed(2)
     );
 }

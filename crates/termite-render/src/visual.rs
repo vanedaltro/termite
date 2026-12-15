@@ -15,6 +15,7 @@ use crate::{
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum ProgressKind {
     /// A `█░` bar followed by the percentage.
     #[default]
@@ -29,14 +30,19 @@ pub enum ProgressKind {
 
 /// A one-row progress indicator after an optional label.
 ///
+/// New fields may be added in a minor release, so build the value with
+/// [`Progress::new`] (or `Default`) and the `with_*` setters rather than a
+/// struct literal.
+///
 /// ```
 /// use termite_render::{Progress, ProgressKind};
 ///
-/// let progress = Progress { position: 1, total: Some(4), kind: ProgressKind::Inline, ..Progress::default() };
+/// let progress = Progress::new(1, Some(4)).with_kind(ProgressKind::Inline);
 /// let text = progress.display();
 /// assert_eq!(text.spans.last().map(|span| span.text.as_str()), Some("25%"));
 /// ```
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Progress {
     /// Text before the indicator.
     pub label: String,
@@ -53,6 +59,58 @@ pub struct Progress {
 }
 
 impl Progress {
+    /// A bar at `position` of `total`, with no label and no columns; `None`
+    /// or a zero total shows indeterminate progress.
+    pub fn new(position: u64, total: Option<u64>) -> Self {
+        Self {
+            position,
+            total,
+            ..Self::default()
+        }
+    }
+
+    /// The same indicator after the label `value`.
+    #[must_use]
+    pub fn with_label(mut self, value: impl Into<String>) -> Self {
+        self.label = value.into();
+        self
+    }
+
+    /// The same indicator at the completed amount `value`.
+    #[must_use]
+    pub const fn with_position(mut self, value: u64) -> Self {
+        self.position = value;
+        self
+    }
+
+    /// The same indicator with the total `value`; `None` or zero is indeterminate.
+    #[must_use]
+    pub const fn with_total(mut self, value: Option<u64>) -> Self {
+        self.total = value;
+        self
+    }
+
+    /// The same indicator at animation step `value`.
+    #[must_use]
+    pub const fn with_phase(mut self, value: u64) -> Self {
+        self.phase = value;
+        self
+    }
+
+    /// The same indicator with a bar `value` cells wide.
+    #[must_use]
+    pub const fn with_columns(mut self, value: u16) -> Self {
+        self.columns = value;
+        self
+    }
+
+    /// The same indicator drawn as `value`.
+    #[must_use]
+    pub const fn with_kind(mut self, value: ProgressKind) -> Self {
+        self.kind = value;
+        self
+    }
+
     /// Draw the indicator on one row.
     pub fn display(&self) -> RichText {
         let cols = usize::from(self.columns);
@@ -66,10 +124,7 @@ impl Progress {
         if !self.label.is_empty() {
             spans.push(TextSpan::plain(" "));
         }
-        let accent = TextStyle {
-            foreground: Some(Color::Cyan),
-            ..TextStyle::default()
-        };
+        let accent = TextStyle::new().with_foreground(Color::BrightCyan);
         match (self.kind, fraction) {
             (ProgressKind::Busy, None) => spans.push(TextSpan::plain(marker).styled(accent)),
             (ProgressKind::Inline | ProgressKind::Busy, Some((done, total))) => {
@@ -96,12 +151,9 @@ impl Progress {
                 }
             }
         }
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(1),
-            ..RichText::default()
-        }
+        RichText::new(spans)
+            .with_overflow(TextOverflow::Clip)
+            .with_rows(Some(1))
     }
 }
 
@@ -119,7 +171,7 @@ pub struct LineGaugeSegment {
 impl LineGaugeSegment {
     fn valid(self) -> bool {
         // Gauge symbols are single-cell in every width profile.
-        crate::text::is_narrow_char(self.symbol, &crate::text::WidthProfile::DEFAULT)
+        crate::text::is_narrow_char(self.symbol, crate::text::WidthProfile::DEFAULT)
     }
 
     fn span(self, columns: u16) -> AttributedTextSpan {
@@ -164,10 +216,7 @@ impl Default for LineGauge {
             label: None,
             filled: LineGaugeSegment {
                 symbol: '━',
-                style: TextStyle {
-                    foreground: Some(Color::Cyan),
-                    ..TextStyle::default()
-                },
+                style: TextStyle::new().with_foreground(Color::BrightCyan),
                 attributes: TextAttributeOverrides::default(),
             },
             unfilled: LineGaugeSegment {
@@ -250,9 +299,7 @@ pub fn sparkline(samples: &[i64], columns: u16, bounds: Option<(i64, i64)>) -> R
             glyphs[level as usize]
         })
         .collect();
-    RichText {
-        overflow: TextOverflow::Clip,
-        rows: Some(1),
-        ..RichText::plain(line)
-    }
+    RichText::plain(line)
+        .with_overflow(TextOverflow::Clip)
+        .with_rows(Some(1))
 }

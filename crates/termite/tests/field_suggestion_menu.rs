@@ -73,7 +73,7 @@ fn session(editor: Editor, size: Size) -> Session {
 fn row(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect::<String>()
         .trim_end()
         .to_owned()
@@ -189,12 +189,12 @@ fn typing_opens_a_filtered_menu_and_enter_accepts_like_typing() {
     assert_eq!(row(&mut session, 2), " apricot");
     assert_eq!(row(&mut session, 3), " apex");
     let frame = session.draw().unwrap();
-    let highlighted = frame.cell(1, 1).unwrap().style;
+    let highlighted = frame.cell(1, 1).unwrap().style();
     assert_eq!(
         (highlighted.foreground, highlighted.bold),
-        (Color::Cyan, true)
+        (Color::BrightCyan, true)
     );
-    assert!(!frame.cell(1, 2).unwrap().style.bold);
+    assert!(!frame.cell(1, 2).unwrap().style().bold);
 
     // Typing filters and resets the highlight.
     route(&mut session, press(KeySymbol::Down));
@@ -538,11 +538,11 @@ fn stylesheet_parts_paint_rows_and_the_highlight() {
         .unwrap();
     type_text(&mut session, "ap");
     let frame = session.draw().unwrap();
-    let highlighted = frame.cell(0, 1).unwrap().style;
+    let highlighted = frame.cell(0, 1).unwrap().style();
     assert_eq!(highlighted.background, Color::Rgb(64, 48, 96));
-    assert_eq!(highlighted.foreground, Color::Cyan);
+    assert_eq!(highlighted.foreground, Color::BrightCyan);
     assert!(!highlighted.bold);
-    let plain = frame.cell(11, 2).unwrap().style;
+    let plain = frame.cell(11, 2).unwrap().style();
     assert_eq!(
         (plain.foreground, plain.background),
         (Color::Rgb(160, 176, 192), Color::Rgb(16, 32, 48))

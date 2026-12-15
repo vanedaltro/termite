@@ -1,23 +1,90 @@
 use alloc::string::String;
 
 /// A terminal color.
+///
+/// The sixteen named colors are the terminal's ANSI palette entries 0 to 15,
+/// so the terminal theme decides how they look. [`Color::BrightWhite`] and
+/// [`Color::BrightCyan`] are the colors that 0.6 called `White` and `Cyan`.
+/// New variants may be added in a minor release, so a `match` needs a
+/// wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Color {
     /// The terminal's default color.
     #[default]
     Default,
-    /// The named white.
-    White,
-    /// The named cyan.
+    /// ANSI black (palette entry 0).
+    Black,
+    /// ANSI red (palette entry 1).
+    Red,
+    /// ANSI green (palette entry 2).
+    Green,
+    /// ANSI yellow (palette entry 3).
+    Yellow,
+    /// ANSI blue (palette entry 4).
+    Blue,
+    /// ANSI magenta (palette entry 5).
+    Magenta,
+    /// ANSI cyan (palette entry 6).
     Cyan,
+    /// ANSI white, usually drawn light grey (palette entry 7).
+    White,
+    /// ANSI bright black, usually drawn dark grey (palette entry 8).
+    BrightBlack,
+    /// ANSI bright red (palette entry 9).
+    BrightRed,
+    /// ANSI bright green (palette entry 10).
+    BrightGreen,
+    /// ANSI bright yellow (palette entry 11).
+    BrightYellow,
+    /// ANSI bright blue (palette entry 12).
+    BrightBlue,
+    /// ANSI bright magenta (palette entry 13).
+    BrightMagenta,
+    /// ANSI bright cyan (palette entry 14).
+    BrightCyan,
+    /// ANSI bright white (palette entry 15).
+    BrightWhite,
     /// An entry of the 256-color palette.
     Indexed(u8),
     /// A 24-bit color: red, green and blue.
     Rgb(u8, u8, u8),
 }
 
+/// The named colors in palette order.
+const NAMED: [Color; 16] = [
+    Color::Black,
+    Color::Red,
+    Color::Green,
+    Color::Yellow,
+    Color::Blue,
+    Color::Magenta,
+    Color::Cyan,
+    Color::White,
+    Color::BrightBlack,
+    Color::BrightRed,
+    Color::BrightGreen,
+    Color::BrightYellow,
+    Color::BrightBlue,
+    Color::BrightMagenta,
+    Color::BrightCyan,
+    Color::BrightWhite,
+];
+
 /// The resolved colors and weight of a cell.
+///
+/// New fields may be added in a minor release, so build a style from
+/// [`Style::new`] (or `Default`) and the `with_*` setters rather than a
+/// struct literal:
+///
+/// ```
+/// use termite_render::{Color, Style};
+///
+/// let heading = Style::new().with_foreground(Color::BrightCyan).with_bold(true);
+/// assert!(heading.bold && heading.background == Color::Default);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Style {
     /// The text color.
     pub foreground: Color,
@@ -27,10 +94,43 @@ pub struct Style {
     pub bold: bool,
 }
 
+impl Style {
+    /// The terminal's default colors, not bold: the same as `Style::default()`.
+    pub const fn new() -> Self {
+        Self {
+            foreground: Color::Default,
+            background: Color::Default,
+            bold: false,
+        }
+    }
+
+    /// The same style with the text color `color`.
+    #[must_use]
+    pub const fn with_foreground(mut self, color: Color) -> Self {
+        self.foreground = color;
+        self
+    }
+
+    /// The same style with the background `color`.
+    #[must_use]
+    pub const fn with_background(mut self, color: Color) -> Self {
+        self.background = color;
+        self
+    }
+
+    /// The same style, bold or not.
+    #[must_use]
+    pub const fn with_bold(mut self, bold: bool) -> Self {
+        self.bold = bold;
+        self
+    }
+}
+
 /// An underline style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Underline {
     /// No underline.
     #[default]
@@ -45,6 +145,7 @@ pub enum Underline {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum Blink {
     /// No blinking.
     #[default]
@@ -56,7 +157,12 @@ pub enum Blink {
 }
 
 /// Resolved attributes for a complete terminal glyph. Bold remains in `Style`.
+///
+/// New attributes may be added in a minor release, so build the value from
+/// [`TextAttributes::NONE`] (or `Default`) and the `with_*` setters rather
+/// than a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct TextAttributes {
     /// Dim.
     pub dim: bool,
@@ -79,7 +185,21 @@ pub struct TextAttributes {
 }
 
 /// Inline overrides. `None` inherits the corresponding surrounding value.
+///
+/// New attributes may be added in a minor release, so build the value from
+/// [`TextAttributeOverrides::NONE`], [`TextAttributeOverrides::CLEAR`] or
+/// `Default` and the `with_*` setters rather than a struct literal. Each
+/// setter overrides its attribute; assign the public field to set `None`.
+///
+/// ```
+/// use termite_render::{TextAttributeOverrides, TextAttributes, Underline};
+///
+/// let emphasis = TextAttributeOverrides::NONE.with_italic(true).with_underline(Underline::Single);
+/// let applied = emphasis.apply(TextAttributes::NONE.with_dim(true));
+/// assert!(applied.dim && applied.italic && applied.underline == Underline::Single);
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct TextAttributeOverrides {
     /// Dim.
     pub dim: Option<bool>,
@@ -101,6 +221,84 @@ pub struct TextAttributeOverrides {
     pub strike: Option<bool>,
 }
 
+impl TextAttributes {
+    /// No attribute set: the same as `TextAttributes::default()`.
+    pub const NONE: Self = Self {
+        dim: false,
+        italic: false,
+        overline: false,
+        underline: Underline::None,
+        underline_color: Color::Default,
+        blink: Blink::None,
+        reverse: false,
+        hidden: false,
+        strike: false,
+    };
+
+    /// The same attributes, dim or not.
+    #[must_use]
+    pub const fn with_dim(mut self, value: bool) -> Self {
+        self.dim = value;
+        self
+    }
+
+    /// The same attributes, italic or not.
+    #[must_use]
+    pub const fn with_italic(mut self, value: bool) -> Self {
+        self.italic = value;
+        self
+    }
+
+    /// The same attributes, with a line above the text or not.
+    #[must_use]
+    pub const fn with_overline(mut self, value: bool) -> Self {
+        self.overline = value;
+        self
+    }
+
+    /// The same attributes, with the underline style `value`.
+    #[must_use]
+    pub const fn with_underline(mut self, value: Underline) -> Self {
+        self.underline = value;
+        self
+    }
+
+    /// The same attributes, with the underline color `value`.
+    #[must_use]
+    pub const fn with_underline_color(mut self, value: Color) -> Self {
+        self.underline_color = value;
+        self
+    }
+
+    /// The same attributes, with the blink rate `value`.
+    #[must_use]
+    pub const fn with_blink(mut self, value: Blink) -> Self {
+        self.blink = value;
+        self
+    }
+
+    /// The same attributes, with swapped foreground and background or not.
+    #[must_use]
+    pub const fn with_reverse(mut self, value: bool) -> Self {
+        self.reverse = value;
+        self
+    }
+
+    /// The same attributes, invisible or not.
+    #[must_use]
+    pub const fn with_hidden(mut self, value: bool) -> Self {
+        self.hidden = value;
+        self
+    }
+
+    /// The same attributes, with a line through the text or not.
+    #[must_use]
+    pub const fn with_strike(mut self, value: bool) -> Self {
+        self.strike = value;
+        self
+    }
+}
+
 impl From<TextAttributes> for TextAttributeOverrides {
     fn from(attributes: TextAttributes) -> Self {
         Self {
@@ -118,6 +316,100 @@ impl From<TextAttributes> for TextAttributeOverrides {
 }
 
 impl TextAttributeOverrides {
+    /// No override: every attribute inherits. The same as
+    /// `TextAttributeOverrides::default()`.
+    pub const NONE: Self = Self {
+        dim: None,
+        italic: None,
+        overline: None,
+        underline: None,
+        underline_color: None,
+        blink: None,
+        reverse: None,
+        hidden: None,
+        strike: None,
+    };
+
+    /// The same overrides, dim or not.
+    #[must_use]
+    pub const fn with_dim(mut self, value: bool) -> Self {
+        self.dim = Some(value);
+        self
+    }
+
+    /// The same overrides, italic or not.
+    #[must_use]
+    pub const fn with_italic(mut self, value: bool) -> Self {
+        self.italic = Some(value);
+        self
+    }
+
+    /// The same overrides, with a line above the text or not.
+    #[must_use]
+    pub const fn with_overline(mut self, value: bool) -> Self {
+        self.overline = Some(value);
+        self
+    }
+
+    /// The same overrides, with the underline style `value`.
+    #[must_use]
+    pub const fn with_underline(mut self, value: Underline) -> Self {
+        self.underline = Some(value);
+        self
+    }
+
+    /// The same overrides, with the underline color `value`.
+    #[must_use]
+    pub const fn with_underline_color(mut self, value: Color) -> Self {
+        self.underline_color = Some(value);
+        self
+    }
+
+    /// The same overrides, with the blink rate `value`.
+    #[must_use]
+    pub const fn with_blink(mut self, value: Blink) -> Self {
+        self.blink = Some(value);
+        self
+    }
+
+    /// The same overrides, with swapped foreground and background or not.
+    #[must_use]
+    pub const fn with_reverse(mut self, value: bool) -> Self {
+        self.reverse = Some(value);
+        self
+    }
+
+    /// The same overrides, invisible or not.
+    #[must_use]
+    pub const fn with_hidden(mut self, value: bool) -> Self {
+        self.hidden = Some(value);
+        self
+    }
+
+    /// The same overrides, with a line through the text or not.
+    #[must_use]
+    pub const fn with_strike(mut self, value: bool) -> Self {
+        self.strike = Some(value);
+        self
+    }
+
+    /// Lay these overrides over `under`: each attribute these overrides leave
+    /// `None` takes `under`'s value.
+    #[must_use]
+    pub fn over(self, under: TextAttributeOverrides) -> TextAttributeOverrides {
+        Self {
+            dim: self.dim.or(under.dim),
+            italic: self.italic.or(under.italic),
+            overline: self.overline.or(under.overline),
+            underline: self.underline.or(under.underline),
+            underline_color: self.underline_color.or(under.underline_color),
+            blink: self.blink.or(under.blink),
+            reverse: self.reverse.or(under.reverse),
+            hidden: self.hidden.or(under.hidden),
+            strike: self.strike.or(under.strike),
+        }
+    }
+
     /// Overrides that clear every attribute.
     pub const CLEAR: Self = Self {
         dim: Some(false),
@@ -196,14 +488,18 @@ impl From<Style> for AttributedStyle {
 }
 
 /// One terminal cell: a grapheme, its style and its width.
+///
+/// The fields are private so the cell can grow (attributes, hyperlinks)
+/// without breaking callers; read it with [`Cell::symbol`], [`Cell::style`]
+/// and [`Cell::width`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     /// Empty for a continuation column of a wide glyph.
-    pub symbol: String,
+    pub(crate) symbol: String,
     /// The colors and weight.
-    pub style: Style,
+    pub(crate) style: Style,
     /// Zero for a continuation. Otherwise the number of occupied columns.
-    pub width: u16,
+    pub(crate) width: u16,
 }
 
 impl Default for Cell {
@@ -216,7 +512,88 @@ impl Default for Cell {
     }
 }
 
+impl Cell {
+    /// A cell drawing `symbol` over `width` columns in `style`. A width of
+    /// zero with an empty symbol is the continuation column of a wide glyph.
+    pub fn new(symbol: impl Into<String>, style: Style, width: u16) -> Self {
+        Self {
+            symbol: symbol.into(),
+            style,
+            width,
+        }
+    }
+
+    /// The grapheme drawn in the cell; empty for a continuation column of a
+    /// wide glyph.
+    pub fn symbol(&self) -> &str {
+        &self.symbol
+    }
+
+    /// The colors and weight.
+    pub const fn style(&self) -> Style {
+        self.style
+    }
+
+    /// The occupied columns: zero for a continuation, otherwise the glyph's
+    /// width.
+    pub const fn width(&self) -> u16 {
+        self.width
+    }
+
+    /// Draw `symbol` over `width` columns, keeping the style. The cell
+    /// reuses its allocation.
+    pub fn set_symbol(&mut self, symbol: &str, width: u16) {
+        self.symbol.clear();
+        self.symbol.push_str(symbol);
+        self.width = width;
+    }
+
+    /// Replace the style.
+    pub fn set_style(&mut self, style: Style) {
+        self.style = style;
+    }
+
+    /// The style, to change in place.
+    pub fn style_mut(&mut self) -> &mut Style {
+        &mut self.style
+    }
+}
+
 impl Color {
+    /// The named color for ANSI palette entry `index` (0 to 15), or `None`
+    /// for a larger index.
+    pub const fn ansi(index: u8) -> Option<Self> {
+        if index < 16 {
+            Some(NAMED[index as usize])
+        } else {
+            None
+        }
+    }
+
+    /// The ANSI palette entry (0 to 15) of a named color, or `None` for
+    /// [`Color::Default`], [`Color::Indexed`] and [`Color::Rgb`].
+    pub const fn ansi_index(self) -> Option<u8> {
+        Some(match self {
+            Self::Black => 0,
+            Self::Red => 1,
+            Self::Green => 2,
+            Self::Yellow => 3,
+            Self::Blue => 4,
+            Self::Magenta => 5,
+            Self::Cyan => 6,
+            Self::White => 7,
+            Self::BrightBlack => 8,
+            Self::BrightRed => 9,
+            Self::BrightGreen => 10,
+            Self::BrightYellow => 11,
+            Self::BrightBlue => 12,
+            Self::BrightMagenta => 13,
+            Self::BrightCyan => 14,
+            Self::BrightWhite => 15,
+            Self::Default | Self::Indexed(_) | Self::Rgb(..) => return None,
+        })
+    }
+
     /// Resolve a color in the fixed xterm palette used by exported frames.
     pub fn rgb(self) -> Option<[u8; 3]> {
         const BASIC: [[u8; 3]; 16] = [
@@ -238,10 +615,10 @@ impl Color {
             [255, 255, 255],
         ];
         const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+        if let Some(index) = self.ansi_index() {
+            return Some(BASIC[usize::from(index)]);
+        }
         Some(match self {
-            Self::Default => return None,
-            Self::White => [255, 255, 255],
-            Self::Cyan => [0, 255, 255],
             Self::Rgb(red, green, blue) => [red, green, blue],
             Self::Indexed(index @ 0..=15) => BASIC[usize::from(index)],
             Self::Indexed(index @ 16..=231) => {
@@ -253,6 +630,40 @@ impl Color {
                 ]
             }
             Self::Indexed(index) => [8 + (index - 232) * 10; 3],
+            _ => return None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_colors_round_trip_through_their_palette_index() {
+        for index in 0..16 {
+            let color = Color::ansi(index).expect("a named color");
+            assert_eq!(color.ansi_index(), Some(index));
+            assert_eq!(color.rgb(), Color::Indexed(index).rgb());
+        }
+        assert_eq!(Color::ansi(16), None);
+        assert_eq!(Color::BrightWhite.rgb(), Some([255, 255, 255]));
+        assert_eq!(Color::BrightCyan.rgb(), Some([0, 255, 255]));
+        assert_eq!(Color::Default.ansi_index(), None);
+    }
+
+    #[test]
+    fn builders_match_the_defaults() {
+        assert_eq!(Style::new(), Style::default());
+        assert_eq!(TextAttributes::NONE, TextAttributes::default());
+        assert_eq!(
+            TextAttributeOverrides::NONE,
+            TextAttributeOverrides::default()
+        );
+        let cell = Cell::new("a", Style::new().with_bold(true), 1);
+        assert_eq!(
+            (cell.symbol(), cell.width(), cell.style().bold),
+            ("a", 1, true)
+        );
     }
 }

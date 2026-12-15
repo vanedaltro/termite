@@ -666,6 +666,7 @@ impl ImageView {
             ImageCellMode::HalfBlock => MarkerMode::HalfBlock,
             ImageCellMode::Quadrant => MarkerMode::Quadrant,
             ImageCellMode::Braille => MarkerMode::Braille,
+            _ => MarkerMode::HalfBlock,
         };
         mode.symbol(usize::from(bits))
     }
@@ -738,10 +739,10 @@ pub(crate) fn hash_cells(frame: &RenderedFrame, rect: Rect) -> u64 {
                 continue;
             };
             if let Some(cell) = frame.cell(column, row) {
-                cell.symbol.hash(&mut hasher);
-                crate::render::encode_color(cell.style.foreground).hash(&mut hasher);
-                crate::render::encode_color(cell.style.background).hash(&mut hasher);
-                cell.style.bold.hash(&mut hasher);
+                cell.symbol().hash(&mut hasher);
+                crate::render::encode_color(cell.style().foreground).hash(&mut hasher);
+                crate::render::encode_color(cell.style().background).hash(&mut hasher);
+                cell.style().bold.hash(&mut hasher);
                 format!("{:?}", frame.text_attributes(column, row)).hash(&mut hasher);
             }
         }

@@ -17,7 +17,7 @@ fn screen(session: &mut Session) -> Vec<String> {
             (0..size.columns)
                 .filter_map(|column| {
                     let cell = frame.cell(column, row).unwrap();
-                    (cell.width > 0).then_some(cell.symbol.as_str())
+                    (cell.width() > 0).then_some(cell.symbol())
                 })
                 .collect()
         })
@@ -192,12 +192,12 @@ fn glyph_part_colors_only_ink_cells() {
     .unwrap();
     let frame = session.draw().unwrap();
     let ink = frame.cell(0, 0).unwrap();
-    assert_eq!(ink.symbol, "█");
-    assert_eq!(ink.style.foreground, Color::Rgb(255, 0, 0));
-    assert!(ink.style.bold);
+    assert_eq!(ink.symbol(), "█");
+    assert_eq!(ink.style().foreground, Color::Rgb(255, 0, 0));
+    assert!(ink.style().bold);
     let blank = frame.cell(0, 1).unwrap();
-    assert_eq!(blank.symbol, " ");
-    assert_ne!(blank.style.foreground, Color::Rgb(255, 0, 0));
+    assert_eq!(blank.symbol(), " ");
+    assert_ne!(blank.style().foreground, Color::Rgb(255, 0, 0));
 }
 
 #[test]
@@ -215,8 +215,8 @@ fn shapes_survive_no_color() {
     execute(&mut plain, json!({"op": "color_policy", "no_color": true})).unwrap();
     assert_eq!(screen(&mut plain), screen(&mut colored));
     let frame = plain.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "█");
-    assert_eq!(frame.cell(0, 0).unwrap().style.foreground, Color::Default);
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "█");
+    assert_eq!(frame.cell(0, 0).unwrap().style().foreground, Color::Default);
 }
 
 #[test]
@@ -236,7 +236,7 @@ fn set_big_text_keeps_identity_and_relayouts_only_on_width_changes() {
     assert!(session.set_big_text(2, "11").unwrap());
     let same_width = session.draw().unwrap();
     assert_eq!(before.geometry(), same_width.geometry());
-    assert_eq!(same_width.cell(4, 1).unwrap().symbol, "█");
+    assert_eq!(same_width.cell(4, 1).unwrap().symbol(), "█");
     let reply = execute(
         &mut session,
         json!({"op": "set_big_text", "key": 2, "text": "1:1"}),

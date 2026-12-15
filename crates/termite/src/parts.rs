@@ -25,22 +25,8 @@ impl PartStyle {
         let a = self.attributes;
         let b = under.attributes;
         Self {
-            style: TextStyle {
-                foreground: self.style.foreground.or(under.style.foreground),
-                background: self.style.background.or(under.style.background),
-                bold: self.style.bold.or(under.style.bold),
-            },
-            attributes: TextAttributeOverrides {
-                dim: a.dim.or(b.dim),
-                italic: a.italic.or(b.italic),
-                overline: a.overline.or(b.overline),
-                underline: a.underline.or(b.underline),
-                underline_color: a.underline_color.or(b.underline_color),
-                blink: a.blink.or(b.blink),
-                reverse: a.reverse.or(b.reverse),
-                hidden: a.hidden.or(b.hidden),
-                strike: a.strike.or(b.strike),
-            },
+            style: self.style.over(under.style),
+            attributes: a.over(b),
         }
     }
 

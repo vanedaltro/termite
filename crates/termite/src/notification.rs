@@ -418,11 +418,10 @@ impl Session {
         let token = |name: &str| self.styles.token_color(name);
         let background = token("panel").unwrap_or(self.theme.button.background);
         let foreground = token("foreground").unwrap_or(self.theme.text.foreground);
-        let base = Style {
-            foreground,
-            background,
-            bold: false,
-        };
+        let base = Style::new()
+            .with_foreground(foreground)
+            .with_background(background)
+            .with_bold(false);
         for placement in place(&self.notifications.records, viewport) {
             let record = placement.record;
             let accent = match record.severity {
@@ -443,10 +442,7 @@ impl Session {
                 surface,
                 clip: surface.intersection(viewport),
                 base,
-                accent: Style {
-                    foreground: accent,
-                    ..base
-                },
+                accent: base.with_foreground(accent),
                 title: record.title.as_deref().filter(|_| placement.title_rows > 0),
                 body: body.layout(content.width, content.height, None),
                 content,

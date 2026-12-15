@@ -7,7 +7,7 @@ use termite::{
 
 fn row_text(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect::<String>()
         .trim_end()
         .to_owned()

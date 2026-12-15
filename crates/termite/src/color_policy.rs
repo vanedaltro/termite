@@ -67,9 +67,7 @@ impl ColorPolicy {
     pub(crate) fn export_rgb(&self, color: Color) -> Option<[u8; 3]> {
         let slot = match color {
             Color::Indexed(index @ 0..=15) => Some(index),
-            Color::White => Some(15),
-            Color::Cyan => Some(14),
-            _ => None,
+            named => named.ansi_index(),
         };
         slot.and_then(|slot| self.ansi_palette.map(|palette| palette[usize::from(slot)]))
             .or_else(|| color.rgb())

@@ -410,37 +410,27 @@ impl Heatmap {
                     let present: Vec<f64> = values.iter().flatten().copied().collect();
                     let mean = present.iter().map(|&value| fraction(value)).sum::<f64>()
                         / present.len() as f64;
-                    let style = TextStyle {
-                        foreground: colored.then(|| self.scale_color(mean)),
-                        ..TextStyle::default()
+                    let style = {
+                        let mut value = TextStyle::new();
+                        value.foreground = colored.then(|| self.scale_color(mean));
+                        value
                     };
                     Some((HEATMAP_SHADES[level(mean)], style))
                 } else {
                     let color =
                         |value: Option<f64>| value.map(|value| self.scale_color(fraction(value)));
                     match (self.cells, color(values[0]), color(values[1])) {
-                        (HeatmapCells::Full, Some(color), _) => Some((
-                            ' ',
-                            TextStyle {
-                                background: Some(color),
-                                ..TextStyle::default()
-                            },
-                        )),
-                        (_, Some(upper), lower) => Some((
-                            '▀',
-                            TextStyle {
-                                foreground: Some(upper),
-                                background: lower,
-                                ..TextStyle::default()
-                            },
-                        )),
-                        (_, None, Some(lower)) => Some((
-                            '▄',
-                            TextStyle {
-                                foreground: Some(lower),
-                                ..TextStyle::default()
-                            },
-                        )),
+                        (HeatmapCells::Full, Some(color), _) => {
+                            Some((' ', TextStyle::new().with_background(color)))
+                        }
+                        (_, Some(upper), lower) => Some(('▀', {
+                            let mut value = TextStyle::new().with_foreground(upper);
+                            value.background = lower;
+                            value
+                        })),
+                        (_, None, Some(lower)) => {
+                            Some(('▄', TextStyle::new().with_foreground(lower)))
+                        }
                         _ => None,
                     }
                 };
@@ -464,9 +454,10 @@ impl Heatmap {
                                 let text_style = if shading {
                                     TextStyle::default()
                                 } else {
-                                    TextStyle {
-                                        foreground: style.background.map(contrast),
-                                        ..style
+                                    {
+                                        let mut value = style;
+                                        value.foreground = style.background.map(contrast);
+                                        value
                                     }
                                 };
                                 let offset = (span - text_cells) / 2;
@@ -513,21 +504,13 @@ impl Heatmap {
                 };
                 let color = self.scale_color(position);
                 let (glyph, style) = if shading {
-                    (
-                        HEATMAP_SHADES[level(position)],
-                        TextStyle {
-                            foreground: colored.then_some(color),
-                            ..TextStyle::default()
-                        },
-                    )
+                    (HEATMAP_SHADES[level(position)], {
+                        let mut value = TextStyle::new();
+                        value.foreground = colored.then_some(color);
+                        value
+                    })
                 } else {
-                    (
-                        ' ',
-                        TextStyle {
-                            background: Some(color),
-                            ..TextStyle::default()
-                        },
-                    )
+                    (' ', TextStyle::new().with_background(color))
                 };
                 if (0..i32::from(columns)).contains(&column) {
                     grid.glyph(column as u16, row, glyph, PartStyle::from(style));

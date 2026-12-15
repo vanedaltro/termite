@@ -148,7 +148,7 @@ fn token_changes_retarget_colors_and_keep_the_symbolic_destination() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0, 0, 0)
     );
     session
@@ -156,19 +156,19 @@ fn token_changes_retarget_colors_and_keep_the_symbolic_destination() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0, 0, 0)
     );
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(100, 0, 0)
     );
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(200, 0, 0)
     );
     // After completion the declaration follows the token again without motion.
@@ -178,7 +178,7 @@ fn token_changes_retarget_colors_and_keep_the_symbolic_destination() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0, 50, 0)
     );
 }
@@ -271,8 +271,8 @@ fn overshooting_easings_keep_dimensions_and_padding_at_zero() {
     session.advance_clock(ms(600)).unwrap();
     // Negative padding would have shifted "Gr" two cells left of the box.
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "G");
-    assert_eq!(frame.cell(1, 0).unwrap().symbol, "r");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "G");
+    assert_eq!(frame.cell(1, 0).unwrap().symbol(), "r");
 }
 
 #[test]
@@ -301,39 +301,39 @@ fn theme_switches_and_focus_start_color_transitions() {
     let frame = session.draw().unwrap();
     // The dark primary is #81b6ff.
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0x81, 0xb6, 0xff)
     );
     session.switch_theme("light").unwrap();
     session.focus(3).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0x81, 0xb6, 0xff)
     );
     assert_eq!(
-        frame.cell(0, 1).unwrap().style.background,
+        frame.cell(0, 1).unwrap().style().background,
         Color::Rgb(0, 0, 0)
     );
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     // Halfway to the light primary #174f9b, truncating each channel.
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(76, 130, 205)
     );
     assert_eq!(
-        frame.cell(0, 1).unwrap().style.background,
+        frame.cell(0, 1).unwrap().style().background,
         Color::Rgb(0, 0x7f, 0)
     );
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0x17, 0x4f, 0x9b)
     );
     assert_eq!(
-        frame.cell(0, 1).unwrap().style.background,
+        frame.cell(0, 1).unwrap().style().background,
         Color::Rgb(0, 0xff, 0)
     );
 }
@@ -451,7 +451,7 @@ fn hit_testing_follows_the_sampled_width_inside_a_clipped_parent() {
 
 fn row_text(frame: &termite::RenderedFrame, row: u16, columns: u16) -> String {
     (0..columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -600,7 +600,13 @@ fn colors_interpolate_before_profile_conversion() {
                 "#tint {{ width: 4; height: 1; background: {color}; }}"
             ))
             .unwrap();
-        session.draw().unwrap().cell(0, 0).unwrap().style.background
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .background
     };
     for depth in [ColorDepth::Indexed, ColorDepth::Monochrome] {
         let mut session = Session::headless(Size::new(6, 1), Theme::default()).unwrap();
@@ -614,14 +620,14 @@ fn colors_interpolate_before_profile_conversion() {
         let frame = session.draw().unwrap();
         // The truecolor midpoint #7f4000 is converted once, at paint time.
         assert_eq!(
-            frame.cell(0, 0).unwrap().style.background,
+            frame.cell(0, 0).unwrap().style().background,
             still(depth, "#7f4000"),
             "{depth:?}"
         );
         session.advance_clock(ms(500)).unwrap();
         let frame = session.draw().unwrap();
         assert_eq!(
-            frame.cell(0, 0).unwrap().style.background,
+            frame.cell(0, 0).unwrap().style().background,
             still(depth, "#ff8000"),
             "{depth:?}"
         );
@@ -660,7 +666,7 @@ fn link_and_scrollbar_colors_interpolate() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(0, 0, 0)
     );
     session.submit(links(Some("on"))).unwrap();
@@ -668,13 +674,13 @@ fn link_and_scrollbar_colors_interpolate() {
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(0, 0x7f, 0)
     );
     session.advance_clock(ms(500)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(1, 0).unwrap().style.foreground,
+        frame.cell(1, 0).unwrap().style().foreground,
         Color::Rgb(0, 0xff, 0)
     );
 
@@ -689,7 +695,7 @@ fn link_and_scrollbar_colors_interpolate() {
     let track = |frame: &termite::RenderedFrame| {
         (0..3)
             .flat_map(|row| (0..6).map(move |column| (column, row)))
-            .map(|(column, row)| frame.cell(column, row).unwrap().style.background)
+            .map(|(column, row)| frame.cell(column, row).unwrap().style().background)
             .collect::<Vec<_>>()
     };
     let mut session = Session::headless(Size::new(6, 3), Theme::default()).unwrap();

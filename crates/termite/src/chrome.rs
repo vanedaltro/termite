@@ -91,11 +91,7 @@ impl ChromeTextStyle {
     }
 
     fn over(self, base: TextStyle) -> TextStyle {
-        TextStyle {
-            foreground: self.style.foreground.or(base.foreground),
-            background: self.style.background.or(base.background),
-            bold: self.style.bold.or(base.bold),
-        }
+        self.style.over(base)
     }
 }
 
@@ -642,10 +638,7 @@ impl KeyHint {
         if self.available {
             span.targeted(TextTarget::Action(self.action))
         } else {
-            let style = TextStyle {
-                foreground: Some(UNAVAILABLE_HINT),
-                ..span.style
-            };
+            let style = span.style.with_foreground(UNAVAILABLE_HINT);
             span.styled(style)
         }
     }
@@ -755,21 +748,14 @@ impl Chrome {
         subtitle: &str,
         hints: &[KeyHint],
     ) -> RichText {
-        let bold = TextStyle {
-            bold: Some(true),
-            ..TextStyle::default()
-        };
+        let bold = TextStyle::new().with_bold(true);
         let spans = match self {
             Self::Header => {
                 let mut spans = vec![TextSpan::plain(title).styled(bold)];
                 if !subtitle.is_empty() {
                     spans.push(
-                        TextSpan::plain(format!("{SUBTITLE_SEPARATOR}{subtitle}")).styled(
-                            TextStyle {
-                                bold: Some(false),
-                                ..TextStyle::default()
-                            },
-                        ),
+                        TextSpan::plain(format!("{SUBTITLE_SEPARATOR}{subtitle}"))
+                            .styled(TextStyle::new().with_bold(false)),
                     );
                 }
                 spans
@@ -787,10 +773,10 @@ impl Chrome {
                 vec![TextSpan::plain(lines.join("\n"))]
             }
             Self::Separator => vec![TextSpan::plain("─".repeat(usize::from(width)))],
-            Self::Placeholder(text) => vec![TextSpan::plain(text).styled(TextStyle {
-                foreground: Some(crate::Color::Indexed(8)),
-                ..TextStyle::default()
-            })],
+            Self::Placeholder(text) => vec![
+                TextSpan::plain(text)
+                    .styled(TextStyle::new().with_foreground(crate::Color::Indexed(8))),
+            ],
             Self::Digits(value) => {
                 vec![TextSpan::plain(digits_layout(&value.to_string(), false).text).styled(bold)]
             }
@@ -810,12 +796,9 @@ impl Chrome {
             // Measured by its widest presentation, the reduced-motion label.
             Self::LoadingIndicator => vec![TextSpan::plain(crate::loading::STATIC_LABEL)],
         };
-        RichText {
-            spans,
-            overflow: TextOverflow::Clip,
-            rows: Some(self.rows()),
-            ..RichText::default()
-        }
+        RichText::new(spans)
+            .with_overflow(TextOverflow::Clip)
+            .with_rows(Some(self.rows()))
     }
 }
 
@@ -929,11 +912,7 @@ fn footer_text(
 
 const SUBTITLE_SEPARATOR: &str = " — ";
 
-const BOLD: TextStyle = TextStyle {
-    foreground: None,
-    background: None,
-    bold: Some(true),
-};
+const BOLD: TextStyle = TextStyle::new().with_bold(true);
 
 fn attributed_line(spans: Vec<AttributedTextSpan>) -> AttributedRichText {
     AttributedRichText::new(spans)
@@ -942,12 +921,9 @@ fn attributed_line(spans: Vec<AttributedTextSpan>) -> AttributedRichText {
 }
 
 fn one_line(spans: Vec<TextSpan>) -> RichText {
-    RichText {
-        spans,
-        overflow: TextOverflow::Clip,
-        rows: Some(1),
-        ..RichText::default()
-    }
+    RichText::new(spans)
+        .with_overflow(TextOverflow::Clip)
+        .with_rows(Some(1))
 }
 
 /// Laid-out binding-table glyphs with their inline attributes.
@@ -959,9 +935,10 @@ fn table_keys(row: &crate::BindingTableRow) -> String {
 
 /// Unavailable rows are dimmed, as upstream draws disabled bindings.
 fn unavailable_dim(row: &crate::BindingTableRow) -> crate::TextAttributeOverrides {
-    crate::TextAttributeOverrides {
-        dim: (!row.available).then_some(true),
-        ..crate::TextAttributeOverrides::default()
+    {
+        let mut value = crate::TextAttributeOverrides::NONE;
+        value.dim = (!row.available).then_some(true);
+        value
     }
 }
 
@@ -980,10 +957,7 @@ fn table_description(row: &crate::BindingTableRow) -> crate::AttributedRichText 
             } else {
                 tooltip.clone()
             }),
-            attributes: crate::TextAttributeOverrides {
-                dim: Some(true),
-                ..crate::TextAttributeOverrides::default()
-            },
+            attributes: crate::TextAttributeOverrides::NONE.with_dim(true),
         });
     }
     crate::AttributedRichText::new(spans).with_wrap_trim(true)
@@ -1054,10 +1028,7 @@ pub(crate) fn binding_table_layout(
     for section in sections {
         if let Some(heading) = &section.heading {
             let heading = crate::AttributedRichText::from(RichText::new(vec![
-                TextSpan::plain(heading.clone()).styled(TextStyle {
-                    bold: Some(true),
-                    ..TextStyle::default()
-                }),
+                TextSpan::plain(heading.clone()).styled(TextStyle::new().with_bold(true)),
             ]))
             .with_wrap_trim(true);
             let laid_out = heading.layout(width, u16::MAX, None);

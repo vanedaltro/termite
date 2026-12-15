@@ -105,7 +105,7 @@ fn frames_start_blank_and_replace_the_previous_frame() {
             assert_eq!(frame.count(), 0);
             frame
                 .buffer_mut()
-                .set_string(0, 0, "first", CellStyle::new().fg(Color::Cyan));
+                .set_string(0, 0, "first", CellStyle::new().fg(Color::BrightCyan));
             frame.render_widget("second row", Rect::new(1, 1, 11, 1));
         })
         .unwrap();
@@ -114,7 +114,10 @@ fn frames_start_blank_and_replace_the_previous_frame() {
             .snapshot_text()
             .contains("|first       |\n| second row |")
     );
-    assert_eq!(first.cell(0, 0).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(
+        first.cell(0, 0).unwrap().style().foreground,
+        Color::BrightCyan
+    );
     // Nothing carries over: the next frame draws only what it is told to.
     let second = terminal
         .draw(|frame| {
@@ -295,7 +298,7 @@ fn retained_nodes_render_into_frame_regions_with_the_stylesheet() {
     let text = frame.snapshot_text();
     assert!(text.contains("|│Retained          │|"), "{text}");
     assert_eq!(
-        frame.cell(2, 1).unwrap().style.foreground,
+        frame.cell(2, 1).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
 
@@ -354,7 +357,7 @@ fn an_immediate_region_paints_inside_a_retained_view() {
     assert!(text.contains("|│inner node            │|"), "{text}");
     assert!(text.contains("|below                   |"), "{text}");
     assert_eq!(
-        frame.cell(1, 3).unwrap().style.background,
+        frame.cell(1, 3).unwrap().style().background,
         Color::Indexed(2)
     );
     assert_eq!(

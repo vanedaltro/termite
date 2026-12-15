@@ -270,7 +270,7 @@ fn focus_and_focus_within_styles_apply() {
             .unwrap()
             .cell(10, row)
             .unwrap()
-            .style
+            .style()
             .background
     };
     assert_eq!(background(&mut session, 0), Color::Rgb(255, 0, 0));
@@ -308,7 +308,7 @@ fn focusing_a_container_scrolls_it_into_view() {
     assert_eq!(session.focused_key(), Some(150));
     let frame = session.draw().unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 3);
-    assert_eq!(frame.cell(0, 2).unwrap().symbol, "C");
+    assert_eq!(frame.cell(0, 2).unwrap().symbol(), "C");
     // Shift+Tab back to the first card scrolls back up.
     for _ in 0..5 {
         back_tab(&mut session);

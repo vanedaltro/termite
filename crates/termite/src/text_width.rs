@@ -23,7 +23,7 @@ pub(crate) fn rendered(text: &str) -> impl Iterator<Item = (usize, &str, usize)>
 
 /// The cells of one cluster under the active width profile.
 pub(crate) fn cluster_cells(cluster: &str) -> usize {
-    text::cluster_width(cluster, &text::active_profile())
+    text::cluster_width(cluster, text::active_profile())
 }
 
 /// The environment variable a live session reads its text width from.
@@ -875,7 +875,7 @@ mod tests {
             assert_eq!(row.name, name);
             let widths: Vec<_> = ClusterClass::UNCERTAIN
                 .iter()
-                .map(|class| text::cluster_width(class.probe_cluster(), &row.profile))
+                .map(|class| text::cluster_width(class.probe_cluster(), row.profile))
                 .collect();
             assert_eq!(widths, measured, "{name}");
         }

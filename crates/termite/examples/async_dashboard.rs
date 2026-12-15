@@ -74,10 +74,7 @@ const SERVICES: [Service; 3] = [
 ];
 
 fn style(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 /// A repeatable, jittery latency the server adds to request `tick` of a service.

@@ -50,7 +50,7 @@ fn press(column: u16, row: u16, pointer: PointerKind) -> InteractionInput {
 fn row_text(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -253,7 +253,7 @@ fn custom_covers_lay_out_wide_glyphs_within_the_owner_rectangle() {
         .unwrap();
     let frame = session.draw().unwrap();
     let symbols: Vec<_> = (0..8)
-        .map(|column| frame.cell(column, 0).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, 0).unwrap().symbol().to_owned())
         .collect();
     assert_eq!(symbols[..5], ["表", "", "格", "", " "]);
     assert_eq!(symbols[5], "x");
@@ -337,7 +337,7 @@ fn a_cover_clears_hover_and_the_tooltip_of_a_covered_component() {
     session.advance_clock(Duration::from_millis(500)).unwrap();
     assert!(session.tooltip().unwrap().unwrap().visible);
     let frame = session.draw().unwrap();
-    assert!(frame.cell(1, 0).unwrap().style.bold);
+    assert!(frame.cell(1, 0).unwrap().style().bold);
     assert!(
         session
             .set_loading(2, Some(LoadingCover::Indicator))
@@ -349,8 +349,8 @@ fn a_cover_clears_hover_and_the_tooltip_of_a_covered_component() {
     session.advance_clock(Duration::from_millis(500)).unwrap();
     assert_eq!(session.tooltip().unwrap(), None);
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(1, 0).unwrap().symbol, "n");
-    assert!(!frame.cell(1, 0).unwrap().style.bold);
+    assert_eq!(frame.cell(1, 0).unwrap().symbol(), "n");
+    assert!(!frame.cell(1, 0).unwrap().style().bold);
 }
 
 /// A bordered inner scroll region inside a three-row outer scroll region.

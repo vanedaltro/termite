@@ -10,7 +10,7 @@ use termite::{
 fn line(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect()
 }
 
@@ -73,10 +73,10 @@ fn calendar_navigation_places_leap_day_and_keeps_it_highlighted_after_resize() {
     );
     assert_eq!(&line(&mut session, 0)[..13], "February 2024");
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(12, 6).unwrap().symbol, "2");
-    assert_eq!(frame.cell(13, 6).unwrap().symbol, "9");
+    assert_eq!(frame.cell(12, 6).unwrap().symbol(), "2");
+    assert_eq!(frame.cell(13, 6).unwrap().symbol(), "9");
     assert_eq!(
-        frame.cell(13, 6).unwrap().style.background,
+        frame.cell(13, 6).unwrap().style().background,
         Color::Indexed(4)
     );
 
@@ -87,7 +87,7 @@ fn calendar_navigation_places_leap_day_and_keeps_it_highlighted_after_resize() {
         })
         .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();
-    assert_eq!(session.draw().unwrap().cell(13, 6).unwrap().symbol, "9");
+    assert_eq!(session.draw().unwrap().cell(13, 6).unwrap().symbol(), "9");
 }
 
 #[test]
@@ -215,12 +215,10 @@ fn charts_clip_out_of_range_samples_and_indicators_keep_their_label() {
         .collect::<String>();
     assert!(tiny.contains("└"));
 
-    let mut progress = Progress {
-        label: "Build".into(),
-        phase: 2,
-        columns: 4,
-        ..Progress::default()
-    };
+    let mut progress = Progress::default()
+        .with_label("Build")
+        .with_phase(2)
+        .with_columns(4);
     let text = |progress: &Progress| {
         progress
             .display()

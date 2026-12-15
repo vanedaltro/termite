@@ -50,7 +50,7 @@ fn pointer(
 fn row_text(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 

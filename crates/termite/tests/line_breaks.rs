@@ -25,12 +25,11 @@ fn corpus_line(id: &str) -> String {
 }
 
 fn flow(line_breaks: LineBreaks) -> TextFlow {
-    TextFlow {
-        align: TextAlign::Start,
-        overflow: TextOverflow::Wrap,
-        word_wrap: true,
-        line_breaks,
-    }
+    TextFlow::new()
+        .with_align(TextAlign::Start)
+        .with_overflow(TextOverflow::Wrap)
+        .with_word_wrap(true)
+        .with_line_breaks(line_breaks)
 }
 
 /// The rows a text wraps into at `width`, as drawn symbols.
@@ -186,8 +185,8 @@ fn row(session: &mut Session, row: u16) -> String {
     let mut text = String::new();
     let mut column = 0;
     while let Some(cell) = frame.cell(column, row) {
-        text.push_str(&cell.symbol);
-        column += cell.width.max(1);
+        text.push_str(cell.symbol());
+        column += cell.width().max(1);
     }
     text.trim_end().to_owned()
 }

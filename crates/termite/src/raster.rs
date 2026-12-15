@@ -55,12 +55,9 @@ impl Raster {
             spans.push(TextSpan::plain(glyph.to_string()).styled(style));
             cursor.1 = column + 1;
         }
-        RichText {
-            spans,
-            rows: Some(self.height),
-            overflow: TextOverflow::Clip,
-            ..RichText::default()
-        }
+        RichText::new(spans)
+            .with_rows(Some(self.height))
+            .with_overflow(TextOverflow::Clip)
     }
 }
 

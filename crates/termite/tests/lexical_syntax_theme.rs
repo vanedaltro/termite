@@ -28,12 +28,12 @@ fn mount(syntax: &str, value: &str) -> Session {
 }
 
 fn foreground(frame: &RenderedFrame, x: u16, y: u16) -> Color {
-    frame.cell(x, y).unwrap().style.foreground
+    frame.cell(x, y).unwrap().style().foreground
 }
 
 fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
-        .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
+        .map(|x| frame.cell(x, y).unwrap().symbol().to_string())
         .collect()
 }
 
@@ -87,11 +87,11 @@ fn each_json_token_kind_takes_its_part_and_keys_differ_from_values() {
     assert_eq!(row(&frame, 0), row(&plain, 0));
     for x in 1..=3 {
         assert_eq!(foreground(&frame, x, 0), Color::Rgb(255, 0, 0));
-        assert!(frame.cell(x, 0).unwrap().style.bold);
+        assert!(frame.cell(x, 0).unwrap().style().bold);
     }
     for x in 6..=8 {
         assert_eq!(foreground(&frame, x, 0), Color::Rgb(0, 255, 0));
-        assert!(!frame.cell(x, 0).unwrap().style.bold);
+        assert!(!frame.cell(x, 0).unwrap().style().bold);
     }
     assert_eq!(foreground(&frame, 16, 0), Color::Rgb(0, 0, 255));
     assert_eq!(foreground(&frame, 24, 0), Color::Rgb(255, 255, 0));
@@ -111,7 +111,7 @@ fn a_part_overrides_only_the_fields_it_names() {
     let frame = session.draw().unwrap();
     assert_eq!(foreground(&frame, 6, 0), Color::Indexed(2));
     assert_eq!(
-        frame.cell(6, 0).unwrap().style.background,
+        frame.cell(6, 0).unwrap().style().background,
         Color::Rgb(0, 0, 128)
     );
     assert_eq!(foreground(&frame, 1, 0), Color::Indexed(2));

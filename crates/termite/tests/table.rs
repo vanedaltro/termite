@@ -55,7 +55,7 @@ fn key(session: &mut Session, key: KeySymbol) -> WidgetOutcome {
 
 fn row(frame: &termite::RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
-        .map(|x| frame.cell(x, y).unwrap().symbol.as_str())
+        .map(|x| frame.cell(x, y).unwrap().symbol())
         .collect()
 }
 

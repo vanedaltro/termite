@@ -41,7 +41,7 @@ Work packages:
   `InteractionInput`, `Modifiers`, `InputModes`) and to `CellStyle`.
   Update the `widget_api` stability section. Also `PageResponse` with a
   `Cow<'static, str>` message; `widget_api::CONTRACT_VERSION` is 2.
-- [ ] 1.3 [RS-T] API-02: apply `#[non_exhaustive]` and builders to the
+- [x] 1.3 [RS-T] API-02: apply `#[non_exhaustive]` and builders to the
   `termite-render` enums and option structs, make the `Cell` fields
   private, and delete the struct-literal advice at `rich_text.rs:119-121`.
 - [x] 1.4 [RS-T] API-03: change the array consts to slices (`NAMED_FEATURES`,
@@ -119,7 +119,7 @@ Work packages:
   Done for C, C++ and Lua: absent means derived, an empty string is
   sent, and a key of 0 is absent. The Python and Go helpers are checked
   against the rule in their packages.
-- [ ] 1.22 [RS-T] API-18: implement the `Theme`, `Color` and style-model
+- [x] 1.22 [RS-T] API-18: implement the `Theme`, `Color` and style-model
   choices from D-6, D-7 and D-8.
 - [x] 1.23 [RS-P] API-20: add an optional `serde` feature to
   `termite-render` and make its derives consistent. On by default in 0.6,
@@ -181,13 +181,14 @@ Work packages:
   canonical path. `eta_text`, `format_plot_value` and `display_value` are
   private (`LogView::display_value` is public); `AccessibilityOptions` and
   `TextDirection` keep a deliberate `#[doc(no_inline)]` root path.
-- [ ] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
+- [x] 2.7 [RS-A] API-33: deprecate the root `rendered_graphemes` and the
   root `display_symbol`, and take `WidthProfile` by value.
   Partial in 0.6: both root helpers are deprecated. Taking `WidthProfile`
   by value in `cluster_width`, `str_width`, `is_narrow_symbol` and
   `is_narrow_char` is a signature change, so it waits for 0.7 with the
   other `termite-render` changes (the Rust cookbook starters build on 0.5
-  and 0.6 alike).
+  and 0.6 alike). Done in 0.7: the four helpers take `WidthProfile` by
+  value, and the root helpers and `bidi::Direction` are removed.
 - [x] 2.8 [PY] API-07: serve the drivers, `RuntimeSession` and
   `rewrite_type_selectors` through a warning `__getattr__`.
 - [x] 2.9 [PY] API-23 and API-26: add `SessionPilot` (old name deprecated),
@@ -204,13 +205,13 @@ Work packages:
   `table_row` has an `initializer_list` overload too.
 - [x] 2.13 [PROTO] API-22: legacy labels in `termite.h`, in the protocol
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
-- [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
+- [x] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
   Rust (`termite-tui`, `termite-tui-ffi`) done: every
   `#[deprecated(since = "0.6.0")]` item is removed and listed, examples,
   tests, cookbook starters, the widget template and docs use the
   replacements. The `termite-render` items (`bidi::Direction`, the root
-  `rendered_graphemes` and `display_symbol`) belong to 2.7.
+  `rendered_graphemes` and `display_symbol`) are removed with 2.7.
   C, C++ and Lua done: the C++ `Session(bool, ...)` constructor, C++
   `authoring::group` and the C `termite_document_group` (a header-only
   `static inline` helper, so no ABI step) are removed, with the header

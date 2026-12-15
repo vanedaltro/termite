@@ -65,7 +65,7 @@ fn rows(session: &mut Session) -> Vec<String> {
     (0..6)
         .map(|row| {
             (0..30)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect::<String>()
                 .trim_end()
                 .to_owned()

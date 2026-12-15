@@ -53,7 +53,7 @@ fn run(session: &mut Session, request: Value) -> Value {
 
 fn symbols(frame: &termite::RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -216,10 +216,7 @@ fn subcell_fallbacks_are_deterministic() {
         (1, 1),
         (8, 16),
         ImageCellMode::Quadrant,
-        ImageLayout {
-            fit: ImageFit::Fill,
-            ..layout
-        },
+        layout.with_fit(ImageFit::Fill),
     );
     assert_eq!(split[0].bits, 0b0101);
     assert_eq!(split[0].foreground, Some([255, 0, 0]));
@@ -231,10 +228,7 @@ fn subcell_fallbacks_are_deterministic() {
         (1, 1),
         (8, 16),
         ImageCellMode::Braille,
-        ImageLayout {
-            fit: ImageFit::Fill,
-            ..layout
-        },
+        layout.with_fit(ImageFit::Fill),
     );
     assert_eq!(braille[0].bits, 0b1010_1010);
     assert_eq!(braille[0].foreground, Some([0, 255, 0]));
@@ -246,15 +240,11 @@ fn the_alloc_only_buffer_paints_half_blocks() {
     let mut buffer = CellBuffer::new(termite_render::Size::new(4, 1)).unwrap();
     let bounds = Rect::new(1, 0, 2, 1);
     buffer.paint_image(image.pixels(), bounds, bounds, ImageLayout::default());
-    let symbols: String = buffer
-        .cells()
-        .iter()
-        .map(|cell| cell.symbol.as_str())
-        .collect();
+    let symbols: String = buffer.cells().iter().map(|cell| cell.symbol()).collect();
     assert_eq!(symbols, " ▀▀ ");
-    assert_eq!(buffer.cells()[1].style.foreground, Color::Rgb(255, 0, 0));
-    assert_eq!(buffer.cells()[1].style.background, Color::Rgb(0, 0, 255));
-    assert_eq!(buffer.cells()[2].style.background, Color::Default);
+    assert_eq!(buffer.cells()[1].style().foreground, Color::Rgb(255, 0, 0));
+    assert_eq!(buffer.cells()[1].style().background, Color::Rgb(0, 0, 255));
+    assert_eq!(buffer.cells()[2].style().background, Color::Default);
 }
 
 #[test]
@@ -319,11 +309,11 @@ fn headless_sessions_paint_the_half_block_fallback() {
     let frame = session.draw().unwrap();
     assert_eq!(symbols(&frame, 0), "▀▀");
     let first = frame.cell(0, 0).unwrap();
-    assert_eq!(first.style.foreground, Color::Rgb(255, 0, 0));
-    assert_eq!(first.style.background, Color::Rgb(0, 0, 255));
+    assert_eq!(first.style().foreground, Color::Rgb(255, 0, 0));
+    assert_eq!(first.style().background, Color::Rgb(0, 0, 255));
     let second = frame.cell(1, 0).unwrap();
-    assert_eq!(second.style.foreground, Color::Rgb(0, 255, 0));
-    assert_eq!(second.style.background, Color::Default);
+    assert_eq!(second.style().foreground, Color::Rgb(0, 255, 0));
+    assert_eq!(second.style().background, Color::Default);
 
     let state = session.image_state(1).unwrap().unwrap();
     assert_eq!(state.protocol, ImageProtocol::Cells);
@@ -360,7 +350,7 @@ fn images_follow_the_layout_when_the_viewport_resizes() {
     // 2x1 cells are 16x16 units: each cell shows one column of quadrants.
     assert_eq!(symbols(&frame, 0), "▀▀");
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(0, 0, 255)
     );
     assert_eq!(session.image_state(1).unwrap().unwrap().cells, [2, 1]);

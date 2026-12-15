@@ -124,7 +124,7 @@ impl RetainedRenderer {
                 ) else {
                     continue;
                 };
-                if cell.width == 0 {
+                if cell.width() == 0 {
                     continue;
                 }
                 let x = area.x + i32::from(column) - local.x;
@@ -132,9 +132,9 @@ impl RetainedRenderer {
                 buffer.put_local(
                     x as u16,
                     y as u16,
-                    &cell.symbol,
+                    cell.symbol(),
                     AttributedStyle {
-                        style: cell.style,
+                        style: cell.style(),
                         attributes,
                     },
                 );

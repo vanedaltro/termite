@@ -16,7 +16,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -43,9 +43,9 @@ fn style(session: &mut Session, column: u16, row: u16) -> (String, Color, Color)
     let frame = session.draw().unwrap();
     let cell = frame.cell(column, row).unwrap();
     (
-        cell.symbol.clone(),
-        cell.style.foreground,
-        cell.style.background,
+        cell.symbol().to_owned(),
+        cell.style().foreground,
+        cell.style().background,
     )
 }
 
@@ -231,8 +231,8 @@ fn donuts_center_a_label_in_the_hole() {
     );
     assert!(rows[2].contains("⠁") && !rows[3].contains("⣿⣿⣿⣿⣿⣿⣿"));
     let label = session.draw().unwrap().cell(6, 4).unwrap().clone();
-    assert_eq!(label.symbol, "6");
-    assert!(label.style.bold);
+    assert_eq!(label.symbol(), "6");
+    assert!(label.style().bold);
     // A label too wide for the hole is omitted.
     donut["center_label"] = json!("a much longer label");
     submit(&mut session, donut.clone()).unwrap();
@@ -450,10 +450,7 @@ fn slice_styles_and_aspect_options_apply() {
     let pie = PieChart::new(
         4,
         [
-            PieSlice::new("A", 1.0).with_style(TextStyle {
-                foreground: Some(Color::Indexed(1)),
-                ..TextStyle::default()
-            }),
+            PieSlice::new("A", 1.0).with_style(TextStyle::new().with_foreground(Color::Indexed(1))),
             PieSlice::new("B", 1.0),
         ],
     )
@@ -486,10 +483,8 @@ fn the_donut_snapshot_matches_the_stored_file() {
     let donut = PieChart::new(
         10,
         [
-            PieSlice::new("CPU", 30.0).with_style(TextStyle {
-                foreground: Some(Color::Indexed(4)),
-                ..TextStyle::default()
-            }),
+            PieSlice::new("CPU", 30.0)
+                .with_style(TextStyle::new().with_foreground(Color::Indexed(4))),
             PieSlice::new("IO", 20.0),
             PieSlice::new("a", 1.0),
             PieSlice::new("b", 1.0),

@@ -20,28 +20,14 @@ use termite::{
 use termite_widget_knob::Knob;
 
 /// Plain text in the terminal's own colors, as immediate-mode strings draw it.
-pub const THEME: Theme = Theme {
-    text: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-    button: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-    focused_button: termite::Style {
-        foreground: termite::Color::Cyan,
-        background: termite::Color::Default,
-        bold: true,
-    },
-    disabled_button: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-};
+pub const THEME: Theme = Theme::new(
+    termite::Style::new(),
+    termite::Style::new(),
+    termite::Style::new()
+        .with_foreground(termite::Color::BrightCyan)
+        .with_bold(true),
+    termite::Style::new(),
+);
 
 /// Each knob takes this many columns, one more than its own width.
 pub const SLOT: u16 = 8;

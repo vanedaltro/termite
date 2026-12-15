@@ -18,11 +18,7 @@ mod bidi;
 
 const HISTORY_LIMIT: usize = 64;
 /// Subdued text for the suffix of a provider completion.
-const COMPLETION_PREVIEW: TextStyle = TextStyle {
-    foreground: Some(crate::Color::Indexed(8)),
-    background: None,
-    bold: None,
-};
+const COMPLETION_PREVIEW: TextStyle = TextStyle::new().with_foreground(crate::Color::Indexed(8));
 const DOCUMENT_LIMIT: usize = 1 << 20;
 pub(crate) const DEFAULT_DOCUMENT_TAB_WIDTH: NonZeroU16 = NonZeroU16::new(4).unwrap();
 
@@ -2149,31 +2145,13 @@ struct EditorViewport {
 
 /// The default paint of preedit cells: a single underline.
 const PREEDIT: PartStyle = PartStyle {
-    style: TextStyle {
-        foreground: None,
-        background: None,
-        bold: None,
-    },
-    attributes: crate::TextAttributeOverrides {
-        dim: None,
-        italic: None,
-        overline: None,
-        underline: Some(crate::Underline::Single),
-        underline_color: None,
-        blink: None,
-        reverse: None,
-        hidden: None,
-        strike: None,
-    },
+    style: TextStyle::new(),
+    attributes: crate::TextAttributeOverrides::NONE.with_underline(crate::Underline::Single),
 };
 
 // The editor uses its own document and caret geometry.
 /// Subdued style for empty template slots when a field has a placeholder.
-const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle {
-    foreground: Some(crate::Color::Indexed(8)),
-    background: None,
-    bold: None,
-};
+const TEMPLATE_PLACEHOLDER: TextStyle = TextStyle::new().with_foreground(crate::Color::Indexed(8));
 
 fn editor_display_glyph(grapheme: &str) -> &str {
     if grapheme == "\t" {
@@ -2467,10 +2445,10 @@ impl Editor {
     /// the next tab stop, and every other cluster (or the mask glyph) is as
     /// wide as the active width profile says.
     fn glyph_width(&self, grapheme: &str, column: usize) -> usize {
-        self.glyph_width_in(&text::active_profile(), grapheme, column)
+        self.glyph_width_in(text::active_profile(), grapheme, column)
     }
 
-    fn glyph_width_in(&self, profile: &text::WidthProfile, grapheme: &str, column: usize) -> usize {
+    fn glyph_width_in(&self, profile: text::WidthProfile, grapheme: &str, column: usize) -> usize {
         if self.expands_tab(grapheme) {
             return self.tab_padding(column);
         }
@@ -2491,7 +2469,7 @@ impl Editor {
         let profile = text::active_profile();
         text.grapheme_indices(true).map(move |(offset, grapheme)| {
             let start = column;
-            let width = self.glyph_width_in(&profile, grapheme, start);
+            let width = self.glyph_width_in(profile, grapheme, start);
             column += width;
             (offset, grapheme, start, width)
         })
@@ -2560,12 +2538,12 @@ fn editor_gutter(gutter: usize, number: Option<usize>) -> String {
 /// Cells of one cluster under the active width profile (a cluster with a
 /// control character is drawn as one U+FFFD cell).
 fn cluster_cells(cluster: &str) -> usize {
-    text::cluster_width(cluster, &text::active_profile())
+    text::cluster_width(cluster, text::active_profile())
 }
 
 /// Cells of a string as the sum of its clusters under the active profile.
 fn text_cells(value: &str) -> usize {
-    text::str_width(value, &text::active_profile())
+    text::str_width(value, text::active_profile())
 }
 
 fn normalize(mode: EditMode, text: &str) -> String {

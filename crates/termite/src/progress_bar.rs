@@ -70,17 +70,7 @@ impl ProgressBarSegment {
     pub const fn new(style: TextStyle) -> Self {
         Self {
             style,
-            attributes: TextAttributeOverrides {
-                dim: None,
-                italic: None,
-                overline: None,
-                underline: None,
-                underline_color: None,
-                blink: None,
-                reverse: None,
-                hidden: None,
-                strike: None,
-            },
+            attributes: TextAttributeOverrides::NONE,
         }
     }
 
@@ -246,14 +236,8 @@ impl Default for ProgressBar {
             total: None,
             phase: 0,
             gradient: Vec::new(),
-            bar: ProgressBarSegment::new(TextStyle {
-                foreground: Some(Color::Cyan),
-                ..TextStyle::default()
-            }),
-            track: ProgressBarSegment::new(TextStyle {
-                foreground: Some(Color::Indexed(240)),
-                ..TextStyle::default()
-            }),
+            bar: ProgressBarSegment::new(TextStyle::new().with_foreground(Color::BrightCyan)),
+            track: ProgressBarSegment::new(TextStyle::new().with_foreground(Color::Indexed(240))),
             show_bar: true,
             show_percentage: true,
             show_eta: true,

@@ -7,10 +7,7 @@ use termite::{InteractionInput, KeySymbol};
 #[test]
 fn rich_text_preserves_clusters_across_style_boundaries_and_wraps_full_glyphs() {
     let text = RichText::new(vec![
-        TextSpan::plain("e").styled(TextStyle {
-            foreground: Some(Color::Cyan),
-            ..TextStyle::default()
-        }),
+        TextSpan::plain("e").styled(TextStyle::new().with_foreground(Color::BrightCyan)),
         TextSpan::plain("\u{301}界!"),
     ]);
     let glyphs = text.layout(2, 3);
@@ -22,7 +19,7 @@ fn rich_text_preserves_clusters_across_style_boundaries_and_wraps_full_glyphs() 
         rows,
         [(0, 0, 1, "e\u{301}"), (1, 0, 2, "界"), (2, 0, 1, "!")]
     );
-    assert_eq!(glyphs[0].style.foreground, Some(Color::Cyan));
+    assert_eq!(glyphs[0].style.foreground, Some(Color::BrightCyan));
 }
 
 #[test]
@@ -63,13 +60,13 @@ fn markdown_heading_uses_wrapped_row_and_visible_link_keeps_target() {
         .submit(Node::rich_text(7, markdown.into_text()))
         .unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "D");
-    assert_eq!(frame.cell(0, 1).unwrap().symbol, "r");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "D");
+    assert_eq!(frame.cell(0, 1).unwrap().symbol(), "r");
     assert_eq!(
         frame.text_target(0, 1),
         Some((7, &TextTarget::Link("https://example.com".into())))
     );
-    assert_eq!(frame.cell(2, 2).unwrap().symbol, "│");
+    assert_eq!(frame.cell(2, 2).unwrap().symbol(), "│");
 }
 
 #[test]
@@ -85,10 +82,10 @@ fn text_wrap_reserves_rows_in_a_column() {
         ))
         .unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "a");
-    assert_eq!(frame.cell(0, 1).unwrap().symbol, "界");
-    assert_eq!(frame.cell(0, 2).unwrap().symbol, "b");
-    assert_eq!(frame.cell(0, 3).unwrap().symbol, "o");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "a");
+    assert_eq!(frame.cell(0, 1).unwrap().symbol(), "界");
+    assert_eq!(frame.cell(0, 2).unwrap().symbol(), "b");
+    assert_eq!(frame.cell(0, 3).unwrap().symbol(), "o");
 }
 
 #[test]

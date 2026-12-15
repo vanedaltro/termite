@@ -134,7 +134,7 @@ fn write_log_with_takes_every_option() {
     session.write_log_with(1, "ready", options).unwrap();
     let frame: RenderedFrame = session.draw().unwrap();
     let row: String = (0..5)
-        .map(|x| frame.cell(x, 0).unwrap().symbol.clone())
+        .map(|x| frame.cell(x, 0).unwrap().symbol().to_owned())
         .collect();
     assert_eq!(row, "ready");
 }

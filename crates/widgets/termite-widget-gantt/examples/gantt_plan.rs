@@ -18,28 +18,14 @@ use termite::{Event, InteractionInput, Key, KeySymbol, Node, Session, Size, Them
 use termite_widget_gantt::{Gantt, Task};
 
 /// Plain text in the terminal's own colors, as immediate-mode strings draw it.
-pub const THEME: Theme = Theme {
-    text: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-    button: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-    focused_button: termite::Style {
-        foreground: termite::Color::Cyan,
-        background: termite::Color::Default,
-        bold: true,
-    },
-    disabled_button: termite::Style {
-        foreground: termite::Color::Default,
-        background: termite::Color::Default,
-        bold: false,
-    },
-};
+pub const THEME: Theme = Theme::new(
+    termite::Style::new(),
+    termite::Style::new(),
+    termite::Style::new()
+        .with_foreground(termite::Color::BrightCyan)
+        .with_bold(true),
+    termite::Style::new(),
+);
 
 const ROOT: Key = 1;
 const TITLE: Key = 2;

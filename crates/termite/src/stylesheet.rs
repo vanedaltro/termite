@@ -1215,7 +1215,7 @@ fn contrast_color(color: Color) -> Option<Color> {
     let [red, green, blue] = color.rgb()?;
     let brightness = 299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue);
     Some(if brightness < 127_500 {
-        Color::White
+        Color::BrightWhite
     } else {
         Color::Rgb(0, 0, 0)
     })
@@ -1276,9 +1276,10 @@ struct TextFlags {
 impl TextFlags {
     const NONE: Self = Self {
         bold: Some(false),
-        attributes: TextAttributeOverrides {
-            underline_color: None,
-            ..TextAttributeOverrides::CLEAR
+        attributes: {
+            let mut value = TextAttributeOverrides::CLEAR;
+            value.underline_color = None;
+            value
         },
     };
 
@@ -1345,7 +1346,7 @@ impl PaintStyle {
             && self.foreground.color == Color::Default
             && !self.foreground.automatic
         {
-            self.foreground.color = Color::White;
+            self.foreground.color = Color::BrightWhite;
         }
         self.foreground.opacity =
             ((u16::from(self.foreground.opacity) * u16::from(opacity) + 127) / 255) as u8;
@@ -1373,11 +1374,10 @@ impl PaintStyle {
         } else {
             background
         };
-        Style {
-            foreground: self.foreground.composite(contrast_background),
-            background,
-            bold: self.bold,
-        }
+        Style::new()
+            .with_foreground(self.foreground.composite(contrast_background))
+            .with_background(background)
+            .with_bold(self.bold)
     }
 }
 
@@ -1469,12 +1469,11 @@ impl LineEdge {
         if flip {
             std::mem::swap(&mut foreground, &mut background);
         }
-        Style {
-            foreground,
-            background,
-            bold: false,
-        }
-        .into()
+        Style::new()
+            .with_foreground(foreground)
+            .with_background(background)
+            .with_bold(false)
+            .into()
     }
 }
 
@@ -2221,10 +2220,12 @@ impl Styles {
             (foreground.is_some() || background.is_some() || flags.is_some()).then(|| {
                 let flags = flags.unwrap_or_default();
                 crate::parts::PartStyle {
-                    style: crate::TextStyle {
-                        foreground,
-                        background,
-                        bold: flags.bold,
+                    style: {
+                        let mut value = crate::TextStyle::new();
+                        value.foreground = foreground;
+                        value.background = background;
+                        value.bold = flags.bold;
+                        value
                     },
                     attributes: flags.attributes,
                 }
@@ -2649,9 +2650,9 @@ impl Styles {
         };
         Some(ResolvedTextFlow {
             line_pad,
-            flow: TextFlow {
-                align,
-                overflow: match text_overflow {
+            flow: TextFlow::new()
+                .with_align(align)
+                .with_overflow(match text_overflow {
                     Some((_, Value::Overflow(overflow))) => *overflow,
                     _ if line_pad > 0
                         || matches!(
@@ -2662,8 +2663,8 @@ impl Styles {
                         TextOverflow::Wrap
                     }
                     _ => overflow,
-                },
-                word_wrap: match text_wrap {
+                })
+                .with_word_wrap(match text_wrap {
                     Some((_, Value::WordWrap(wrap))) => *wrap,
                     Some((_, Value::UnicodeWrap)) => true,
                     _ if line_pad > 0 => true,
@@ -2672,13 +2673,12 @@ impl Styles {
                             && overflow == TextOverflow::Wrap
                     }
                     Some(_) => false,
-                },
-                line_breaks: if matches!(text_wrap, Some((_, Value::UnicodeWrap))) {
+                })
+                .with_line_breaks(if matches!(text_wrap, Some((_, Value::UnicodeWrap))) {
                     crate::text::LineBreaks::Unicode
                 } else {
                     crate::text::LineBreaks::Spaces
-                },
-            },
+                }),
         })
     }
 
@@ -3059,16 +3059,14 @@ impl Styles {
         theme: crate::Theme,
     ) -> PaintStyle {
         let default = match (self.token("foreground"), self.token("panel")) {
-            (Some(foreground), Some(panel)) => Style {
-                foreground: foreground.color,
-                background: panel.color,
-                bold: false,
-            },
-            _ => Style {
-                foreground: Color::Indexed(0),
-                background: Color::White,
-                bold: theme.text.bold,
-            },
+            (Some(foreground), Some(panel)) => Style::new()
+                .with_foreground(foreground.color)
+                .with_background(panel.color)
+                .with_bold(false),
+            _ => Style::new()
+                .with_foreground(Color::Indexed(0))
+                .with_background(Color::BrightWhite)
+                .with_bold(theme.text.bold),
         };
         let winners = self.winners_matching(self.rules.iter().enumerate(), |selector| {
             selector.rest.is_empty() && selector.first.matches_surface("tooltip", context)
@@ -3456,11 +3454,9 @@ impl Styles {
     }
 
     pub(crate) fn quantize(&self, style: Style) -> Style {
-        Style {
-            foreground: self.project(style.foreground),
-            background: self.project(style.background),
-            ..style
-        }
+        style
+            .with_foreground(self.project(style.foreground))
+            .with_background(self.project(style.background))
     }
 
     /// A resolved theme or stylesheet color token.
@@ -4872,8 +4868,8 @@ fn parse_color_with_opacity(value: &str, allow_auto: bool, percentage: f64) -> O
     let value = value.to_ascii_lowercase();
     let color = match value.as_str() {
         "default" | "ansi_default" => Color::Default,
-        "white" => Color::White,
-        "cyan" => Color::Cyan,
+        "white" => Color::BrightWhite,
+        "cyan" => Color::BrightCyan,
         value if value.starts_with("ansi_") => parse_ansi_color(&value[5..])?,
         value if value.starts_with("indexed(") => {
             let index = value[8..].strip_suffix(')')?.trim().parse().ok()?;
@@ -4931,5 +4927,5 @@ fn parse_ansi_color(name: &str) -> Option<Color> {
 /// Whether a fill or hatch glyph is one printable cluster of one cell under
 /// the active width profile (checked when the stylesheet is applied).
 fn narrow_glyph(glyph: &str) -> bool {
-    crate::text::is_narrow_symbol(glyph, &crate::text::active_profile())
+    crate::text::is_narrow_symbol(glyph, crate::text::active_profile())
 }

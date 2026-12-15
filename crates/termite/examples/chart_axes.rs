@@ -29,10 +29,7 @@ const DAY: f64 = 86_400.0;
 const SAMPLES: usize = 97;
 
 fn color(rgb: u32) -> TextStyle {
-    TextStyle {
-        foreground: Some(Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8))
 }
 
 fn samples(value: impl Fn(f64) -> f64) -> Vec<(f64, f64)> {

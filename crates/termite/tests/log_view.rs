@@ -32,11 +32,9 @@ fn eviction_preserves_the_remaining_visible_history_while_tail_following_is_paus
 #[test]
 fn structured_values_show_escaped_keys_and_do_not_color_string_values() {
     let text = LogView::display_value(&json!({"a\"b": [": value", 2]}));
-    assert!(
-        text.spans
-            .iter()
-            .any(|span| span.text.contains("a\\\"b") && span.style.foreground == Some(Color::Cyan))
-    );
+    assert!(text.spans.iter().any(
+        |span| span.text.contains("a\\\"b") && span.style.foreground == Some(Color::BrightCyan)
+    ));
     assert!(
         text.spans
             .iter()
@@ -50,10 +48,7 @@ fn a_log_window_preserves_styles_after_large_multiline_entries() {
     log.append_plain("old\n".repeat(70_000));
     log.append(vec![
         TextSpan::plain("left\r"),
-        TextSpan::plain("\nright").styled(TextStyle {
-            foreground: Some(Color::Cyan),
-            ..TextStyle::default()
-        }),
+        TextSpan::plain("\nright").styled(TextStyle::new().with_foreground(Color::BrightCyan)),
     ]);
     assert_eq!(rows(&log), ["left", "right"]);
     assert!(log.offset(2).1 > usize::from(u16::MAX));
@@ -69,7 +64,7 @@ fn a_log_window_preserves_styles_after_large_multiline_entries() {
     assert!(
         glyphs
             .iter()
-            .all(|glyph| glyph.style.foreground == Some(Color::Cyan))
+            .all(|glyph| glyph.style.foreground == Some(Color::BrightCyan))
     );
 
     log.scroll_to(4, 0, 2);
@@ -97,16 +92,13 @@ fn line_retention_handles_crlf_across_spans_and_keeps_empty_rows() {
     let mut log = LogView::new(2, true).with_max_lines(Some(2));
     log.append(vec![
         TextSpan::plain("oversized\r"),
-        TextSpan::plain("\n界\n").styled(TextStyle {
-            foreground: Some(Color::Cyan),
-            ..TextStyle::default()
-        }),
+        TextSpan::plain("\n界\n").styled(TextStyle::new().with_foreground(Color::BrightCyan)),
     ]);
     assert_eq!(rows(&log), ["界", ""]);
     assert_eq!(log.len(), 1);
     assert_eq!(
         log.display(2).layout(30, 2)[0].style.foreground,
-        Some(Color::Cyan)
+        Some(Color::BrightCyan)
     );
     log.append_plain("next");
     assert_eq!(rows(&log), ["", "next"]);
@@ -129,8 +121,8 @@ fn malformed_markup_leaves_log_history_intact() {
     ));
     let frame = session.draw().unwrap();
     let first = frame.cell(0, 0).unwrap();
-    assert_eq!(first.symbol, "k");
-    assert!(first.style.bold);
+    assert_eq!(first.symbol(), "k");
+    assert!(first.style().bold);
 }
 
 #[test]
@@ -155,8 +147,8 @@ fn an_invalid_highlight_rule_leaves_the_existing_rules_and_history_mounted() {
     let frame = session.draw().unwrap();
     for row in [0, 1] {
         let cell = frame.cell(0, row).unwrap();
-        assert_eq!(cell.symbol, "O");
-        assert_eq!(cell.style.foreground, Color::Cyan);
+        assert_eq!(cell.symbol(), "O");
+        assert_eq!(cell.style().foreground, Color::BrightCyan);
     }
 }
 

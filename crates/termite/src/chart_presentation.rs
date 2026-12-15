@@ -1291,11 +1291,7 @@ pub(crate) fn text_width(text: &AttributedRichText) -> u16 {
 }
 
 fn overlay(base: TextStyle, top: TextStyle) -> TextStyle {
-    TextStyle {
-        foreground: top.foreground.or(base.foreground),
-        background: top.background.or(base.background),
-        bold: top.bold.or(base.bold),
-    }
+    top.over(base)
 }
 
 #[derive(Clone)]

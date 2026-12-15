@@ -31,11 +31,12 @@ fn greeting(text: &str) -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Hi").with_style(Style {
-                foreground: Color::Rgb(0x67, 0xe8, 0xc0),
-                background: Color::Default,
-                bold: true,
-            }),
+            Node::label(2, "Hi").with_style(
+                Style::new()
+                    .with_foreground(Color::Rgb(0x67, 0xe8, 0xc0))
+                    .with_background(Color::Default)
+                    .with_bold(true),
+            ),
             Node::label(3, text),
         ],
     )
@@ -189,10 +190,9 @@ fn the_assertion_panics_with_the_diff() {
 #[test]
 fn style_only_changes_name_the_old_and_new_styles() {
     let mut red = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
-    red.submit(Node::label(1, "ok").with_style(Style {
-        foreground: Color::Rgb(255, 0, 0),
-        ..Style::default()
-    }))
+    red.submit(
+        Node::label(1, "ok").with_style(Style::new().with_foreground(Color::Rgb(255, 0, 0))),
+    )
     .unwrap();
     let mut plain = Session::headless(Size::new(4, 1), Theme::default()).unwrap();
     plain.submit(Node::label(1, "ok")).unwrap();

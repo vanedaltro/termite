@@ -435,7 +435,7 @@ pub(crate) fn audit_frame(
             let Some(cell) = frame.cell(column, row) else {
                 continue;
             };
-            if cell.width == 0 {
+            if cell.width() == 0 {
                 continue;
             }
             let attributes = frame.text_attributes(column, row).unwrap_or_default();
@@ -443,7 +443,7 @@ pub(crate) fn audit_frame(
                 mut foreground,
                 mut background,
                 ..
-            } = cell.style;
+            } = cell.style();
             if attributes.reverse {
                 std::mem::swap(&mut foreground, &mut background);
             }
@@ -451,7 +451,7 @@ pub(crate) fn audit_frame(
             let exempt = attributes.hidden
                 || attributes.dim
                 || key.is_some_and(|key| *skipped.entry(key).or_insert_with(|| skip(key)));
-            let blank = cell.symbol.trim().is_empty();
+            let blank = cell.symbol().trim().is_empty();
             if exempt {
                 finish(run.take(), row, &mut audit);
                 continue;
@@ -459,8 +459,8 @@ pub(crate) fn audit_frame(
             let colors = (foreground, background);
             match &mut run {
                 Some(current) if current.key == key && (current.colors == colors || blank) => {
-                    current.text.push_str(&cell.symbol);
-                    current.end = column + cell.width;
+                    current.text.push_str(cell.symbol());
+                    current.end = column + cell.width();
                 }
                 _ if blank => {
                     // Spaces end a run of other colours but start none.
@@ -472,8 +472,8 @@ pub(crate) fn audit_frame(
                         key,
                         colors,
                         start: column,
-                        end: column + cell.width,
-                        text: cell.symbol.clone(),
+                        end: column + cell.width(),
+                        text: cell.symbol().to_owned(),
                     });
                 }
             }
@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn terminal_palette_colors_are_unknown() {
         assert_eq!(known_rgb(Color::Default), None);
-        assert_eq!(known_rgb(Color::White), None);
+        assert_eq!(known_rgb(Color::BrightWhite), None);
         assert_eq!(known_rgb(Color::Indexed(9)), None);
         assert_eq!(known_rgb(Color::Indexed(16)), Some([0, 0, 0]));
         assert_eq!(known_rgb(Color::Indexed(231)), Some([255, 255, 255]));

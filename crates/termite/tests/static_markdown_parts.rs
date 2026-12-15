@@ -25,16 +25,16 @@ fn mount(columns: u16, rows: u16, source: &str) -> Session {
 
 fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
-        .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
+        .map(|x| frame.cell(x, y).unwrap().symbol().to_string())
         .collect()
 }
 
 fn foreground(frame: &RenderedFrame, x: u16, y: u16) -> Color {
-    frame.cell(x, y).unwrap().style.foreground
+    frame.cell(x, y).unwrap().style().foreground
 }
 
 fn background(frame: &RenderedFrame, x: u16, y: u16) -> Color {
-    frame.cell(x, y).unwrap().style.background
+    frame.cell(x, y).unwrap().style().background
 }
 
 fn pointer(session: &mut Session, column: u16, row: u16) {
@@ -74,13 +74,13 @@ fn each_inline_and_table_region_takes_its_part() {
     assert_eq!(foreground(&styled, 0, 0), Color::Rgb(255, 0, 0));
     assert!(emphasis.italic);
     assert_eq!(foreground(&styled, 3, 0), Color::Rgb(0, 0, 255));
-    assert!(styled.cell(3, 0).unwrap().style.bold);
+    assert!(styled.cell(3, 0).unwrap().style().bold);
     assert_eq!(background(&styled, 6, 0), Color::Rgb(255, 255, 0));
     assert_eq!(foreground(&styled, 6, 0), foreground(&plain, 6, 0));
     assert!(plain.text_attributes(9, 0).unwrap().strike);
     assert!(!styled.text_attributes(9, 0).unwrap().strike);
     assert_eq!(foreground(&styled, 0, 1), Color::Rgb(0, 255, 0));
-    assert!(styled.cell(0, 1).unwrap().style.bold);
+    assert!(styled.cell(0, 1).unwrap().style().bold);
     assert_eq!(foreground(&styled, 2, 1), Color::Rgb(255, 0, 255));
     assert_eq!(foreground(&styled, 2, 2), Color::Rgb(255, 0, 255));
     // Body cells and plain spaces belong to no region.

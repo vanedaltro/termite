@@ -169,11 +169,12 @@ unsafe fn build_node(node: &TermiteNode, children: &mut Vec<Node>) -> Fallible<N
         if node.style.bold > 1 {
             return Err(INVALID_ARGUMENT);
         }
-        result = result.with_style(Style {
-            foreground: decode_color(node.style.foreground)?,
-            background: decode_color(node.style.background)?,
-            bold: node.style.bold == 1,
-        });
+        result = result.with_style(
+            Style::new()
+                .with_foreground(decode_color(node.style.foreground)?)
+                .with_background(decode_color(node.style.background)?)
+                .with_bold(node.style.bold == 1),
+        );
     }
     Ok(result)
 }
@@ -181,8 +182,8 @@ unsafe fn build_node(node: &TermiteNode, children: &mut Vec<Node>) -> Fallible<N
 fn decode_color(value: u32) -> Fallible<Color> {
     match value {
         0 => Ok(Color::Default),
-        1 => Ok(Color::White),
-        2 => Ok(Color::Cyan),
+        1 => Ok(Color::BrightWhite),
+        2 => Ok(Color::BrightCyan),
         0x100..=0x1ff => Ok(Color::Indexed(value as u8)),
         0x01000000..=0x01ffffff => Ok(Color::Rgb(
             (value >> 16) as u8,

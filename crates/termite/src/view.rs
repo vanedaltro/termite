@@ -37,7 +37,7 @@ pub type ActionId = u64;
 /// let mut session = Session::headless(Size::new(20, 2), Theme::default())?;
 /// session.submit(view)?;
 /// let frame = session.draw()?;
-/// assert_eq!(frame.cell(0, 0).unwrap().symbol, "C");
+/// assert_eq!(frame.cell(0, 0).unwrap().symbol(), "C");
 /// # Ok(())
 /// # }
 /// ```
@@ -275,7 +275,7 @@ impl Node {
     /// use termite::{Node, RichText, TextSpan, TextStyle};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let bold = TextStyle { bold: Some(true), ..TextStyle::default() };
+    /// let bold = TextStyle::new().with_bold(true);
     /// let text = RichText::new(vec![TextSpan::plain("Status: "), TextSpan::plain("ok").styled(bold)]);
     /// let node = Node::rich_text(1, text);
     /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;
@@ -294,7 +294,7 @@ impl Node {
     /// use termite::{AttributedRichText, AttributedTextSpan, Node, TextAttributeOverrides, TextSpan};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let italic = TextAttributeOverrides { italic: Some(true), ..TextAttributeOverrides::default() };
+    /// let italic = TextAttributeOverrides::NONE.with_italic(true);
     /// let text = AttributedRichText::new(vec![AttributedTextSpan {
     ///     span: TextSpan::plain("emphasis"),
     ///     attributes: italic,
@@ -527,7 +527,7 @@ impl Node {
     /// use termite::{ChromeTextStyle, HeaderOptions, HeaderTitleStyles, Node, TextStyle};
     ///
     /// # fn main() -> Result<(), termite::Error> {
-    /// let bold = ChromeTextStyle::new(TextStyle { bold: Some(true), ..TextStyle::default() });
+    /// let bold = ChromeTextStyle::new(TextStyle::new().with_bold(true));
     /// let styles = HeaderTitleStyles { title: bold, ..HeaderTitleStyles::default() };
     /// let node = Node::header(1, HeaderOptions::default()).with_header_title_styles(styles);
     /// # let mut session = termite::Session::headless(termite::Size::new(40, 12), termite::Theme::default())?;

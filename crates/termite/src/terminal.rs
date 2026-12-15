@@ -797,14 +797,14 @@ impl LiveTerminal {
         let mut linked_cells = Vec::new();
         let mut run: Option<(u16, u16, AttributedStyle, Option<&str>)> = None;
         for ((row, column), target) in cells {
-            let Some(cell) = frame.cell(column, row).filter(|cell| cell.width > 0) else {
+            let Some(cell) = frame.cell(column, row).filter(|cell| cell.width() > 0) else {
                 continue;
             };
-            if row >= area.height || cell.width > area.width.saturating_sub(column) {
+            if row >= area.height || cell.width() > area.width.saturating_sub(column) {
                 continue;
             }
             let style = AttributedStyle {
-                style: cell.style,
+                style: cell.style(),
                 attributes: frame
                     .text_attributes(column, row)
                     .expect("visible frame cell"),
@@ -822,17 +822,17 @@ impl LiveTerminal {
             if target.is_some() {
                 linked_cells.push((column, row));
             }
-            if resync && crate::backend_output::uncertain_width(&cell.symbol) {
+            if resync && crate::backend_output::uncertain_width(cell.symbol()) {
                 crate::backend_output::write_resynchronised(
                     &mut output,
-                    &cell.symbol,
+                    cell.symbol(),
                     area.x as u16 + column,
-                    cell.width,
+                    cell.width(),
                 )?;
             } else {
-                output.extend_from_slice(cell.symbol.as_bytes());
+                output.extend_from_slice(cell.symbol().as_bytes());
             }
-            run = Some((row, column + cell.width, style, target));
+            run = Some((row, column + cell.width(), style, target));
         }
         if !output.is_empty() {
             if run.is_some_and(|(_, _, _, active)| active.is_some()) {
@@ -1138,10 +1138,25 @@ fn leave_screen() -> io::Result<()> {
 pub(crate) fn terminal_color(color: crate::Color) -> TerminalColor {
     match color {
         crate::Color::Default => TerminalColor::Reset,
-        crate::Color::White => TerminalColor::White,
-        crate::Color::Cyan => TerminalColor::Cyan,
+        crate::Color::Black => TerminalColor::Black,
+        crate::Color::Red => TerminalColor::DarkRed,
+        crate::Color::Green => TerminalColor::DarkGreen,
+        crate::Color::Yellow => TerminalColor::DarkYellow,
+        crate::Color::Blue => TerminalColor::DarkBlue,
+        crate::Color::Magenta => TerminalColor::DarkMagenta,
+        crate::Color::Cyan => TerminalColor::DarkCyan,
+        crate::Color::White => TerminalColor::Grey,
+        crate::Color::BrightBlack => TerminalColor::DarkGrey,
+        crate::Color::BrightRed => TerminalColor::Red,
+        crate::Color::BrightGreen => TerminalColor::Green,
+        crate::Color::BrightYellow => TerminalColor::Yellow,
+        crate::Color::BrightBlue => TerminalColor::Blue,
+        crate::Color::BrightMagenta => TerminalColor::Magenta,
+        crate::Color::BrightCyan => TerminalColor::Cyan,
+        crate::Color::BrightWhite => TerminalColor::White,
         crate::Color::Indexed(value) => TerminalColor::AnsiValue(value),
         crate::Color::Rgb(r, g, b) => TerminalColor::Rgb { r, g, b },
+        _ => TerminalColor::Reset,
     }
 }
 

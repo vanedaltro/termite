@@ -21,47 +21,24 @@ termite_render::Size
 # termite-render style, text and render types: #[non_exhaustive] and builders
 # land in 0.7 with the opaque Cell (API-02, decision D-8).
 termite_render::bidi::TextDirection
-termite_render::bidi::Bidi
 termite_render::text::AmbiguousWidth
 termite_render::text::ClassWidth
-termite_render::text::ClusterClass
 termite_render::text::WidthBase
 termite_render::text::WidthProfile
-termite_render::BigTextFont
-termite_render::Blink
-termite_render::ClockFormatError
-termite_render::Color
 termite_render::ImageAlign
-termite_render::ImageCellMode
 termite_render::ImageFit
-termite_render::ProgressKind
 termite_render::SparklineDirection
-termite_render::SparklineSummary
 termite_render::TextAlign
-termite_render::TextOverflow
-termite_render::TextTarget
-termite_render::Underline
-termite_render::WallTimeError
 termite_render::AttributedStyle
 termite_render::AttributedTextSpan
-termite_render::BigText
-termite_render::Cell
 termite_render::FitRect
 termite_render::ImageCell
-termite_render::ImageLayout
 termite_render::LineGauge
 termite_render::LineGaugeSegment
-termite_render::Progress
-termite_render::RichText
 termite_render::Sparkline
 termite_render::SparklineSample
-termite_render::Style
-termite_render::TextAttributeOverrides
-termite_render::TextAttributes
-termite_render::TextFlow
 termite_render::TextGlyph
 termite_render::TextSpan
-termite_render::TextStyle
 
 # Inspector records: unstable, outside the stability promise (decision D-10).
 termite::devtools::FramePass
@@ -329,7 +306,6 @@ termite::TextSelection
 termite::TextSelectionPoint
 termite::TextWidth
 termite::TextWidthState
-termite::Theme
 termite::ThemePalette
 termite::ThemeState
 termite::TimerTick

@@ -41,19 +41,11 @@ pub(crate) fn indicator_text(now: Duration, reduced_motion: bool) -> RichText {
         let mut spans = Vec::new();
         for dot in 0..DOTS {
             let style = match (head + DOTS - dot) % DOTS {
-                0 => TextStyle {
-                    foreground: Some(Color::Cyan),
-                    bold: Some(true),
-                    ..TextStyle::default()
-                },
-                1 => TextStyle {
-                    foreground: Some(Color::Cyan),
-                    ..TextStyle::default()
-                },
-                _ => TextStyle {
-                    foreground: Some(Color::Indexed(8)),
-                    ..TextStyle::default()
-                },
+                0 => TextStyle::new()
+                    .with_foreground(Color::BrightCyan)
+                    .with_bold(true),
+                1 => TextStyle::new().with_foreground(Color::BrightCyan),
+                _ => TextStyle::new().with_foreground(Color::Indexed(8)),
             };
             if dot > 0 {
                 spans.push(TextSpan::plain(" "));
@@ -62,12 +54,9 @@ pub(crate) fn indicator_text(now: Duration, reduced_motion: bool) -> RichText {
         }
         spans
     };
-    RichText {
-        spans,
-        overflow: crate::TextOverflow::Clip,
-        rows: Some(1),
-        ..RichText::default()
-    }
+    RichText::new(spans)
+        .with_overflow(crate::TextOverflow::Clip)
+        .with_rows(Some(1))
 }
 
 /// Reject a custom cover that could take input or nest loading state.

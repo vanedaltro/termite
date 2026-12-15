@@ -34,7 +34,7 @@ fn foreground(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .foreground
 }
 
@@ -107,7 +107,7 @@ mod feature_free {
             error,
             DocumentError::Runtime(Error::UnsupportedOperation(_))
         ));
-        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "p");
+        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "p");
     }
 }
 
@@ -402,8 +402,8 @@ mod enabled {
         for row in [0, 1] {
             let marker = frame.cell(0, row).unwrap();
             let text = frame.cell(2, row).unwrap();
-            assert_eq!((marker.symbol.as_str(), text.symbol.as_str()), ("#", "T"));
-            assert!(marker.style.bold && text.style.bold, "row {row}");
+            assert_eq!((marker.symbol(), text.symbol()), ("#", "T"));
+            assert!(marker.style().bold && text.style().bold, "row {row}");
         }
     }
 
@@ -433,7 +433,7 @@ mod enabled {
         )
         .unwrap();
         assert_eq!(foreground(&mut session, 0, 0), Color::Indexed(3));
-        assert_eq!(foreground(&mut session, 7, 0), Color::White);
+        assert_eq!(foreground(&mut session, 7, 0), Color::BrightWhite);
         // Replacing the grammar recompiles its profiles' queries first.
         session
             .register_syntax_grammar("pwsh", tree_sitter_powershell::LANGUAGE)
@@ -480,6 +480,6 @@ mod enabled {
         )
         .unwrap();
         assert_eq!(foreground(&mut session, 0, 0), Color::Indexed(4));
-        assert_eq!(foreground(&mut session, 1, 0), Color::White);
+        assert_eq!(foreground(&mut session, 1, 0), Color::BrightWhite);
     }
 }

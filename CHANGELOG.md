@@ -10,6 +10,52 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ### Changed
 
+- **`Color::White` and `Color::Cyan` changed meaning (Rust, D-7).** `Color`
+  now names all sixteen ANSI palette entries with the standard numbering,
+  `Color::Black` (0) to `Color::BrightWhite` (15), and is
+  `#[non_exhaustive]`. **`Color::White` is now ANSI 7 (usually light grey)
+  and `Color::Cyan` is ANSI 6**; in 0.6 they meant palette entries 15 and
+  14. Code that relied on the old meaning compiles unchanged but draws a
+  dimmer color: rename `Color::White` to `Color::BrightWhite` and
+  `Color::Cyan` to `Color::BrightCyan` to keep the 0.6 output. Termite's
+  own defaults (the default theme, focus, progress and gauge accents) use
+  the bright names, so their output is unchanged. `Color::ansi(index)` and
+  `Color::ansi_index()` convert between the names and palette entries. A
+  `match` on `Color` needs a wildcard arm. The scene protocol keeps color
+  codes 1 and 2 for `BrightWhite` and `BrightCyan`; the other named colors
+  travel as their palette index (`0x100 | index`).
+- `termite-render` types that may grow are `#[non_exhaustive]` (API-02,
+  D-8), with constructors and `with_*` setters in place of struct
+  literals:
+  - structs: `Style` (`Style::new`), `TextStyle` (`TextStyle::new`),
+    `TextAttributes` (`TextAttributes::NONE`), `TextAttributeOverrides`
+    (`TextAttributeOverrides::NONE`), `TextFlow` (`TextFlow::new`),
+    `RichText` (`RichText::new`, `RichText::plain` and the new
+    `with_align`, `with_overflow`, `with_scroll_x`, `with_scroll_y` and
+    `with_rows`), `Progress` (`Progress::new`), `BigText`, `ImageLayout`
+    (`ImageLayout::new`) and `Bidi` (`with_reorder`, `with_direction`).
+    The fields stay public for reading and assignment.
+    `TextStyle::over` and `TextAttributeOverrides::over` lay one set of
+    overrides over another;
+  - enums: `Color`, `Underline`, `Blink`, `ClusterClass`, `ImageCellMode`,
+    `ProgressKind`, `BigTextFont`, `SparklineSummary`, `TextTarget`,
+    `TextOverflow`, `WallTimeError` and `ClockFormatError`.
+
+  Migration: `TextStyle { foreground: Some(color), ..TextStyle::default() }`
+  becomes `TextStyle::new().with_foreground(color)`, and
+  `Style { foreground, background, bold }` becomes
+  `Style::new().with_foreground(foreground).with_background(background).with_bold(bold)`.
+- `Cell` fields are private (API-02, D-8). Read a cell with `symbol()`,
+  `style()` and `width()`, build one with `Cell::new(symbol, style, width)`
+  and change one with `set_symbol`, `set_style` and `style_mut`.
+- `termite::Theme` is opaque (API-18, D-6): its fields are private. Build
+  it with `Theme::new(text, button, focused_button, disabled_button)`,
+  `Theme::default()` or `Theme::built_in(name)` and the `with_*` setters,
+  and read it with `text()`, `button()`, `focused_button()` and
+  `disabled_button()`.
+- `text::cluster_width`, `text::str_width`, `text::is_narrow_symbol` and
+  `text::is_narrow_char` take `WidthProfile` by value (API-33):
+  `str_width(text, &profile)` becomes `str_width(text, profile)`.
 - The `serde` and `serde_json` requirements of the Rust crates now start at
   `serde` 1.0.220 and `serde_json` 1.0.145, releases Termite is verified to
   build with, instead of `1`. A new CI job builds `termite-tui` and
@@ -96,6 +142,10 @@ operations, so clients built against an older 1.x ABI keep working.
     `Session::register_syntax_grammar` with the grammar's
     `SyntaxLanguageFn` (its `LANGUAGE` constant).
   - `ImmediateTerminal::next_event(timeout)`: use `poll_event(timeout)`.
+- The deprecated root `termite_render::rendered_graphemes` (use
+  `text::rendered_clusters(text, profile, text::TAB_STOP)`) and the root
+  `termite_render::display_symbol` (use `text::display_symbol`), and the
+  deprecated `termite_render::bidi::Direction` alias (use `TextDirection`).
 - The `legacy` wire value of `radio_mode` and `value_policy`, deprecated in
   0.6. Use `commit_on_move` and `sticky`.
 - The scene protocol rejects every request key it does not define (API-05,

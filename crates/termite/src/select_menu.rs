@@ -10,11 +10,9 @@ use crate::{
 
 /// Default paint of the highlighted suggestion menu row, matching the
 /// highlighted option of a floating select.
-const MENU_HIGHLIGHT: TextStyle = TextStyle {
-    foreground: Some(Color::Cyan),
-    background: None,
-    bold: Some(true),
-};
+const MENU_HIGHLIGHT: TextStyle = TextStyle::new()
+    .with_foreground(Color::BrightCyan)
+    .with_bold(true);
 
 impl Session {
     /// The open floating select owned by the focused component, if any.

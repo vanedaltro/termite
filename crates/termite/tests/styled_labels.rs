@@ -184,8 +184,8 @@ fn rust_button_label_reports_inline_and_enclosing_actions() {
     };
     session.submit(view(true)).unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "界");
-    assert_eq!(frame.cell(3, 0).unwrap().symbol, "O");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "界");
+    assert_eq!(frame.cell(3, 0).unwrap().symbol(), "O");
     assert_eq!(click(&mut session, 1, 0), Event::Action(7));
     let event = session.poll_widget().unwrap().unwrap();
     assert_eq!(

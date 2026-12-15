@@ -31,8 +31,8 @@ fn region(frame: &RenderedFrame, key: Key) -> Region {
             let (column, row) = (column as u16, row as u16);
             let cell = frame.cell(column, row).unwrap();
             cells.push((
-                cell.symbol.clone(),
-                cell.style,
+                cell.symbol().to_owned(),
+                cell.style(),
                 frame.text_attributes(column, row),
             ));
         }

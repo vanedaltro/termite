@@ -33,8 +33,8 @@ fn picture(frame: &RenderedFrame) -> Picture {
         .map(|(column, row)| {
             let cell = frame.cell(column, row).unwrap();
             (
-                cell.symbol.clone(),
-                cell.style,
+                cell.symbol().to_owned(),
+                cell.style(),
                 frame.text_attributes(column, row),
             )
         })

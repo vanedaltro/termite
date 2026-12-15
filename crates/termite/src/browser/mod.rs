@@ -399,6 +399,7 @@ impl BrowserAttributes {
                 Underline::None => "none",
                 Underline::Single => "single",
                 Underline::Double => "double",
+                _ => "single",
             },
             underline_color: (attr.underline_color != Color::Default)
                 .then(|| crate::authoring::css_color(attr.underline_color, true)),
@@ -406,6 +407,7 @@ impl BrowserAttributes {
                 Blink::None => "none",
                 Blink::Slow => "slow",
                 Blink::Rapid => "rapid",
+                _ => "slow",
             },
         })
     }
@@ -426,11 +428,11 @@ impl ClientState {
                 .iter()
                 .enumerate()
                 .map(|(index, cell)| BrowserCell {
-                    symbol: &cell.symbol,
-                    width: cell.width,
-                    foreground: crate::authoring::css_color(cell.style.foreground, true),
-                    background: crate::authoring::css_color(cell.style.background, false),
-                    bold: cell.style.bold,
+                    symbol: cell.symbol(),
+                    width: cell.width(),
+                    foreground: crate::authoring::css_color(cell.style().foreground, true),
+                    background: crate::authoring::css_color(cell.style().background, false),
+                    bold: cell.style().bold,
                     attributes: BrowserAttributes::from_cell(
                         frame
                             .text_attributes((index % columns) as u16, (index / columns) as u16)

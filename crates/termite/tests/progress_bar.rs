@@ -9,7 +9,7 @@ fn row(frame: &RenderedFrame, row: u16) -> String {
     let columns = usize::from(frame.size().columns);
     frame.cells()[usize::from(row) * columns..][..columns]
         .iter()
-        .map(|cell| cell.symbol.as_str())
+        .map(|cell| cell.symbol())
         .collect()
 }
 
@@ -20,14 +20,8 @@ fn red_to_blue() -> Vec<GradientStop> {
 #[test]
 fn rust_builders_render_the_gradient_track_and_status_slots() {
     let mut session = Session::headless(Size::new(24, 2), Theme::default()).unwrap();
-    let green = ProgressBarSegment::new(TextStyle {
-        foreground: Some(Color::Rgb(0, 255, 0)),
-        ..TextStyle::default()
-    });
-    let mut track = ProgressBarSegment::new(TextStyle {
-        foreground: Some(Color::Indexed(3)),
-        ..TextStyle::default()
-    });
+    let green = ProgressBarSegment::new(TextStyle::new().with_foreground(Color::Rgb(0, 255, 0)));
+    let mut track = ProgressBarSegment::new(TextStyle::new().with_foreground(Color::Indexed(3)));
     track.attributes.dim = Some(true);
     session
         .submit(Node::column(
@@ -51,13 +45,13 @@ fn rust_builders_render_the_gradient_track_and_status_slots() {
     assert_eq!(row(&frame, 1), "  25%                   ");
     // Every filled cell samples the gradient instead of the green fill.
     let colors: Vec<_> = (0..6)
-        .map(|column| frame.cell(column, 0).unwrap().style.foreground)
+        .map(|column| frame.cell(column, 0).unwrap().style().foreground)
         .collect();
     assert_eq!(colors[0], Color::Rgb(85, 0, 170));
     assert_eq!(colors[5], Color::Rgb(226, 0, 28));
     assert!(colors.windows(2).all(|pair| pair[0] != pair[1]));
     assert_eq!(
-        frame.cell(6, 0).unwrap().style.foreground,
+        frame.cell(6, 0).unwrap().style().foreground,
         Color::Indexed(3)
     );
     assert!(frame.text_attributes(6, 0).unwrap().dim);
@@ -134,7 +128,7 @@ fn invalid_values_and_gradients_are_rejected() {
             GradientStop::new(1.0, Color::Rgb(1, 2, 3)),
         ]),
         ProgressBar::new(1.0, Some(2.0))
-            .with_gradient(GradientStop::even(&[Color::Default, Color::Cyan])),
+            .with_gradient(GradientStop::even(&[Color::Default, Color::BrightCyan])),
     ];
     let mut session = Session::headless(Size::new(24, 1), Theme::default()).unwrap();
     session

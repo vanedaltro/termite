@@ -5,46 +5,34 @@ use crate::{Color, Error, Session, Style, stylesheet::PaintColor};
 /// The base styles of text and buttons, which every session constructor
 /// takes.
 ///
-/// Build one with [`Theme::default`], [`Theme::built_in`] or [`Theme::new`]
-/// and the `with_*` setters, and read it with the accessors. The public
-/// fields become private in 0.7 (the 1.0 API keeps `Theme` opaque), so new
-/// code should not name them.
+/// `Theme` is opaque: build one with [`Theme::default`], [`Theme::built_in`]
+/// or [`Theme::new`] and the `with_*` setters, and read it with the
+/// accessors.
 ///
 /// ```
 /// use termite::{Color, Style, Theme};
 ///
 /// let dark = Theme::built_in("dark").expect("a built-in palette");
-/// let cyan = Style { foreground: Color::Cyan, ..Style::default() };
+/// let cyan = Style::new().with_foreground(Color::BrightCyan);
 /// let custom = Theme::default().with_focused_button(cyan);
-/// assert_eq!(custom.focused_button().foreground, Color::Cyan);
+/// assert_eq!(custom.focused_button().foreground, Color::BrightCyan);
 /// assert_ne!(dark, custom);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
-    /// Plain text.
-    pub text: Style,
-    /// A button.
-    pub button: Style,
-    /// The focused button.
-    pub focused_button: Style,
-    /// A disabled button.
-    pub disabled_button: Style,
+    pub(crate) text: Style,
+    pub(crate) button: Style,
+    pub(crate) focused_button: Style,
+    pub(crate) disabled_button: Style,
 }
 
 impl Default for Theme {
     fn default() -> Self {
-        let text = Style {
-            foreground: Color::White,
-            ..Style::default()
-        };
+        let text = Style::new().with_foreground(Color::BrightWhite);
         Self {
             text,
             button: text,
-            focused_button: Style {
-                foreground: Color::Cyan,
-                bold: true,
-                ..text
-            },
+            focused_button: text.with_foreground(Color::BrightCyan).with_bold(true),
             disabled_button: Style::default(),
         }
     }
@@ -237,27 +225,16 @@ impl ThemePalette {
             error,
             muted,
         ] = colors.map(|rgb: u32| Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8));
-        let text = Style {
-            foreground,
-            background,
-            bold: false,
-        };
-        let button = Style {
-            background: panel,
-            ..text
-        };
+        let text = Style::new()
+            .with_foreground(foreground)
+            .with_background(background)
+            .with_bold(false);
+        let button = text.with_background(panel);
         let styles = Theme {
             text,
             button,
-            focused_button: Style {
-                foreground: accent,
-                bold: true,
-                ..button
-            },
-            disabled_button: Style {
-                foreground: muted,
-                ..button
-            },
+            focused_button: button.with_foreground(accent).with_bold(true),
+            disabled_button: button.with_foreground(muted),
         };
         let tokens = BTreeMap::from([
             ("background".to_owned(), background),
@@ -324,7 +301,7 @@ pub(crate) fn derive_tokens(
         let dark_background = background
             .filter(|_| dark)
             .map(|background| blend(background, color, 0.15));
-        let base = dark_background.map_or(color, |color| blend(color, Color::White, 0.15));
+        let base = dark_background.map_or(color, |color| blend(color, Color::BrightWhite, 0.15));
         tokens.insert(key, base);
         dark_backgrounds[index] = dark_background;
     }
@@ -346,7 +323,7 @@ pub(crate) fn derive_tokens(
                     .or_insert_with(|| {
                         dark_base.map_or_else(
                             || change_lightness(base, delta),
-                            |color| blend(color, Color::White, 0.15 + delta / 100.0),
+                            |color| blend(color, Color::BrightWhite, 0.15 + delta / 100.0),
                         )
                     });
             }
@@ -424,7 +401,7 @@ pub(crate) fn derive_paint_tokens(
         let paint = if terminal_foreground {
             Color::Default.into()
         } else {
-            PaintColor::automatic(foreground.unwrap_or(Color::White), opacity)
+            PaintColor::automatic(foreground.unwrap_or(Color::BrightWhite), opacity)
         };
         paints.insert(name, paint);
     }

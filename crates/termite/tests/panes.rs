@@ -118,7 +118,7 @@ fn header_and_footer_follow_title_and_focused_binding() {
     let actual = |session: &mut Session, y| {
         let frame = session.draw().unwrap();
         (0..frame.size().columns)
-            .map(|x| frame.cell(x, y).unwrap().symbol.as_str())
+            .map(|x| frame.cell(x, y).unwrap().symbol())
             .collect::<String>()
     };
     assert!(actual(&mut session, 0).starts_with("New title"));

@@ -34,7 +34,7 @@ fn background(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .background
 }
 
@@ -77,7 +77,7 @@ fn bracket_matching_pairs_nested_brackets_in_both_directions() {
     mount(&mut session, editor.clone());
     let frame = session.draw().unwrap();
     let painted: Vec<_> = (0..7)
-        .filter(|&column| frame.cell(column, 1).unwrap().style.foreground == blue)
+        .filter(|&column| frame.cell(column, 1).unwrap().style().foreground == blue)
         .collect();
     assert_eq!(painted, [0, 5]);
     assert_eq!(
@@ -94,7 +94,7 @@ fn bracket_matching_pairs_nested_brackets_in_both_directions() {
     mount(&mut session, editor.clone());
     let frame = session.draw().unwrap();
     let painted: Vec<_> = (0..7)
-        .filter(|&column| frame.cell(column, 1).unwrap().style.foreground == blue)
+        .filter(|&column| frame.cell(column, 1).unwrap().style().foreground == blue)
         .collect();
     assert_eq!(painted, [1, 4]);
 
@@ -108,7 +108,7 @@ fn bracket_matching_pairs_nested_brackets_in_both_directions() {
         mount(&mut session, editor);
         let frame = session.draw().unwrap();
         assert!(
-            (0..10).all(|column| frame.cell(column, 1).unwrap().style.foreground != blue),
+            (0..10).all(|column| frame.cell(column, 1).unwrap().style().foreground != blue),
             "{value}"
         );
     }
@@ -119,13 +119,13 @@ fn bracket_matching_pairs_nested_brackets_in_both_directions() {
     mount(&mut session, field.clone());
     let frame = session.draw().unwrap();
     let painted: Vec<_> = (0..3)
-        .filter(|&column| frame.cell(column, 1).unwrap().style.foreground == blue)
+        .filter(|&column| frame.cell(column, 1).unwrap().style().foreground == blue)
         .collect();
     assert_eq!(painted, [0, 2]);
     field.mask = Some('*');
     mount(&mut session, field);
     let frame = session.draw().unwrap();
-    assert!((0..3).all(|column| frame.cell(column, 1).unwrap().style.foreground != blue));
+    assert!((0..3).all(|column| frame.cell(column, 1).unwrap().style().foreground != blue));
 }
 
 #[test]
@@ -146,28 +146,28 @@ fn cursor_line_fills_tabbed_rows_and_follows_tokens() {
     let frame = session.draw().unwrap();
     assert_eq!(
         (0..12)
-            .map(|column| frame.cell(column, 1).unwrap().symbol.as_str())
+            .map(|column| frame.cell(column, 1).unwrap().symbol())
             .collect::<String>(),
         "1 │ a   b   "
     );
     // The gutter keeps its own background over the cursor line; the tab
     // padding and the cells past the text take the cursor-line fill.
     assert_eq!(
-        frame.cell(0, 1).unwrap().style.foreground,
+        frame.cell(0, 1).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
     assert_eq!(
-        frame.cell(0, 1).unwrap().style.background,
+        frame.cell(0, 1).unwrap().style().background,
         Color::Rgb(0, 0, 128)
     );
     for column in [4, 5, 8, 11] {
         assert_eq!(
-            frame.cell(column, 1).unwrap().style.background,
+            frame.cell(column, 1).unwrap().style().background,
             Color::Rgb(0, 128, 0),
             "{column}"
         );
     }
-    assert_eq!(frame.cell(4, 2).unwrap().style.background, Color::Default);
+    assert_eq!(frame.cell(4, 2).unwrap().style().background, Color::Default);
 
     session
         .set_color_token("line", Color::Rgb(0, 0, 255))
@@ -198,29 +198,29 @@ fn toggle_parts_style_indicators_without_moving_the_label() {
     for row in 0..2 {
         for column in 0..12 {
             assert_eq!(
-                plain.cell(column, row).unwrap().symbol,
-                styled.cell(column, row).unwrap().symbol
+                plain.cell(column, row).unwrap().symbol(),
+                styled.cell(column, row).unwrap().symbol()
             );
         }
     }
     // "Opt [x]" places the selected indicator after the label.
-    assert_eq!(styled.cell(0, 0).unwrap().symbol, "O");
+    assert_eq!(styled.cell(0, 0).unwrap().symbol(), "O");
     assert_eq!(
-        styled.cell(4, 0).unwrap().style.foreground,
+        styled.cell(4, 0).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
     assert_ne!(
-        styled.cell(2, 0).unwrap().style.foreground,
+        styled.cell(2, 0).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
     // "off Dark" keeps the unselected indicator color first.
-    assert_eq!(styled.cell(0, 1).unwrap().symbol, "o");
+    assert_eq!(styled.cell(0, 1).unwrap().symbol(), "o");
     assert_eq!(
-        styled.cell(0, 1).unwrap().style.foreground,
+        styled.cell(0, 1).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
     assert_ne!(
-        styled.cell(4, 1).unwrap().style.foreground,
+        styled.cell(4, 1).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
 

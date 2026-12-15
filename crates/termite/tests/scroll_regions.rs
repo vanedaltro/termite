@@ -46,7 +46,7 @@ fn programmatic_reveal_adjusts_nested_regions_from_inner_to_outer() {
     assert!(session.reveal_component(12).unwrap());
     assert_eq!(session.scroll_state(7).unwrap().y, 3);
     assert_eq!(session.scroll_state(1).unwrap().y, 2);
-    assert_eq!(session.draw().unwrap().cell(0, 2).unwrap().symbol, "T");
+    assert_eq!(session.draw().unwrap().cell(0, 2).unwrap().symbol(), "T");
     assert!(!session.reveal_component(12).unwrap());
 }
 
@@ -91,7 +91,7 @@ fn automatic_scrollbars_share_gutters_without_consuming_the_last_content_cell() 
         .unwrap();
     let state = session.scroll_state(1).unwrap();
     assert_eq!((state.columns, state.rows), (1, 1));
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "C");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "C");
 }
 
 #[test]
@@ -232,7 +232,7 @@ fn animated_scroll_samples_the_session_clock_and_completes_once() {
     session.scroll_to_with(1, None, Some(16), animated).unwrap();
     session.advance_clock(Duration::from_millis(100)).unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 4);
-    assert_eq!(session.draw().unwrap().cell(2, 0).unwrap().symbol, "4");
+    assert_eq!(session.draw().unwrap().cell(2, 0).unwrap().symbol(), "4");
     assert_eq!(session.poll_runtime().unwrap(), None);
     session.advance_clock(Duration::from_millis(300)).unwrap();
     // Completion is available without drawing.

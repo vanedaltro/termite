@@ -13,7 +13,7 @@ fn execute(session: &mut Session, request: &str) {
 
 fn row(frame: &RenderedFrame, y: u16) -> String {
     (0..frame.size().columns)
-        .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
+        .map(|x| frame.cell(x, y).unwrap().symbol().to_string())
         .collect()
 }
 
@@ -63,30 +63,33 @@ fn defaults_paint_as_before_with_and_without_unrelated_parts() {
     }
     let tabs = &frames[0];
     assert_eq!(row(tabs, 0), " Alpha  Beta        ");
-    let active = tabs.cell(1, 0).unwrap().style;
+    let active = tabs.cell(1, 0).unwrap().style();
     assert_eq!(
         (active.foreground, active.background),
-        (Color::Cyan, Color::Indexed(4))
+        (Color::BrightCyan, Color::Indexed(4))
     );
     assert!(active.bold);
     assert_eq!(
-        tabs.cell(8, 0).unwrap().style.foreground,
-        frames[1].cell(8, 0).unwrap().style.foreground
+        tabs.cell(8, 0).unwrap().style().foreground,
+        frames[1].cell(8, 0).unwrap().style().foreground
     );
     // Unfocused, the active tab keeps its color without the focus background.
-    let unfocused = frames[1].cell(1, 0).unwrap().style;
-    assert_eq!(unfocused.foreground, Color::Cyan);
+    let unfocused = frames[1].cell(1, 0).unwrap().style();
+    assert_eq!(unfocused.foreground, Color::BrightCyan);
     assert_ne!(unfocused.background, Color::Indexed(4));
     assert_eq!(
-        tabs.cell(0, TRACK).unwrap().style.foreground,
+        tabs.cell(0, TRACK).unwrap().style().foreground,
         Color::Indexed(8)
     );
-    assert_eq!(tabs.cell(1, TRACK).unwrap().style.foreground, Color::Cyan);
-    let tree = frames[1].cell(2, TREE).unwrap().style;
-    assert_eq!(tree.foreground, Color::Cyan);
+    assert_eq!(
+        tabs.cell(1, TRACK).unwrap().style().foreground,
+        Color::BrightCyan
+    );
+    let tree = frames[1].cell(2, TREE).unwrap().style();
+    assert_eq!(tree.foreground, Color::BrightCyan);
     assert!(tree.bold);
-    let table = frames[2].cell(1, TABLE).unwrap().style;
-    assert_eq!(table.foreground, Color::Cyan);
+    let table = frames[2].cell(1, TABLE).unwrap().style();
+    assert_eq!(table.foreground, Color::BrightCyan);
     assert!(table.bold);
 
     // Parts declared on these widgets for other regions leave the cursors alone.
@@ -114,25 +117,28 @@ fn tab_active_part_layers_over_the_active_tab_and_follows_owner_focus() {
     let frame = session.draw().unwrap();
     assert_eq!(row(&frame, 0), " Alpha  Beta        ");
     let unfocused = frame.cell(1, 0).unwrap();
-    assert_eq!(unfocused.style.foreground, RED);
-    assert_ne!(unfocused.style.background, BLUE);
-    assert!(unfocused.style.bold, "unset fields keep the default paint");
+    assert_eq!(unfocused.style().foreground, RED);
+    assert_ne!(unfocused.style().background, BLUE);
+    assert!(
+        unfocused.style().bold,
+        "unset fields keep the default paint"
+    );
     assert_eq!(attributes(&mut session, 1, 0)["underline"], "single");
     // The padding cell belongs to the tab caption and takes the part too.
-    assert_eq!(frame.cell(0, 0).unwrap().style.foreground, RED);
+    assert_eq!(frame.cell(0, 0).unwrap().style().foreground, RED);
     // Inactive tabs keep their paint.
-    assert_ne!(frame.cell(8, 0).unwrap().style.foreground, RED);
+    assert_ne!(frame.cell(8, 0).unwrap().style().foreground, RED);
 
     focus(&mut session, 2);
     let frame = session.draw().unwrap();
-    let focused = frame.cell(1, 0).unwrap().style;
+    let focused = frame.cell(1, 0).unwrap().style();
     assert_eq!((focused.foreground, focused.background), (RED, BLUE));
 
     // Switching tabs moves the part with the active tab.
     session.set_active_pane(2, Some(22)).unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(8, 0).unwrap().style.foreground, RED);
-    assert_ne!(frame.cell(1, 0).unwrap().style.foreground, RED);
+    assert_eq!(frame.cell(8, 0).unwrap().style().foreground, RED);
+    assert_ne!(frame.cell(1, 0).unwrap().style().foreground, RED);
 }
 
 #[test]
@@ -145,10 +151,14 @@ fn tab_track_and_indicator_parts_paint_the_track_row() {
     let frame = session.draw().unwrap();
     assert_eq!(row(&frame, TRACK), row(&plain, TRACK));
     for x in [0, 6, 7, 19] {
-        assert_eq!(frame.cell(x, TRACK).unwrap().style.foreground, GREEN, "{x}");
+        assert_eq!(
+            frame.cell(x, TRACK).unwrap().style().foreground,
+            GREEN,
+            "{x}"
+        );
     }
     for x in 1..6 {
-        let style = frame.cell(x, TRACK).unwrap().style;
+        let style = frame.cell(x, TRACK).unwrap().style();
         assert_eq!(style.foreground, RED, "{x}");
         assert!(style.bold);
     }
@@ -158,10 +168,10 @@ fn tab_track_and_indicator_parts_paint_the_track_row() {
         .unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, TRACK).unwrap().style.foreground,
+        frame.cell(0, TRACK).unwrap().style().foreground,
         Color::Indexed(8)
     );
-    assert_eq!(frame.cell(1, TRACK).unwrap().style.foreground, RED);
+    assert_eq!(frame.cell(1, TRACK).unwrap().style().foreground, RED);
 }
 
 #[test]
@@ -174,25 +184,25 @@ fn tree_cursor_part_styles_only_the_focused_cursor_row() {
         )
         .unwrap();
     let frame = session.draw().unwrap();
-    assert_ne!(frame.cell(2, TREE).unwrap().style.foreground, RED);
+    assert_ne!(frame.cell(2, TREE).unwrap().style().foreground, RED);
     focus(&mut session, 3);
     let frame = session.draw().unwrap();
     assert_eq!(row(&frame, TREE), "· A                 ");
     for x in 0..3 {
-        let style = frame.cell(x, TREE).unwrap().style;
+        let style = frame.cell(x, TREE).unwrap().style();
         assert_eq!((style.foreground, style.background), (RED, BLUE), "{x}");
         assert!(style.bold);
         assert_eq!(attributes(&mut session, x, TREE)["italic"], true);
     }
-    assert_ne!(frame.cell(2, TREE + 1).unwrap().style.foreground, RED);
+    assert_ne!(frame.cell(2, TREE + 1).unwrap().style().foreground, RED);
     execute(
         &mut session,
         r#"{"op":"inject_interaction","input":{"kind":"key","key":"down","phase":"press"}}"#,
     );
     execute(&mut session, r#"{"op":"poll_interaction","timeout_ms":0}"#);
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(2, TREE + 1).unwrap().style.foreground, RED);
-    assert_ne!(frame.cell(2, TREE).unwrap().style.foreground, RED);
+    assert_eq!(frame.cell(2, TREE + 1).unwrap().style().foreground, RED);
+    assert_ne!(frame.cell(2, TREE).unwrap().style().foreground, RED);
 }
 
 #[test]
@@ -211,14 +221,14 @@ fn table_cursor_part_overrides_the_cursor_style_under_its_priorities() {
         assert_eq!(row(&frame, y), row(&plain, y));
     }
     for x in 0..8 {
-        let style = frame.cell(x, TABLE).unwrap().style;
+        let style = frame.cell(x, TABLE).unwrap().style();
         assert_eq!((style.foreground, style.background), (RED, BLUE), "{x}");
         assert!(!style.bold);
         assert_eq!(attributes(&mut session, x, TABLE)["underline"], "single");
     }
     assert_eq!(
-        frame.cell(1, TABLE + 1).unwrap().style,
-        plain.cell(1, TABLE + 1).unwrap().style
+        frame.cell(1, TABLE + 1).unwrap().style(),
+        plain.cell(1, TABLE + 1).unwrap().style()
     );
     // The part applies only while the table shows its cursor.
     focus(&mut session, 3);
@@ -228,7 +238,7 @@ fn table_cursor_part_overrides_the_cursor_style_under_its_priorities() {
             .unwrap()
             .cell(1, TABLE)
             .unwrap()
-            .style
+            .style()
             .foreground,
         RED
     );
@@ -243,21 +253,24 @@ fn stylesheet_reload_repaints_and_clearing_restores_defaults() {
         .set_stylesheet("#tree { tree-cursor-color: #ff0000; } #tabs { tab-active-color: #ff0000; tab-track-color: #ff0000; }")
         .unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(2, TREE).unwrap().style.foreground, RED);
-    assert_eq!(frame.cell(1, 0).unwrap().style.foreground, RED);
+    assert_eq!(frame.cell(2, TREE).unwrap().style().foreground, RED);
+    assert_eq!(frame.cell(1, 0).unwrap().style().foreground, RED);
     session
         .set_stylesheet(
             "#tree { tree-cursor-color: #00ff00; } #tabs { tab-indicator-color: #00ff00; }",
         )
         .unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(2, TREE).unwrap().style.foreground, GREEN);
-    assert_eq!(frame.cell(1, 0).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(frame.cell(2, TREE).unwrap().style().foreground, GREEN);
     assert_eq!(
-        frame.cell(0, TRACK).unwrap().style.foreground,
+        frame.cell(1, 0).unwrap().style().foreground,
+        Color::BrightCyan
+    );
+    assert_eq!(
+        frame.cell(0, TRACK).unwrap().style().foreground,
         Color::Indexed(8)
     );
-    assert_eq!(frame.cell(1, TRACK).unwrap().style.foreground, GREEN);
+    assert_eq!(frame.cell(1, TRACK).unwrap().style().foreground, GREEN);
     session.set_stylesheet("").unwrap();
     assert_eq!(session.draw().unwrap(), plain);
 }

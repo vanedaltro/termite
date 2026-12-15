@@ -15,7 +15,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -282,24 +282,19 @@ fn absent_and_empty_names_are_distinct() {
 fn dataset_style_applies_over_each_name_span() {
     let name = AttributedRichText::new(vec![
         TextSpan::plain("b")
-            .styled(TextStyle {
-                foreground: Some(Color::Indexed(4)),
-                bold: Some(false),
-                ..TextStyle::default()
-            })
+            .styled(
+                TextStyle::new()
+                    .with_foreground(Color::Indexed(4))
+                    .with_bold(false),
+            )
             .into(),
         TextSpan::plain("g")
-            .styled(TextStyle {
-                background: Some(Color::Indexed(2)),
-                ..TextStyle::default()
-            })
+            .styled(TextStyle::new().with_background(Color::Indexed(2)))
             .into(),
     ]);
-    let red = TextStyle {
-        foreground: Some(Color::Indexed(1)),
-        bold: Some(true),
-        ..TextStyle::default()
-    };
+    let red = TextStyle::new()
+        .with_foreground(Color::Indexed(1))
+        .with_bold(true);
     let chart = ChartPresentation::new(6, ChartAxis::new(0.0, 1.0), ChartAxis::new(0.0, 1.0))
         .with_legend(
             ChartLegend::new(ChartLegendPosition::TopLeft)
@@ -316,18 +311,18 @@ fn dataset_style_applies_over_each_name_span() {
     let frame = session.draw().unwrap();
     let marker = frame.cell(9, 5).unwrap();
     assert_eq!(
-        (marker.symbol.as_str(), marker.style.foreground),
+        (marker.symbol(), marker.style().foreground),
         ("●", Color::Indexed(1))
     );
-    assert!(marker.style.bold);
+    assert!(marker.style().bold);
     let first = frame.cell(3, 1).unwrap();
-    assert_eq!(first.symbol, "b");
-    assert_eq!(first.style.foreground, Color::Indexed(1));
-    assert!(first.style.bold);
+    assert_eq!(first.symbol(), "b");
+    assert_eq!(first.style().foreground, Color::Indexed(1));
+    assert!(first.style().bold);
     let second = frame.cell(4, 1).unwrap();
-    assert_eq!(second.symbol, "g");
-    assert_eq!(second.style.foreground, Color::Indexed(1));
-    assert_eq!(second.style.background, Color::Indexed(2));
+    assert_eq!(second.symbol(), "g");
+    assert_eq!(second.style().foreground, Color::Indexed(1));
+    assert_eq!(second.style().background, Color::Indexed(2));
 }
 
 #[test]
@@ -348,22 +343,22 @@ fn wide_ticks_keep_their_width_and_give_way_before_the_plot() {
     let frame = session.draw().unwrap();
     // The eight-cell label exceeds a third of the width and is suppressed;
     // the two-cell label keeps its width in the six-column gutter.
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "上");
-    assert_eq!(frame.cell(0, 0).unwrap().width, 2);
-    assert_eq!(frame.cell(0, 1).unwrap().symbol, " ");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "上");
+    assert_eq!(frame.cell(0, 0).unwrap().width(), 2);
+    assert_eq!(frame.cell(0, 1).unwrap().symbol(), " ");
     // The last label is pulled inside the right edge.
     let labels: String = (0..20)
-        .map(|column| frame.cell(column, 3).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, 3).unwrap().symbol())
         .collect();
     assert_eq!(labels, "       界     終わり");
-    assert_eq!(frame.cell(19, 3).unwrap().symbol, "");
+    assert_eq!(frame.cell(19, 3).unwrap().symbol(), "");
     // Too narrow for both labels: the overlapping one is suppressed.
     let mut session = self::session(8, 4);
     session.submit(Node::chart_presentation(1, chart)).unwrap();
     let frame = session.draw().unwrap();
     let labels: String = (0..8)
-        .map(|column| frame.cell(column, 3).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, 3).unwrap().symbol())
         .collect();
     assert_eq!(labels, "   界   ");
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "上");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "上");
 }

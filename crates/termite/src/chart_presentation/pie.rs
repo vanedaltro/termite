@@ -355,10 +355,7 @@ impl PieChart {
             let label = AttributedRichText::from(RichText::plain(label));
             let paint = PartStyle::layer(
                 part(Part::PieCenter),
-                PartStyle::from(TextStyle {
-                    bold: Some(true),
-                    ..TextStyle::default()
-                }),
+                PartStyle::from(TextStyle::new().with_bold(true)),
             );
             if let Some((column, row)) = geometry.label_origin(text_width(&label), used_rows) {
                 place(&mut grid, left + column, top + row, &label, paint);
@@ -534,11 +531,7 @@ impl PieChart {
 }
 
 /// Merged slices default to the muted color 8.
-const OTHER: TextStyle = TextStyle {
-    foreground: Some(Color::Indexed(8)),
-    background: None,
-    bold: None,
-};
+const OTHER: TextStyle = TextStyle::new().with_foreground(Color::Indexed(8));
 
 /// Cell-resolution patterns for half-block and block pies.
 const SHADES: [&str; 6] = ["█", "▓", "▒", "░", "▚", "▞"];

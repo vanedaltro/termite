@@ -26,9 +26,9 @@ fn thread_output_waits_for_its_screen_and_never_reaches_a_reused_key() {
         .join()
         .unwrap()
         .unwrap();
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, " ");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), " ");
     session.pop_screen(None).unwrap();
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "w");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "w");
 
     stdout.send("discard").unwrap();
     session.submit(Node::label(2, "other")).unwrap();
@@ -39,7 +39,7 @@ fn thread_output_waits_for_its_screen_and_never_reaches_a_reused_key() {
         stdout.send("stale").unwrap_err().kind(),
         ErrorKind::BrokenPipe
     );
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, " ");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), " ");
     session.close().unwrap();
     assert_eq!(
         replacement.send("closed").unwrap_err().kind(),
@@ -66,7 +66,7 @@ fn bounded_output_queue_recovers_after_drawing() {
     );
     session.draw().unwrap();
     stderr.send("ready").unwrap();
-    assert_eq!(session.draw().unwrap().cell(0, 1).unwrap().symbol, "r");
+    assert_eq!(session.draw().unwrap().cell(0, 1).unwrap().symbol(), "r");
 }
 
 mod subscriptions {
@@ -222,14 +222,14 @@ mod subscriptions {
         session.draw().unwrap();
         session.pop_screen(None).unwrap();
         assert_eq!(events(&mut session), [(4, STDOUT, "queued".into())]);
-        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "q");
+        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "q");
 
         // A pending record never reaches a remounted key.
         session.write_output(STDOUT, "stale").unwrap();
         session.submit(Node::label(2, "gone")).unwrap();
         session.submit(scene()).unwrap();
         assert!(events(&mut session).is_empty());
-        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, " ");
+        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), " ");
         assert!(!session.write_output(STDOUT, "unsubscribed").unwrap());
     }
 

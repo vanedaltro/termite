@@ -16,7 +16,7 @@ fn session(columns: u16, rows: u16) -> Session {
 
 fn row_text(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -124,8 +124,8 @@ fn panes_share_space_between_one_cell_dividers() {
     assert_eq!(bounds(&frame, 4), (23, 0, 9, 3));
     assert_eq!(row_text(&frame, 0), "A     │B              │C        ");
     // The grip marks the middle of each divider.
-    assert_eq!(frame.cell(6, 1).unwrap().symbol, "┃");
-    assert_eq!(frame.cell(22, 2).unwrap().symbol, "│");
+    assert_eq!(frame.cell(6, 1).unwrap().symbol(), "┃");
+    assert_eq!(frame.cell(22, 2).unwrap().symbol(), "│");
     // Dividers belong to the split for hit testing.
     assert_eq!(frame.hit_test(6, 0), Some(1));
     assert_eq!(frame.hit_test(7, 0), Some(3));
@@ -276,8 +276,8 @@ fn the_focused_split_resizes_with_the_keyboard() {
     // The active divider paints in the focused style.
     let frame = session.draw().unwrap();
     let divider = session.split_state(1).unwrap().dividers[1] as u16;
-    assert!(frame.cell(divider, 0).unwrap().style.bold);
-    assert!(!frame.cell(1, 0).unwrap().style.bold);
+    assert!(frame.cell(divider, 0).unwrap().style().bold);
+    assert!(!frame.cell(1, 0).unwrap().style().bold);
     // Modified keys are left to the application.
     session
         .inject_interaction(InteractionInput::Key {
@@ -316,7 +316,7 @@ fn collapsible_panes_toggle_by_double_click_key_and_operation() {
     let frame = session.draw().unwrap();
     assert!(!painted(&frame, 2));
     assert_eq!(bounds(&frame, 3), (1, 0, 29, 3));
-    assert_eq!(frame.cell(0, 1).unwrap().symbol, "▸");
+    assert_eq!(frame.cell(0, 1).unwrap().symbol(), "▸");
     assert_eq!(resized(&mut session), [(vec![0, 29], vec![true, false])]);
     // Focus left the collapsed pane.
     assert_ne!(session.focused_key(), Some(2));
@@ -476,7 +476,7 @@ fn dividers_clip_and_hit_test_inside_scroll_regions_and_under_overlays() {
     session.scroll_to(1, 5, 0).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(row_text(&frame, 0), "    │R              ");
-    assert_eq!(frame.cell(4, 0).unwrap().symbol, "│");
+    assert_eq!(frame.cell(4, 0).unwrap().symbol(), "│");
     assert_eq!(frame.hit_test(4, 0), Some(2));
     // The overlay covers the divider on the last row.
     assert_eq!(frame.hit_test(4, 3), Some(8));
@@ -485,11 +485,11 @@ fn dividers_clip_and_hit_test_inside_scroll_regions_and_under_overlays() {
     drag(&mut session, (4, 1), (8, 1));
     assert_eq!(session.split_state(2).unwrap().sizes, [13, 16]);
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(8, 0).unwrap().symbol, "│");
+    assert_eq!(frame.cell(8, 0).unwrap().symbol(), "│");
     // Scrolled out of view, the divider takes no input.
     session.scroll_to(1, 20, 0).unwrap();
     let frame = session.draw().unwrap();
-    assert!(frame.cell(0, 0).unwrap().symbol != "│");
+    assert!(frame.cell(0, 0).unwrap().symbol() != "│");
 }
 
 #[test]
@@ -517,7 +517,7 @@ fn maximizing_a_pane_hides_the_dividers_until_restore() {
     assert_eq!(session.split_state(1).unwrap().hovered, None);
     session.restore_maximized().unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(9, 0).unwrap().symbol, "│");
+    assert_eq!(frame.cell(9, 0).unwrap().symbol(), "│");
     drag(&mut session, (9, 1), (12, 1));
     assert_eq!(session.split_state(1).unwrap().sizes, [12, 17]);
 }
@@ -542,7 +542,7 @@ fn stylesheet_parts_paint_idle_hover_and_active_dividers() {
         .unwrap();
     session.draw().unwrap();
     session.focus(2).unwrap();
-    let foreground = |session: &mut Session| session.draw().unwrap().cell(9, 0).unwrap().style;
+    let foreground = |session: &mut Session| session.draw().unwrap().cell(9, 0).unwrap().style();
     let idle = foreground(&mut session);
     assert_eq!(idle.foreground, termite::Color::Rgb(0, 255, 0));
     pointer(&mut session, 9, 2, PointerKind::Move);

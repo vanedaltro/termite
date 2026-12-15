@@ -619,14 +619,20 @@ mod tests {
     fn lists_scroll_to_keep_the_selection_visible() {
         let list = List::plain(["one", "two", "three", "four"])
             .highlight_symbol("> ")
-            .highlight_style(CellStyle::new().fg(Color::Cyan));
+            .highlight_style(CellStyle::new().fg(Color::BrightCyan));
         let mut state = ListState::default().with_selected(Some(3));
         let mut buffer = Buffer::empty(Rect::new(0, 0, 8, 2));
         (&list).render(buffer.area(), &mut buffer, &mut state);
         assert_eq!(buffer.lines(), ["  three ", "> four  "]);
         assert_eq!(state.offset(), 2);
-        assert_eq!(buffer.cell(7, 1).unwrap().style.foreground, Color::Cyan);
-        assert_eq!(buffer.cell(7, 0).unwrap().style.foreground, Color::Default);
+        assert_eq!(
+            buffer.cell(7, 1).unwrap().style().foreground,
+            Color::BrightCyan
+        );
+        assert_eq!(
+            buffer.cell(7, 0).unwrap().style().foreground,
+            Color::Default
+        );
         state.select_next(list.len());
         assert_eq!(state.selected(), Some(0));
         state.select_previous(list.len());

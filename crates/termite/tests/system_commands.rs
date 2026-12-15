@@ -52,7 +52,7 @@ fn ids(session: &Session) -> Vec<String> {
 
 fn row(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -297,7 +297,7 @@ fn the_interrupt_hint_needs_a_winning_quit_binding() {
     );
     let frame = session.draw().unwrap();
     assert!((0..6).any(|line| row(&frame, line).contains("Press Ctrl+q to")));
-    assert!(frame.cell(28, 3).unwrap().style.bold);
+    assert!(frame.cell(28, 3).unwrap().style().bold);
     // Escape still quits, and the provider stays disabled.
     session
         .inject_interaction(InteractionInput::key(KeySymbol::Escape))
@@ -321,7 +321,11 @@ fn the_help_panel_takes_a_third_of_the_width_within_bounds() {
         session.set_help_panel(true).unwrap();
         let frame = session.draw().unwrap();
         let edge = columns - width;
-        assert_eq!(frame.cell(edge, 2).unwrap().symbol, "\u{258f}", "{columns}");
+        assert_eq!(
+            frame.cell(edge, 2).unwrap().symbol(),
+            "\u{258f}",
+            "{columns}"
+        );
         assert!(row(&frame, 0)[..].contains("Ctrl+q Quit"), "{columns}");
         // The panel does not take input from the components it covers.
         assert_eq!(frame.hit_test(edge + 2, 0), Some(3), "{columns}");

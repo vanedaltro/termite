@@ -13,17 +13,12 @@ use termite_render::{
 pub fn render_status(completed: u64, samples: &[i64]) -> Option<CellBuffer> {
     let mut frame = CellBuffer::new(Size::new(24, 2))?;
     let screen = Rect::new(0, 0, 24, 2);
-    let text = Style {
-        foreground: Color::White,
-        ..Style::default()
-    };
-    let progress = Progress {
-        label: "Sensors".into(),
-        total: Some(10),
-        position: completed,
-        columns: 8,
-        ..Progress::default()
-    };
+    let text = Style::new().with_foreground(Color::BrightWhite);
+    let progress = Progress::default()
+        .with_label("Sensors")
+        .with_total(Some(10))
+        .with_position(completed)
+        .with_columns(8);
     frame.paint(&progress.display(), Rect::new(0, 0, 24, 1), screen, text);
     frame.paint(
         &sparkline(samples, 24, None),
@@ -78,10 +73,7 @@ pub fn render_big_clock(
     let size = Size::new(columns, clock.rows());
     let mut frame = CellBuffer::new(size)?;
     let screen = Rect::new(0, 0, size.columns, size.rows);
-    let ink = TextStyle {
-        foreground: Some(Color::Rgb(103, 232, 192)),
-        ..TextStyle::default()
-    };
+    let ink = TextStyle::new().with_foreground(Color::Rgb(103, 232, 192));
     let text = clock.display(
         size.columns,
         size.rows,

@@ -6,11 +6,11 @@ use termite::{
 };
 
 fn composed_scene() -> Node {
-    let label = Node::label(3, "TUI \"界\"").with_style(Style {
-        foreground: Color::Cyan,
-        bold: true,
-        ..Style::default()
-    });
+    let label = Node::label(3, "TUI \"界\"").with_style(
+        Style::new()
+            .with_foreground(Color::BrightCyan)
+            .with_bold(true),
+    );
     let table = Table::new(
         vec![TableColumn {
             key: 1,

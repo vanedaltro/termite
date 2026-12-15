@@ -18,7 +18,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -32,7 +32,7 @@ fn no_color(session: &mut Session) {
 
 fn style(session: &mut Session, column: u16, row: u16) -> (Color, Color) {
     let frame = session.draw().unwrap();
-    let style = frame.cell(column, row).unwrap().style;
+    let style = frame.cell(column, row).unwrap().style();
     (style.foreground, style.background)
 }
 

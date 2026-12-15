@@ -40,11 +40,10 @@ const SELECTED_OUTLINE: Color = Color::Indexed(5);
 const HOVER_OUTLINE: Color = Color::Indexed(13);
 /// The background of text the contrast overlay reports.
 const CONTRAST_FINDING: Color = Color::Indexed(11);
-const LABEL_STYLE: Style = Style {
-    foreground: Color::Indexed(0),
-    background: Color::Indexed(13),
-    bold: false,
-};
+const LABEL_STYLE: Style = Style::new()
+    .with_foreground(Color::Indexed(0))
+    .with_background(Color::Indexed(13))
+    .with_bold(false);
 /// How often a waiting session answers inspector requests.
 pub(crate) const SERVICE_INTERVAL: Duration = Duration::from_millis(40);
 
@@ -699,12 +698,12 @@ impl Session {
                 Some(PaintedCell {
                     column,
                     row,
-                    symbol: cell.symbol.to_string(),
-                    foreground: crate::render::encode_color(cell.style.foreground),
-                    background: crate::render::encode_color(cell.style.background),
-                    foreground_css: crate::authoring::css_color(cell.style.foreground, true),
-                    background_css: crate::authoring::css_color(cell.style.background, false),
-                    bold: cell.style.bold,
+                    symbol: cell.symbol().to_string(),
+                    foreground: crate::render::encode_color(cell.style().foreground),
+                    background: crate::render::encode_color(cell.style().background),
+                    foreground_css: crate::authoring::css_color(cell.style().foreground, true),
+                    background_css: crate::authoring::css_color(cell.style().background, false),
+                    bold: cell.style().bold,
                 })
             });
         Ok(ComputedStyle {

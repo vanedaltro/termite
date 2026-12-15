@@ -31,6 +31,7 @@ pub struct WallTime {
 
 /// Why a wall-time value was rejected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WallTimeError {
     /// The text is not `YYYY-MM-DDTHH:MM:SS±HH:MM`.
     Malformed,
@@ -190,6 +191,7 @@ impl WallTime {
 
 /// Why a clock format was rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ClockFormatError {
     /// The directive after `%` at this byte index is not supported.
     Unsupported {

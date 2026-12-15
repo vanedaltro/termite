@@ -42,7 +42,7 @@ fn click(session: &mut Session, column: u16, row: u16) {
 fn row(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect::<String>()
         .trim_end()
         .to_owned()
@@ -227,19 +227,19 @@ fn rust_builders_measure_items_and_route_keys_pointers_and_wheel() {
     assert_eq!(session.focused_key(), Some(10));
     // The focused cursor item paints its highlight under every row it owns.
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Indexed(4)
     );
     assert_eq!(
-        frame.cell(8, 1).unwrap().style.background,
+        frame.cell(8, 1).unwrap().style().background,
         Color::Indexed(4)
     );
     assert_ne!(
-        frame.cell(0, 3).unwrap().style.background,
+        frame.cell(0, 3).unwrap().style().background,
         Color::Indexed(4)
     );
     assert_eq!(
-        frame.cell(0, 2).unwrap().style.foreground,
+        frame.cell(0, 2).unwrap().style().foreground,
         Color::Indexed(8)
     );
 
@@ -265,7 +265,7 @@ fn rust_builders_measure_items_and_route_keys_pointers_and_wheel() {
     // The cursor highlight is painted only while the list itself is focused.
     let frame = session.draw().unwrap();
     assert_ne!(
-        frame.cell(0, 2).unwrap().style.background,
+        frame.cell(0, 2).unwrap().style().background,
         Color::Indexed(4)
     );
     // The wheel over a descendant button still pans the list.

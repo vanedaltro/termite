@@ -4,7 +4,7 @@ use termite::{InteractionInput, PointerButton, PointerKind, Session, Size, Theme
 fn row(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect::<String>()
         .trim_end()
         .to_owned()

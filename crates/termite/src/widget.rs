@@ -8,11 +8,9 @@ use crate::{
     Calendar, CalendarDate, Chart, MarkdownView, Table, TablePosition, calendar::CALENDAR_COLUMNS,
 };
 
-pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle {
-    foreground: None,
-    background: Some(crate::Color::Indexed(4)),
-    bold: Some(true),
-};
+pub(crate) const EDITOR_SELECTION: TextStyle = TextStyle::new()
+    .with_background(crate::Color::Indexed(4))
+    .with_bold(true);
 
 use crate::{
     AttributedRichText, AttributedTextSpan, Choice, EditEvent, Editor, Error, InteractionInput,

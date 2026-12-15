@@ -438,10 +438,7 @@ fn marker(series: &ChartSeries) -> char {
 
 pub(crate) fn plot_style(index: usize) -> TextStyle {
     let colors = [6, 5, 3, 2, 4, 1];
-    TextStyle {
-        foreground: Some(Color::Indexed(colors[index % colors.len()])),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(Color::Indexed(colors[index % colors.len()]))
 }
 
 fn label_into(surface: &mut Raster, mut x: i32, y: i32, label: &str, style: TextStyle) -> i32 {
@@ -452,7 +449,7 @@ fn label_into(surface: &mut Raster, mut x: i32, y: i32, label: &str, style: Text
         surface.point(
             x,
             y,
-            if crate::text::is_narrow_char(glyph, &crate::text::active_profile()) {
+            if crate::text::is_narrow_char(glyph, crate::text::active_profile()) {
                 glyph
             } else {
                 '?'
