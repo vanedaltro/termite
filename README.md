@@ -879,7 +879,7 @@ tests/verify-consumers.sh
 tests/verify-consumers.sh --installed HEAD
 ```
 
-The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+ with
+The conformance script needs Rust, C11 and C++20 compilers, Python 3.11+ with
 `venv`, Go with cgo, pkg-config, and the Lua 5.4 interpreter and development
 headers. It runs the counter in headless and live modes, compares the
 [dashboard](docs/dashboard-protocol.md), [workspace](docs/workspace-protocol.md),
