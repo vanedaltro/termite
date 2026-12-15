@@ -25,9 +25,24 @@ operations, so clients built against an older 1.x ABI keep working.
   tested version, 3.11 to 3.15, and CI tests the wheel with 3.11, 3.13,
   3.14 and 3.15 (3.11 and 3.13 on Windows). The cookbook starters ask for
   Python 3.11 in their inline metadata.
+- **Breaking (Lua):** the `parent` field of a `session:submit` node is the
+  1-based Lua index of its parent node in the submitted array (D-26), so
+  `parent = 1` names the first node. Add 1 to every 0.6 `parent` value. A
+  `parent` of 0, or one that is not an integer, raises a Lua error string;
+  the 0.6 one-time `warn` notice is gone. `examples/lua`, the README and
+  the Lua tests use the new indexing (API-25).
 
 ### Removed
 
+- **Breaking (C++):** the `termite::Session(bool, uint16_t, uint16_t)`
+  constructor, deprecated in 0.6: use `Session::live()` or
+  `Session::headless(columns, rows)` (API-25).
+- **Breaking (C++):** `termite::authoring::group(key, vertical, nodes)`,
+  deprecated in 0.6: use `row` or `column` (API-28).
+- **Breaking (C):** `termite_document_group` in the header-only
+  `termite_authoring.h`, deprecated in 0.6: use `termite_document_row` or
+  `termite_document_column` (API-28). It was a `static inline` helper, not
+  a `termite.h` export, so the C ABI and its version are unchanged.
 - Python: the names deprecated in 0.6 (API-07, API-23, API-26, API-30).
   Migrate as follows:
   - `termite_tui.Input`: use `termite_tui.InputKind`.
@@ -42,6 +57,13 @@ operations, so clients built against an older 1.x ABI keep working.
     `ManualDriver`, `RuntimeSession` and `rewrite_type_selectors`: no public
     API takes a driver; `App.run`, `App.run_test` and `App.headless` open
     and drive the session.
+- Python: `termite-tui` needs Python 3.11 or later (`requires-python =
+  ">=3.11"`, API-29, D-30). Python 3.9 and 3.10 are past their upstream end
+  of life, and pip no longer installs the package on them, so the 0.6
+  `FutureWarning` on import is gone. The package lists one classifier per
+  tested version, 3.11 to 3.15, and CI tests the wheel with 3.11, 3.13,
+  3.14 and 3.15 (3.11 and 3.13 on Windows). The cookbook starters ask for
+  Python 3.11 in their inline metadata.
 - Go: the identifiers deprecated in 0.6 (decisions 20 and 23, API-23 and
   API-30). Migration: `ui.ScrollView` and `ui.NewScrollView` become
   `ui.VerticalScroll` and `ui.NewVerticalScroll` (the `ScrollView` type

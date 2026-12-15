@@ -67,13 +67,6 @@ inline std::string column(uint64_t key, std::initializer_list<std::string> nodes
     return detail::container(key, true, std::span(nodes.begin(), nodes.size()));
 }
 
-/// Deprecated since 0.6: use column() when `vertical` is true and row()
-/// otherwise. Removed in 0.7.
-[[deprecated("use termite::authoring::row or termite::authoring::column")]]
-inline std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes) {
-    return detail::container(key, vertical, nodes);
-}
-
 /// A table row document whose cells are keyed by column.
 inline std::string table_row(uint64_t key, std::span<const TermiteTableCell> cells) {
     return detail::write([&](auto writer) {

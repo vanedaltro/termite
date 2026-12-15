@@ -139,14 +139,6 @@ static inline void termite_document_column(TermiteDocument *doc, uint64_t key,
     termite_document_children_(doc, "column", key, children, count);
 }
 
-/* Deprecated since 0.6: use termite_document_column when vertical is
- * nonzero and termite_document_row otherwise. Removed in 0.7. */
-TERMITE_AUTHORING_DEPRECATED("use termite_document_row or termite_document_column")
-static inline void termite_document_group(TermiteDocument *doc, uint64_t key, int vertical,
-                                           const char *const *children, size_t count) {
-    termite_document_children_(doc, vertical ? "column" : "row", key, children, count);
-}
-
 /* A table row with key and count cells, keyed by column. */
 static inline void termite_document_table_row(TermiteDocument *doc, uint64_t key,
                                                const TermiteTableCell *cells, size_t count) {
