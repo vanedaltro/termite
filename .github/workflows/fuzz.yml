@@ -60,7 +60,7 @@ jobs:
           # runner's LLVM, installing it if the image has none.
           symbolizer="$(ls /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n 1)"
           if [ -z "$symbolizer" ]; then
-            sudo apt-get update -q && sudo apt-get install -y -q llvm
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q llvm
             symbolizer="$(command -v llvm-symbolizer)"
           fi
           "$symbolizer" --version
