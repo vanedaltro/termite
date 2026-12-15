@@ -33,13 +33,15 @@ impl core::marker::Unpin for termite_render::bidi::TextDirection
 impl core::marker::UnsafeUnpin for termite_render::bidi::TextDirection
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::bidi::TextDirection
 impl core::panic::unwind_safe::UnwindSafe for termite_render::bidi::TextDirection
-pub struct termite_render::bidi::Bidi
+#[non_exhaustive] pub struct termite_render::bidi::Bidi
 pub termite_render::bidi::Bidi::direction: termite_render::bidi::TextDirection
 pub termite_render::bidi::Bidi::reorder: bool
 impl termite_render::bidi::Bidi
 pub const termite_render::bidi::Bidi::OFF: Self
 pub fn termite_render::bidi::Bidi::affects(&self, &str) -> bool
 pub const fn termite_render::bidi::Bidi::new(bool, termite_render::bidi::TextDirection) -> Self
+pub const fn termite_render::bidi::Bidi::with_direction(self, termite_render::bidi::TextDirection) -> Self
+pub const fn termite_render::bidi::Bidi::with_reorder(self, bool) -> Self
 impl core::clone::Clone for termite_render::bidi::Bidi
 pub fn termite_render::bidi::Bidi::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::bidi::Bidi
@@ -108,7 +110,6 @@ pub fn termite_render::bidi::mirror(char) -> core::option::Option<char>
 pub fn termite_render::bidi::mirror_cluster(&str) -> core::option::Option<alloc::string::String>
 pub fn termite_render::bidi::needs_bidi(&str) -> bool
 pub fn termite_render::bidi::with_bidi<T>(termite_render::bidi::Bidi, impl core::ops::function::FnOnce() -> T) -> T
-pub type termite_render::bidi::Direction = termite_render::bidi::TextDirection
 pub mod termite_render::text
 pub enum termite_render::text::AmbiguousWidth
 pub termite_render::text::AmbiguousWidth::Narrow
@@ -164,7 +165,7 @@ impl core::marker::Unpin for termite_render::text::ClassWidth
 impl core::marker::UnsafeUnpin for termite_render::text::ClassWidth
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::text::ClassWidth
 impl core::panic::unwind_safe::UnwindSafe for termite_render::text::ClassWidth
-pub enum termite_render::text::ClusterClass
+#[non_exhaustive] pub enum termite_render::text::ClusterClass
 pub termite_render::text::ClusterClass::Ambiguous
 pub termite_render::text::ClusterClass::EmojiModifier
 pub termite_render::text::ClusterClass::EmojiTag
@@ -322,19 +323,19 @@ pub const termite_render::text::TAB_STOP: usize
 pub fn termite_render::text::active_profile() -> termite_render::text::WidthProfile
 pub fn termite_render::text::base_width(&str, termite_render::text::WidthBase, termite_render::text::AmbiguousWidth) -> usize
 pub fn termite_render::text::classify(&str) -> termite_render::text::ClusterClass
-pub fn termite_render::text::cluster_width(&str, &termite_render::text::WidthProfile) -> usize
+pub fn termite_render::text::cluster_width(&str, termite_render::text::WidthProfile) -> usize
 pub fn termite_render::text::clusters(&str) -> termite_render::text::Clusters<'_>
 pub fn termite_render::text::display_symbol(&str) -> &str
 pub fn termite_render::text::is_hard_break(&str) -> bool
-pub fn termite_render::text::is_narrow_char(char, &termite_render::text::WidthProfile) -> bool
-pub fn termite_render::text::is_narrow_symbol(&str, &termite_render::text::WidthProfile) -> bool
+pub fn termite_render::text::is_narrow_char(char, termite_render::text::WidthProfile) -> bool
+pub fn termite_render::text::is_narrow_symbol(&str, termite_render::text::WidthProfile) -> bool
 pub fn termite_render::text::line_break_opportunities(&str) -> impl core::iter::traits::iterator::Iterator<Item = usize> + '_
 pub fn termite_render::text::max_line_width(&str, termite_render::text::WidthProfile) -> usize
 pub fn termite_render::text::rendered_clusters(&str, termite_render::text::WidthProfile, usize) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str, usize)>
-pub fn termite_render::text::str_width(&str, &termite_render::text::WidthProfile) -> usize
+pub fn termite_render::text::str_width(&str, termite_render::text::WidthProfile) -> usize
 pub fn termite_render::text::with_profile<T>(termite_render::text::WidthProfile, impl core::ops::function::FnOnce() -> T) -> T
 pub fn termite_render::text::word_bounds(&str) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str)>
-pub enum termite_render::BigTextFont
+#[non_exhaustive] pub enum termite_render::BigTextFont
 pub termite_render::BigTextFont::Block
 pub termite_render::BigTextFont::Half
 impl termite_render::BigTextFont
@@ -363,7 +364,7 @@ impl core::marker::Unpin for termite_render::BigTextFont
 impl core::marker::UnsafeUnpin for termite_render::BigTextFont
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::BigTextFont
 impl core::panic::unwind_safe::UnwindSafe for termite_render::BigTextFont
-pub enum termite_render::Blink
+#[non_exhaustive] pub enum termite_render::Blink
 pub termite_render::Blink::None
 pub termite_render::Blink::Rapid
 pub termite_render::Blink::Slow
@@ -391,7 +392,7 @@ impl core::marker::Unpin for termite_render::Blink
 impl core::marker::UnsafeUnpin for termite_render::Blink
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Blink
 impl core::panic::unwind_safe::UnwindSafe for termite_render::Blink
-pub enum termite_render::ClockFormatError
+#[non_exhaustive] pub enum termite_render::ClockFormatError
 pub termite_render::ClockFormatError::ControlCharacter
 pub termite_render::ClockFormatError::ControlCharacter::index: usize
 pub termite_render::ClockFormatError::Incomplete
@@ -418,13 +419,29 @@ impl core::marker::Unpin for termite_render::ClockFormatError
 impl core::marker::UnsafeUnpin for termite_render::ClockFormatError
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ClockFormatError
 impl core::panic::unwind_safe::UnwindSafe for termite_render::ClockFormatError
-pub enum termite_render::Color
+#[non_exhaustive] pub enum termite_render::Color
+pub termite_render::Color::Black
+pub termite_render::Color::Blue
+pub termite_render::Color::BrightBlack
+pub termite_render::Color::BrightBlue
+pub termite_render::Color::BrightCyan
+pub termite_render::Color::BrightGreen
+pub termite_render::Color::BrightMagenta
+pub termite_render::Color::BrightRed
+pub termite_render::Color::BrightWhite
+pub termite_render::Color::BrightYellow
 pub termite_render::Color::Cyan
 pub termite_render::Color::Default
+pub termite_render::Color::Green
 pub termite_render::Color::Indexed(u8)
+pub termite_render::Color::Magenta
+pub termite_render::Color::Red
 pub termite_render::Color::Rgb(u8, u8, u8)
 pub termite_render::Color::White
+pub termite_render::Color::Yellow
 impl termite_render::Color
+pub const fn termite_render::Color::ansi(u8) -> core::option::Option<Self>
+pub const fn termite_render::Color::ansi_index(self) -> core::option::Option<u8>
 pub fn termite_render::Color::rgb(self) -> core::option::Option<[u8; 3]>
 impl core::clone::Clone for termite_render::Color
 pub fn termite_render::Color::clone(&self) -> Self
@@ -474,7 +491,7 @@ impl core::marker::Unpin for termite_render::ImageAlign
 impl core::marker::UnsafeUnpin for termite_render::ImageAlign
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageAlign
 impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageAlign
-pub enum termite_render::ImageCellMode
+#[non_exhaustive] pub enum termite_render::ImageCellMode
 pub termite_render::ImageCellMode::Braille
 pub termite_render::ImageCellMode::HalfBlock
 pub termite_render::ImageCellMode::Quadrant
@@ -533,7 +550,7 @@ impl core::marker::Unpin for termite_render::ImageFit
 impl core::marker::UnsafeUnpin for termite_render::ImageFit
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageFit
 impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageFit
-pub enum termite_render::ProgressKind
+#[non_exhaustive] pub enum termite_render::ProgressKind
 pub termite_render::ProgressKind::Bar
 pub termite_render::ProgressKind::Busy
 pub termite_render::ProgressKind::Gauge
@@ -589,7 +606,7 @@ impl core::marker::Unpin for termite_render::SparklineDirection
 impl core::marker::UnsafeUnpin for termite_render::SparklineDirection
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::SparklineDirection
 impl core::panic::unwind_safe::UnwindSafe for termite_render::SparklineDirection
-pub enum termite_render::SparklineSummary
+#[non_exhaustive] pub enum termite_render::SparklineSummary
 pub termite_render::SparklineSummary::Maximum
 pub termite_render::SparklineSummary::Mean
 pub termite_render::SparklineSummary::Minimum
@@ -644,7 +661,7 @@ impl core::marker::Unpin for termite_render::TextAlign
 impl core::marker::UnsafeUnpin for termite_render::TextAlign
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAlign
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAlign
-pub enum termite_render::TextOverflow
+#[non_exhaustive] pub enum termite_render::TextOverflow
 pub termite_render::TextOverflow::Clip
 pub termite_render::TextOverflow::Ellipsis
 pub termite_render::TextOverflow::Wrap
@@ -672,7 +689,7 @@ impl core::marker::Unpin for termite_render::TextOverflow
 impl core::marker::UnsafeUnpin for termite_render::TextOverflow
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextOverflow
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextOverflow
-pub enum termite_render::TextTarget
+#[non_exhaustive] pub enum termite_render::TextTarget
 pub termite_render::TextTarget::Action(u64)
 pub termite_render::TextTarget::Link(alloc::string::String)
 impl core::clone::Clone for termite_render::TextTarget
@@ -698,7 +715,7 @@ impl core::marker::Unpin for termite_render::TextTarget
 impl core::marker::UnsafeUnpin for termite_render::TextTarget
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextTarget
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextTarget
-pub enum termite_render::Underline
+#[non_exhaustive] pub enum termite_render::Underline
 pub termite_render::Underline::Double
 pub termite_render::Underline::None
 pub termite_render::Underline::Single
@@ -726,7 +743,7 @@ impl core::marker::Unpin for termite_render::Underline
 impl core::marker::UnsafeUnpin for termite_render::Underline
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Underline
 impl core::panic::unwind_safe::UnwindSafe for termite_render::Underline
-pub enum termite_render::WallTimeError
+#[non_exhaustive] pub enum termite_render::WallTimeError
 pub termite_render::WallTimeError::InvalidZone
 pub termite_render::WallTimeError::Malformed
 pub termite_render::WallTimeError::OutOfRange
@@ -840,7 +857,7 @@ impl core::marker::Unpin for termite_render::AttributedTextSpan
 impl core::marker::UnsafeUnpin for termite_render::AttributedTextSpan
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::AttributedTextSpan
 impl core::panic::unwind_safe::UnwindSafe for termite_render::AttributedTextSpan
-pub struct termite_render::BigText
+#[non_exhaustive] pub struct termite_render::BigText
 pub termite_render::BigText::align: termite_render::TextAlign
 pub termite_render::BigText::font: termite_render::BigTextFont
 pub termite_render::BigText::text: alloc::string::String
@@ -873,9 +890,14 @@ impl core::marker::UnsafeUnpin for termite_render::BigText
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::BigText
 impl core::panic::unwind_safe::UnwindSafe for termite_render::BigText
 pub struct termite_render::Cell
-pub termite_render::Cell::style: termite_render::Style
-pub termite_render::Cell::symbol: alloc::string::String
-pub termite_render::Cell::width: u16
+impl termite_render::Cell
+pub fn termite_render::Cell::new(impl core::convert::Into<alloc::string::String>, termite_render::Style, u16) -> Self
+pub fn termite_render::Cell::set_style(&mut self, termite_render::Style)
+pub fn termite_render::Cell::set_symbol(&mut self, &str, u16)
+pub const fn termite_render::Cell::style(&self) -> termite_render::Style
+pub fn termite_render::Cell::style_mut(&mut self) -> &mut termite_render::Style
+pub fn termite_render::Cell::symbol(&self) -> &str
+pub const fn termite_render::Cell::width(&self) -> u16
 impl core::clone::Clone for termite_render::Cell
 pub fn termite_render::Cell::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::Cell
@@ -1003,10 +1025,15 @@ impl core::marker::Unpin for termite_render::ImageCell
 impl core::marker::UnsafeUnpin for termite_render::ImageCell
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::ImageCell
 impl core::panic::unwind_safe::UnwindSafe for termite_render::ImageCell
-pub struct termite_render::ImageLayout
+#[non_exhaustive] pub struct termite_render::ImageLayout
 pub termite_render::ImageLayout::fit: termite_render::ImageFit
 pub termite_render::ImageLayout::horizontal: termite_render::ImageAlign
 pub termite_render::ImageLayout::vertical: termite_render::ImageAlign
+impl termite_render::ImageLayout
+pub const fn termite_render::ImageLayout::new() -> Self
+pub const fn termite_render::ImageLayout::with_fit(self, termite_render::ImageFit) -> Self
+pub const fn termite_render::ImageLayout::with_horizontal(self, termite_render::ImageAlign) -> Self
+pub const fn termite_render::ImageLayout::with_vertical(self, termite_render::ImageAlign) -> Self
 impl core::clone::Clone for termite_render::ImageLayout
 pub fn termite_render::ImageLayout::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::ImageLayout
@@ -1100,7 +1127,7 @@ impl core::marker::Unpin for termite_render::MarkupError
 impl core::marker::UnsafeUnpin for termite_render::MarkupError
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::MarkupError
 impl core::panic::unwind_safe::UnwindSafe for termite_render::MarkupError
-pub struct termite_render::Progress
+#[non_exhaustive] pub struct termite_render::Progress
 pub termite_render::Progress::columns: u16
 pub termite_render::Progress::kind: termite_render::ProgressKind
 pub termite_render::Progress::label: alloc::string::String
@@ -1109,6 +1136,13 @@ pub termite_render::Progress::position: u64
 pub termite_render::Progress::total: core::option::Option<u64>
 impl termite_render::Progress
 pub fn termite_render::Progress::display(&self) -> termite_render::RichText
+pub fn termite_render::Progress::new(u64, core::option::Option<u64>) -> Self
+pub const fn termite_render::Progress::with_columns(self, u16) -> Self
+pub const fn termite_render::Progress::with_kind(self, termite_render::ProgressKind) -> Self
+pub fn termite_render::Progress::with_label(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub const fn termite_render::Progress::with_phase(self, u64) -> Self
+pub const fn termite_render::Progress::with_position(self, u64) -> Self
+pub const fn termite_render::Progress::with_total(self, core::option::Option<u64>) -> Self
 impl core::clone::Clone for termite_render::Progress
 pub fn termite_render::Progress::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::Progress
@@ -1194,7 +1228,7 @@ impl core::marker::Unpin for termite_render::RgbaImage
 impl core::marker::UnsafeUnpin for termite_render::RgbaImage
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::RgbaImage
 impl core::panic::unwind_safe::UnwindSafe for termite_render::RgbaImage
-pub struct termite_render::RichText
+#[non_exhaustive] pub struct termite_render::RichText
 pub termite_render::RichText::align: termite_render::TextAlign
 pub termite_render::RichText::overflow: termite_render::TextOverflow
 pub termite_render::RichText::rows: core::option::Option<u16>
@@ -1210,6 +1244,11 @@ pub fn termite_render::RichText::layout_with_flow(&self, u16, u16, termite_rende
 pub fn termite_render::RichText::new(alloc::vec::Vec<termite_render::TextSpan>) -> Self
 pub fn termite_render::RichText::plain(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn termite_render::RichText::total_rows(&self, u16, core::option::Option<termite_render::TextFlow>) -> u16
+pub fn termite_render::RichText::with_align(self, termite_render::TextAlign) -> Self
+pub fn termite_render::RichText::with_overflow(self, termite_render::TextOverflow) -> Self
+pub fn termite_render::RichText::with_rows(self, core::option::Option<u16>) -> Self
+pub fn termite_render::RichText::with_scroll_x(self, u16) -> Self
+pub fn termite_render::RichText::with_scroll_y(self, u16) -> Self
 pub fn termite_render::RichText::word_wrapped_spans(&self, core::num::nonzero::NonZeroU16) -> alloc::vec::Vec<termite_render::TextSpan>
 impl termite_render::RichText
 pub fn termite_render::RichText::from_markup(&str) -> core::result::Result<Self, termite_render::MarkupError>
@@ -1319,10 +1358,15 @@ impl core::marker::Unpin for termite_render::SparklineSample
 impl core::marker::UnsafeUnpin for termite_render::SparklineSample
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::SparklineSample
 impl core::panic::unwind_safe::UnwindSafe for termite_render::SparklineSample
-pub struct termite_render::Style
+#[non_exhaustive] pub struct termite_render::Style
 pub termite_render::Style::background: termite_render::Color
 pub termite_render::Style::bold: bool
 pub termite_render::Style::foreground: termite_render::Color
+impl termite_render::Style
+pub const fn termite_render::Style::new() -> Self
+pub const fn termite_render::Style::with_background(self, termite_render::Color) -> Self
+pub const fn termite_render::Style::with_bold(self, bool) -> Self
+pub const fn termite_render::Style::with_foreground(self, termite_render::Color) -> Self
 impl core::clone::Clone for termite_render::Style
 pub fn termite_render::Style::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::Style
@@ -1345,7 +1389,7 @@ impl core::marker::Unpin for termite_render::Style
 impl core::marker::UnsafeUnpin for termite_render::Style
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::Style
 impl core::panic::unwind_safe::UnwindSafe for termite_render::Style
-pub struct termite_render::TextAttributeOverrides
+#[non_exhaustive] pub struct termite_render::TextAttributeOverrides
 pub termite_render::TextAttributeOverrides::blink: core::option::Option<termite_render::Blink>
 pub termite_render::TextAttributeOverrides::dim: core::option::Option<bool>
 pub termite_render::TextAttributeOverrides::hidden: core::option::Option<bool>
@@ -1357,8 +1401,19 @@ pub termite_render::TextAttributeOverrides::underline: core::option::Option<term
 pub termite_render::TextAttributeOverrides::underline_color: core::option::Option<termite_render::Color>
 impl termite_render::TextAttributeOverrides
 pub const termite_render::TextAttributeOverrides::CLEAR: Self
+pub const termite_render::TextAttributeOverrides::NONE: Self
 pub fn termite_render::TextAttributeOverrides::apply(self, termite_render::TextAttributes) -> termite_render::TextAttributes
+pub fn termite_render::TextAttributeOverrides::over(self, termite_render::TextAttributeOverrides) -> termite_render::TextAttributeOverrides
 pub fn termite_render::TextAttributeOverrides::set_flag(&mut self, &str, bool) -> bool
+pub const fn termite_render::TextAttributeOverrides::with_blink(self, termite_render::Blink) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_dim(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_hidden(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_italic(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_overline(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_reverse(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_strike(self, bool) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_underline(self, termite_render::Underline) -> Self
+pub const fn termite_render::TextAttributeOverrides::with_underline_color(self, termite_render::Color) -> Self
 impl core::clone::Clone for termite_render::TextAttributeOverrides
 pub fn termite_render::TextAttributeOverrides::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::TextAttributeOverrides
@@ -1381,7 +1436,7 @@ impl core::marker::Unpin for termite_render::TextAttributeOverrides
 impl core::marker::UnsafeUnpin for termite_render::TextAttributeOverrides
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAttributeOverrides
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAttributeOverrides
-pub struct termite_render::TextAttributes
+#[non_exhaustive] pub struct termite_render::TextAttributes
 pub termite_render::TextAttributes::blink: termite_render::Blink
 pub termite_render::TextAttributes::dim: bool
 pub termite_render::TextAttributes::hidden: bool
@@ -1391,6 +1446,17 @@ pub termite_render::TextAttributes::reverse: bool
 pub termite_render::TextAttributes::strike: bool
 pub termite_render::TextAttributes::underline: termite_render::Underline
 pub termite_render::TextAttributes::underline_color: termite_render::Color
+impl termite_render::TextAttributes
+pub const termite_render::TextAttributes::NONE: Self
+pub const fn termite_render::TextAttributes::with_blink(self, termite_render::Blink) -> Self
+pub const fn termite_render::TextAttributes::with_dim(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_hidden(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_italic(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_overline(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_reverse(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_strike(self, bool) -> Self
+pub const fn termite_render::TextAttributes::with_underline(self, termite_render::Underline) -> Self
+pub const fn termite_render::TextAttributes::with_underline_color(self, termite_render::Color) -> Self
 impl core::clone::Clone for termite_render::TextAttributes
 pub fn termite_render::TextAttributes::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::TextAttributes
@@ -1413,11 +1479,17 @@ impl core::marker::Unpin for termite_render::TextAttributes
 impl core::marker::UnsafeUnpin for termite_render::TextAttributes
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextAttributes
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextAttributes
-pub struct termite_render::TextFlow
+#[non_exhaustive] pub struct termite_render::TextFlow
 pub termite_render::TextFlow::align: termite_render::TextAlign
 pub termite_render::TextFlow::line_breaks: termite_render::text::LineBreaks
 pub termite_render::TextFlow::overflow: termite_render::TextOverflow
 pub termite_render::TextFlow::word_wrap: bool
+impl termite_render::TextFlow
+pub const fn termite_render::TextFlow::new() -> Self
+pub const fn termite_render::TextFlow::with_align(self, termite_render::TextAlign) -> Self
+pub const fn termite_render::TextFlow::with_line_breaks(self, termite_render::text::LineBreaks) -> Self
+pub const fn termite_render::TextFlow::with_overflow(self, termite_render::TextOverflow) -> Self
+pub const fn termite_render::TextFlow::with_word_wrap(self, bool) -> Self
 impl core::clone::Clone for termite_render::TextFlow
 pub fn termite_render::TextFlow::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::TextFlow
@@ -1490,12 +1562,17 @@ impl core::marker::Unpin for termite_render::TextSpan
 impl core::marker::UnsafeUnpin for termite_render::TextSpan
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::TextSpan
 impl core::panic::unwind_safe::UnwindSafe for termite_render::TextSpan
-pub struct termite_render::TextStyle
+#[non_exhaustive] pub struct termite_render::TextStyle
 pub termite_render::TextStyle::background: core::option::Option<termite_render::Color>
 pub termite_render::TextStyle::bold: core::option::Option<bool>
 pub termite_render::TextStyle::foreground: core::option::Option<termite_render::Color>
 impl termite_render::TextStyle
 pub fn termite_render::TextStyle::apply(self, termite_render::Style) -> termite_render::Style
+pub const fn termite_render::TextStyle::new() -> Self
+pub fn termite_render::TextStyle::over(self, termite_render::TextStyle) -> termite_render::TextStyle
+pub const fn termite_render::TextStyle::with_background(self, termite_render::Color) -> Self
+pub const fn termite_render::TextStyle::with_bold(self, bool) -> Self
+pub const fn termite_render::TextStyle::with_foreground(self, termite_render::Color) -> Self
 impl core::clone::Clone for termite_render::TextStyle
 pub fn termite_render::TextStyle::clone(&self) -> Self
 impl core::cmp::Eq for termite_render::TextStyle
@@ -1547,11 +1624,9 @@ impl core::marker::UnsafeUnpin for termite_render::WallTime
 impl core::panic::unwind_safe::RefUnwindSafe for termite_render::WallTime
 impl core::panic::unwind_safe::UnwindSafe for termite_render::WallTime
 pub const termite_render::HALF_BLOCKS: [&str; 4]
-pub fn termite_render::display_symbol(&str) -> &str
 pub fn termite_render::escape_markup(&str) -> alloc::string::String
 pub fn termite_render::fit_rect((u32, u32), (u64, u64), termite_render::ImageFit, termite_render::ImageAlign, termite_render::ImageAlign) -> termite_render::FitRect
 pub fn termite_render::image_cells(&termite_render::RgbaImage, (u16, u16), (u32, u32), termite_render::ImageCellMode, termite_render::ImageLayout) -> alloc::vec::Vec<termite_render::ImageCell>
-pub fn termite_render::rendered_graphemes(&str) -> impl core::iter::traits::iterator::Iterator<Item = (usize, &str, usize)>
 pub fn termite_render::replace_cells(&mut [termite_render::Cell], usize, &str, u16, termite_render::Style, core::ops::range::Range<usize>) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn termite_render::resample(&termite_render::RgbaImage, (u32, u32), (u32, u32), termite_render::ImageLayout) -> alloc::vec::Vec<[u8; 4]>
 pub fn termite_render::resample_region(&termite_render::RgbaImage, (u32, u32), (u32, u32), termite_render::ImageLayout, (u32, u32, u32, u32)) -> alloc::vec::Vec<[u8; 4]>

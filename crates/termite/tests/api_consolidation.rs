@@ -7,8 +7,9 @@ use std::{error::Error as _, time::Duration};
 
 use termite::{
     Error, Event, FieldPattern, InteractionInput, KeySymbol, LogScroll, LogView, Node,
-    RenderedFrame, Session, SessionOptions, Size, TerminalInfo, TextDirection, Theme, TimerMissedTicks,
-    TimerOptions, TransitionId, ViewError, Widget, WorkerOptions, WriteLogOptions,
+    RenderedFrame, Session, SessionOptions, Size, TerminalInfo, TextDirection, Theme,
+    TimerMissedTicks, TimerOptions, TransitionId, ViewError, Widget, WorkerOptions,
+    WriteLogOptions,
     accessibility::{Accessible, Role},
     document::{self, DocumentError},
     widget_api::Accessibility,

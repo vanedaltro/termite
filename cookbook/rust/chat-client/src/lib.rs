@@ -468,8 +468,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
             let line = lines.last_mut().expect("never empty");
             let mut buffer = [0; 4];
             if !line.is_empty()
-                && str_width(line, profile) + str_width(c.encode_utf8(&mut buffer), profile)
-                    > width
+                && str_width(line, profile) + str_width(c.encode_utf8(&mut buffer), profile) > width
             {
                 lines.push(String::new());
             }

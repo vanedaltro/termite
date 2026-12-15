@@ -10980,10 +10980,6 @@ impl core::marker::UnsafeUnpin for termite::TextWidthState
 impl core::panic::unwind_safe::RefUnwindSafe for termite::TextWidthState
 impl core::panic::unwind_safe::UnwindSafe for termite::TextWidthState
 pub struct termite::Theme
-pub termite::Theme::button: termite_render::style::Style
-pub termite::Theme::disabled_button: termite_render::style::Style
-pub termite::Theme::focused_button: termite_render::style::Style
-pub termite::Theme::text: termite_render::style::Style
 impl termite::Theme
 pub fn termite::Theme::built_in(&str) -> core::option::Option<Self>
 pub const fn termite::Theme::button(&self) -> termite_render::style::Style
