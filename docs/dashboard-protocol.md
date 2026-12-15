@@ -146,19 +146,18 @@ ABI 1.N library, and a new minor only adds. ABI 2 is not planned for the
 - replies may gain keys in a later minor. A client ignores reply keys it
   does not know, and does not depend on the order or the number of keys
   in a reply;
-- request keys an operation does not define are rejected. Operations
-  with fields reject them already. Termite 0.6 still accepts extra keys on
-  an operation that takes no fields (such as `{"op":"draw","extra":1}`),
-  on a legacy `input` kind that takes no fields, and on scene nodes, where
-  a misspelled field such as `"toltip"` is ignored. Termite 0.7 rejects
-  these too, as a listed breaking change. From ABI 1.149, while the
-  [live inspector](devtools.md) runs, each ignored key of an operation or
-  `input` kind is logged as a `protocol` event with the operation and the
-  `ignored` keys, so a client can find its stray keys before 0.7;
+- request keys an operation does not define are rejected. Since Termite
+  0.7 this holds everywhere: on operations that take no fields (such as
+  `{"op":"draw","extra":1}`), on the kinds of the legacy `input`
+  operation, and on scene nodes, where a misspelled field such as
+  `"toltip"` fails the `submit`. Termite 0.6 ignored those keys and, from
+  ABI 1.149, logged them as a `protocol` inspector event; 0.7 no longer
+  records that event. The shared fixture `tests/fixtures/unknown-fields.ndjson`
+  replays the rejected requests through every language;
 - the descriptive defaults `radio_mode: "commit_on_move"` and
   `value_policy: "sticky"`. ABI 1.149 added these names, and `widget_state`
-  reports the mode of every radio and the policy of every select. The old
-  value `legacy` is still accepted for both until 0.7.
+  reports the mode of every radio and the policy of every select. Termite
+  0.7 removed the old value `legacy` for both.
 
 **Not frozen:** error message text, the order of keys in a reply, the
 browser inspector's `{"ok": ...}`/`{"error": ...}` envelope, which is
@@ -182,7 +181,6 @@ kinds or values. New code uses the replacements.
 | `termite_snapshot` | `termite_snapshot_attributed` or `snapshot_text` |
 | the `chart` field | the `presentation` object (ABI 1.99) |
 | the `theme` operation | `register_theme` and `switch_theme` |
-| `radio_mode: "legacy"` and `value_policy: "legacy"` | `commit_on_move` and `sticky` (accepted until 0.7) |
 
 ## Event loop
 
@@ -404,7 +402,7 @@ each such name and the ABI minor that first supported it.
 | `unicode_line_breaks` | 1.147 | `text-wrap: unicode` |
 | `timer_continue` | 1.148 | the `continue` timer control |
 | `choice_mode_names` | 1.149 | `commit_on_move`, `sticky` and the default modes in `widget_state` |
-| `protocol_warnings` | 1.149 | the `protocol` inspector event for ignored request keys |
+| `protocol_warnings` | 1.149 | the `protocol` inspector event for ignored request keys (no longer recorded since 0.7, which rejects them) |
 | `error_details` | 1.150 | `termite_last_error` and the error details of every binding |
 
 Every user-visible feature since ABI 1.64 has a name, so a client can

@@ -1,0 +1,21 @@
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"text":"Name","id":"name","classes":["field"],"tooltip":"Your name","help":"Shown on the badge"},{"kind":"separator","key":3},{"kind":"loading_indicator","key":4},{"kind":"choice","key":5,"control":"radio","radio_mode":"commit_on_move","items":[{"key":51,"label":"Red"}]},{"kind":"choice","key":6,"control":"select","value_policy":"sticky","items":[{"key":61,"label":"One"}]}]}},"expect":{}}
+{"request":{"op":"theme_names"},"expect":{}}
+{"request":{"op":"draw"},"expect":{}}
+{"request":{"op":"input","input":{"kind":"tab"}},"expect":null}
+{"request":{"op":"draw","extra":1},"reject":true}
+{"request":{"op":"theme_names","x":1},"reject":true}
+{"request":{"op":"feature_capabilities","x":1},"reject":true}
+{"request":{"op":"poll","pointer_boundaries":true},"reject":true}
+{"request":{"op":"input","input":{"kind":"tab","columns":3}},"reject":true}
+{"request":{"op":"input","input":{"kind":"escape","repeat":2}},"reject":true}
+{"request":{"op":"input","input":{"kind":"resize","columns":20,"rows":6,"x":1}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"label","key":1,"text":"a","toltip":"x"}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"text":"a","toltip":"x"}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"separator","key":2,"text":"x"}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"loading_indicator","key":2,"rows":1}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"label","key":2,"text":"a","children":[]}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"row","key":2,"children":[{"kind":"label","key":3,"text":"a","clases":["x"]}]}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"choice","key":2,"control":"radio","radio_mode":"legacy","items":[{"key":21,"label":"Red"}]}]}},"reject":true}
+{"request":{"op":"submit","root":{"kind":"column","key":1,"children":[{"kind":"choice","key":2,"control":"select","value_policy":"legacy","items":[{"key":21,"label":"One"}]}]}},"reject":true}
+{"request":{"op":"query","selector":"#name"},"expect":{"keys":[2]}}
+{"request":{"op":"widget_state","key":5},"expect":{"kind":"choice","control":"radio","radio_mode":"commit_on_move"}}

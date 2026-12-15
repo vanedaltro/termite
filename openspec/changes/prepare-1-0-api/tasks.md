@@ -56,7 +56,7 @@ Work packages:
   `Display`, add `DocumentError::source`, and use opaque `Unsupported` and
   syntax payloads. The syntax payload is `SyntaxProblem`; protocol replies
   keep their text.
-- [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
+- [x] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
   fields, on scene nodes and on the kinds of the legacy `input` operation.
   Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
   sends a stray key. Scheduled for 0.7 (D-12). 0.6 groundwork done: ABI

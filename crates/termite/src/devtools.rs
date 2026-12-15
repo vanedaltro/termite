@@ -135,8 +135,9 @@ pub enum DevtoolsEventKind {
     Inspect,
     /// The inspector applied a stylesheet edit.
     Stylesheet,
-    /// A request carried keys the runtime ignored (ABI 1.149). Termite 0.7
-    /// rejects them, so this kind finds a client's stray keys first.
+    /// A request carried keys the runtime ignored (ABI 1.149). Since 0.7 the
+    /// runtime rejects every key a request does not define, so it no longer
+    /// records this kind; it stays so filters that name it keep working.
     Protocol,
 }
 

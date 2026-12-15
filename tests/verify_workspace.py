@@ -74,11 +74,17 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=(), v
 
     Keys in `volatile` hold wall-clock measurements, which the fixture's
     subset expectations leave out and the cross-language comparison ignores.
+
+    A step with `"reject": true` in place of `expect` is a request every API
+    must refuse: it is replayed after the accepted steps before it, and the
+    consumer must answer those and then fail on it.
     """
     source = Path(__file__).parent / "fixtures" / f"{fixture}.ndjson"
     steps = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
-    workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
     consumers = dashboard_consumers(stage, lua)
+    verify_rejections(stage, consumers, steps, options, arguments, fixture)
+    steps = [step for step in steps if not step.get("reject")]
+    workload = "".join(json.dumps(step["request"], ensure_ascii=False) + "\n" for step in steps)
     reference = None
     for name, command in consumers.items():
         if options is not None:
@@ -116,6 +122,27 @@ def verify_replay(stage, lua, fixture="workspace", options=None, arguments=(), v
         else:
             assert replies == reference, (name, "replies differ from native Rust")
         print(f"{name}: all {len(steps)} {fixture} replies match")
+
+
+def verify_rejections(stage, consumers, steps, options, arguments, fixture):
+    """Every API refuses each `reject` step after answering the steps before it."""
+    for index, step in enumerate(steps):
+        if not step.get("reject"):
+            continue
+        accepted = [earlier["request"] for earlier in steps[:index] if not earlier.get("reject")]
+        workload = "".join(json.dumps(request, ensure_ascii=False) + "\n"
+                           for request in [*accepted, step["request"]])
+        for name, command in consumers.items():
+            if options is not None:
+                command = [*command, json.dumps(options)]
+            result = subprocess.run([*command, *arguments], input=workload, cwd=stage, timeout=15,
+                                    capture_output=True, encoding="utf-8")
+            context = (name, index + 1, step["request"])
+            assert result.returncode != 0, (*context, "accepted a request it must reject")
+            assert len(result.stdout.splitlines()) == len(accepted), (*context, result.stderr)
+    rejected = sum(1 for step in steps if step.get("reject"))
+    if rejected:
+        print(f"{', '.join(consumers)}: all {rejected} {fixture} rejections refused")
 
 
 SYNTAX_FIXTURES = ("editor-syntax-catalog", "editor-syntax-profiles", "editor-syntax-switching")
@@ -535,6 +562,7 @@ if __name__ == "__main__":
     verify_replay(stage, sys.argv[2], "clipboard-bell")
     verify_replay(stage, sys.argv[2], "feature-capabilities")
     verify_replay(stage, sys.argv[2], "choice-mode-names")
+    verify_replay(stage, sys.argv[2], "unknown-fields")
     verify_replay(stage, sys.argv[2], "text-corpus")
     verify_replay(stage, sys.argv[2], "text-editing")
     verify_replay(stage, sys.argv[2], "bidi-text")
