@@ -974,20 +974,6 @@ mod packaged {
 
 pub(crate) use registry::SyntaxRegistry;
 
-/// A typed Tree-sitter language for caller-provided grammar registration.
-///
-/// Deprecated: every Tree-sitter minor release changes this type, so it
-/// cannot be part of the 1.0 API. Register the grammar's
-/// [`SyntaxLanguageFn`] (the `LANGUAGE` constant of a grammar crate) with
-/// [`Session::register_syntax_grammar`](crate::Session::register_syntax_grammar).
-/// Removal is planned for 0.7.
-#[cfg(feature = "syntax")]
-#[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
-#[deprecated(
-    since = "0.6.0",
-    note = "register the grammar's `SyntaxLanguageFn` (its `LANGUAGE` constant) instead"
-)]
-pub type SyntaxLanguage = tree_sitter::Language;
 /// A generated parser entry point, for registering a native grammar module:
 /// the `LANGUAGE` constant of a grammar crate, or
 /// [`SyntaxLanguageFn::from_raw`] over a symbol loaded at run time.
@@ -1031,22 +1017,6 @@ impl crate::Session {
         language: SyntaxLanguageFn,
     ) -> Result<(), crate::Error> {
         self.register_tree_sitter_language(name, tree_sitter::Language::new(language))
-    }
-
-    /// Register a grammar from a typed Tree-sitter language.
-    #[cfg(feature = "syntax")]
-    #[cfg_attr(docsrs, doc(cfg(feature = "syntax")))]
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `register_syntax_grammar` with the grammar's `SyntaxLanguageFn`"
-    )]
-    #[allow(deprecated)]
-    pub fn register_syntax_language(
-        &mut self,
-        name: &str,
-        language: SyntaxLanguage,
-    ) -> Result<(), crate::Error> {
-        self.register_tree_sitter_language(name, language)
     }
 
     #[cfg(feature = "syntax")]

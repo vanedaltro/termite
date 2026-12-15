@@ -1,10 +1,6 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use serde_json::json;
-use termite::{
-    Breakpoint, Breakpoints, Error, Input, Node, ScreenKind, Session, Size, Theme, document,
-};
+use termite::InteractionInput;
+use termite::{Breakpoint, Breakpoints, Error, Node, ScreenKind, Session, Size, Theme, document};
 
 fn session(columns: u16, rows: u16) -> Session {
     let mut session = Session::headless(Size::new(columns, rows), Theme::default()).unwrap();
@@ -16,11 +12,11 @@ fn session(columns: u16, rows: u16) -> Session {
             Node::row(
                 1,
                 vec![
-                    Node::label(2, "Side").identified("side"),
+                    Node::label(2, "Side").with_id("side"),
                     Node::label(3, "Main"),
                 ],
             )
-            .class("app"),
+            .with_class("app"),
         )
         .unwrap();
     session
@@ -54,8 +50,16 @@ fn classes_follow_the_pinned_sizes() {
         (Size::new(120, 5), ["-wide", "-short"]),
         (Size::new(39, 10), ["-narrow", "-short"]),
     ] {
-        session.inject(Input::Resize(size)).unwrap();
-        session.poll(std::time::Duration::ZERO).unwrap();
+        session
+            .inject_interaction(InteractionInput::Resize {
+                columns: size.columns,
+                rows: size.rows,
+            })
+            .unwrap();
+        session
+            .poll_interaction(std::time::Duration::ZERO)
+            .map(outcome)
+            .unwrap();
         assert_eq!(session.breakpoint_classes().unwrap(), classes);
         assert_eq!(side_displayed(&mut session), size.columns >= 40);
     }
@@ -171,8 +175,16 @@ fn sizes_below_every_threshold_carry_no_class() {
         .unwrap();
     assert!(session.breakpoint_classes().unwrap().is_empty());
     assert!(side_displayed(&mut session));
-    session.inject(Input::Resize(Size::new(30, 4))).unwrap();
-    session.poll(std::time::Duration::ZERO).unwrap();
+    session
+        .inject_interaction(InteractionInput::Resize {
+            columns: 30,
+            rows: 4,
+        })
+        .unwrap();
+    session
+        .poll_interaction(std::time::Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     assert_eq!(session.breakpoint_classes().unwrap(), ["-narrow"]);
     assert!(!side_displayed(&mut session));
     session.set_breakpoints(Breakpoints::default()).unwrap();
@@ -188,4 +200,9 @@ fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
         cause = next;
     }
     cause.to_string()
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

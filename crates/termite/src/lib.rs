@@ -313,8 +313,6 @@ pub use reactive::{
     Changes, Invalidation, Property, ReactiveEdit, ReactiveEffect, ReactiveError,
     ReactiveExpression, ReactiveNotification, ReactiveRule, ReactiveTerm, Update,
 };
-#[allow(deprecated)]
-pub use render::Frame;
 pub use render::{FrameCaret, RenderedFrame};
 pub use routing::FocusEvent;
 use routing::{QueuedInput, Routing};
@@ -337,13 +335,12 @@ pub use structural::{Rule, RuleOrientation, RuleStroke};
 use stylesheet::Styles;
 pub use stylesheet::{ColorDepth, StyleError};
 pub use syntax::{EditorSyntax, LogHighlight, LogHighlightRule};
+#[cfg(feature = "syntax")]
+pub use syntax_profile::SyntaxLanguageFn;
 pub use syntax_profile::{
     SyntaxCatalog, SyntaxGrammarInfo, SyntaxProfile, SyntaxStyle, SyntaxTheme,
     syntax_highlighting_available,
 };
-#[cfg(feature = "syntax")]
-#[allow(deprecated)]
-pub use syntax_profile::{SyntaxLanguage, SyntaxLanguageFn};
 pub use system_commands::{CommandInvocation, SYSTEM_COMMAND_PROVIDER, SystemCommands};
 pub use table::{
     Table, TableColumn, TableCursorPriority, TableCursorStyle, TableOptions, TablePosition,
@@ -365,8 +362,6 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
-#[allow(deprecated)]
-pub use text_bidi::Direction;
 pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement};
 // Also `bidi::TextDirection`; the root path is kept on purpose for the `direction` style.
 #[doc(no_inline)]
@@ -607,23 +602,18 @@ fn contextual_help<'a>(
     })
 }
 
-/// A key input in the basic event model that [`Session::poll`] reads.
+/// Not public API: the basic input model of the C ABI's legacy-frozen
+/// `termite_inject` and `termite_poll`, which `termite-ffi` serves for the
+/// life of ABI 1.
 ///
-/// Deprecated since 0.6: inject an [`InteractionInput`] with
-/// [`Session::inject_interaction`] (for example
-/// `InteractionInput::key(KeySymbol::Tab)`) and read it with
-/// [`Session::poll_interaction`] or [`Session::next_event`]. Removal is
-/// planned for 0.7.
-///
-/// New variants may be added in a minor release, so a `match` needs a
-/// wildcard arm.
+/// The Rust `Input` enum, `Session::inject` and `Session::poll` were
+/// removed in 0.7. Inject an [`InteractionInput`] with
+/// [`Session::inject_interaction`] and read it with
+/// [`Session::poll_interaction`] or [`Session::next_event`].
+#[doc(hidden)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-#[deprecated(
-    since = "0.6.0",
-    note = "use `InteractionInput` with `Session::inject_interaction`"
-)]
-pub enum Input {
+pub enum LegacyInput {
     /// Tab: focus the next component.
     Tab,
     /// Shift+Tab: focus the previous component.
@@ -793,20 +783,11 @@ enum Mode {
 }
 
 impl Session {
-    /// Open a session without a terminal, `size` cells large, that reads input only from [`Session::inject`] and the other injection methods.
+    /// Open a session without a terminal, `size` cells large, that reads input only from [`Session::inject_interaction`] and the other injection methods.
     ///
     /// Every optional input mode is on. Headless sessions back tests, snapshots and browser hosts.
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
         Self::headless_session(size, theme, InputModes::ALL)
-    }
-
-    /// Open a headless session that accepts only the input reports `modes` enables.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `Session::open(SessionOptions::headless(size).with_input(modes), theme)`"
-    )]
-    pub fn headless_with_input(size: Size, theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        Self::headless_session(size, theme, modes)
     }
 
     pub(crate) fn headless_session(
@@ -829,15 +810,6 @@ impl Session {
     /// viewport, the input reports and accessibility.
     pub fn live(theme: Theme) -> Result<Self, Error> {
         Self::open(SessionOptions::new(), theme)
-    }
-
-    /// Open a live terminal, requesting only the selected optional reports.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `Session::open(SessionOptions::new().with_input(modes), theme)`"
-    )]
-    pub fn live_with_input(theme: Theme, modes: InputModes) -> Result<Self, Error> {
-        Self::open(SessionOptions::new().with_input(modes), theme)
     }
 
     fn new(size: Size, theme: Theme, mode: Mode) -> Self {
@@ -1226,50 +1198,6 @@ impl Session {
             .timer(owner, options, missed_ticks, action, name)
     }
 
-    /// Schedule a timer with an optional initial pause and finite tick count.
-    #[deprecated(since = "0.6.0", note = "use `schedule_timer_with`")]
-    pub fn schedule_timer_with_options(
-        &mut self,
-        owner: Key,
-        options: TimerOptions,
-        action: ActionId,
-    ) -> Result<TaskId, Error> {
-        self.schedule_timer_with(owner, options, action)
-    }
-
-    /// Schedule a timer with an explicit missed-tick policy.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `schedule_timer_with` and `TimerOptions::with_missed_ticks`"
-    )]
-    pub fn schedule_timer_with_policy(
-        &mut self,
-        owner: Key,
-        options: TimerOptions,
-        missed_ticks: TimerMissedTicks,
-        action: ActionId,
-    ) -> Result<TaskId, Error> {
-        self.schedule_timer_with(owner, options.with_missed_ticks(missed_ticks), action)
-    }
-
-    /// Schedule a timer with an optional name for diagnostics.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `schedule_timer_with`, `TimerOptions::with_missed_ticks` and `TimerOptions::with_name`"
-    )]
-    pub fn schedule_timer_named(
-        &mut self,
-        owner: Key,
-        mut options: TimerOptions,
-        missed_ticks: TimerMissedTicks,
-        action: ActionId,
-        name: Option<String>,
-    ) -> Result<TaskId, Error> {
-        options.missed_ticks = missed_ticks;
-        options.name = name;
-        self.schedule_timer_with(owner, options, action)
-    }
-
     /// Inspect a pending timer without consuming a runtime event.
     pub fn timer_info(&self, ticket: TaskId) -> Result<Option<TimerInfo>, Error> {
         self.ensure_open()?;
@@ -1334,43 +1262,6 @@ impl Session {
     ) -> Result<TaskId, Error> {
         let owner = self.task_owner(owner)?;
         self.scheduler.worker(owner, options, options.notify, work)
-    }
-
-    /// Start a native thread worker with an explicit group replacement policy.
-    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
-    pub fn spawn_worker_with_options(
-        &mut self,
-        owner: Key,
-        options: WorkerOptions,
-        work: impl FnOnce(Cancellation) -> Result<u64, String> + Send + 'static,
-    ) -> Result<TaskId, Error> {
-        self.spawn_worker_with(owner, options, move |context| work(context.cancellation()))
-    }
-
-    /// Start a native worker with a thread-safe progress and cancellation context.
-    #[deprecated(since = "0.6.0", note = "use `spawn_worker_with`")]
-    pub fn spawn_worker_with_context(
-        &mut self,
-        owner: Key,
-        options: WorkerOptions,
-        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
-    ) -> Result<TaskId, Error> {
-        self.spawn_worker_with(owner, options, work)
-    }
-
-    /// Spawn a worker and optionally publish status changes to the session queue.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `spawn_worker_with` and `WorkerOptions::with_notify`"
-    )]
-    pub fn spawn_worker_with_notifications(
-        &mut self,
-        owner: Key,
-        options: WorkerOptions,
-        notify: bool,
-        work: impl FnOnce(WorkerContext) -> Result<u64, String> + Send + 'static,
-    ) -> Result<TaskId, Error> {
-        self.spawn_worker_with(owner, options.with_notify(notify), work)
     }
 
     /// Register work performed by the host and return its generation-scoped ticket.
@@ -1644,13 +1535,11 @@ impl Session {
         self.focus
     }
 
-    /// Queue a basic input for the next [`Session::poll`]. Fails with [`Error::NotHeadless`] on a live session.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `inject_interaction` with an `InteractionInput`"
-    )]
-    #[allow(deprecated)]
-    pub fn inject(&mut self, input: Input) -> Result<(), Error> {
+    /// Not public API: queue a basic input for the next
+    /// [`Session::poll_legacy`], for the C ABI's legacy `termite_inject`.
+    /// Fails with [`Error::NotHeadless`] on a live session.
+    #[doc(hidden)]
+    pub fn inject_legacy(&mut self, input: LegacyInput) -> Result<(), Error> {
         self.ensure_open()?;
         if !matches!(&self.mode, Mode::Headless) {
             return Err(Error::NotHeadless);
@@ -1660,18 +1549,14 @@ impl Session {
         Ok(())
     }
 
-    /// Wait up to `timeout` for one input, route it and return what it did.
-    ///
-    /// Returns [`Event::Idle`] when nothing arrived in time.
-    ///
-    /// Deprecated since 0.6: [`Session::poll_interaction`] reads the same
-    /// input with its target and outcome, and [`Session::next_event`] also
-    /// reads timers, workers and posted messages. Removal is planned for 0.7.
-    #[deprecated(
-        since = "0.6.0",
-        note = "use `poll_interaction` (its `outcome` is this event) or `next_event`"
-    )]
-    pub fn poll(&mut self, timeout: Duration) -> Result<Event, Error> {
+    /// Not public API: wait up to `timeout` for one input, route it with
+    /// the basic model and return what it did ([`Event::Idle`] when nothing
+    /// arrived in time), for the C ABI's legacy `termite_poll`.
+    /// [`Session::poll_interaction`] reads the same input with its target and
+    /// outcome, and [`Session::next_event`] also reads timers, workers and
+    /// posted messages.
+    #[doc(hidden)]
+    pub fn poll_legacy(&mut self, timeout: Duration) -> Result<Event, Error> {
         self.with_text_width(|session| session.poll_with_profile(timeout))
     }
 
@@ -1813,31 +1698,30 @@ impl Session {
         }
     }
 
-    #[allow(deprecated)]
-    fn dispatch_legacy(&mut self, input: Input) -> Result<Event, Error> {
+    fn dispatch_legacy(&mut self, input: LegacyInput) -> Result<Event, Error> {
         match input {
-            Input::Tab | Input::BackTab => {
-                self.step_focus(input == Input::BackTab);
+            LegacyInput::Tab | LegacyInput::BackTab => {
+                self.step_focus(input == LegacyInput::BackTab);
                 Ok(Event::Updated)
             }
-            Input::Enter => Ok(self
+            LegacyInput::Enter => Ok(self
                 .focus
                 .and_then(|key| self.buttons.get(&key))
                 .map_or(Event::Updated, |&action| Event::Action(action))),
-            Input::Escape => Ok(Event::Quit),
-            Input::Interrupt => self.interrupt(),
-            Input::Resize(size) => {
+            LegacyInput::Escape => Ok(Event::Quit),
+            LegacyInput::Interrupt => self.interrupt(),
+            LegacyInput::Resize(size) => {
                 cell_count(size)?;
                 self.size = size;
                 self.settle_tab_tracks();
                 self.invalidate(Invalidation::Layout);
                 Ok(Event::Resized(size))
             }
-            Input::Pointer { column, row } => self
+            LegacyInput::Pointer { column, row } => self
                 .refresh_frame()?
                 .hit_test(column, row)
                 .map_or(Ok(Event::Updated), |key| Ok(Event::Targeted(key))),
-            Input::Other => Ok(Event::Updated),
+            LegacyInput::Other => Ok(Event::Updated),
         }
     }
 

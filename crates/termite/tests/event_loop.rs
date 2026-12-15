@@ -1,9 +1,6 @@
 //! Cross-thread wakeups, posted messages, deadlines, the OS readiness
 //! handle and the executor-agnostic `next_event` future.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{
     collections::HashMap,
     future::Future,
@@ -15,10 +12,10 @@ use std::{
 };
 
 use termite::{
-    ANIMATION_FRAME_INTERVAL, Easing, Event, Input, Motion, MotionTiming, MotionValue, Node,
-    Notification, PostError, PostedMessage, RichText, RuntimeEvent, Session, SessionEvent, Size,
-    Theme,
+    ANIMATION_FRAME_INTERVAL, Easing, Event, Motion, MotionTiming, MotionValue, Node, Notification,
+    PostError, PostedMessage, RichText, RuntimeEvent, Session, SessionEvent, Size, Theme,
 };
+use termite::{InteractionInput, KeySymbol};
 
 fn session() -> Session {
     let mut session = Session::headless(Size::new(20, 4), Theme::default()).unwrap();
@@ -85,7 +82,10 @@ fn posts_from_many_threads_arrive_once_and_in_sender_order() {
             "only {received} messages arrived"
         );
         // Block until a post wakes the poll, then drain.
-        assert_eq!(session.poll(ms(200)).unwrap(), Event::Idle);
+        assert_eq!(
+            session.poll_interaction(ms(200)).map(outcome).unwrap(),
+            Event::Idle
+        );
         while let Some(PostedMessage { tag, payload }) = session.poll_posted().unwrap() {
             let (sender, sequence) = (tag >> 32, tag & 0xFFFF_FFFF);
             let expected = next.entry(sender).or_default();
@@ -122,7 +122,10 @@ fn concurrent_wakes_and_posts_interrupt_blocking_polls() {
             }
         });
         let event = if round % 4 < 2 {
-            session.poll(Duration::from_secs(30)).unwrap()
+            session
+                .poll_interaction(Duration::from_secs(30))
+                .map(outcome)
+                .unwrap()
         } else {
             assert!(
                 session
@@ -154,11 +157,20 @@ fn a_wake_before_the_poll_is_kept_and_consumed_once() {
     assert!(waker.wake());
     assert!(waker.wake());
     let started = Instant::now();
-    assert_eq!(session.poll(Duration::from_secs(30)).unwrap(), Event::Idle);
+    assert_eq!(
+        session
+            .poll_interaction(Duration::from_secs(30))
+            .map(outcome)
+            .unwrap(),
+        Event::Idle
+    );
     assert!(started.elapsed() < Duration::from_secs(5));
     // The coalesced wake was observed: the next poll waits its full timeout.
     let started = Instant::now();
-    assert_eq!(session.poll(ms(60)).unwrap(), Event::Idle);
+    assert_eq!(
+        session.poll_interaction(ms(60)).map(outcome).unwrap(),
+        Event::Idle
+    );
     assert!(started.elapsed() >= ms(55));
 }
 
@@ -173,7 +185,13 @@ fn a_finished_worker_ends_a_blocking_poll() {
             Ok(42)
         })
         .unwrap();
-    assert_eq!(session.poll(Duration::from_secs(30)).unwrap(), Event::Idle);
+    assert_eq!(
+        session
+            .poll_interaction(Duration::from_secs(30))
+            .map(outcome)
+            .unwrap(),
+        Event::Idle
+    );
     assert!(started.elapsed() < Duration::from_secs(10));
     assert!(matches!(
         session.poll_runtime().unwrap(),
@@ -219,9 +237,14 @@ fn next_deadline_follows_timers_animations_toasts_and_pending_work() {
     assert_eq!(session.next_deadline().unwrap(), None);
 
     // Pending input or a posted message needs servicing now.
-    session.inject(Input::Tab).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+        .unwrap();
     assert_eq!(session.next_deadline().unwrap(), Some(Duration::ZERO));
-    session.poll(Duration::ZERO).unwrap();
+    session
+        .poll_interaction(Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     session.post(9, None).unwrap();
     assert_eq!(session.next_deadline().unwrap(), Some(Duration::ZERO));
     session.poll_posted().unwrap();
@@ -289,7 +312,9 @@ fn next_event_delivers_posts_input_runtime_wakes_and_frames() {
     assert_eq!(block_on(session.next_event()).unwrap(), SessionEvent::Woken);
     poster.join().unwrap();
 
-    session.inject(Input::Escape).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Escape))
+        .unwrap();
     match block_on(session.next_event()).unwrap() {
         SessionEvent::Input(routed) => assert_eq!(routed.outcome, Event::Quit),
         other => panic!("unexpected {other:?}"),
@@ -336,7 +361,9 @@ fn next_event_does_not_starve_input_behind_a_flood_of_posts() {
     for tag in 0..100 {
         waker.post(tag, None).unwrap();
     }
-    session.inject(Input::Tab).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+        .unwrap();
     let mut events = session.events();
     let mut before_input = 0;
     loop {
@@ -396,22 +423,48 @@ mod readiness {
         assert!(readable(fd, Duration::ZERO));
         assert_eq!(session.poll_posted().unwrap(), None);
         assert!(readable(fd, Duration::ZERO));
-        assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Idle);
+        assert_eq!(
+            session
+                .poll_interaction(Duration::ZERO)
+                .map(outcome)
+                .unwrap(),
+            Event::Idle
+        );
         assert!(!readable(fd, Duration::ZERO));
 
         // Injected input readies a headless session.
-        session.inject(Input::Tab).unwrap();
+        session
+            .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+            .unwrap();
         assert!(readable(fd, Duration::ZERO));
-        assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Updated);
-        assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Idle);
+        assert_eq!(
+            session
+                .poll_interaction(Duration::ZERO)
+                .map(outcome)
+                .unwrap(),
+            Event::Updated
+        );
+        assert_eq!(
+            session
+                .poll_interaction(Duration::ZERO)
+                .map(outcome)
+                .unwrap(),
+            Event::Idle
+        );
         assert!(!readable(fd, Duration::ZERO));
 
         // A due timer keeps it ready until the runtime poll drains it.
         session.schedule_timer(1, ms(40), None, 2).unwrap();
-        session.poll(Duration::ZERO).unwrap();
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap();
         assert!(!readable(fd, Duration::ZERO));
         session.advance_clock(ms(40)).unwrap();
-        session.poll(Duration::ZERO).unwrap();
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap();
         assert!(readable(fd, Duration::ZERO));
         assert!(session.poll_runtime().unwrap().is_some());
         assert!(session.poll_runtime().unwrap().is_none());
@@ -467,21 +520,43 @@ mod readiness {
 
         session.waker().wake();
         assert!(signalled(handle, Duration::ZERO));
-        assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Idle);
+        assert_eq!(
+            session
+                .poll_interaction(Duration::ZERO)
+                .map(outcome)
+                .unwrap(),
+            Event::Idle
+        );
         assert!(!signalled(handle, Duration::ZERO));
 
-        session.inject(Input::Tab).unwrap();
+        session
+            .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+            .unwrap();
         assert!(signalled(handle, Duration::ZERO));
-        session.poll(Duration::ZERO).unwrap();
-        session.poll(Duration::ZERO).unwrap();
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap();
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap();
         assert!(!signalled(handle, Duration::ZERO));
 
         session.schedule_timer(1, ms(40), None, 2).unwrap();
         session.advance_clock(ms(40)).unwrap();
-        session.poll(Duration::ZERO).unwrap();
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap();
         assert!(signalled(handle, Duration::ZERO));
         assert!(session.poll_runtime().unwrap().is_some());
         assert!(session.poll_runtime().unwrap().is_none());
         assert!(!signalled(handle, Duration::ZERO));
     }
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

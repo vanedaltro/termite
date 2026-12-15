@@ -12,7 +12,7 @@ use termite::{
     WriteLogOptions,
     accessibility::{Accessible, Role},
     document::{self, DocumentError},
-    widget_api::{self, Accessibility},
+    widget_api::Accessibility,
 };
 
 fn session() -> Session {
@@ -164,8 +164,7 @@ fn key_presses_route_through_the_interaction_model() {
 }
 
 #[test]
-#[allow(deprecated)]
-fn renamed_roles_keep_their_wire_names_and_old_spellings() {
+fn renamed_roles_keep_their_wire_names() {
     assert_eq!(Role::AlertDialog.as_str(), "alertdialog");
     assert_eq!(Role::ListOption.as_str(), "option");
     assert_eq!(Role::Image.as_str(), "img");
@@ -173,14 +172,50 @@ fn renamed_roles_keep_their_wire_names_and_old_spellings() {
         serde_json::to_value(Role::ProgressBar).unwrap(),
         serde_json::json!("progressbar")
     );
-    assert_eq!(Role::Img, Role::Image);
-    assert!(matches!(Role::ListOption, Role::Option));
+}
+
+#[test]
+fn widget_accessibility_keeps_the_scene_role_names() {
+    // A widget's role is the single accessibility role; the scene protocol
+    // keeps its own names for the ten roles a `custom` node may report.
+    for (name, role) in [
+        ("generic", Role::Group),
+        ("button", Role::Button),
+        ("slider", Role::Slider),
+        ("progress_bar", Role::ProgressBar),
+        ("meter", Role::Meter),
+        ("chart", Role::Figure),
+        ("list", Role::List),
+        ("table", Role::Table),
+        ("image", Role::Image),
+        ("text", Role::Text),
+    ] {
+        let json = serde_json::json!({ "role": name, "label": "x" });
+        let accessibility: Accessibility = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(accessibility.role, role, "{name}");
+        assert_eq!(serde_json::to_value(&accessibility).unwrap(), json);
+    }
+    let missing: Accessibility = serde_json::from_value(serde_json::json!({})).unwrap();
+    assert_eq!(missing, Accessibility::default());
+    assert_eq!(missing.role, Role::Group);
+    // The ARIA names are not scene role names.
+    for name in ["group", "figure", "progressbar", "img", "checkbox"] {
+        let error = serde_json::from_value::<Accessibility>(serde_json::json!({ "role": name }))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("unknown variant"), "{name}: {error}");
+    }
+    // Rust widgets may report any role.
+    assert_eq!(
+        serde_json::to_value(Accessibility::new(Role::Checkbox)).unwrap(),
+        serde_json::json!({ "role": "checkbox" })
+    );
 }
 
 #[test]
 fn widget_accessibility_converts_to_an_override() {
     let accessible = Accessible::from(
-        Accessibility::new(widget_api::Role::Chart)
+        Accessibility::new(Role::Figure)
             .label("Traffic")
             .value("42"),
     );
@@ -191,14 +226,12 @@ fn widget_accessibility_converts_to_an_override() {
 }
 
 #[test]
-#[allow(deprecated)]
-fn renamed_types_keep_deprecated_aliases() {
-    let direction: termite::Direction = TextDirection::Rtl;
+fn renamed_types_keep_one_name() {
+    let direction: termite::bidi::TextDirection = TextDirection::Rtl;
     assert_eq!(direction, TextDirection::Rtl);
     let mut session = session();
     session.submit(Node::label(1, "hi")).unwrap();
-    let frame: termite::Frame = session.draw().unwrap();
-    let _: RenderedFrame = frame;
+    let _: RenderedFrame = session.draw().unwrap();
 }
 
 #[test]

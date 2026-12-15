@@ -7,7 +7,7 @@ use std::{fs, path::PathBuf, time::Duration};
 use serde_json::{Value, json};
 use termite::accessibility::{AccessibilityEvent, Accessible, Live, Politeness, Role};
 use termite::immediate::{Buffer, CellStyle};
-use termite::widget_api::{self, Accessibility, CustomWidget, RenderContext, WidgetHandle};
+use termite::widget_api::{Accessibility, CustomWidget, RenderContext, WidgetHandle};
 use termite::{
     InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Notification, NotificationSeverity,
     Rect, RichText, Session, Size, Theme,
@@ -801,7 +801,7 @@ fn rust_overrides_and_custom_widgets_join_the_tree() {
             true
         }
         fn accessibility(&self) -> Accessibility {
-            Accessibility::new(widget_api::Role::Meter)
+            Accessibility::new(Role::Meter)
                 .label("Level")
                 .value(self.0.to_string())
         }

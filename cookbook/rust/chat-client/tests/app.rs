@@ -54,8 +54,6 @@ fn typed(text: &str) -> Vec<InteractionInput> {
 /// Queue inputs as the terminal would report them, run every queued event
 /// (keys and posted network lines) through the app as the event loop does,
 /// then draw.
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 fn send(
     terminal: &mut ImmediateTerminal,
     app: &mut App,
@@ -64,7 +62,7 @@ fn send(
     for input in inputs {
         terminal.inject(input).unwrap();
     }
-    while let Some(event) = terminal.next_event(Duration::ZERO).unwrap() {
+    while let Some(event) = terminal.poll_event(Duration::ZERO).unwrap() {
         assert_eq!(app.update(Some(event)), Flow::Continue);
     }
     terminal.draw(|frame| app.draw(frame)).unwrap();
@@ -145,10 +143,8 @@ fn a_closed_connection_keeps_the_draft() {
 }
 
 /// Run events through the app until `done` holds, up to a generous
-/// deadline. `next_event` returns as soon as the reader thread posts a
+/// deadline. `poll_event` returns as soon as the reader thread posts a
 /// line, so this never waits longer than it must.
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 fn wait_until(
     terminal: &mut ImmediateTerminal,
     app: &mut App,
@@ -159,7 +155,7 @@ fn wait_until(
         if Instant::now() >= deadline {
             return false;
         }
-        if let Some(event) = terminal.next_event(Duration::from_millis(500)).unwrap() {
+        if let Some(event) = terminal.poll_event(Duration::from_millis(500)).unwrap() {
             app.update(Some(event));
         }
     }

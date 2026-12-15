@@ -1,6 +1,3 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
@@ -84,7 +81,10 @@ fn calendar_navigation_places_leap_day_and_keeps_it_highlighted_after_resize() {
     );
 
     session
-        .inject(termite::Input::Resize(Size::new(14, 7)))
+        .inject_interaction(InteractionInput::Resize {
+            columns: 14,
+            rows: 7,
+        })
         .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();
     assert_eq!(session.draw().unwrap().cell(13, 6).unwrap().symbol, "9");
@@ -287,7 +287,7 @@ fn invalid_sparkline_options_preserve_the_mounted_plot() {
 
 fn resize(session: &mut Session, columns: u16, rows: u16) {
     session
-        .inject(termite::Input::Resize(Size::new(columns, rows)))
+        .inject_interaction(InteractionInput::Resize { columns, rows })
         .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();
 }

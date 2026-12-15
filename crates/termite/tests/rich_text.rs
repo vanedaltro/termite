@@ -1,10 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use termite::{
     Color, MarkdownDocument, Node, RichText, Session, Size, TextAlign, TextOverflow, TextSpan,
     TextStyle, TextTarget, Theme,
 };
+use termite::{InteractionInput, KeySymbol};
 
 #[test]
 fn rich_text_preserves_clusters_across_style_boundaries_and_wraps_full_glyphs() {
@@ -124,7 +122,7 @@ fn document_replies_include_markdown_headings_and_clipped_link_targets() {
 #[test]
 fn escaped_markup_is_literal_and_trusted_links_activate_through_focus() {
     use std::time::Duration;
-    use termite::{Event, Input, WidgetOutcome, escape_markup};
+    use termite::{Event, WidgetOutcome, escape_markup};
 
     let escaped = escape_markup(r"[bold]name\[x]");
     let text =
@@ -138,7 +136,9 @@ fn escaped_markup_is_literal_and_trusted_links_activate_through_focus() {
     let mut session = Session::headless(Size::new(24, 2), Theme::default()).unwrap();
     session.submit(Node::rich_text(7, text)).unwrap();
     assert_eq!(session.focused_key(), Some(7));
-    session.inject(Input::Enter).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Enter))
+        .unwrap();
     assert_eq!(
         session
             .poll_interaction(Duration::ZERO)

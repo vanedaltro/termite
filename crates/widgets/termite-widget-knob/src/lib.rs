@@ -21,10 +21,10 @@
 //! `fill` (the filled arc), `value` and `label`. A focused knob shows its
 //! value reversed.
 
+use termite::accessibility::Role;
 use termite::immediate::{Buffer, CellStyle};
 use termite::widget_api::{
-    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, Role,
-    WidgetInput,
+    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, WidgetInput,
 };
 use termite::{Color, KeySymbol, PointerButton, PointerKind, Rect, Size};
 

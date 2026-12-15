@@ -81,7 +81,7 @@
 //!
 //! These types reach widget code through this module and may grow:
 //!
-//! - enums: [`WidgetInput`], [`Role`], [`KeySymbol`], [`PointerKind`],
+//! - enums: [`WidgetInput`], [`Role`](crate::accessibility::Role), [`KeySymbol`], [`PointerKind`],
 //!   [`PointerButton`](crate::PointerButton) and [`InteractionInput`];
 //! - structs: [`Measure`], [`Accessibility`], [`Modifiers`] (start from
 //!   [`Modifiers::NONE`] or a constant such as [`Modifiers::CONTROL`]),
@@ -101,6 +101,11 @@
 //!   so an exhaustive `match` on [`KeySymbol`] or [`PointerKind`] needs a
 //!   wildcard arm, and [`Modifiers`] is built with its constants and
 //!   setters.
+//! - 3 (0.7.0): [`Accessibility::role`] is the single
+//!   [`accessibility::Role`](crate::accessibility::Role); the widget role
+//!   enum is gone (`widget_api::Role` is a deprecated alias), `Generic` is
+//!   `Role::Group` and `Chart` is `Role::Figure`. The scene protocol names
+//!   are unchanged.
 //!
 //! Widget crates should depend on `termite-tui` with a caret requirement on
 //! the release that introduced the contract version they use, and are named
@@ -127,7 +132,7 @@ use crate::{
 
 /// The revision of this contract. It changes only with a breaking change
 /// listed in the [stability policy](self#stability-policy).
-pub const CONTRACT_VERSION: u32 = 2;
+pub const CONTRACT_VERSION: u32 = 3;
 
 /// A widget written once for immediate and retained mode.
 ///
@@ -500,13 +505,26 @@ impl<'a> RenderContext<'a> {
 }
 
 /// Accessibility metadata for a widget, mapped into the semantic tree.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+///
+/// The role is the single [`accessibility::Role`](crate::accessibility::Role).
+/// The default, [`Role::Group`](crate::accessibility::Role::Group), is a
+/// widget with no more specific role. The scene protocol keeps its own names
+/// for the roles a `custom` node may report: `generic` ([`Role::Group`]),
+/// `button`, `slider`, `progress_bar` ([`Role::ProgressBar`]), `meter`,
+/// `chart` ([`Role::Figure`]), `list`, `table`, `image` ([`Role::Image`]) and
+/// `text`.
+///
+/// [`Role::Group`]: crate::accessibility::Role::Group
+/// [`Role::ProgressBar`]: crate::accessibility::Role::ProgressBar
+/// [`Role::Figure`]: crate::accessibility::Role::Figure
+/// [`Role::Image`]: crate::accessibility::Role::Image
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Accessibility {
     /// The widget's role.
-    #[serde(default)]
-    pub role: Role,
+    #[serde(default = "scene_role::default", with = "scene_role")]
+    pub role: crate::accessibility::Role,
     /// The accessible name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -515,9 +533,15 @@ pub struct Accessibility {
     pub value: Option<String>,
 }
 
+impl Default for Accessibility {
+    fn default() -> Self {
+        Self::new(scene_role::default())
+    }
+}
+
 impl Accessibility {
     /// Metadata with `role` and no label or value.
-    pub fn new(role: Role) -> Self {
+    pub fn new(role: crate::accessibility::Role) -> Self {
         Self {
             role,
             label: None,
@@ -539,31 +563,69 @@ impl Accessibility {
 }
 
 /// The role of a widget for assistive technology.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum Role {
-    /// A widget with no more specific role.
-    #[default]
-    Generic,
-    /// A button.
-    Button,
-    /// A slider.
-    Slider,
-    /// A progress bar.
-    ProgressBar,
-    /// A meter: a value within a known range.
-    Meter,
-    /// A chart.
-    Chart,
-    /// A list.
-    List,
-    /// A table.
-    Table,
-    /// An image.
-    Image,
-    /// Text.
-    Text,
+///
+/// Deprecated since 0.7: widgets use the single
+/// [`accessibility::Role`](crate::accessibility::Role). `Generic` is
+/// [`Role::Group`](crate::accessibility::Role::Group) and `Chart` is
+/// [`Role::Figure`](crate::accessibility::Role::Figure).
+#[deprecated(since = "0.7.0", note = "use `termite::accessibility::Role`")]
+pub type Role = crate::accessibility::Role;
+
+/// The scene protocol's role names for `custom` nodes, which predate the
+/// single accessibility role and stay on the wire unchanged.
+mod scene_role {
+    use serde::{Deserialize, Deserializer, Serializer, de::Error as _};
+
+    use crate::accessibility::Role;
+
+    const ROLES: [(&str, Role); 10] = [
+        ("generic", Role::Group),
+        ("button", Role::Button),
+        ("slider", Role::Slider),
+        ("progress_bar", Role::ProgressBar),
+        ("meter", Role::Meter),
+        ("chart", Role::Figure),
+        ("list", Role::List),
+        ("table", Role::Table),
+        ("image", Role::Image),
+        ("text", Role::Text),
+    ];
+
+    const NAMES: &[&str] = &[
+        "generic",
+        "button",
+        "slider",
+        "progress_bar",
+        "meter",
+        "chart",
+        "list",
+        "table",
+        "image",
+        "text",
+    ];
+
+    pub(super) const fn default() -> Role {
+        Role::Group
+    }
+
+    pub(super) fn serialize<S: Serializer>(role: &Role, serializer: S) -> Result<S::Ok, S::Error> {
+        let name = ROLES
+            .iter()
+            .find(|(_, known)| known == role)
+            .map_or(role.as_str(), |(name, _)| name);
+        serializer.serialize_str(name)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Role, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        ROLES
+            .iter()
+            .find(|(known, _)| *known == name)
+            .map(|(_, role)| *role)
+            .ok_or_else(|| D::Error::unknown_variant(&name, NAMES))
+    }
 }
 
 /// Whether `name` is a valid widget type name: lowercase ASCII letters,

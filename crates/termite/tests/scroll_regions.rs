@@ -1,7 +1,4 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
-use termite::{Node, Session, Size, Theme};
+use termite::{InteractionInput, Node, Session, Size, Theme};
 
 #[test]
 fn programmatic_reveal_adjusts_nested_regions_from_inner_to_outer() {
@@ -83,9 +80,15 @@ fn automatic_scrollbars_share_gutters_without_consuming_the_last_content_cell() 
     );
 
     session
-        .inject(termite::Input::Resize(Size::new(1, 1)))
+        .inject_interaction(InteractionInput::Resize {
+            columns: 1,
+            rows: 1,
+        })
         .unwrap();
-    session.poll(std::time::Duration::ZERO).unwrap();
+    session
+        .poll_interaction(std::time::Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     let state = session.scroll_state(1).unwrap();
     assert_eq!((state.columns, state.rows), (1, 1));
     assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "C");
@@ -301,4 +304,9 @@ fn scroll_motion_document_fields_reject_unknown_values() {
         );
     }
     assert_eq!(session.scroll_state(1).unwrap().y, 0);
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

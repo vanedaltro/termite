@@ -1199,36 +1199,6 @@ impl Session {
         self.write_log_formatted(key, source, options.wrap, options.width, options.scroll)
     }
 
-    /// Format a text write and optionally override its vertical scroll behavior.
-    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
-    pub fn write_log_with_scroll(
-        &mut self,
-        key: Key,
-        source: &str,
-        wrap: bool,
-        width: Option<NonZeroU16>,
-        scroll_end: Option<bool>,
-    ) -> Result<(), Error> {
-        let width = LogWidth {
-            width,
-            ..LogWidth::default()
-        };
-        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
-    }
-
-    /// Format and append text with optional width and vertical scroll controls.
-    #[deprecated(since = "0.6.0", note = "use `write_log_with`")]
-    pub fn write_log_with_options(
-        &mut self,
-        key: Key,
-        source: &str,
-        wrap: bool,
-        width: LogWidth,
-        scroll_end: impl Into<LogScroll>,
-    ) -> Result<(), Error> {
-        self.write_log_formatted(key, source, wrap, width, scroll_end.into())
-    }
-
     fn write_log_formatted(
         &mut self,
         key: Key,

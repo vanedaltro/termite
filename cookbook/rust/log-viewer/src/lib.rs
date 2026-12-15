@@ -520,13 +520,11 @@ fn match_starts<'a>(haystack: &'a str, needle: &'a str) -> impl Iterator<Item = 
 
 /// The event loop: draw, wait up to [`POLL_INTERVAL`] for an event, apply
 /// it, and poll the file when the wait times out.
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 pub fn run(terminal: &mut ImmediateTerminal, app: &mut App) -> Result<(), Error> {
     app.poll();
     loop {
         terminal.draw(|frame| app.draw(frame))?;
-        let event = terminal.next_event(POLL_INTERVAL)?;
+        let event = terminal.poll_event(POLL_INTERVAL)?;
         if app.update(event) == Flow::Quit {
             return Ok(());
         }

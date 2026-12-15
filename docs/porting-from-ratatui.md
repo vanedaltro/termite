@@ -182,7 +182,7 @@ match terminal.poll_event(Duration::from_millis(250))? {
 }
 ```
 
-With Tokio, `terminal.next_event_async().await` waits without blocking the
+With Tokio, `terminal.next_event().await` waits without blocking the
 runtime.
 
 ## What differs
