@@ -261,6 +261,7 @@ public:
     ~Session() { if (handle_) termite_close(handle_); }
     Session(const Session &) = delete;
     Session &operator=(const Session &) = delete;
+    // Take over other's session; other is left closed.
     Session(Session &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
     // Close this session the way the destructor does (ignoring errors; call
     // close() first to see them), then take over other's.
