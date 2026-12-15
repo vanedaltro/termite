@@ -56,7 +56,7 @@ fn send(session: &mut Session, input: InteractionInput) -> Vec<WidgetOutcome> {
 fn row(session: &mut Session, row: u16, columns: u16) -> String {
     let frame = session.draw().unwrap();
     (0..columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -91,8 +91,8 @@ fn preedit_paints_at_the_caret_without_touching_the_value() {
     // The caret inside the preedit sits on its second cluster.
     assert!(send(&mut session, compose(ComposePhase::Update, "漢字", Some(3))).is_empty());
     let frame = session.draw().unwrap();
-    let caret = frame.cell(3, 0).unwrap().style.background;
-    assert_ne!(caret, frame.cell(1, 0).unwrap().style.background);
+    let caret = frame.cell(3, 0).unwrap().style().background;
+    assert_ne!(caret, frame.cell(1, 0).unwrap().style().background);
     assert_eq!(underlined(&mut session, 0, 12), [1, 2, 3, 4]);
     // Commit: one edit, one changed event, one undo step.
     let events = send(&mut session, compose(ComposePhase::Commit, "漢字", None));
@@ -484,7 +484,7 @@ fn a_long_preedit_scrolls_to_keep_its_caret_visible() {
     let (column, _, width) = caret(&mut session).expect("the caret stays visible");
     assert_eq!(width, 2);
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(column, 0).unwrap().symbol, "②");
+    assert_eq!(frame.cell(column, 0).unwrap().symbol(), "②");
     // Cancelling scrolls back to the committed text.
     send(&mut session, compose(ComposePhase::Cancel, "", None));
     assert_eq!(row(&mut session, 0, 6), "abcd  ");

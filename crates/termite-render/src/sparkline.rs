@@ -24,6 +24,7 @@ pub enum SparklineDirection {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum SparklineSummary {
     /// The largest sample in each bucket.
     Maximum,
@@ -131,7 +132,7 @@ impl Sparkline {
                 .chain([self.absent_symbol])
                 // Bar symbols are single-cell in every width profile.
                 .all(|symbol| {
-                    crate::text::is_narrow_char(symbol, &crate::text::WidthProfile::DEFAULT)
+                    crate::text::is_narrow_char(symbol, crate::text::WidthProfile::DEFAULT)
                 })
     }
 

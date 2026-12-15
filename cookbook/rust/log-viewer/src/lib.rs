@@ -449,7 +449,7 @@ impl App {
         buffer.set_string(x, area.y, &entry.text, CellStyle::new());
         // Color the level word itself.
         if let Some(start) = match_starts(&entry.text, entry.level.label()).next() {
-            let column = x + str_width(&entry.text[..start], &active_profile()) as i32;
+            let column = x + str_width(&entry.text[..start], active_profile()) as i32;
             let width = entry.level.label().len() as u16;
             buffer.set_style(
                 Rect::new(column, area.y, width, 1),
@@ -460,9 +460,9 @@ impl App {
         if !self.search.is_empty() {
             let profile = active_profile();
             for start in match_starts(&entry.text, &self.search) {
-                let column = x + str_width(&entry.text[..start], &profile) as i32;
+                let column = x + str_width(&entry.text[..start], profile) as i32;
                 let end = start + self.search.len();
-                let width = str_width(&entry.text[start..end], &profile) as u16;
+                let width = str_width(&entry.text[start..end], profile) as u16;
                 buffer.set_style(
                     Rect::new(column, area.y, width, 1),
                     CellStyle::new().fg(Color::Rgb(20, 20, 20)).bg(MATCH),

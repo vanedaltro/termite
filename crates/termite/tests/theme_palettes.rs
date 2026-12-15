@@ -35,7 +35,7 @@ fn invalid_theme_operations_leave_the_selected_palette_intact() {
     ));
     palette
         .tokens
-        .insert("space in token".into(), termite::Color::White);
+        .insert("space in token".into(), termite::Color::BrightWhite);
     assert!(matches!(
         session.register_theme("example", palette),
         Err(Error::InvalidTheme)
@@ -58,7 +58,7 @@ fn rgb_code(color: termite::Color) -> u32 {
 fn palette_cell(session: &mut Session) -> (termite::Color, termite::Color) {
     let frame = session.draw().unwrap();
     let cell = frame.cell(0, 0).unwrap();
-    (cell.style.foreground, cell.style.background)
+    (cell.style().foreground, cell.style().background)
 }
 
 #[test]

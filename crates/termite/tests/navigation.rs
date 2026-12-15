@@ -54,7 +54,7 @@ fn invalid_palette_key_label_leaves_the_mounted_view_intact() {
         session.submit(footer),
         Err(Error::InvalidView(ViewError::InvalidWidget(9)))
     ));
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "K");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "K");
 }
 
 #[test]
@@ -82,7 +82,7 @@ fn overlapping_footer_groups_leave_the_mounted_view_intact() {
         session.submit(footer),
         Err(Error::InvalidView(ViewError::InvalidWidget(9)))
     ));
-    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "K");
+    assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "K");
 }
 
 #[test]
@@ -186,9 +186,9 @@ fn modal_is_drawn_over_workspace_and_contains_focus_and_targets() {
         ]
     );
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "E");
-    assert_eq!(frame.cell(0, 5).unwrap().symbol, "t");
-    assert_eq!(frame.cell(4, 1).unwrap().symbol, "C");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "E");
+    assert_eq!(frame.cell(0, 5).unwrap().symbol(), "t");
+    assert_eq!(frame.cell(4, 1).unwrap().symbol(), "C");
     assert_eq!(frame.hit_test(1, 0), None);
 
     assert_eq!(session.focused_key(), Some(4));

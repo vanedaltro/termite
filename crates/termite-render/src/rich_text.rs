@@ -10,7 +10,20 @@ use crate::{
 };
 
 /// Optional overrides applied over the surrounding widget style.
+///
+/// New fields may be added in a minor release, so build the value from
+/// [`TextStyle::new`] (or `Default`) and the `with_*` setters rather than a
+/// struct literal. Each setter overrides its part of the style; assign the
+/// public field to set `None`.
+///
+/// ```
+/// use termite_render::{Color, Style, TextStyle};
+///
+/// let warning = TextStyle::new().with_foreground(Color::Yellow).with_bold(true);
+/// assert_eq!(warning.apply(Style::new()), Style::new().with_foreground(Color::Yellow).with_bold(true));
+/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextStyle {
     /// The text color; `None` keeps the surrounding one.
     pub foreground: Option<Color>,
@@ -21,13 +34,54 @@ pub struct TextStyle {
 }
 
 impl TextStyle {
+    /// No override: the same as `TextStyle::default()`.
+    pub const fn new() -> Self {
+        Self {
+            foreground: None,
+            background: None,
+            bold: None,
+        }
+    }
+
+    /// The same overrides with the text color `value`.
+    #[must_use]
+    pub const fn with_foreground(mut self, value: Color) -> Self {
+        self.foreground = Some(value);
+        self
+    }
+
+    /// The same overrides with the background `value`.
+    #[must_use]
+    pub const fn with_background(mut self, value: Color) -> Self {
+        self.background = Some(value);
+        self
+    }
+
+    /// The same overrides, bold or not.
+    #[must_use]
+    pub const fn with_bold(mut self, value: bool) -> Self {
+        self.bold = Some(value);
+        self
+    }
+
+    /// Lay these overrides over `under`: each part this style leaves `None`
+    /// takes `under`'s value.
+    #[must_use]
+    pub fn over(self, under: TextStyle) -> TextStyle {
+        Self {
+            foreground: self.foreground.or(under.foreground),
+            background: self.background.or(under.background),
+            bold: self.bold.or(under.bold),
+        }
+    }
+
     /// Lay the overrides over `base`.
     pub fn apply(self, base: Style) -> Style {
-        Style {
-            foreground: self.foreground.unwrap_or(base.foreground),
-            background: self.background.unwrap_or(base.background),
-            bold: self.bold.unwrap_or(base.bold),
-        }
+        let mut style = base;
+        style.foreground = self.foreground.unwrap_or(base.foreground);
+        style.background = self.background.unwrap_or(base.background);
+        style.bold = self.bold.unwrap_or(base.bold);
+        style
     }
 }
 
@@ -35,6 +89,7 @@ impl TextStyle {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum TextTarget {
     /// Open this URL.
     Link(String),
@@ -47,7 +102,7 @@ pub enum TextTarget {
 /// ```
 /// use termite_render::{Color, RichText, TextSpan, TextStyle, TextTarget};
 ///
-/// let bold = TextStyle { bold: Some(true), ..TextStyle::default() };
+/// let bold = TextStyle::new().with_bold(true);
 /// let text = RichText::new(vec![
 ///     TextSpan::plain("Read the "),
 ///     TextSpan::plain("guide").styled(bold).targeted(TextTarget::Link("https://example.com".into())),
@@ -108,6 +163,7 @@ pub enum TextAlign {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum TextOverflow {
     /// Continue on the next row.
     #[default]
@@ -120,9 +176,17 @@ pub enum TextOverflow {
 
 /// How a text is aligned, wrapped and clipped.
 ///
-/// Build it with `..TextFlow::default()` so a new field does not break the
-/// struct literal.
+/// New fields may be added in a minor release, so build the value from
+/// [`TextFlow::new`] (or `Default`) and the `with_*` setters:
+///
+/// ```
+/// use termite_render::{TextAlign, TextFlow, TextOverflow};
+///
+/// let flow = TextFlow::new().with_align(TextAlign::Center).with_word_wrap(true);
+/// assert_eq!((flow.align, flow.overflow), (TextAlign::Center, TextOverflow::Wrap));
+/// ```
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextFlow {
     /// How lines are aligned.
     pub align: TextAlign,
@@ -135,6 +199,47 @@ pub struct TextFlow {
     pub line_breaks: LineBreaks,
 }
 
+impl TextFlow {
+    /// Start-aligned text that wraps at any grapheme: the same as
+    /// `TextFlow::default()`.
+    pub const fn new() -> Self {
+        Self {
+            align: TextAlign::Start,
+            overflow: TextOverflow::Wrap,
+            word_wrap: false,
+            line_breaks: LineBreaks::Spaces,
+        }
+    }
+
+    /// The same flow with lines aligned by `value`.
+    #[must_use]
+    pub const fn with_align(mut self, value: TextAlign) -> Self {
+        self.align = value;
+        self
+    }
+
+    /// The same flow with `value` for text wider than the width.
+    #[must_use]
+    pub const fn with_overflow(mut self, value: TextOverflow) -> Self {
+        self.overflow = value;
+        self
+    }
+
+    /// The same flow, wrapping at word boundaries or not.
+    #[must_use]
+    pub const fn with_word_wrap(mut self, value: bool) -> Self {
+        self.word_wrap = value;
+        self
+    }
+
+    /// The same flow with `value` choosing where `word_wrap` may end a line.
+    #[must_use]
+    pub const fn with_line_breaks(mut self, value: LineBreaks) -> Self {
+        self.line_breaks = value;
+        self
+    }
+}
+
 type StyledGlyph<'text, 'target> = (
     &'text str,
     usize,
@@ -145,7 +250,12 @@ type StyledGlyph<'text, 'target> = (
 );
 
 /// Styled text: spans with alignment, overflow and a scroll viewport.
+///
+/// New fields may be added in a minor release, so build the value with
+/// [`RichText::new`] or [`RichText::plain`] and the `with_*` setters rather
+/// than a struct literal.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RichText {
     /// The spans, in order.
     pub spans: Vec<TextSpan>,
@@ -395,6 +505,42 @@ impl RichText {
             spans,
             ..Self::default()
         }
+    }
+
+    /// The same text with lines aligned by `align`.
+    #[must_use]
+    pub fn with_align(mut self, align: TextAlign) -> Self {
+        self.align = align;
+        self
+    }
+
+    /// The same text with `overflow` for text wider than the width.
+    #[must_use]
+    pub fn with_overflow(mut self, overflow: TextOverflow) -> Self {
+        self.overflow = overflow;
+        self
+    }
+
+    /// The same text scrolled `columns` past on the left.
+    #[must_use]
+    pub fn with_scroll_x(mut self, columns: u16) -> Self {
+        self.scroll_x = columns;
+        self
+    }
+
+    /// The same text scrolled `rows` past at the top.
+    #[must_use]
+    pub fn with_scroll_y(mut self, rows: u16) -> Self {
+        self.scroll_y = rows;
+        self
+    }
+
+    /// The same text reserving `rows` rows when it is a child of a column;
+    /// `None` sizes it to its content.
+    #[must_use]
+    pub fn with_rows(mut self, rows: Option<u16>) -> Self {
+        self.rows = rows;
+        self
     }
 
     /// The rows the text wants at `width`: its height reservation, or its rows after scrolling, at least 1.
@@ -888,38 +1034,10 @@ fn trim_line_start<'slice, 'text, 'target>(
     &line[length..]
 }
 
-/// Iterate rendered glyphs as (source byte offset, symbol, cell width) in
-/// the default width profile.
-///
-/// Each tab expands to spaces sharing its source offset, up to the next
-/// multiple of 8 columns. Hard breaks (LF, CR LF, NEL, U+2028, U+2029) yield
-/// `"\n"` with zero width.
-///
-/// Deprecated since 0.6: it ignores the active width profile, so its widths
-/// can disagree with painting. Use [`text::rendered_clusters`] with
-/// [`text::active_profile`] (or another profile) and [`text::TAB_STOP`].
-/// Removal is planned for 0.7.
-#[deprecated(
-    since = "0.6.0",
-    note = "use `text::rendered_clusters(text, profile, text::TAB_STOP)`, which takes the width profile"
-)]
-pub fn rendered_graphemes(text: &str) -> impl Iterator<Item = (usize, &str, usize)> {
-    text::rendered_clusters(text, WidthProfile::DEFAULT, TAB_STOP)
-}
-
-/// The symbol a renderer writes for `cluster`.
-///
-/// Deprecated since 0.6: the same function is [`text::display_symbol`],
-/// its one canonical path. Removal is planned for 0.7.
-#[deprecated(since = "0.6.0", note = "use `text::display_symbol`")]
-pub fn display_symbol(cluster: &str) -> &str {
-    text::display_symbol(cluster)
-}
-
 /// The overflow marker: `…` where it is one cell, `.` where the profile
 /// draws East Asian ambiguous characters wide.
 fn ellipsis_symbol(profile: &WidthProfile) -> &'static str {
-    if text::cluster_width("…", profile) == 1 {
+    if text::cluster_width("…", *profile) == 1 {
         "…"
     } else {
         "."

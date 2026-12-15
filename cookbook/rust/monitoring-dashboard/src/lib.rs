@@ -491,10 +491,7 @@ impl App {
 }
 
 fn text_style(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 fn panel(title: &str) -> Block {

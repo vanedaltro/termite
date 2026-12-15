@@ -41,10 +41,7 @@ const STEP: f64 = 0.25;
 const SPAN: f64 = 30.0;
 
 fn style(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 /// A smooth, repeatable load curve between 10 and 90.

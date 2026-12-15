@@ -15,11 +15,12 @@ fn session() -> Session {
             1,
             vec![
                 Node::label(2, "Red")
-                    .with_style(Style {
-                        foreground: Color::Indexed(1),
-                        background: Color::Rgb(0, 255, 0),
-                        bold: false,
-                    })
+                    .with_style(
+                        Style::new()
+                            .with_foreground(Color::Indexed(1))
+                            .with_background(Color::Rgb(0, 255, 0))
+                            .with_bold(false),
+                    )
                     .with_id("target"),
                 Node::button(3, "Hue", 7).with_id("hue"),
                 Node::button(4, "Go", 8).with_id("plain"),
@@ -124,8 +125,8 @@ fn rust_policy_projects_final_colors_and_selectors() {
     // The overridden slot reproduces the pinned Textual no-color shades.
     let frame = session.draw().unwrap();
     let cell = frame.cell(0, 0).unwrap();
-    assert_eq!(cell.style.foreground, Color::Rgb(59, 59, 59));
-    assert_eq!(cell.style.background, Color::Rgb(182, 182, 182));
+    assert_eq!(cell.style().foreground, Color::Rgb(59, 59, 59));
+    assert_eq!(cell.style().background, Color::Rgb(182, 182, 182));
     assert!(!frame.text_attributes(0, 0).unwrap().italic);
     assert_eq!(frame.hit_test(0, 1), Some(4));
     let svg = frame.snapshot_svg();
@@ -135,8 +136,8 @@ fn rust_policy_projects_final_colors_and_selectors() {
     session.set_color_depth(ColorDepth::Indexed).unwrap();
     let frame = session.draw().unwrap();
     let cell = frame.cell(0, 0).unwrap();
-    assert_eq!(cell.style.foreground, Color::Indexed(237));
-    assert_eq!(cell.style.background, Color::Indexed(249));
+    assert_eq!(cell.style().foreground, Color::Indexed(237));
+    assert_eq!(cell.style().background, Color::Indexed(249));
 
     session.set_color_depth(ColorDepth::TrueColor).unwrap();
     session
@@ -145,7 +146,7 @@ fn rust_policy_projects_final_colors_and_selectors() {
     let frame = session.draw().unwrap();
     let cell = frame.cell(0, 0).unwrap();
     assert_eq!(
-        (cell.style.foreground, cell.style.background),
+        (cell.style().foreground, cell.style().background),
         (Color::Default, Color::Default)
     );
     assert!(frame.text_attributes(0, 0).unwrap().italic);
@@ -168,7 +169,13 @@ fn environment_preference_is_sampled_once_per_update() {
     assert!(state.no_color_preference && state.no_color && state.ansi);
     assert_eq!(std::env::var_os("NO_COLOR"), Some("".into()));
     assert_eq!(
-        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Default
     );
 
@@ -193,7 +200,7 @@ fn environment_preference_is_sampled_once_per_update() {
     assert_eq!(reply["no_color_preference"], false);
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(128, 0, 0)
     );
     assert_eq!(frame.hit_test(0, 1), Some(3));
@@ -207,7 +214,7 @@ fn environment_preference_is_sampled_once_per_update() {
     assert_eq!(reply["no_color_preference"], true);
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(27, 27, 27)
     );
     unsafe { std::env::remove_var("NO_COLOR") };

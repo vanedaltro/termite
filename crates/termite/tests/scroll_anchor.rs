@@ -71,7 +71,7 @@ fn native_anchor_follows_growth_until_released_and_resumes_at_the_end() {
     );
     session.submit(feed(9)).unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 5);
-    assert_eq!(session.draw().unwrap().cell(2, 3).unwrap().symbol, "8");
+    assert_eq!(session.draw().unwrap().cell(2, 3).unwrap().symbol(), "8");
 
     session.scroll_to(1, 0, 4).unwrap();
     assert_eq!(

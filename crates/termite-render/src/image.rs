@@ -265,6 +265,7 @@ fn average(image: &RgbaImage, xs: (i64, i64), ys: (i64, i64)) -> [u8; 4] {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum ImageCellMode {
     /// Two vertical pixels per cell, each with its own color.
     #[default]
@@ -335,7 +336,12 @@ fn distance(a: [u8; 3], b: [u8; 3]) -> u32 {
 }
 
 /// Options that place an image in cells.
+///
+/// New options may be added in a minor release, so build the value from
+/// [`ImageLayout::new`] (or `Default`) and the `with_*` setters rather than
+/// a struct literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct ImageLayout {
     /// How the image fills its area.
     pub fit: ImageFit,
@@ -343,6 +349,38 @@ pub struct ImageLayout {
     pub horizontal: ImageAlign,
     /// Where it sits vertically.
     pub vertical: ImageAlign,
+}
+
+impl ImageLayout {
+    /// A contained, centered image: the same as `ImageLayout::default()`.
+    pub const fn new() -> Self {
+        Self {
+            fit: ImageFit::Contain,
+            horizontal: ImageAlign::Center,
+            vertical: ImageAlign::Center,
+        }
+    }
+
+    /// The same layout with the image filling its area by `value`.
+    #[must_use]
+    pub const fn with_fit(mut self, value: ImageFit) -> Self {
+        self.fit = value;
+        self
+    }
+
+    /// The same layout with the image placed horizontally at `value`.
+    #[must_use]
+    pub const fn with_horizontal(mut self, value: ImageAlign) -> Self {
+        self.horizontal = value;
+        self
+    }
+
+    /// The same layout with the image placed vertically at `value`.
+    #[must_use]
+    pub const fn with_vertical(mut self, value: ImageAlign) -> Self {
+        self.vertical = value;
+        self
+    }
 }
 
 /// Show an image in `columns` by `rows` cells of `cell` area units each.

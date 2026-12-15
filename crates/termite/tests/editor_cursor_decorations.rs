@@ -4,16 +4,10 @@ use termite::{
     Color, EditMode, Editor, InputTemplate, Node, Session, Size, TextStyle, Theme, Widget,
 };
 
-const LINE: TextStyle = TextStyle {
-    foreground: None,
-    background: Some(Color::Indexed(236)),
-    bold: None,
-};
-const BRACKET: TextStyle = TextStyle {
-    foreground: None,
-    background: Some(Color::Indexed(3)),
-    bold: Some(true),
-};
+const LINE: TextStyle = TextStyle::new().with_background(Color::Indexed(236));
+const BRACKET: TextStyle = TextStyle::new()
+    .with_background(Color::Indexed(3))
+    .with_bold(true);
 
 fn decorated(mode: EditMode, value: &str) -> Editor {
     let mut editor = Editor::new(mode, value);
@@ -56,7 +50,7 @@ fn background(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .background
 }
 
@@ -193,7 +187,7 @@ fn decorations_change_no_symbols_or_hit_targets() {
                 before.cell(column, row).unwrap(),
                 after.cell(column, row).unwrap(),
             );
-            assert_eq!((&old.symbol, old.width), (&new.symbol, new.width));
+            assert_eq!((old.symbol(), old.width()), (new.symbol(), new.width()));
             assert_eq!(
                 before.hit_test(column, row),
                 after.hit_test(column, row),

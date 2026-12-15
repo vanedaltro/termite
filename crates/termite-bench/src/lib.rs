@@ -332,10 +332,7 @@ pub fn mixed_prose(variant: u64) -> String {
 fn wrapped_text(text: String) -> Node {
     Node::rich_text(
         TEXT_NODE,
-        termite::RichText {
-            align: termite::TextAlign::Justify,
-            ..termite::RichText::plain(text)
-        },
+        termite::RichText::plain(text).with_align(termite::TextAlign::Justify),
     )
 }
 

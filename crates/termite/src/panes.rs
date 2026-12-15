@@ -441,10 +441,11 @@ impl Panes {
                         (None, true) => "▾",
                         (None, false) => "▸",
                     };
-                    let style = TextStyle {
-                        foreground: focused.then_some(Color::Cyan),
-                        bold: focused.then_some(true),
-                        ..TextStyle::default()
+                    let style = {
+                        let mut value = TextStyle::new();
+                        value.foreground = focused.then_some(Color::BrightCyan);
+                        value.bold = focused.then_some(true);
+                        value
                     };
                     if let Some(text) = self.styled_labels.get(&pane.node.key) {
                         let mut spans = Vec::new();
@@ -495,10 +496,12 @@ impl Panes {
             }
             let active = Some(pane.node.key) == self.active;
             let start = spans.len();
-            let style = TextStyle {
-                foreground: active.then_some(Color::Cyan),
-                background: (active && focused).then_some(Color::Indexed(4)),
-                bold: active.then_some(true),
+            let style = {
+                let mut value = TextStyle::new();
+                value.foreground = active.then_some(Color::BrightCyan);
+                value.background = (active && focused).then_some(Color::Indexed(4));
+                value.bold = active.then_some(true);
+                value
             };
             if let Some(text) = self.styled_labels.get(&pane.node.key) {
                 let line = label::first_line(text, false);
@@ -521,10 +524,8 @@ impl Panes {
                 spans.push(TextSpan::plain(" ").styled(style).into());
                 spans.push(AttributedTextSpan {
                     span: TextSpan::plain(clean_label(pane)).styled(style),
-                    attributes: TextAttributeOverrides {
-                        underline: Some(self.tab_strip.active_underline),
-                        ..TextAttributeOverrides::default()
-                    },
+                    attributes: TextAttributeOverrides::NONE
+                        .with_underline(self.tab_strip.active_underline),
                 });
                 spans.push(TextSpan::plain(" ").styled(style).into());
             } else {
@@ -557,17 +558,11 @@ pub(crate) fn track_bar(
     let part = |part| parts.and_then(|parts| parts.get(part));
     let track = PartStyle::layer(
         part(Part::TabTrack),
-        PartStyle::from(TextStyle {
-            foreground: Some(Color::Indexed(8)),
-            ..TextStyle::default()
-        }),
+        PartStyle::from(TextStyle::new().with_foreground(Color::Indexed(8))),
     );
     let highlight = PartStyle::layer(
         part(Part::TabIndicator),
-        PartStyle::from(TextStyle {
-            foreground: Some(Color::Cyan),
-            ..TextStyle::default()
-        }),
+        PartStyle::from(TextStyle::new().with_foreground(Color::BrightCyan)),
     );
     let (start, end) = indicator
         .filter(|(start, end)| start < end)

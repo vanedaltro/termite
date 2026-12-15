@@ -76,11 +76,9 @@ const QUIT: u64 = 1;
 const COMMANDS: u64 = 2;
 
 const GREEN: Color = Color::Rgb(103, 232, 192);
-const SELECTED: TextStyle = TextStyle {
-    foreground: Some(Color::Rgb(230, 238, 251)),
-    background: Some(Color::Rgb(29, 59, 58)),
-    bold: None,
-};
+const SELECTED: TextStyle = TextStyle::new()
+    .with_foreground(Color::Rgb(230, 238, 251))
+    .with_background(Color::Rgb(29, 59, 58));
 
 /// Header names offered by the key field, in the order they are suggested.
 const HEADER_NAMES: [&str; 8] = [
@@ -322,24 +320,19 @@ fn headers_table() -> Node {
         ),
     ]))
     .with_row_styles(TableRowStyles {
-        even: TextStyle {
-            foreground: Some(Color::Rgb(230, 238, 251)),
-            background: Some(Color::Rgb(26, 43, 72)),
-            ..TextStyle::default()
-        },
-        odd: TextStyle {
-            foreground: Some(Color::Rgb(230, 238, 251)),
-            background: Some(Color::Rgb(20, 35, 61)),
-            ..TextStyle::default()
-        },
+        even: TextStyle::new()
+            .with_foreground(Color::Rgb(230, 238, 251))
+            .with_background(Color::Rgb(26, 43, 72)),
+        odd: TextStyle::new()
+            .with_foreground(Color::Rgb(230, 238, 251))
+            .with_background(Color::Rgb(20, 35, 61)),
         pinned: TextStyle::default(),
     })
     .with_cursor_style(TableCursorStyle {
-        style: TextStyle {
-            foreground: Some(Color::Rgb(16, 27, 48)),
-            background: Some(GREEN),
-            bold: Some(true),
-        },
+        style: TextStyle::new()
+            .with_foreground(Color::Rgb(16, 27, 48))
+            .with_background(GREEN)
+            .with_bold(true),
         foreground_priority: TableCursorPriority::Cursor,
         background_priority: TableCursorPriority::Cursor,
     });
@@ -427,10 +420,7 @@ fn response_editor() -> Editor {
     json.line_numbers = true;
     json.syntax = Some(EditorSyntax::Json);
     json.set_cursor_decorations(
-        Some(TextStyle {
-            background: Some(Color::Rgb(20, 35, 61)),
-            ..TextStyle::default()
-        }),
+        Some(TextStyle::new().with_background(Color::Rgb(20, 35, 61))),
         None,
     )
     .expect("a plain document accepts cursor decorations");
@@ -536,15 +526,14 @@ fn view() -> Node {
     let right = Node::column(28, vec![request_panel(), response_panel()]).with_id("right");
     let footer =
         Node::footer(7, FooterOptions::default()).with_footer_hint_styles(FooterHintStyles {
-            key: FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
-                foreground: Some(Color::Rgb(183, 164, 255)),
-                bold: Some(true),
-                ..TextStyle::default()
-            })),
-            description: FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
-                foreground: Some(Color::Rgb(173, 196, 229)),
-                ..TextStyle::default()
-            }))
+            key: FooterRunStyle::new(ChromeTextStyle::new(
+                TextStyle::new()
+                    .with_foreground(Color::Rgb(183, 164, 255))
+                    .with_bold(true),
+            )),
+            description: FooterRunStyle::new(ChromeTextStyle::new(
+                TextStyle::new().with_foreground(Color::Rgb(173, 196, 229)),
+            ))
             .with_padding(1, 2),
         });
     Node::column(

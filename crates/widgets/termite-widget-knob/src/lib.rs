@@ -322,7 +322,7 @@ mod tests {
         let context = RenderContext::new(Theme::default()).with_parts(&parts);
         let buffer = testing::render_buffer(&Knob::new("a", 100), SIZE, &context);
         assert_eq!(
-            buffer.cell(0, 0).unwrap().style.foreground,
+            buffer.cell(0, 0).unwrap().style().foreground,
             Color::Rgb(1, 2, 3)
         );
     }

@@ -29,10 +29,8 @@ impl Session {
         if big.text == text {
             return Ok(false);
         }
-        let candidate = BigText {
-            text,
-            ..(**big).clone()
-        };
+        let mut candidate = (**big).clone();
+        candidate.text = text;
         if !candidate.valid() {
             return Err(Error::InvalidView(ViewError::InvalidWidget(key)));
         }

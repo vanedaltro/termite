@@ -426,10 +426,7 @@ impl InteractiveChart {
             part,
             PartStyle {
                 style: TextStyle::default(),
-                attributes: TextAttributeOverrides {
-                    reverse: Some(true),
-                    ..TextAttributeOverrides::default()
-                },
+                attributes: TextAttributeOverrides::NONE.with_reverse(true),
             },
         );
         let span = |a: i32, b: i32, cells: u16| {
@@ -475,10 +472,7 @@ impl InteractiveChart {
             part(Part::ChartCrosshair),
             PartStyle {
                 style: TextStyle::default(),
-                attributes: TextAttributeOverrides {
-                    dim: Some(true),
-                    ..TextAttributeOverrides::default()
-                },
+                attributes: TextAttributeOverrides::NONE.with_dim(true),
             },
         );
         let crosshair = self.interaction.crosshair;
@@ -502,10 +496,7 @@ impl InteractiveChart {
                 .unwrap_or((' ', TextStyle::default()));
             let marker = PartStyle::layer(
                 part(Part::ChartCursor),
-                PartStyle::from(TextStyle {
-                    bold: Some(true),
-                    ..style
-                }),
+                PartStyle::from(style.with_bold(true)),
             );
             grid.styled_glyph(plot.x0 + column, row, "◆", marker.style, marker.attributes);
         }

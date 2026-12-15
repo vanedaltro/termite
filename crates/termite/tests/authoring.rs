@@ -31,7 +31,10 @@ fn watched_stylesheets_keep_the_last_valid_style_and_report_the_source_location(
 
     fs::write(&path, "\nlabel { color: bad; }").unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(
+        frame.cell(0, 0).unwrap().style().foreground,
+        Color::BrightCyan
+    );
     let invalid = session.poll_diagnostic().unwrap().unwrap();
     assert_eq!(invalid.level, DiagnosticLevel::Error);
     assert_eq!(invalid.source, Some(path.clone()));
@@ -41,7 +44,13 @@ fn watched_stylesheets_keep_the_last_valid_style_and_report_the_source_location(
 
     fs::write(&path, "label { color: #c8a0a0; }").unwrap();
     assert_eq!(
-        session.draw().unwrap().cell(0, 0).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Rgb(200, 160, 160)
     );
     assert_eq!(
@@ -155,7 +164,7 @@ fn invalid_editor_tabs_leave_the_previous_scene_mounted() {
     )
     .unwrap();
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(8, 0).unwrap().symbol, "Y");
+    assert_eq!(frame.cell(8, 0).unwrap().symbol(), "Y");
     let initial = frame.snapshot_svg();
 
     for (mode, options) in [

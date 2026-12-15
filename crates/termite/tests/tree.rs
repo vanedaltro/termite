@@ -80,7 +80,7 @@ fn directory_tree_retains_keyed_state_and_renders_provider_failures() {
     assert!(!session.finish_directory(1, second, Ok(vec![])).unwrap());
     let frame = session.draw().unwrap();
     let row: String = (0..40)
-        .map(|column| frame.cell(column, 2).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, 2).unwrap().symbol())
         .collect();
     assert!(row.contains("missing (error: access denied)"));
 

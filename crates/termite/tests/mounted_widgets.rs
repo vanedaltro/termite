@@ -176,5 +176,5 @@ fn dashboard_commands_expose_validation_suggestions_and_state() {
         "123"
     );
     let frame = session.draw().unwrap();
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "*");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "*");
 }

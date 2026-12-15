@@ -227,10 +227,7 @@ fn emblem() -> Node {
     }
     let shape = |points: Vec<Point>, color: Color| MarkerShape {
         geometry: DrawingShape::Points { points },
-        style: TextStyle {
-            foreground: Some(color),
-            ..TextStyle::default()
-        },
+        style: TextStyle::new().with_foreground(color),
     };
     Node::drawing_with_steps(
         2,
@@ -368,15 +365,14 @@ fn instruments() -> Node {
 }
 
 fn footer() -> Node {
-    let key_style = FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
-        foreground: Some(Color::Rgb(230, 238, 251)),
-        bold: Some(true),
-        ..TextStyle::default()
-    }));
-    let description = FooterRunStyle::new(ChromeTextStyle::new(TextStyle {
-        foreground: Some(Color::Rgb(130, 152, 184)),
-        ..TextStyle::default()
-    }))
+    let key_style = FooterRunStyle::new(ChromeTextStyle::new(
+        TextStyle::new()
+            .with_foreground(Color::Rgb(230, 238, 251))
+            .with_bold(true),
+    ));
+    let description = FooterRunStyle::new(ChromeTextStyle::new(
+        TextStyle::new().with_foreground(Color::Rgb(130, 152, 184)),
+    ))
     .with_padding(1, 2);
     Node::footer_with_groups(
         9,

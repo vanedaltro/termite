@@ -74,14 +74,14 @@ impl RenderedFrame {
 }
 
 fn push_symbol(output: &mut String, cell: &Cell) {
-    if cell.width == 0 {
+    if cell.width() == 0 {
         return;
     }
-    if cell.symbol.is_empty() {
+    if cell.symbol().is_empty() {
         output.push('\u{2400}');
         return;
     }
-    for ch in cell.symbol.chars() {
+    for ch in cell.symbol().chars() {
         output.push(match ch {
             // Control characters become their visible Control Pictures.
             '\u{0}'..='\u{1f}' => char::from_u32(0x2400 + u32::from(ch)).expect("control picture"),
@@ -95,11 +95,11 @@ fn push_symbol(output: &mut String, cell: &Cell) {
 pub(crate) fn style_spec(cell: &Cell, attributes: TextAttributes) -> String {
     let mut spec = format!(
         "fg={} bg={}",
-        color_name(cell.style.foreground),
-        color_name(cell.style.background)
+        color_name(cell.style().foreground),
+        color_name(cell.style().background)
     );
     let flags = [
-        (cell.style.bold, "bold"),
+        (cell.style().bold, "bold"),
         (attributes.dim, "dim"),
         (attributes.italic, "italic"),
         (attributes.underline == Underline::Single, "underline"),
@@ -134,10 +134,14 @@ pub(crate) fn style_spec(cell: &Cell, attributes: TextAttributes) -> String {
 fn color_name(color: Color) -> String {
     match color {
         Color::Default => "default".into(),
-        Color::White => "white".into(),
-        Color::Cyan => "cyan".into(),
+        Color::BrightWhite => "white".into(),
+        Color::BrightCyan => "cyan".into(),
         Color::Indexed(index) => format!("idx({index})"),
         Color::Rgb(red, green, blue) => format!("#{red:02x}{green:02x}{blue:02x}"),
+        // The other named colors print as the palette entry they are.
+        named => named
+            .ansi_index()
+            .map_or_else(|| "default".into(), |index| format!("idx({index})")),
     }
 }
 
@@ -145,8 +149,8 @@ fn color_name(color: Color) -> String {
 pub(crate) fn parse_color(name: &str) -> Option<[u8; 3]> {
     match name {
         "default" => None,
-        "white" => Color::White.rgb(),
-        "cyan" => Color::Cyan.rgb(),
+        "white" => Color::BrightWhite.rgb(),
+        "cyan" => Color::BrightCyan.rgb(),
         _ => {
             if let Some(index) = name
                 .strip_prefix("idx(")

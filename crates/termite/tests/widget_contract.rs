@@ -159,8 +159,8 @@ fn stylesheet_parts_match_part_styles_in_immediate_mode() {
     let unstyled = testing::retained_frame(&handle, size, Theme::default(), "").unwrap();
     assert_ne!(retained.snapshot_text(), unstyled.snapshot_text());
     let cell = retained.cell(0, 0).unwrap();
-    assert_eq!(cell.style.foreground, Color::Rgb(255, 0, 0));
-    assert!(cell.style.bold);
+    assert_eq!(cell.style().foreground, Color::Rgb(255, 0, 0));
+    assert!(cell.style().bold);
 }
 
 #[test]

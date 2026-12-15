@@ -391,7 +391,7 @@ mod tests {
         let first = terminal.draw(scene(41)).unwrap();
         let second = terminal.draw(scene(42)).unwrap();
         let changed: Vec<_> = changed_cells(Some(&first), &second, second.size(), false)
-            .map(|(column, row, cell, _)| (column, row, cell.symbol.clone()))
+            .map(|(column, row, cell, _)| (column, row, cell.symbol().to_owned()))
             .collect();
         assert_eq!(changed, [(18, 0, "2".to_owned())]);
         let full = output(None, &first);

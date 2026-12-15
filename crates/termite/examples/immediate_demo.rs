@@ -47,28 +47,12 @@ cells against the terminal and writes only what changed, so a redraw of the whol
 costs a few bytes when little moved.";
 
 /// The theme both versions use: unstyled text keeps the terminal's colors.
-pub const THEME: Theme = Theme {
-    text: Style {
-        foreground: Color::Default,
-        background: Color::Default,
-        bold: false,
-    },
-    button: Style {
-        foreground: Color::Default,
-        background: Color::Default,
-        bold: false,
-    },
-    focused_button: Style {
-        foreground: Color::Default,
-        background: Color::Default,
-        bold: true,
-    },
-    disabled_button: Style {
-        foreground: Color::Default,
-        background: Color::Default,
-        bold: false,
-    },
-};
+pub const THEME: Theme = Theme::new(
+    Style::new(),
+    Style::new(),
+    Style::new().with_bold(true),
+    Style::new(),
+);
 
 /// Everything the screen shows. The simulation is integer-only and
 /// seeded by the tick, so a state always draws the same frame everywhere.
@@ -155,10 +139,7 @@ impl DemoState {
 }
 
 fn text_style(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 fn panel(title: &str) -> Block {
@@ -416,15 +397,16 @@ fn service_lines(state: &DemoState, rows: u16, columns: u16) -> Node {
         let chosen = selected == Some(index);
         let style = |color: Option<Color>| {
             if chosen {
-                TextStyle {
-                    foreground: color.or(Some(TITLE)),
-                    bold: Some(true),
-                    ..TextStyle::default()
+                {
+                    let mut value = TextStyle::new().with_bold(true);
+                    value.foreground = color.or(Some(TITLE));
+                    value
                 }
             } else {
-                TextStyle {
-                    foreground: color,
-                    ..TextStyle::default()
+                {
+                    let mut value = TextStyle::new();
+                    value.foreground = color;
+                    value
                 }
             }
         };
@@ -454,11 +436,7 @@ pub fn retained_view(state: &DemoState, size: Size) -> Node {
             tab_spans.push(TextSpan::plain("│").styled(text_style(MUTED)));
         }
         let style = if index == state.tab {
-            TextStyle {
-                foreground: Some(GREEN),
-                bold: Some(true),
-                ..TextStyle::default()
-            }
+            TextStyle::new().with_foreground(GREEN).with_bold(true)
         } else {
             text_style(MUTED)
         };

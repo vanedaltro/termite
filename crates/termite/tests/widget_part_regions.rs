@@ -16,7 +16,7 @@ fn key(session: &mut Session, key: &str) {
 
 fn row(frame: &RenderedFrame, y: u16, width: u16) -> String {
     (0..width)
-        .map(|x| frame.cell(x, y).unwrap().symbol.to_string())
+        .map(|x| frame.cell(x, y).unwrap().symbol().to_string())
         .collect()
 }
 
@@ -123,19 +123,19 @@ fn tree_guides_and_directory_parts_keep_row_text_in_place() {
     for y in 0..5 {
         for x in 0..16 {
             let (before, after) = (plain.cell(x, y).unwrap(), styled.cell(x, y).unwrap());
-            if before.symbol != " " {
-                assert_eq!(before.symbol, after.symbol, "{x},{y}");
+            if before.symbol() != " " {
+                assert_eq!(before.symbol(), after.symbol(), "{x},{y}");
             }
         }
     }
     assert_eq!(
-        styled.cell(0, 1).unwrap().style.foreground,
+        styled.cell(0, 1).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
     // A plain tree is not a directory listing, so its extension keeps the row paint.
     assert_eq!(
-        styled.cell(7, 2).unwrap().style.foreground,
-        plain.cell(7, 2).unwrap().style.foreground
+        styled.cell(7, 2).unwrap().style().foreground,
+        plain.cell(7, 2).unwrap().style().foreground
     );
     session.set_stylesheet("").unwrap();
     assert_eq!(session.draw().unwrap(), plain);
@@ -162,26 +162,26 @@ fn table_and_markdown_parts_change_paint_but_not_text() {
     }
     // Row selection highlights no column header, so the header cursor part stays unused.
     assert_eq!(
-        styled.cell(1, 0).unwrap().style.foreground,
-        plain.cell(1, 0).unwrap().style.foreground
+        styled.cell(1, 0).unwrap().style().foreground,
+        plain.cell(1, 0).unwrap().style().foreground
     );
     // The pinned column cell of the cursor row takes the fixed cursor part.
     assert_eq!(
-        styled.cell(0, 1).unwrap().style.background,
+        styled.cell(0, 1).unwrap().style().background,
         Color::Rgb(0, 0, 255)
     );
     assert_ne!(
-        styled.cell(4, 1).unwrap().style.background,
+        styled.cell(4, 1).unwrap().style().background,
         Color::Rgb(0, 0, 255)
     );
     assert_eq!(row(&styled, 3, 14), "x y           ");
     assert_eq!(
-        styled.cell(0, 3).unwrap().style.foreground,
+        styled.cell(0, 3).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
-    assert_eq!(styled.cell(2, 4).unwrap().symbol, "│");
+    assert_eq!(styled.cell(2, 4).unwrap().symbol(), "│");
     assert_eq!(
-        styled.cell(2, 4).unwrap().style.foreground,
+        styled.cell(2, 4).unwrap().style().foreground,
         Color::Rgb(255, 0, 255)
     );
     session.set_stylesheet("").unwrap();
@@ -230,15 +230,15 @@ fn styled_labels_keep_their_spans_under_choice_and_tree_parts() {
     assert_eq!(plain_run["attributes"]["italic"], false);
     assert_eq!(styled_run["foreground"], plain_run["foreground"]);
     assert_eq!(
-        styled.cell(4, 0).unwrap().style.foreground,
+        styled.cell(4, 0).unwrap().style().foreground,
         Color::Rgb(255, 0, 0)
     );
     assert_eq!(
-        styled.cell(0, 0).unwrap().style.foreground,
+        styled.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(0, 255, 0)
     );
     assert_eq!(
-        styled.cell(0, 1).unwrap().style.foreground,
+        styled.cell(0, 1).unwrap().style().foreground,
         Color::Rgb(0, 0, 255)
     );
     // The tree's styled root label keeps its underline next to the guide part.
@@ -250,7 +250,7 @@ fn styled_labels_keep_their_spans_under_choice_and_tree_parts() {
         "none"
     );
     assert_eq!(
-        styled.cell(0, 4).unwrap().style.foreground,
+        styled.cell(0, 4).unwrap().style().foreground,
         Color::Rgb(255, 0, 255)
     );
 }

@@ -69,32 +69,29 @@ pub fn color(color: RatatuiColor) -> Color {
 /// The complete Termite style of a Ratatui cell.
 pub fn cell_style(cell: &RatatuiCell) -> CellStyle {
     let modifier = cell.modifier;
-    let attributes = TextAttributes {
-        dim: modifier.contains(Modifier::DIM),
-        italic: modifier.contains(Modifier::ITALIC),
-        underline: if modifier.contains(Modifier::UNDERLINED) {
+    let attributes = TextAttributes::NONE
+        .with_dim(modifier.contains(Modifier::DIM))
+        .with_italic(modifier.contains(Modifier::ITALIC))
+        .with_underline(if modifier.contains(Modifier::UNDERLINED) {
             Underline::Single
         } else {
             Underline::None
-        },
-        blink: if modifier.contains(Modifier::RAPID_BLINK) {
+        })
+        .with_blink(if modifier.contains(Modifier::RAPID_BLINK) {
             Blink::Rapid
         } else if modifier.contains(Modifier::SLOW_BLINK) {
             Blink::Slow
         } else {
             Blink::None
-        },
-        reverse: modifier.contains(Modifier::REVERSED),
-        hidden: modifier.contains(Modifier::HIDDEN),
-        strike: modifier.contains(Modifier::CROSSED_OUT),
-        ..TextAttributes::default()
-    };
+        })
+        .with_reverse(modifier.contains(Modifier::REVERSED))
+        .with_hidden(modifier.contains(Modifier::HIDDEN))
+        .with_strike(modifier.contains(Modifier::CROSSED_OUT));
     CellStyle::from(termite::AttributedStyle {
-        style: termite::Style {
-            foreground: color(cell.fg),
-            background: color(cell.bg),
-            bold: modifier.contains(Modifier::BOLD),
-        },
+        style: termite::Style::new()
+            .with_foreground(color(cell.fg))
+            .with_background(color(cell.bg))
+            .with_bold(modifier.contains(Modifier::BOLD)),
         attributes,
     })
 }

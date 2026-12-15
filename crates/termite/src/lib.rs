@@ -365,8 +365,6 @@ pub use termite_render::{
     sparkline_buckets,
 };
 pub use termite_render::{BigText, BigTextFont};
-#[allow(deprecated)]
-pub use text_bidi::Direction;
 pub use text_bidi::{BIDI_ENV, BidiMode, BidiState, CaretMovement};
 // Also `bidi::TextDirection`; the root path is kept on purpose for the `direction` style.
 #[doc(no_inline)]
@@ -1512,8 +1510,8 @@ impl Session {
     /// session.set_stylesheet(".ok { color: #00ff00; text-style: bold; }")?;
     /// let frame = session.draw()?;
     /// let cell = frame.cell(0, 0).unwrap();
-    /// assert_eq!(cell.style.foreground, Color::Rgb(0, 255, 0));
-    /// assert!(cell.style.bold);
+    /// assert_eq!(cell.style().foreground, Color::Rgb(0, 255, 0));
+    /// assert!(cell.style().bold);
     /// assert!(session.set_stylesheet(".ok { color: ").is_err());
     /// # Ok(())
     /// # }

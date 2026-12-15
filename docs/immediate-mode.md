@@ -96,6 +96,12 @@ current value, so `CellStyle::new().fg(color).bold()` keeps the background
 drawn underneath. `Style`, `AttributedStyle`, `TextStyle` and
 `TextAttributes` convert into a `CellStyle`.
 
+A read cell is a `termite_render::Cell`: `symbol()`, `style()` and
+`width()` read it (the fields are private). `Color` names the sixteen
+ANSI palette entries, `Color::Black` to `Color::BrightWhite`, with the
+standard numbering: `Color::White` is entry 7 (usually light grey) and
+`Color::BrightWhite` entry 15.
+
 ## Layout
 
 `Layout::vertical(constraints)` and `Layout::horizontal(constraints)` split

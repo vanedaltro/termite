@@ -411,7 +411,7 @@ impl App {
         let mut lines: Vec<(Option<&str>, String)> = Vec::new();
         for message in &self.rooms[self.current].messages {
             let prefix = format!("{}: ", message.author);
-            let indent = str_width(&prefix, &active_profile());
+            let indent = str_width(&prefix, active_profile());
             for (row, line) in wrap(&message.text, width.saturating_sub(indent).max(1))
                 .into_iter()
                 .enumerate()
@@ -452,8 +452,8 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = vec![String::new()];
     for word in text.split_whitespace() {
         let line = lines.last_mut().expect("never empty");
-        let used = str_width(line, &profile);
-        let needed = str_width(word, &profile) + usize::from(!line.is_empty());
+        let used = str_width(line, profile);
+        let needed = str_width(word, profile) + usize::from(!line.is_empty());
         if used + needed <= width {
             if !line.is_empty() {
                 line.push(' ');
@@ -468,7 +468,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
             let line = lines.last_mut().expect("never empty");
             let mut buffer = [0; 4];
             if !line.is_empty()
-                && str_width(line, &profile) + str_width(c.encode_utf8(&mut buffer), &profile)
+                && str_width(line, profile) + str_width(c.encode_utf8(&mut buffer), profile)
                     > width
             {
                 lines.push(String::new());
@@ -483,7 +483,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<String> {
 fn tail_fitting(text: &str, width: usize) -> &str {
     let profile = active_profile();
     let mut start = 0;
-    while str_width(&text[start..], &profile) > width {
+    while str_width(&text[start..], profile) > width {
         start += text[start..].chars().next().map_or(1, char::len_utf8);
     }
     &text[start..]

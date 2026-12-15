@@ -706,10 +706,11 @@ impl Tree {
     }
 
     fn row_style(current: bool) -> TextStyle {
-        TextStyle {
-            foreground: current.then_some(Color::Cyan),
-            bold: current.then_some(true),
-            ..TextStyle::default()
+        {
+            let mut value = TextStyle::new();
+            value.foreground = current.then_some(Color::BrightCyan);
+            value.bold = current.then_some(true);
+            value
         }
     }
 

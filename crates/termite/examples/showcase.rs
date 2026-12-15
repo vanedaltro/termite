@@ -204,10 +204,7 @@ fn trace(key: u64, title: &str, color: Color, phase: f64, id: &str) -> Node {
             mode: MarkerMode::Braille,
             shapes: vec![MarkerShape {
                 geometry: DrawingShape::Points { points: dots },
-                style: TextStyle {
-                    foreground: Some(color),
-                    ..TextStyle::default()
-                },
+                style: TextStyle::new().with_foreground(color),
             }],
         }),
         DrawingStep::Command(DrawingCommand {
@@ -216,10 +213,7 @@ fn trace(key: u64, title: &str, color: Color, phase: f64, id: &str) -> Node {
                 text: "−60 s            −30 s           now".into(),
             },
             marker: '•',
-            style: TextStyle {
-                foreground: Some(Color::Rgb(130, 152, 184)),
-                ..TextStyle::default()
-            },
+            style: TextStyle::new().with_foreground(Color::Rgb(130, 152, 184)),
         }),
     ];
     Node::drawing_with_steps(key, Size::new(39, 9), commands)
@@ -403,24 +397,19 @@ fn controls() -> Node {
 
 /// Give menus, toasts and tooltips the Array 07 palette.
 fn deck_colors(session: &mut Session) -> Result<(), Error> {
-    let text = Style {
-        foreground: Color::Rgb(230, 238, 251),
-        background: Color::Rgb(26, 43, 72),
-        bold: false,
-    };
-    session.set_theme(Theme {
+    let text = Style::new()
+        .with_foreground(Color::Rgb(230, 238, 251))
+        .with_background(Color::Rgb(26, 43, 72))
+        .with_bold(false);
+    session.set_theme(Theme::new(
         text,
-        button: text,
-        focused_button: Style {
-            foreground: Color::Rgb(103, 232, 192),
-            background: Color::Rgb(36, 64, 106),
-            bold: true,
-        },
-        disabled_button: Style {
-            foreground: Color::Rgb(130, 152, 184),
-            ..text
-        },
-    })?;
+        text,
+        Style::new()
+            .with_foreground(Color::Rgb(103, 232, 192))
+            .with_background(Color::Rgb(36, 64, 106))
+            .with_bold(true),
+        text.with_foreground(Color::Rgb(130, 152, 184)),
+    ))?;
     session.set_color_token("panel", Color::Rgb(26, 43, 72))?;
     session.set_color_token("foreground", Color::Rgb(230, 238, 251))?;
     session.set_color_token("success", Color::Rgb(103, 232, 192))
@@ -515,15 +504,13 @@ fn editor_scene() -> Node {
         .expect("a document accepts tab options");
     source
         .set_cursor_decorations(
-            Some(TextStyle {
-                background: Some(Color::Rgb(26, 43, 72)),
-                ..TextStyle::default()
-            }),
-            Some(TextStyle {
-                foreground: Some(Color::Rgb(16, 27, 48)),
-                background: Some(Color::Rgb(255, 201, 120)),
-                bold: Some(true),
-            }),
+            Some(TextStyle::new().with_background(Color::Rgb(26, 43, 72))),
+            Some(
+                TextStyle::new()
+                    .with_foreground(Color::Rgb(16, 27, 48))
+                    .with_background(Color::Rgb(255, 201, 120))
+                    .with_bold(true),
+            ),
         )
         .expect("a plain document accepts cursor decorations");
     let caret = SOURCE.find(SOURCE_CARET).expect("caret anchor") + SOURCE_CARET.len() - 1;
@@ -634,10 +621,7 @@ fn latency_samples() -> (Samples, Samples, Samples) {
 
 fn explorer_chart() -> ChartPresentation {
     let (p50, p99, alerts) = latency_samples();
-    let style = |color| TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    };
+    let style = |color| TextStyle::new().with_foreground(color);
     ChartPresentation::new(
         16,
         ChartAxis::new(0.0, 120.0)

@@ -90,7 +90,7 @@ fn reactive_text_reuses_arrangement_and_invalid_batch_is_atomic() {
     assert_eq!(change.invalidation, Invalidation::Paint);
     let repainted = session.draw().unwrap();
     assert!(std::ptr::eq(original.geometry(), repainted.geometry()));
-    assert_eq!(repainted.cell(0, 0).unwrap().symbol, "n");
+    assert_eq!(repainted.cell(0, 0).unwrap().symbol(), "n");
     assert_eq!(session.component(3).unwrap().id, id);
     assert_eq!(session.focused_key(), Some(4));
     assert_eq!(session.query("scroll > .message").unwrap(), [3]);
@@ -104,7 +104,7 @@ fn reactive_text_reuses_arrangement_and_invalid_batch_is_atomic() {
     assert_eq!(change.invalidation, Invalidation::Layout);
     let rearranged = session.draw().unwrap();
     assert!(!std::ptr::eq(repainted.geometry(), rearranged.geometry()));
-    assert_eq!(rearranged.cell(0, 0).unwrap().symbol, " ");
+    assert_eq!(rearranged.cell(0, 0).unwrap().symbol(), " ");
 }
 
 #[test]
@@ -191,17 +191,17 @@ fn model_batches_validate_derive_and_notify_before_paint() {
             text(last_label.as_str().unwrap()),
             Update {
                 key: 3,
-                property: Property::Style(Some(Style {
-                    foreground: Color::Cyan,
-                    ..Style::default()
-                })),
+                property: Property::Style(Some(Style::new().with_foreground(Color::BrightCyan))),
             },
         ])
         .unwrap();
     let frame = session.draw().unwrap();
     assert!(std::ptr::eq(original.geometry(), frame.geometry()));
-    assert_eq!(frame.cell(7, 0).unwrap().symbol, "5");
-    assert_eq!(frame.cell(7, 0).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(frame.cell(7, 0).unwrap().symbol(), "5");
+    assert_eq!(
+        frame.cell(7, 0).unwrap().style().foreground,
+        Color::BrightCyan
+    );
 
     session.set_reactive(&[count(5)]).unwrap();
     session.submit(Node::button(3, "Replacement", 2)).unwrap();

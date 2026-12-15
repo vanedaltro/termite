@@ -25,14 +25,6 @@ use unicode_bidi::{BidiClass, BidiInfo, Level, ParagraphInfo};
 
 use crate::bidi_mirroring::MIRRORS;
 
-/// The old name of [`TextDirection`].
-///
-/// Renamed in 0.6 so a glob import of `termite::*` next to
-/// `termite::immediate::*` (whose layout has its own `Direction`) is not
-/// ambiguous. Removal is planned for 0.7.
-#[deprecated(since = "0.6.0", note = "renamed to `TextDirection`")]
-pub type Direction = TextDirection;
-
 /// The paragraph direction of a text: the `direction` style property.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
@@ -67,7 +59,12 @@ impl TextDirection {
 }
 
 /// How text layout treats bidirectional text.
+///
+/// New fields may be added in a minor release, so build the value with
+/// [`Bidi::new`], [`Bidi::OFF`] and the `with_*` setters rather than a
+/// struct literal.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Bidi {
     /// Reorder display lines into visual order.
     pub reorder: bool,
@@ -86,6 +83,20 @@ impl Bidi {
     /// A context that reorders when `reorder` is set, with paragraph direction `direction`.
     pub const fn new(reorder: bool, direction: TextDirection) -> Self {
         Self { reorder, direction }
+    }
+
+    /// The same context, reordering display lines into visual order or not.
+    #[must_use]
+    pub const fn with_reorder(mut self, value: bool) -> Self {
+        self.reorder = value;
+        self
+    }
+
+    /// The same context with the paragraph direction `value`.
+    #[must_use]
+    pub const fn with_direction(mut self, value: TextDirection) -> Self {
+        self.direction = value;
+        self
     }
 
     /// Whether laying out `text` in this context can differ from plain

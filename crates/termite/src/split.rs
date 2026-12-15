@@ -738,14 +738,14 @@ impl Split {
         } else {
             grip
         };
-        let default = PartStyle::from(TextStyle {
-            foreground: Some(match state {
-                DividerState::Idle => Color::Indexed(8),
-                DividerState::Hover | DividerState::Active => Color::Cyan,
-            }),
-            bold: Some(state == DividerState::Active),
-            ..TextStyle::default()
-        });
+        let default = PartStyle::from(
+            TextStyle::new()
+                .with_foreground(match state {
+                    DividerState::Idle => Color::Indexed(8),
+                    DividerState::Hover | DividerState::Active => Color::BrightCyan,
+                })
+                .with_bold(state == DividerState::Active),
+        );
         let part = |part| parts.and_then(|parts| parts.get(part));
         let mut style = PartStyle::layer(part(Part::SplitterDivider), default);
         if state != DividerState::Idle {

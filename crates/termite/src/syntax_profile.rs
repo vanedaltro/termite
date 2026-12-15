@@ -110,18 +110,21 @@ impl SyntaxStyle {
     #[cfg_attr(not(feature = "syntax"), allow(dead_code))]
     fn split(self) -> (TextStyle, TextAttributeOverrides) {
         (
-            TextStyle {
-                foreground: self.foreground,
-                background: self.background,
-                bold: self.bold,
+            {
+                let mut value = TextStyle::new();
+                value.foreground = self.foreground;
+                value.background = self.background;
+                value.bold = self.bold;
+                value
             },
-            TextAttributeOverrides {
-                dim: self.dim,
-                italic: self.italic,
-                underline: self.underline,
-                strike: self.strike,
-                reverse: self.reverse,
-                ..TextAttributeOverrides::default()
+            {
+                let mut value = TextAttributeOverrides::NONE;
+                value.dim = self.dim;
+                value.italic = self.italic;
+                value.underline = self.underline;
+                value.strike = self.strike;
+                value.reverse = self.reverse;
+                value
             },
         )
     }

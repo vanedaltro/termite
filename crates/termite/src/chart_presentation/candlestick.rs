@@ -9,7 +9,7 @@
 
 use super::{ChartAxis, ChartDataset, ChartDatasetKind, ChartPresentation, Grid, Layout};
 use crate::{
-    Color, TextAttributeOverrides, TextStyle,
+    Color, TextStyle,
     parts::{Part, PartStyle, WidgetParts},
 };
 
@@ -182,10 +182,7 @@ impl ChartPresentation {
                     part(Part::CandleVolume),
                     PartStyle {
                         style: direction.style,
-                        attributes: TextAttributeOverrides {
-                            dim: Some(true),
-                            ..direction.attributes
-                        },
+                        attributes: direction.attributes.with_dim(true),
                     },
                 );
                 // Eighths of a cell, so a nonzero volume shows at least `▁`.
@@ -256,18 +253,10 @@ impl ChartPresentation {
 }
 
 /// Rising candles default to green.
-const RISING: TextStyle = TextStyle {
-    foreground: Some(Color::Indexed(2)),
-    background: None,
-    bold: None,
-};
+const RISING: TextStyle = TextStyle::new().with_foreground(Color::Indexed(2));
 
 /// Falling candles default to red.
-const FALLING: TextStyle = TextStyle {
-    foreground: Some(Color::Indexed(1)),
-    background: None,
-    bold: None,
-};
+const FALLING: TextStyle = TextStyle::new().with_foreground(Color::Indexed(1));
 
 const EIGHTHS: [&str; 8] = ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"];
 

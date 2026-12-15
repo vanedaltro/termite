@@ -19,7 +19,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -46,7 +46,7 @@ fn foreground(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .foreground
 }
 
@@ -56,7 +56,7 @@ fn background(session: &mut Session, column: u16, row: u16) -> Color {
         .unwrap()
         .cell(column, row)
         .unwrap()
-        .style
+        .style()
         .background
 }
 
@@ -416,7 +416,7 @@ fn stylesheet_parts_paint_the_axis_labels_and_legend() {
     assert_eq!(foreground(&mut session, 5, 5), Color::Rgb(255, 0, 0));
     assert_eq!(foreground(&mut session, 6, 6), Color::Rgb(0, 255, 0));
     assert_eq!(foreground(&mut session, 2, 7), Color::Rgb(0, 0, 255));
-    assert!(session.draw().unwrap().cell(2, 7).unwrap().style.bold);
+    assert!(session.draw().unwrap().cell(2, 7).unwrap().style().bold);
     // Bars and legend markers keep their series colors.
     assert_eq!(foreground(&mut session, 4, 4), Color::Indexed(6));
     assert_eq!(foreground(&mut session, 0, 7), Color::Indexed(6));
@@ -427,10 +427,9 @@ fn stylesheet_parts_paint_the_axis_labels_and_legend() {
 #[test]
 fn series_styles_replace_the_palette() {
     let chart = BarChart::new(2)
-        .with_series(BarSeries::new([1.0]).with_style(TextStyle {
-            foreground: Some(Color::Rgb(1, 2, 3)),
-            ..TextStyle::default()
-        }))
+        .with_series(
+            BarSeries::new([1.0]).with_style(TextStyle::new().with_foreground(Color::Rgb(1, 2, 3))),
+        )
         .with_axis(false);
     let mut session = session(2, 2);
     session.submit(Node::bar_chart(1, chart)).unwrap();

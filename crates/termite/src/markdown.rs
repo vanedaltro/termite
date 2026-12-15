@@ -319,12 +319,9 @@ impl MarkdownDocument {
         }
         let heading = self.headings.get(heading)?;
         let text = self.text.as_text();
-        let mut prefix = RichText {
-            spans: text.spans[..heading.first_span].to_vec(),
-            align: text.align,
-            overflow: text.overflow,
-            ..RichText::default()
-        };
+        let mut prefix = RichText::new(text.spans[..heading.first_span].to_vec())
+            .with_align(text.align)
+            .with_overflow(text.overflow);
         prefix.spans.push(TextSpan::plain("x"));
         Some(prefix.total_rows(width, flow).saturating_sub(1))
     }
@@ -449,10 +446,13 @@ impl MarkdownBuilder {
         if let Some(heading) = &mut self.heading {
             heading.title.push_str(text);
         }
-        let style = TextStyle {
-            foreground: (self.code || inline_code || !self.link.is_empty()).then_some(Color::Cyan),
-            bold: (self.heading.is_some() || self.strong > 0 || self.table_head).then_some(true),
-            ..TextStyle::default()
+        let style = {
+            let mut value = TextStyle::new();
+            value.foreground =
+                (self.code || inline_code || !self.link.is_empty()).then_some(Color::BrightCyan);
+            value.bold =
+                (self.heading.is_some() || self.strong > 0 || self.table_head).then_some(true);
+            value
         };
         let region = if self.table_line {
             TABLE_LINE
@@ -475,10 +475,11 @@ impl MarkdownBuilder {
                 style,
                 target: self.link.last().map(|url| TextTarget::Link(url.clone())),
             },
-            attributes: TextAttributeOverrides {
-                italic: (self.emphasis > 0).then_some(true),
-                strike: (self.strike > 0).then_some(true),
-                ..TextAttributeOverrides::default()
+            attributes: {
+                let mut value = TextAttributeOverrides::NONE;
+                value.italic = (self.emphasis > 0).then_some(true);
+                value.strike = (self.strike > 0).then_some(true);
+                value
             },
         });
     }
@@ -681,10 +682,7 @@ impl MarkdownView {
         if focused && let Some(selected) = &self.selected_link {
             text.map_span_styles(|span| {
                 if span.target.as_ref() == Some(selected) {
-                    TextStyle {
-                        background: Some(Color::Indexed(4)),
-                        ..span.style
-                    }
+                    span.style.with_background(Color::Indexed(4))
                 } else {
                     span.style
                 }

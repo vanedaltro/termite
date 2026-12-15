@@ -186,11 +186,7 @@ impl Pilot {
         Ok(frame
             .cells()
             .chunks(columns)
-            .map(|row| {
-                row.iter()
-                    .map(|cell| cell.symbol.as_str())
-                    .collect::<String>()
-            })
+            .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
             .collect::<Vec<_>>()
             .join("\n"))
     }

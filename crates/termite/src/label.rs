@@ -81,11 +81,7 @@ pub(crate) fn with_state(
         .into_iter()
         .map(|mut span| {
             let own = span.span.style;
-            span.span.style = TextStyle {
-                foreground: state.foreground.or(own.foreground),
-                background: state.background.or(own.background),
-                bold: state.bold.or(own.bold),
-            };
+            span.span.style = state.over(own);
             span
         })
         .collect()

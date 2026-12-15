@@ -31,7 +31,7 @@ pub(crate) fn changed_cells<'a>(
     (0..size.rows).flat_map(move |row| {
         (0..size.columns).filter_map(move |column| {
             let next = visible_cell(Some(frame), size.columns, column, row);
-            (next.0.width > 0
+            (next.0.width() > 0
                 && (paint_all || next != visible_cell(previous, size.columns, column, row)))
             .then_some((column, row, next.0, next.1))
         })
@@ -53,14 +53,14 @@ fn visible_cell(
     };
     let mut start = column;
     let mut leader = cell;
-    while leader.width == 0 {
+    while leader.width() == 0 {
         let Some(left) = start.checked_sub(1) else {
             return blank;
         };
         start = left;
         leader = frame.cell(start, row).expect("same frame row");
     }
-    if leader.width <= columns - start {
+    if leader.width() <= columns - start {
         (
             cell,
             frame
@@ -115,19 +115,19 @@ pub(crate) fn draw_ansi<'a>(
             queue!(commands, MoveTo(x, y))?;
         }
         let next_style = AttributedStyle {
-            style: cell.style,
+            style: cell.style(),
             attributes,
         };
         if style != Some(next_style) {
             write_ansi_style(&mut commands, next_style, false)?;
             style = Some(next_style);
         }
-        if resync && uncertain_width(&cell.symbol) {
-            write_resynchronised(&mut commands, &cell.symbol, x, cell.width)?;
+        if resync && uncertain_width(cell.symbol()) {
+            write_resynchronised(&mut commands, cell.symbol(), x, cell.width())?;
         } else {
-            queue!(commands, Print(&cell.symbol))?;
+            queue!(commands, Print(cell.symbol()))?;
         }
-        position = Some((x + cell.width, y));
+        position = Some((x + cell.width(), y));
     }
     if style.is_some() {
         queue!(commands, SetAttribute(Attribute::Reset))?;
@@ -384,16 +384,16 @@ fn draw_termwiz<'a>(
             });
         }
         let next = termwiz_style(AttributedStyle {
-            style: cell.style,
+            style: cell.style(),
             attributes: text_attributes,
         });
         if style != Some(next) {
             let text_attributes = next.attributes;
             let mut attributes = CellAttributes::default();
             attributes
-                .set_foreground(termwiz_color(cell.style.foreground))
-                .set_background(termwiz_color(cell.style.background))
-                .set_intensity(if cell.style.bold {
+                .set_foreground(termwiz_color(cell.style().foreground))
+                .set_background(termwiz_color(cell.style().background))
+                .set_intensity(if cell.style().bold {
                     Intensity::Bold
                 } else if text_attributes.dim {
                     Intensity::Half
@@ -405,11 +405,13 @@ fn draw_termwiz<'a>(
                     Underline::None => TermwizUnderline::None,
                     Underline::Single => TermwizUnderline::Single,
                     Underline::Double => TermwizUnderline::Double,
+                    _ => TermwizUnderline::Single,
                 })
                 .set_blink(match text_attributes.blink {
                     Blink::None => TermwizBlink::None,
                     Blink::Slow => TermwizBlink::Slow,
                     Blink::Rapid => TermwizBlink::Rapid,
+                    _ => TermwizBlink::Slow,
                 })
                 .set_reverse(text_attributes.reverse)
                 .set_invisible(text_attributes.hidden)
@@ -417,10 +419,10 @@ fn draw_termwiz<'a>(
             changes.push(Change::AllAttributes(attributes));
             style = Some(next);
         }
-        if resync && uncertain_width(&cell.symbol) {
+        if resync && uncertain_width(cell.symbol()) {
             // Blank the cells, write the cluster from its first column and
             // continue after its cells, whatever width the terminal drew.
-            let spaces = " ".repeat(usize::from(cell.width));
+            let spaces = " ".repeat(usize::from(cell.width()));
             match changes.last_mut() {
                 Some(Change::Text(text)) => text.push_str(&spaces),
                 _ => changes.push(Change::Text(spaces)),
@@ -429,18 +431,18 @@ fn draw_termwiz<'a>(
                 x: Position::Absolute(usize::from(column)),
                 y: Position::Absolute(usize::from(row)),
             });
-            changes.push(Change::Text(cell.symbol.clone()));
+            changes.push(Change::Text(cell.symbol().to_owned()));
             changes.push(Change::CursorPosition {
-                x: Position::Absolute(usize::from(column + cell.width)),
+                x: Position::Absolute(usize::from(column + cell.width())),
                 y: Position::Absolute(usize::from(row)),
             });
         } else {
             match changes.last_mut() {
-                Some(Change::Text(text)) => text.push_str(&cell.symbol),
-                _ => changes.push(Change::Text(cell.symbol.clone())),
+                Some(Change::Text(text)) => text.push_str(cell.symbol()),
+                _ => changes.push(Change::Text(cell.symbol().to_owned())),
             }
         }
-        position = Some((column + cell.width, row));
+        position = Some((column + cell.width(), row));
     }
     if !changes.is_empty() {
         changes.push(Change::AllAttributes(CellAttributes::default()));
@@ -457,12 +459,16 @@ fn termwiz_color(color: crate::Color) -> termwiz::color::ColorAttribute {
     use termwiz::color::{AnsiColor, ColorAttribute, SrgbaTuple};
     match color {
         crate::Color::Default => ColorAttribute::Default,
-        crate::Color::White => AnsiColor::White.into(),
-        crate::Color::Cyan => AnsiColor::Aqua.into(),
+        crate::Color::BrightWhite => AnsiColor::White.into(),
+        crate::Color::BrightCyan => AnsiColor::Aqua.into(),
         crate::Color::Indexed(index) => ColorAttribute::PaletteIndex(index),
         crate::Color::Rgb(r, g, b) => {
             ColorAttribute::TrueColorWithDefaultFallback(SrgbaTuple::from((r, g, b)))
         }
+        // The other named colors are their palette entries, as `AnsiColor` is.
+        named => named
+            .ansi_index()
+            .map_or(ColorAttribute::Default, ColorAttribute::PaletteIndex),
     }
 }
 
@@ -539,7 +545,7 @@ mod tests {
         let narrow = frame("ba");
         let changes = |before, after| {
             changed_cells(Some(before), after, Size::new(4, 1), false)
-                .map(|(column, _, cell, _)| (column, cell.symbol.clone()))
+                .map(|(column, _, cell, _)| (column, cell.symbol().to_owned()))
                 .collect::<Vec<_>>()
         };
         assert_eq!(
@@ -554,7 +560,7 @@ mod tests {
     fn panel_paint_clears_clipped_glyphs_at_the_right_edge() {
         let frame = frame("a界");
         let updates: Vec<_> = changed_cells(None, &frame, Size::new(2, 1), true)
-            .map(|(column, row, cell, _)| (column, row, cell.symbol.as_str()))
+            .map(|(column, row, cell, _)| (column, row, cell.symbol()))
             .collect();
         assert_eq!(updates, [(0, 0, "a"), (1, 0, " ")]);
     }
@@ -571,10 +577,7 @@ mod tests {
                 area,
                 area,
                 AttributedStyle {
-                    attributes: TextAttributes {
-                        italic,
-                        ..TextAttributes::default()
-                    },
+                    attributes: TextAttributes::NONE.with_italic(italic),
                     ..AttributedStyle::default()
                 },
             );
@@ -590,7 +593,7 @@ mod tests {
         {
             let updates: Vec<_> = changed_cells(Some(previous), next, size, false).collect();
             assert_eq!(updates.len(), 1);
-            assert_eq!(updates[0].2.symbol, "界");
+            assert_eq!(updates[0].2.symbol(), "界");
             assert_eq!(updates[0].3.italic, expected_italic);
             let mut bytes = Vec::new();
             draw_ansi(&mut bytes, area, updates.into_iter(), false).unwrap();

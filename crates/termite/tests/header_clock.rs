@@ -9,7 +9,7 @@ fn row(frame: &RenderedFrame, row: u16) -> String {
     let columns = usize::from(frame.size().columns);
     frame.cells()[usize::from(row) * columns..][..columns]
         .iter()
-        .map(|cell| cell.symbol.as_str())
+        .map(|cell| cell.symbol())
         .collect()
 }
 
@@ -202,7 +202,7 @@ fn alloc_only_callers_render_a_supplied_clock_value() {
     let screen = Rect::new(0, 0, 10, 1);
     buffer.paint(&text, screen, screen, Style::default());
     let painted: String = (0..10)
-        .map(|column| buffer.cell(column, 0).unwrap().symbol.clone())
+        .map(|column| buffer.cell(column, 0).unwrap().symbol().to_owned())
         .collect();
     assert_eq!(painted, " 00:59:59 ");
 

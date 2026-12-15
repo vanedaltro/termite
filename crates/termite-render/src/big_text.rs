@@ -17,6 +17,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+#[non_exhaustive]
 pub enum BigTextFont {
     /// A 3 by 5 pixel font with one full block per pixel: five rows.
     #[default]
@@ -64,6 +65,7 @@ impl BigTextFont {
 /// assert_eq!(clock.text, "12:30");
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct BigText {
     /// The text.
     pub text: String,

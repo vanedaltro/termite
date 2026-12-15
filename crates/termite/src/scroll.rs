@@ -98,14 +98,8 @@ impl Default for Scrollbars {
             horizontal: ScrollbarAxis::default(),
             vertical: ScrollbarAxis::default(),
             stable_gutter: false,
-            track: Style {
-                foreground: Color::Indexed(8),
-                ..Style::default()
-            },
-            thumb: Style {
-                foreground: Color::Cyan,
-                ..Style::default()
-            },
+            track: Style::new().with_foreground(Color::Indexed(8)),
+            thumb: Style::new().with_foreground(Color::BrightCyan),
             corner: Style::default(),
             hover_track: None,
             hover_thumb: None,

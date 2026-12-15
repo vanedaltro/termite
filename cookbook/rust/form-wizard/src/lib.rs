@@ -453,7 +453,7 @@ impl App {
                     buffer.set_style(line, CellStyle::new().bg(FIELD_BG));
                     buffer.set_string(line.x + 1, y, value, CellStyle::new());
                     let before: String = value.chars().take(*at).collect();
-                    cursor = Some(line.x + 1 + str_width(&before, &active_profile()) as i32);
+                    cursor = Some(line.x + 1 + str_width(&before, active_profile()) as i32);
                 }
                 Input::Choice { options, selected } => {
                     let mut x = line.x;

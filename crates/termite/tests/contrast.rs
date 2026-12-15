@@ -136,11 +136,11 @@ fn accessible_palettes_are_selectable_and_reserved() {
     session.switch_theme("high-contrast-light").unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.background,
+        frame.cell(0, 0).unwrap().style().background,
         Color::Rgb(255, 255, 255)
     );
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Rgb(0, 0, 0)
     );
     assert_eq!(
@@ -341,7 +341,7 @@ fn the_inspector_overlay_marks_contrast_findings() {
         .unwrap();
     let plain = session.draw().unwrap();
     assert_eq!(
-        plain.cell(0, 0).unwrap().style.background,
+        plain.cell(0, 0).unwrap().style().background,
         Color::Rgb(0x33, 0x33, 0x33)
     );
 
@@ -357,20 +357,20 @@ fn the_inspector_overlay_marks_contrast_findings() {
     let marked = session.draw().unwrap();
     for column in 0..5 {
         assert_eq!(
-            marked.cell(column, 0).unwrap().style.background,
+            marked.cell(column, 0).unwrap().style().background,
             Color::Indexed(11),
             "column {column}"
         );
     }
     assert_eq!(
-        marked.cell(5, 0).unwrap().style.background,
+        marked.cell(5, 0).unwrap().style().background,
         Color::Rgb(0x33, 0x33, 0x33)
     );
     assert_eq!(
-        marked.cell(0, 1).unwrap().style.background,
+        marked.cell(0, 1).unwrap().style().background,
         Color::Rgb(0x33, 0x33, 0x33)
     );
-    assert_eq!(marked.cell(0, 0).unwrap().symbol, "F");
+    assert_eq!(marked.cell(0, 0).unwrap().symbol(), "F");
     // The audit reads the session's frame, not the overlay.
     assert_eq!(session.contrast_audit(Level::Aa).unwrap().findings.len(), 1);
 
@@ -380,7 +380,7 @@ fn the_inspector_overlay_marks_contrast_findings() {
     );
     let cleared = session.draw().unwrap();
     assert_eq!(
-        cleared.cell(0, 0).unwrap().style.background,
+        cleared.cell(0, 0).unwrap().style().background,
         Color::Rgb(0x33, 0x33, 0x33)
     );
     assert_eq!(

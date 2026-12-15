@@ -1210,14 +1210,15 @@ impl Choice {
                 .any(|item| item.key == key && item.disabled),
             Slot::Blank => false,
         };
-        TextStyle {
-            foreground: if disabled || (!cursor && slot == Slot::Blank) {
+        {
+            let mut value = TextStyle::new();
+            value.foreground = if disabled || (!cursor && slot == Slot::Blank) {
                 Some(Color::Indexed(8))
             } else {
-                cursor.then_some(Color::Cyan)
-            },
-            bold: cursor.then_some(true),
-            ..TextStyle::default()
+                cursor.then_some(Color::BrightCyan)
+            };
+            value.bold = cursor.then_some(true);
+            value
         }
     }
 
@@ -1443,11 +1444,7 @@ pub(crate) fn fit_spans(spans: Vec<AttributedTextSpan>, columns: usize) -> Vec<A
 }
 
 /// Muted rule painted across a separator row.
-const SEPARATOR: TextStyle = TextStyle {
-    foreground: Some(Color::Indexed(8)),
-    background: None,
-    bold: None,
-};
+const SEPARATOR: TextStyle = TextStyle::new().with_foreground(Color::Indexed(8));
 
 /// Keep the leading graphemes of one line that fit within `columns` cells.
 pub(crate) fn fit_columns(text: &str, columns: usize) -> String {

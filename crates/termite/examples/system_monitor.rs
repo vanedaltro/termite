@@ -332,10 +332,7 @@ const PROCESSES_LIST: [Process; 10] = [
 // ─── View ───────────────────────────────────────────────────────────────────
 
 fn style(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 fn markup(key: u64, source: &str) -> Node {

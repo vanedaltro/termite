@@ -17,8 +17,8 @@ use crate::{
 /// let area = Rect::new(0, 0, 4, 1);
 /// buffer.paint(&RichText::plain("界a"), area, area, Style::default());
 /// // A wide glyph fills two cells; the second is its continuation.
-/// assert_eq!((buffer.cell(0, 0).unwrap().width, buffer.cell(1, 0).unwrap().width), (2, 0));
-/// assert_eq!(buffer.cell(2, 0).unwrap().symbol, "a");
+/// assert_eq!((buffer.cell(0, 0).unwrap().width(), buffer.cell(1, 0).unwrap().width()), (2, 0));
+/// assert_eq!(buffer.cell(2, 0).unwrap().symbol(), "a");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CellBuffer {
@@ -217,7 +217,7 @@ impl CellBuffer {
         let width = if symbol.chars().any(char::is_control) {
             0
         } else {
-            text::cluster_width(symbol, &text::active_profile())
+            text::cluster_width(symbol, text::active_profile())
         };
         let Ok(width) = u16::try_from(width) else {
             return 0;
@@ -386,7 +386,7 @@ fn valid_glyph(symbol: &str, width: u16) -> bool {
     let width = usize::from(width);
     let profile = text::active_profile();
     symbol.width() == width
-        || (!profile.is_default() && text::cluster_width(symbol, &profile) == width)
+        || (!profile.is_default() && text::cluster_width(symbol, profile) == width)
 }
 
 #[cfg(test)]
@@ -426,7 +426,7 @@ mod tests {
         let text = RichText::plain("界");
         let attributes = TextAttributes {
             underline: Underline::Double,
-            underline_color: Color::Cyan,
+            underline_color: Color::BrightCyan,
             ..TextAttributes::default()
         };
         let mut source = CellBuffer::new(size).unwrap();

@@ -495,18 +495,12 @@ fn entry_line(entry: &Entry, width: usize) -> AttributedRichText {
     let gap = width
         .saturating_sub(name.chars().count() + size.chars().count())
         .max(1);
-    let style = TextStyle {
-        foreground: color,
-        ..TextStyle::default()
-    };
+    let style = color.map_or_else(TextStyle::new, |color| TextStyle::new().with_foreground(color));
     AttributedRichText::new(vec![
         AttributedTextSpan::from(TextSpan::plain(name).styled(style)),
         TextSpan::plain(" ".repeat(gap)).into(),
         TextSpan::plain(size)
-            .styled(TextStyle {
-                foreground: Some(MUTED),
-                ..TextStyle::default()
-            })
+            .styled(TextStyle::new().with_foreground(MUTED))
             .into(),
     ])
 }

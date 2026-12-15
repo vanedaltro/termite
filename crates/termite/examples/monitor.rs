@@ -192,14 +192,11 @@ fn load_strip() -> Node {
             };
             SparklineSample {
                 value: Some(value),
-                style: TextStyle {
-                    foreground: Some(if index > 120 && index < 128 {
-                        Color::Rgb(151, 168, 255)
-                    } else {
-                        Color::Rgb(98, 124, 186)
-                    }),
-                    ..TextStyle::default()
-                },
+                style: TextStyle::new().with_foreground(if index > 120 && index < 128 {
+                    Color::Rgb(151, 168, 255)
+                } else {
+                    Color::Rgb(98, 124, 186)
+                }),
                 ..SparklineSample::default()
             }
         })
@@ -218,10 +215,7 @@ fn load_strip() -> Node {
 }
 
 fn colored(color: Color) -> TextStyle {
-    TextStyle {
-        foreground: Some(color),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(color)
 }
 
 /// Time labels for the x axis: one every thirty seconds from 10:34:05.
@@ -432,11 +426,7 @@ fn jobs() -> Node {
                     spans.push(TextSpan::plain(" "));
                 }
                 let style = if keywords.contains(&word) {
-                    TextStyle {
-                        foreground: Some(BLUE),
-                        bold: Some(true),
-                        ..TextStyle::default()
-                    }
+                    TextStyle::new().with_foreground(BLUE).with_bold(true)
                 } else if word.starts_with('\'') || word.parse::<f64>().is_ok() {
                     colored(AMBER)
                 } else {

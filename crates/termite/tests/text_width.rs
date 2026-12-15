@@ -21,8 +21,8 @@ fn row(session: &mut Session) -> Vec<(u16, String, u16)> {
     (0..frame.size().columns)
         .filter_map(|column| {
             let cell = frame.cell(column, 0)?;
-            (cell.width > 0 && cell.symbol != " ")
-                .then(|| (column, cell.symbol.clone(), cell.width))
+            (cell.width() > 0 && cell.symbol() != " ")
+                .then(|| (column, cell.symbol().to_owned(), cell.width()))
         })
         .collect()
 }
@@ -203,7 +203,7 @@ fn immediate_frames_measure_with_the_session_profile() {
         let frame = terminal
             .draw(|frame| frame.render_widget(Paragraph::plain("±x"), frame.area()))
             .unwrap();
-        frame.cell(1, 0).unwrap().symbol.clone()
+        frame.cell(1, 0).unwrap().symbol().to_owned()
     };
     assert_eq!(draw(&mut terminal), "x");
     terminal
@@ -219,10 +219,8 @@ fn immediate_frames_measure_with_the_session_profile() {
 
 #[test]
 fn rich_text_wraps_and_paints_with_the_session_profile() {
-    let text = termite::RichText {
-        align: termite::TextAlign::Justify,
-        ..termite::RichText::plain(format!("ab {FAMILY} cd"))
-    };
+    let text = (termite::RichText::plain(format!("ab {FAMILY} cd")))
+        .with_align(termite::TextAlign::Justify);
     let mut session = session(5);
     session.submit(Node::rich_text(1, text)).unwrap();
     let rows = |session: &mut Session| -> Vec<String> {
@@ -231,7 +229,7 @@ fn rich_text_wraps_and_paints_with_the_session_profile() {
             .map(|row| {
                 (0..5)
                     .filter_map(|column| frame.cell(column, row))
-                    .map(|cell| cell.symbol.clone())
+                    .map(|cell| cell.symbol().to_owned())
                     .collect::<String>()
                     .trim_end()
                     .to_owned()
@@ -270,7 +268,7 @@ fn labels_stop_at_every_line_separator_as_at_lf() {
             .map(|row| {
                 (0..8)
                     .filter_map(|column| frame.cell(column, row))
-                    .map(|cell| cell.symbol.clone())
+                    .map(|cell| cell.symbol().to_owned())
                     .collect::<String>()
                     .trim_end()
                     .to_owned()

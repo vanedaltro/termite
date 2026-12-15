@@ -13,12 +13,12 @@
 //! use termite_render::{CellBuffer, Color, Rect, RichText, Size, Style, TextSpan, TextStyle};
 //!
 //! let mut buffer = CellBuffer::new(Size::new(12, 1)).expect("a small buffer");
-//! let warning = TextStyle { foreground: Some(Color::Cyan), ..TextStyle::default() };
+//! let warning = TextStyle::new().with_foreground(Color::BrightCyan);
 //! let text = RichText::new(vec![TextSpan::plain("Hi "), TextSpan::plain("there").styled(warning)]);
 //! let area = Rect::new(0, 0, 12, 1);
 //! buffer.paint(&text, area, area, Style::default());
-//! assert_eq!(buffer.cell(0, 0).unwrap().symbol, "H");
-//! assert_eq!(buffer.cell(3, 0).unwrap().style.foreground, Color::Cyan);
+//! assert_eq!(buffer.cell(0, 0).unwrap().symbol(), "H");
+//! assert_eq!(buffer.cell(3, 0).unwrap().style().foreground, Color::BrightCyan);
 //! ```
 //!
 //! # Module map
@@ -74,8 +74,6 @@ pub use rich_text::{
     AttributedRichText, AttributedTextSpan, RichText, TextAlign, TextFlow, TextGlyph, TextOverflow,
     TextSpan, TextStyle, TextTarget,
 };
-#[allow(deprecated)]
-pub use rich_text::{display_symbol, rendered_graphemes};
 pub use sparkline::{
     Sparkline, SparklineDirection, SparklineSample, SparklineSummary, sparkline_buckets,
 };

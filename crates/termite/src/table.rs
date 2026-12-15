@@ -114,11 +114,9 @@ pub struct TableCursorStyle {
 impl Default for TableCursorStyle {
     fn default() -> Self {
         Self {
-            style: TextStyle {
-                foreground: Some(Color::Cyan),
-                bold: Some(true),
-                ..TextStyle::default()
-            },
+            style: TextStyle::new()
+                .with_foreground(Color::BrightCyan)
+                .with_bold(true),
             foreground_priority: TableCursorPriority::Cursor,
             background_priority: TableCursorPriority::Cell,
         }
@@ -238,13 +236,15 @@ impl CellStyle {
                 .color(cursor.style.background, style.background);
             style.bold = cursor.style.bold.or(style.bold);
         }
-        TextStyle {
-            foreground: style.foreground.or(self.row.foreground),
-            background: style
+        {
+            let mut value = TextStyle::new();
+            value.foreground = style.foreground.or(self.row.foreground);
+            value.background = style
                 .background
                 .or(self.hover_background)
-                .or(self.row.background),
-            bold: style.bold.or(self.row.bold),
+                .or(self.row.background);
+            value.bold = style.bold.or(self.row.bold);
+            value
         }
     }
 }
@@ -265,12 +265,11 @@ impl TableHit {
     }
 }
 
-const WRAPPED_CELL: TextFlow = TextFlow {
-    align: TextAlign::Start,
-    overflow: TextOverflow::Wrap,
-    word_wrap: true,
-    line_breaks: crate::text::LineBreaks::Spaces,
-};
+const WRAPPED_CELL: TextFlow = TextFlow::new()
+    .with_align(TextAlign::Start)
+    .with_overflow(TextOverflow::Wrap)
+    .with_word_wrap(true)
+    .with_line_breaks(crate::text::LineBreaks::Spaces);
 
 /// Labels keyed by row, displayed in a separate pinned band.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -1346,10 +1345,7 @@ impl Table {
                 })
             };
             let row_style = match index {
-                None => TextStyle {
-                    bold: Some(true),
-                    ..TextStyle::default()
-                },
+                None => TextStyle::new().with_bold(true),
                 Some(index) if index < self.pinned_rows() => self.row_styles.pinned,
                 Some(index) if index % 2 == 0 => self.row_styles.even,
                 Some(_) => self.row_styles.odd,
@@ -1382,10 +1378,7 @@ impl Table {
                     first,
                     wrap,
                     CellStyle {
-                        row: TextStyle {
-                            bold: Some(true),
-                            ..row_style
-                        },
+                        row: row_style.with_bold(true),
                         cursor: selected.then_some(cursor_style),
                         cursor_attributes,
                         hover_background: hover,
@@ -1633,10 +1626,7 @@ fn pad(text: &str, width: u16, padding: [u16; 2]) -> String {
 /// order, aligned against its own paragraph direction.
 fn pad_bidi(text: &str, width: u16, padding: [u16; 2]) -> String {
     let [left, right] = padding.map(usize::from);
-    let line = RichText {
-        overflow: TextOverflow::Clip,
-        ..RichText::plain(text)
-    };
+    let line = RichText::plain(text).with_overflow(TextOverflow::Clip);
     let mut value = " ".repeat(left);
     let mut used = 0;
     for glyph in line.layout(width, 1) {

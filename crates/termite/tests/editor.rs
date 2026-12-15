@@ -54,10 +54,7 @@ fn masked_field_reports_validation_and_only_exposes_mask_in_display() {
     field.validation = Validation::Digits;
     field.mask = Some('*');
     field.placeholder = "PIN".into();
-    let style = TextStyle {
-        background: Some(Color::Cyan),
-        ..TextStyle::default()
-    };
+    let style = TextStyle::new().with_background(Color::BrightCyan);
     let plain = Modifiers::default();
 
     assert_eq!(field.display(style, 0, 0, 1).spans[0].text, "PIN");
@@ -264,10 +261,7 @@ fn suggestions_obey_prefix_order_and_undo_restores_input() {
 
 #[test]
 fn template_placeholders_fill_empty_slots_by_template_position() {
-    let subdued = TextStyle {
-        foreground: Some(Color::Indexed(8)),
-        ..TextStyle::default()
-    };
+    let subdued = TextStyle::new().with_foreground(Color::Indexed(8));
     let shown = |field: &Editor| -> Vec<(String, TextStyle)> {
         field
             .display(TextStyle::default(), 0, 0, 1)

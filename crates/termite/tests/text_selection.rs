@@ -47,10 +47,7 @@ fn point(key: u64, generation: u64, offset: usize) -> TextSelectionPoint {
 fn rust_builders_select_and_copy_across_label_and_rich_text() {
     let mut session = session(12, 4);
     let styled = AttributedRichText::from(RichText::new(vec![
-        TextSpan::plain("Alpha").styled(TextStyle {
-            bold: Some(true),
-            ..TextStyle::default()
-        }),
+        TextSpan::plain("Alpha").styled(TextStyle::new().with_bold(true)),
         TextSpan::plain(" beta gamma"),
     ]))
     .with_wrap_trim(true);

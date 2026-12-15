@@ -65,22 +65,8 @@ impl CalendarEventStyle {
         let base = self.attributes;
         let extra = next.attributes;
         Self {
-            style: TextStyle {
-                foreground: next.style.foreground.or(self.style.foreground),
-                background: next.style.background.or(self.style.background),
-                bold: next.style.bold.or(self.style.bold),
-            },
-            attributes: TextAttributeOverrides {
-                dim: extra.dim.or(base.dim),
-                italic: extra.italic.or(base.italic),
-                overline: extra.overline.or(base.overline),
-                underline: extra.underline.or(base.underline),
-                underline_color: extra.underline_color.or(base.underline_color),
-                blink: extra.blink.or(base.blink),
-                reverse: extra.reverse.or(base.reverse),
-                hidden: extra.hidden.or(base.hidden),
-                strike: extra.strike.or(base.strike),
-            },
+            style: next.style.over(self.style),
+            attributes: extra.over(base),
         }
     }
 
@@ -114,10 +100,7 @@ pub struct CalendarPresentation {
 impl Default for CalendarPresentation {
     fn default() -> Self {
         let header = Some(CalendarEventStyle {
-            style: TextStyle {
-                bold: Some(true),
-                ..TextStyle::default()
-            },
+            style: TextStyle::new().with_bold(true),
             ..CalendarEventStyle::default()
         });
         Self {
@@ -346,9 +329,10 @@ impl Calendar {
             spans.push(header.span("Su Mo Tu We Th Fr Sa"));
         }
         let gutter = CalendarEventStyle {
-            style: TextStyle {
-                background: self.presentation.day_style.style.background,
-                ..TextStyle::default()
+            style: {
+                let mut value = TextStyle::new();
+                value.background = self.presentation.day_style.style.background;
+                value
             },
             ..CalendarEventStyle::default()
         };
@@ -368,7 +352,7 @@ impl Calendar {
             }
             let event = self.events.get(&date).copied().unwrap_or_default();
             if highlighted {
-                style.style.foreground = Some(Color::Cyan);
+                style.style.foreground = Some(Color::BrightCyan);
                 style.style.bold = Some(true);
             }
             style = style.overlay(event);

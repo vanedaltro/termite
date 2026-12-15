@@ -68,7 +68,7 @@ fn route(session: &mut Session, input: InteractionInput) -> termite::RoutedInput
 
 fn row_text(frame: &termite::Frame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.to_string())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_string())
         .collect()
 }
 
@@ -335,8 +335,12 @@ fn selecting_a_component_outlines_it_in_the_presented_frame() {
     let outlined = session.draw().unwrap();
     for column in 0..20 {
         let cell = outlined.cell(column, 0).unwrap();
-        assert_eq!(cell.style.background, Color::Indexed(5), "column {column}");
-        assert_eq!(cell.symbol, plain.cell(column, 0).unwrap().symbol);
+        assert_eq!(
+            cell.style().background,
+            Color::Indexed(5),
+            "column {column}"
+        );
+        assert_eq!(cell.symbol(), plain.cell(column, 0).unwrap().symbol());
     }
     assert_eq!(row_text(&outlined, 0), row_text(&plain, 0));
     for row in 1..6 {
@@ -397,7 +401,7 @@ fn f12_toggles_inspect_mode_which_labels_and_selects_the_hovered_component() {
         hovered
             .cell(bounds[0] as u16, row)
             .unwrap()
-            .style
+            .style()
             .background,
         Color::Indexed(13)
     );
@@ -460,7 +464,7 @@ fn stylesheet_edits_apply_through_the_reload_path_and_keep_the_last_valid_style(
         frame
             .cell(bounds.column, bounds.row)
             .unwrap()
-            .style
+            .style()
             .foreground,
         Color::Rgb(0, 255, 0)
     );
@@ -479,7 +483,7 @@ fn stylesheet_edits_apply_through_the_reload_path_and_keep_the_last_valid_style(
         frame
             .cell(bounds.column, bounds.row)
             .unwrap()
-            .style
+            .style()
             .foreground,
         Color::Rgb(0, 255, 0)
     );

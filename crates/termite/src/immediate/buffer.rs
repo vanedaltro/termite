@@ -40,17 +40,7 @@ impl CellStyle {
             foreground: None,
             background: None,
             bold: None,
-            attributes: TextAttributeOverrides {
-                dim: None,
-                italic: None,
-                overline: None,
-                underline: None,
-                underline_color: None,
-                blink: None,
-                reverse: None,
-                hidden: None,
-                strike: None,
-            },
+            attributes: TextAttributeOverrides::NONE,
         }
     }
 
@@ -133,17 +123,7 @@ impl CellStyle {
             foreground: other.foreground.or(self.foreground),
             background: other.background.or(self.background),
             bold: other.bold.or(self.bold),
-            attributes: TextAttributeOverrides {
-                dim: b.dim.or(a.dim),
-                italic: b.italic.or(a.italic),
-                overline: b.overline.or(a.overline),
-                underline: b.underline.or(a.underline),
-                underline_color: b.underline_color.or(a.underline_color),
-                blink: b.blink.or(a.blink),
-                reverse: b.reverse.or(a.reverse),
-                hidden: b.hidden.or(a.hidden),
-                strike: b.strike.or(a.strike),
-            },
+            attributes: b.over(a),
         }
     }
 
@@ -157,10 +137,12 @@ impl CellStyle {
 
     /// The color and bold part of the patch, as rich text spans use it.
     pub const fn text_style(self) -> TextStyle {
-        TextStyle {
-            foreground: self.foreground,
-            background: self.background,
-            bold: self.bold,
+        {
+            let mut value = TextStyle::new();
+            value.foreground = self.foreground;
+            value.background = self.background;
+            value.bold = self.bold;
+            value
         }
     }
 }
@@ -328,7 +310,7 @@ impl Buffer {
     pub fn style(&self, x: i32, y: i32) -> Option<AttributedStyle> {
         let (column, row) = self.local(x, y)?;
         Some(AttributedStyle {
-            style: self.cells.cell(column, row)?.style,
+            style: self.cells.cell(column, row)?.style(),
             attributes: self.cells.text_attributes(column, row)?,
         })
     }
@@ -455,8 +437,8 @@ impl Buffer {
             .map(|row| {
                 (0..size.columns)
                     .filter_map(|column| self.cells.cell(column, row))
-                    .filter(|cell| cell.width > 0)
-                    .map(|cell| cell.symbol.as_str())
+                    .filter(|cell| cell.width() > 0)
+                    .map(|cell| cell.symbol())
                     .collect()
             })
             .collect()
@@ -476,7 +458,7 @@ impl CellMut<'_> {
             style: self
                 .buffer
                 .cell(self.column, self.row)
-                .map(|cell| cell.style)
+                .map(|cell| cell.style())
                 .unwrap_or_default(),
             attributes: self
                 .buffer
@@ -537,15 +519,15 @@ mod tests {
     fn strings_patch_styles_clip_and_keep_wide_glyphs_whole() {
         let mut buffer = Buffer::empty(Rect::new(2, 1, 6, 2));
         buffer.set_style(buffer.area(), CellStyle::new().bg(Color::Indexed(4)));
-        let end = buffer.set_string(2, 1, "a界bcdef", CellStyle::new().fg(Color::Cyan));
+        let end = buffer.set_string(2, 1, "a界bcdef", CellStyle::new().fg(Color::BrightCyan));
         assert_eq!(end, 8);
         assert_eq!(buffer.lines(), ["a界bcd", "      "]);
         let cell = buffer.cell(3, 1).unwrap();
-        assert_eq!((cell.symbol.as_str(), cell.width), ("界", 2));
-        assert_eq!(buffer.cell(4, 1).unwrap().width, 0);
+        assert_eq!((cell.symbol(), cell.width()), ("界", 2));
+        assert_eq!(buffer.cell(4, 1).unwrap().width(), 0);
         // The background drawn first survives the foreground-only patch.
-        assert_eq!(cell.style.background, Color::Indexed(4));
-        assert_eq!(cell.style.foreground, Color::Cyan);
+        assert_eq!(cell.style().background, Color::Indexed(4));
+        assert_eq!(cell.style().foreground, Color::BrightCyan);
         // Overwriting the continuation clears the whole wide glyph.
         buffer.set_string(4, 1, "x", CellStyle::new());
         assert_eq!(buffer.lines()[0], "a xbcd");
@@ -564,8 +546,11 @@ mod tests {
         buffer
             .cell_mut(1, 0)
             .unwrap()
-            .set_style(CellStyle::new().fg(Color::White).italic());
-        assert_eq!(buffer.cell(0, 0).unwrap().style.foreground, Color::White);
+            .set_style(CellStyle::new().fg(Color::BrightWhite).italic());
+        assert_eq!(
+            buffer.cell(0, 0).unwrap().style().foreground,
+            Color::BrightWhite
+        );
         assert!(buffer.text_attributes(1, 0).unwrap().italic);
         let mut cell = buffer.cell_mut(3, 0).unwrap();
         assert_eq!(cell.set_symbol("ab"), 0);
@@ -585,7 +570,7 @@ mod tests {
         source.set_string(3, 1, "abc", CellStyle::new().bold());
         target.merge(&source);
         assert_eq!(target.lines(), ["      ", "   abc"]);
-        assert!(target.cell(4, 1).unwrap().style.bold);
+        assert!(target.cell(4, 1).unwrap().style().bold);
         target.set_rich_text(
             Rect::new(0, 0, 3, 2),
             &RichText::plain("hello"),
@@ -595,6 +580,6 @@ mod tests {
         assert_eq!(Buffer::with_lines(["ab", "c"]).lines(), ["ab", "c "]);
         target.clear(Rect::new(0, 1, 6, 1));
         assert_eq!(target.lines()[1], "      ");
-        assert!(!target.cell(4, 1).unwrap().style.bold);
+        assert!(!target.cell(4, 1).unwrap().style().bold);
     }
 }

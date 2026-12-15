@@ -213,13 +213,11 @@ fn visuals() -> Node {
             lines: vec!["╔═ Cells ═╗".into(), "╚═════════╝".into()],
         })],
     };
-    let progress = Progress {
-        label: "Replay".into(),
-        position: 6,
-        total: Some(6),
-        columns: 8,
-        ..Progress::default()
-    };
+    let progress = Progress::default()
+        .with_label("Replay")
+        .with_position(6)
+        .with_total(Some(6))
+        .with_columns(8);
     Node::column(
         VISUALS,
         vec![

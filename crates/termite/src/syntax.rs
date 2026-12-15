@@ -130,11 +130,7 @@ pub(crate) fn highlight_spans(
                     attributes: span.attributes,
                     span: TextSpan {
                         text: text[from..to].into(),
-                        style: TextStyle {
-                            foreground: span.span.style.foreground.or(style.foreground),
-                            background: span.span.style.background.or(style.background),
-                            bold: span.span.style.bold.or(style.bold),
-                        },
+                        style: span.span.style.over(style),
                         target: span.span.target.clone(),
                     },
                 });
@@ -191,10 +187,7 @@ impl SyntaxToken {
             Self::Comment => 8,
             Self::Punctuation => return TextStyle::default(),
         };
-        TextStyle {
-            foreground: Some(Color::Indexed(index)),
-            ..TextStyle::default()
-        }
+        TextStyle::new().with_foreground(Color::Indexed(index))
     }
 
     /// The editor widget part that layers over this token's default style.
@@ -391,10 +384,7 @@ fn repr_highlights(text: &str) -> Vec<(Range<usize>, TextStyle)> {
             }
             Some((
                 range,
-                TextStyle {
-                    foreground: Some(Color::Indexed(index)),
-                    ..TextStyle::default()
-                },
+                TextStyle::new().with_foreground(Color::Indexed(index)),
             ))
         })
         .collect()

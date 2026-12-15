@@ -366,7 +366,7 @@ fn caret_and_scroll_follow_the_active_width_profile() {
     assert_eq!(state["scroll"], json!([5, 0]));
     let frame = session.draw().unwrap();
     let row: String = (0..8)
-        .map(|column| frame.cell(column, 0).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, 0).unwrap().symbol().to_owned())
         .collect();
     // The cut first half of a wide glyph shows as a blank cell.
     assert_eq!(row, " ±±± ", "{row:?}");
@@ -393,7 +393,7 @@ fn soft_wrap_rows_follow_the_active_width_profile() {
         (0..4)
             .map(|row| {
                 (0..6)
-                    .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+                    .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
                     .collect::<String>()
                     .trim_end()
                     .to_owned()

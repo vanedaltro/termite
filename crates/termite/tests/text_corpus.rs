@@ -136,7 +136,7 @@ fn the_codepoints_base_matches_per_code_point_wcwidth() {
             continue;
         };
         let width: usize = text::clusters(&entry.text)
-            .map(|(_, cluster)| text::cluster_width(cluster, &codepoints))
+            .map(|(_, cluster)| text::cluster_width(cluster, codepoints))
             .sum();
         assert_eq!(width, expected, "{}", entry.id);
         compared += 1;
@@ -158,10 +158,10 @@ fn painted_width(session: &mut Session, text: &str, columns: u16) -> u16 {
     let mut column = 0;
     while column < columns {
         let cell = frame.cell(column, 0).unwrap();
-        if cell.width > 0 && cell.symbol != " " {
-            end = column + cell.width;
+        if cell.width() > 0 && cell.symbol() != " " {
+            end = column + cell.width();
         }
-        column += cell.width.max(1);
+        column += cell.width().max(1);
     }
     end
 }
@@ -223,12 +223,11 @@ fn wrapping_at_every_width_never_splits_a_cluster_or_a_wide_cell() {
             (true, LineBreaks::Spaces),
             (true, LineBreaks::Unicode),
         ] {
-            let flow = TextFlow {
-                align: TextAlign::Start,
-                overflow: TextOverflow::Wrap,
-                word_wrap,
-                line_breaks,
-            };
+            let flow = TextFlow::new()
+                .with_align(TextAlign::Start)
+                .with_overflow(TextOverflow::Wrap)
+                .with_word_wrap(word_wrap)
+                .with_line_breaks(line_breaks);
             for width in 1..=entry.width.max(1) as u16 {
                 let glyphs = text.layout_with_flow(width, 200, flow);
                 let mut sources = Vec::new();

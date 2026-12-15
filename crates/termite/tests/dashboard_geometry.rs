@@ -90,10 +90,10 @@ fn dashboard_layout_preserves_dock_and_clips_draw_commands() {
         Rect::new(0, 0, 7, 1)
     );
     assert_eq!(first.hit_test(5, 1), Some(6));
-    assert_eq!(first.cell(0, 1).unwrap().symbol, "o");
-    assert_eq!(first.cell(0, 2).unwrap().symbol, "t");
-    assert_eq!(first.cell(5, 1).unwrap().symbol, "X");
-    assert_eq!(first.cell(6, 1).unwrap().symbol, " ");
+    assert_eq!(first.cell(0, 1).unwrap().symbol(), "o");
+    assert_eq!(first.cell(0, 2).unwrap().symbol(), "t");
+    assert_eq!(first.cell(5, 1).unwrap().symbol(), "X");
+    assert_eq!(first.cell(6, 1).unwrap().symbol(), " ");
 
     session.inject(Input::Resize(Size::new(9, 3))).unwrap();
     session.poll(Duration::ZERO).unwrap();

@@ -30,7 +30,7 @@ fn panes() -> Vec<Pane> {
 
 fn row(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+        .map(|column| frame.cell(column, row).unwrap().symbol())
         .collect()
 }
 
@@ -56,7 +56,10 @@ fn rust_track_reserves_a_row_and_animates_on_the_session_clock() {
     // " Alpha  Beta  Gamma " is 20 columns; the first tab needs no scroll.
     assert_eq!(row(&frame, 0), " Alpha  Beta  ");
     assert_eq!(row(&frame, 1), "╸━━━━━╺━━━━━━━");
-    assert_eq!(frame.cell(1, 1).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(
+        frame.cell(1, 1).unwrap().style().foreground,
+        Color::BrightCyan
+    );
     assert_eq!(row(&frame, 2), "alpha         ");
 
     press(&mut session, KeySymbol::Right);
@@ -87,7 +90,10 @@ fn programmatic_selection_and_zero_duration_move_immediately() {
     assert!(session.set_active_pane(1, Some(13)).unwrap());
     let frame = session.draw().unwrap();
     assert_eq!(row(&frame, 1), "━━━━━━━━━━━━━╸━━━━━╺");
-    assert_eq!(frame.cell(18, 1).unwrap().style.foreground, Color::Cyan);
+    assert_eq!(
+        frame.cell(18, 1).unwrap().style().foreground,
+        Color::BrightCyan
+    );
 }
 
 #[test]

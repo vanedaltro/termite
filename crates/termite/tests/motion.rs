@@ -193,19 +193,25 @@ fn rendered_position_and_color_follow_the_clock_and_final_repaint() {
     session.advance_clock(Duration::from_millis(60)).unwrap();
     let frame = session.draw().unwrap();
     assert_eq!(frame.hit_test(4, 1), Some(3));
-    assert_eq!(frame.cell(4, 1).unwrap().symbol, "●");
+    assert_eq!(frame.cell(4, 1).unwrap().symbol(), "●");
     assert_eq!(
-        frame.cell(4, 1).unwrap().style.foreground,
+        frame.cell(4, 1).unwrap().style().foreground,
         Color::Rgb(50, 0, 0)
     );
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, " ");
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), " ");
 
     session.advance_clock(Duration::from_millis(50)).unwrap();
     assert!(session.poll_motion().unwrap().is_some());
-    assert_eq!(session.draw().unwrap().cell(8, 2).unwrap().symbol, "●");
+    assert_eq!(session.draw().unwrap().cell(8, 2).unwrap().symbol(), "●");
     session.set_title("Repaint").unwrap();
     assert_eq!(
-        session.draw().unwrap().cell(8, 2).unwrap().style.foreground,
+        session
+            .draw()
+            .unwrap()
+            .cell(8, 2)
+            .unwrap()
+            .style()
+            .foreground,
         Color::Rgb(100, 0, 0)
     );
 }

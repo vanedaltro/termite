@@ -1215,11 +1215,10 @@ struct SceneStyle {
 
 impl SceneStyle {
     fn build(self) -> Result<Style, DocumentError> {
-        Ok(Style {
-            foreground: color(self.foreground)?,
-            background: color(self.background)?,
-            bold: self.bold,
-        })
+        Ok(Style::new()
+            .with_foreground(color(self.foreground)?)
+            .with_background(color(self.background)?)
+            .with_bold(self.bold))
     }
 }
 
@@ -1233,10 +1232,12 @@ struct SceneTextStyle {
 
 impl SceneTextStyle {
     fn build(self) -> Result<TextStyle, DocumentError> {
-        Ok(TextStyle {
-            foreground: self.foreground.map(color).transpose()?,
-            background: self.background.map(color).transpose()?,
-            bold: self.bold,
+        Ok({
+            let mut value = TextStyle::new();
+            value.foreground = self.foreground.map(color).transpose()?;
+            value.background = self.background.map(color).transpose()?;
+            value.bold = self.bold;
+            value
         })
     }
 }
@@ -1330,16 +1331,18 @@ impl SceneAttributedSpan {
 
 impl SceneTextAttributes {
     fn build(self) -> Result<TextAttributeOverrides, DocumentError> {
-        Ok(TextAttributeOverrides {
-            dim: self.dim,
-            italic: self.italic,
-            overline: self.overline,
-            underline: self.underline,
-            underline_color: self.underline_color.map(color).transpose()?,
-            blink: self.blink,
-            reverse: self.reverse,
-            hidden: self.hidden,
-            strike: self.strike,
+        Ok({
+            let mut value = TextAttributeOverrides::NONE;
+            value.dim = self.dim;
+            value.italic = self.italic;
+            value.overline = self.overline;
+            value.underline = self.underline;
+            value.underline_color = self.underline_color.map(color).transpose()?;
+            value.blink = self.blink;
+            value.reverse = self.reverse;
+            value.hidden = self.hidden;
+            value.strike = self.strike;
+            value
         })
     }
 }
@@ -3628,15 +3631,14 @@ impl SceneLayout {
                 indicator,
             } => Node::rich_text(
                 key,
-                Progress {
-                    label,
-                    position,
-                    total,
-                    phase,
-                    columns,
-                    kind: indicator,
-                }
-                .display(),
+                Progress::default()
+                    .with_label(label)
+                    .with_position(position)
+                    .with_total(total)
+                    .with_phase(phase)
+                    .with_columns(columns)
+                    .with_kind(indicator)
+                    .display(),
             ),
             Self::ProgressBar {
                 progress,
@@ -5893,10 +5895,10 @@ impl Request {
                         .text_target(column, row)
                         .map(|(key, target)| json!({"key":key,"target":target}));
                     let mut result = json!({
-                        "symbol": cell.symbol, "width": cell.width,
-                        "foreground": crate::render::encode_color(cell.style.foreground),
-                        "background": crate::render::encode_color(cell.style.background),
-                        "bold": cell.style.bold,
+                        "symbol": cell.symbol(), "width": cell.width(),
+                        "foreground": crate::render::encode_color(cell.style().foreground),
+                        "background": crate::render::encode_color(cell.style().background),
+                        "bold": cell.style().bold,
                         "owner": frame.hit_test(column, row), "text_target": target,
                     });
                     if let Some((id, target)) = frame.notification_hit(column, row) {
@@ -5907,8 +5909,8 @@ impl Request {
                         result["attributes"] = json!({
                             "dim": attr.dim, "italic": attr.italic, "overline": attr.overline,
                             "reverse": attr.reverse, "hidden": attr.hidden, "strike": attr.strike,
-                            "underline": match attr.underline { crate::Underline::None => "none", crate::Underline::Single => "single", crate::Underline::Double => "double" },
-                            "blink": match attr.blink { crate::Blink::None => "none", crate::Blink::Slow => "slow", crate::Blink::Rapid => "rapid" },
+                            "underline": match attr.underline { crate::Underline::None => "none", crate::Underline::Single => "single", crate::Underline::Double => "double", _ => "single" },
+                            "blink": match attr.blink { crate::Blink::None => "none", crate::Blink::Slow => "slow", crate::Blink::Rapid => "rapid", _ => "slow" },
                             "underline_color": crate::render::encode_color(attr.underline_color),
                         });
                     }
@@ -6028,6 +6030,7 @@ fn big_text_font(font: crate::BigTextFont) -> &'static str {
     match font {
         crate::BigTextFont::Block => "block",
         crate::BigTextFont::Half => "half",
+        _ => "block",
     }
 }
 
@@ -6085,8 +6088,8 @@ fn headings(headings: &[crate::Heading]) -> Vec<Value> {
 fn color(code: u32) -> Result<Color, DocumentError> {
     match code {
         0 => Ok(Color::Default),
-        1 => Ok(Color::White),
-        2 => Ok(Color::Cyan),
+        1 => Ok(Color::BrightWhite),
+        2 => Ok(Color::BrightCyan),
         0x100..=0x1ff => Ok(Color::Indexed(code as u8)),
         0x01000000..=0x01ffffff => {
             let [_, red, green, blue] = code.to_be_bytes();

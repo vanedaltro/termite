@@ -28,8 +28,8 @@ fn row(session: &mut Session, row: u16) -> String {
     let mut text = String::new();
     let mut column = 0;
     while let Some(cell) = frame.cell(column, row) {
-        text.push_str(&cell.symbol);
-        column += cell.width.max(1);
+        text.push_str(cell.symbol());
+        column += cell.width().max(1);
     }
     text
 }
@@ -38,7 +38,7 @@ fn row(session: &mut Session, row: u16) -> String {
 fn highlighted(session: &mut Session, row: u16) -> Vec<u16> {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .filter(|&column| frame.cell(column, row).unwrap().style.background == Color::Indexed(4))
+        .filter(|&column| frame.cell(column, row).unwrap().style().background == Color::Indexed(4))
         .collect()
 }
 
@@ -267,13 +267,13 @@ fn corpus_bidi_expectations() {
             &RichText::plain(text),
             area,
             area,
-            Theme::default().text,
+            Theme::default().text(),
             Bidi::new(true, TextDirection::Auto),
         );
         let painted: String = (0..columns)
             .filter_map(|column| buffer.cell(column, 0))
-            .filter(|cell| cell.width > 0)
-            .map(|cell| cell.symbol.as_str())
+            .filter(|cell| cell.width() > 0)
+            .map(|cell| cell.symbol())
             .collect();
         assert_eq!(painted, shown, "{id} alloc");
     }

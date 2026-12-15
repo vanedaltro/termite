@@ -16,7 +16,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -350,10 +350,7 @@ fn log_annotations_skip_non_positive_values_and_bands_reach_the_minimum() {
 
 #[test]
 fn data_over_a_band_keeps_the_band_background() {
-    let band = termite::TextStyle {
-        background: Some(termite::Color::Indexed(4)),
-        ..termite::TextStyle::default()
-    };
+    let band = termite::TextStyle::new().with_background(termite::Color::Indexed(4));
     let chart = ChartPresentation::new(3, ChartAxis::new(0.0, 2.0), ChartAxis::new(0.0, 2.0))
         .without_legend()
         .with_annotation(ChartAnnotation::horizontal_band(0.0, 2.0).with_style(band))
@@ -362,10 +359,10 @@ fn data_over_a_band_keeps_the_band_background() {
     session.submit(Node::chart_presentation(1, chart)).unwrap();
     let frame = session.draw().unwrap();
     let point = frame.cell(1, 1).unwrap();
-    assert_eq!(point.symbol, "●");
-    assert_eq!(point.style.background, termite::Color::Indexed(4));
-    assert_eq!(point.style.foreground, termite::Color::Indexed(6));
-    assert_eq!(frame.cell(0, 0).unwrap().symbol, "░");
+    assert_eq!(point.symbol(), "●");
+    assert_eq!(point.style().background, termite::Color::Indexed(4));
+    assert_eq!(point.style().foreground, termite::Color::Indexed(6));
+    assert_eq!(frame.cell(0, 0).unwrap().symbol(), "░");
 }
 
 #[test]
@@ -382,13 +379,22 @@ fn stylesheet_parts_paint_thresholds_bands_and_labels() {
         .unwrap();
     let frame = session.draw().unwrap();
     let cell = |column, row| frame.cell(column, row).unwrap().clone();
-    assert_eq!(cell(6, 1).symbol, "╌");
-    assert_eq!(cell(6, 1).style.foreground, termite::Color::Rgb(255, 0, 0));
-    assert_eq!(cell(5, 4).symbol, "░");
-    assert_eq!(cell(5, 4).style.background, termite::Color::Rgb(0, 0, 255));
-    assert_eq!(cell(19, 1).symbol, "S");
-    assert_eq!(cell(19, 1).style.foreground, termite::Color::Rgb(0, 255, 0));
-    assert!(cell(19, 1).style.bold);
+    assert_eq!(cell(6, 1).symbol(), "╌");
+    assert_eq!(
+        cell(6, 1).style().foreground,
+        termite::Color::Rgb(255, 0, 0)
+    );
+    assert_eq!(cell(5, 4).symbol(), "░");
+    assert_eq!(
+        cell(5, 4).style().background,
+        termite::Color::Rgb(0, 0, 255)
+    );
+    assert_eq!(cell(19, 1).symbol(), "S");
+    assert_eq!(
+        cell(19, 1).style().foreground,
+        termite::Color::Rgb(0, 255, 0)
+    );
+    assert!(cell(19, 1).style().bold);
     // Without the parts the same cells keep the default paint.
     let mut plain = self::session(24, 8);
     plain
@@ -396,7 +402,7 @@ fn stylesheet_parts_paint_thresholds_bands_and_labels() {
         .unwrap();
     let frame = plain.draw().unwrap();
     assert_ne!(
-        frame.cell(6, 1).unwrap().style.foreground,
+        frame.cell(6, 1).unwrap().style().foreground,
         termite::Color::Rgb(255, 0, 0)
     );
 }

@@ -7,9 +7,8 @@ use std::{error::Error as _, time::Duration};
 
 use termite::{
     Error, Event, FieldPattern, InteractionInput, KeySymbol, LogScroll, LogView, Node,
-    RenderedFrame, Session, SessionOptions, Size, TerminalInfo, TextDirection, Theme,
-    TimerMissedTicks, TimerOptions, TransitionId, ViewError, Widget, WorkerOptions,
-    WriteLogOptions,
+    RenderedFrame, Session, SessionOptions, Size, TerminalInfo, Theme, TimerMissedTicks,
+    TimerOptions, TransitionId, ViewError, Widget, WorkerOptions, WriteLogOptions,
     accessibility::{Accessible, Role},
     document::{self, DocumentError},
     widget_api::{self, Accessibility},
@@ -134,7 +133,7 @@ fn write_log_with_takes_every_option() {
     session.write_log_with(1, "ready", options).unwrap();
     let frame: RenderedFrame = session.draw().unwrap();
     let row: String = (0..5)
-        .map(|x| frame.cell(x, 0).unwrap().symbol.clone())
+        .map(|x| frame.cell(x, 0).unwrap().symbol().to_owned())
         .collect();
     assert_eq!(row, "ready");
 }
@@ -193,8 +192,6 @@ fn widget_accessibility_converts_to_an_override() {
 #[test]
 #[allow(deprecated)]
 fn renamed_types_keep_deprecated_aliases() {
-    let direction: termite::Direction = TextDirection::Rtl;
-    assert_eq!(direction, TextDirection::Rtl);
     let mut session = session();
     session.submit(Node::label(1, "hi")).unwrap();
     let frame: termite::Frame = session.draw().unwrap();

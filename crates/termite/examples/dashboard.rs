@@ -74,10 +74,7 @@ impl Dashboard {
                             x: 0,
                             y: 0,
                             text: "▰▰▱".into(),
-                            style: Style {
-                                foreground: Color::Cyan,
-                                ..Style::default()
-                            },
+                            style: Style::new().with_foreground(Color::BrightCyan),
                         }],
                     ),
                 }],
@@ -165,9 +162,7 @@ fn main() -> Result<(), Error> {
         for row in frame.cells().chunks(usize::from(frame.size().columns)) {
             println!(
                 "{}",
-                row.iter()
-                    .map(|cell| cell.symbol.as_str())
-                    .collect::<String>()
+                row.iter().map(|cell| cell.symbol()).collect::<String>()
             );
         }
     } else {

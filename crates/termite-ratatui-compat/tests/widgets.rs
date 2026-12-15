@@ -64,11 +64,11 @@ fn assert_matches(expected: &RatatuiBuffer, frame: &termite::RenderedFrame) {
         while x < area.width {
             let cell = &expected[(x, y)];
             let actual = frame.cell(x, y).unwrap();
-            assert_eq!(actual.symbol, cell.symbol(), "symbol at ({x}, {y})");
-            assert_eq!(actual.style.foreground, color(cell.fg), "fg at ({x}, {y})");
-            assert_eq!(actual.style.background, color(cell.bg), "bg at ({x}, {y})");
+            assert_eq!(actual.symbol(), cell.symbol(), "symbol at ({x}, {y})");
+            assert_eq!(actual.style().foreground, color(cell.fg), "fg at ({x}, {y})");
+            assert_eq!(actual.style().background, color(cell.bg), "bg at ({x}, {y})");
             assert_eq!(
-                actual.style.bold,
+                actual.style().bold,
                 cell.modifier.contains(Modifier::BOLD),
                 "bold at ({x}, {y})"
             );
@@ -77,7 +77,7 @@ fn assert_matches(expected: &RatatuiBuffer, frame: &termite::RenderedFrame) {
                 attributes.reverse,
                 cell.modifier.contains(Modifier::REVERSED)
             );
-            x += actual.width.max(1);
+            x += actual.width().max(1);
         }
     }
 }
@@ -103,11 +103,11 @@ fn a_ratatui_terminal_draws_through_the_termite_backend() {
     // Independent of the conversion under test: Cyan is palette entry 6 and
     // the selected row (`> beta`, row 7) is bold and reversed.
     assert_eq!(
-        frame.cell(0, 0).unwrap().style.foreground,
+        frame.cell(0, 0).unwrap().style().foreground,
         Color::Indexed(6)
     );
     assert!(frame.text_attributes(2, 7).unwrap().reverse, "{text}");
-    assert!(frame.cell(2, 7).unwrap().style.bold, "{text}");
+    assert!(frame.cell(2, 7).unwrap().style().bold, "{text}");
     assert!(text.contains("> beta"), "{text}");
 
     // A second draw sends only Ratatui's diff; the backend keeps the rest.
@@ -155,7 +155,7 @@ fn ratatui_widgets_render_into_a_termite_frame() {
     );
     assert!(text.contains("|* one                   |"), "{text}");
     assert_eq!(
-        frame.cell(2, 3).unwrap().style.foreground,
+        frame.cell(2, 3).unwrap().style().foreground,
         Color::Indexed(3)
     );
     // A widget area partly outside the frame is clipped, not a panic.

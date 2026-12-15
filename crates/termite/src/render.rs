@@ -47,7 +47,7 @@ type TextTargets = HashMap<usize, (Key, TextTarget)>;
 /// session.submit(Node::label(1, "Hi"))?;
 /// let frame = session.draw()?;
 /// assert_eq!(frame.size(), Size::new(8, 1));
-/// assert_eq!(frame.cell(1, 0).unwrap().symbol, "i");
+/// assert_eq!(frame.cell(1, 0).unwrap().symbol(), "i");
 /// assert_eq!(frame.hit_test(0, 0), Some(1));
 /// # Ok(())
 /// # }
@@ -337,7 +337,7 @@ impl RenderedFrame {
             let mut index = row as usize * columns + band.x as usize;
             let end = index + usize::from(band.width);
             while index < end {
-                let width = usize::from(backdrop.cells[index].width);
+                let width = usize::from(backdrop.cells[index].width());
                 if width != 0
                     && index + width <= end
                     && backdrop.coverage[index..index + width]
@@ -390,10 +390,10 @@ impl RenderedFrame {
         output.extend(self.size.rows.to_le_bytes());
         let mut attributes = self.attributes.iter().peekable();
         for (index, cell) in self.cells.iter().enumerate() {
-            output.extend(cell.width.to_le_bytes());
-            output.extend(encode_color(cell.style.foreground).to_le_bytes());
-            output.extend(encode_color(cell.style.background).to_le_bytes());
-            output.push(u8::from(cell.style.bold));
+            output.extend(cell.width().to_le_bytes());
+            output.extend(encode_color(cell.style().foreground).to_le_bytes());
+            output.extend(encode_color(cell.style().background).to_le_bytes());
+            output.push(u8::from(cell.style().bold));
             if attributed {
                 let attr = attributes
                     .next_if(|&(&at, _)| at == index)
@@ -420,8 +420,8 @@ impl RenderedFrame {
                 output.extend(flags.to_le_bytes());
                 output.extend(encode_color(attr.underline_color).to_le_bytes());
             }
-            output.extend((cell.symbol.len() as u32).to_le_bytes());
-            output.extend(cell.symbol.as_bytes());
+            output.extend((cell.symbol().len() as u32).to_le_bytes());
+            output.extend(cell.symbol().as_bytes());
         }
         output
     }
@@ -462,7 +462,7 @@ impl RenderedFrame {
     pub(crate) fn quantize(&mut self, styles: &Styles) {
         if styles.projects_colors() {
             for cell in Arc::make_mut(&mut self.cells) {
-                cell.style = styles.quantize(cell.style);
+                cell.set_style(styles.quantize(cell.style()));
             }
             Arc::make_mut(&mut self.attributes).retain(|_, attributes| {
                 attributes.underline_color = styles.project(attributes.underline_color);
@@ -644,7 +644,7 @@ impl RenderedFrame {
                     return None;
                 };
                 let cell = &self.cells[index];
-                if cell.width == 0 || url.is_empty() || url.chars().any(char::is_control) {
+                if cell.width() == 0 || url.is_empty() || url.chars().any(char::is_control) {
                     return None;
                 }
                 Some((
@@ -718,17 +718,17 @@ impl RenderedFrame {
             while column < clip.right() {
                 let source_index = source.index((column - clip.x) as u16, source_row);
                 let cell = &source.cells[source_index];
-                let width = cell.width;
+                let width = cell.width();
                 let start = self.index(column as u16, row as u16);
                 let fits = width > 0 && column + i32::from(width) <= clip.right();
-                let mut style = PaintStyle::from(cell.style);
+                let mut style = PaintStyle::from(cell.style());
                 if fits {
                     style.attributes = source
                         .attributes
                         .get(&source_index)
                         .copied()
                         .unwrap_or_default();
-                    self.replace_cells(start, &cell.symbol, width, style, range.clone());
+                    self.replace_cells(start, cell.symbol(), width, style, range.clone());
                     column += i32::from(width);
                 } else {
                     self.replace_cells(start, " ", 1, style, range.clone());
@@ -759,16 +759,16 @@ impl RenderedFrame {
             let underlying = Arc::make_mut(&mut composed.cells);
             // Keep a straddling glyph whole if the modal revealed every cell it covers.
             let mut left = start;
-            while underlying[left].width == 0 {
+            while underlying[left].width() == 0 {
                 left -= 1;
             }
             let mut last = end - 1;
-            while underlying[last].width == 0 {
+            while underlying[last].width() == 0 {
                 last -= 1;
             }
-            let mut right = last + usize::from(underlying[last].width);
+            let mut right = last + usize::from(underlying[last].width());
             if left < start {
-                let first_end = left + usize::from(underlying[left].width);
+                let first_end = left + usize::from(underlying[left].width());
                 if is_revealed(start..first_end.min(end)) {
                     start = first_end.min(end);
                     left = start;
@@ -855,16 +855,7 @@ impl RenderedFrame {
         )
         .intersection(clip);
         if let Some(title) = title {
-            self.write_text(
-                inner.x,
-                inner.y,
-                inner,
-                title,
-                Style {
-                    bold: true,
-                    ..accent
-                },
-            );
+            self.write_text(inner.x, inner.y, inner, title, accent.with_bold(true));
         }
         let body_clip = content.intersection(inner);
         let mut targets = Vec::new();
@@ -1011,7 +1002,9 @@ impl RenderedFrame {
                     || x == bounds.x
                     || x == bounds.right() - 1;
                 if edge {
-                    cells[y as usize * columns + x as usize].style.background = color;
+                    cells[y as usize * columns + x as usize]
+                        .style_mut()
+                        .background = color;
                 }
             }
         }
@@ -1126,17 +1119,15 @@ impl RenderedFrame {
         if replaced.start < start || end < replaced.end {
             let cells = Arc::make_mut(&mut self.cells);
             for cell in &mut cells[replaced.start..start] {
-                cell.style.background = first_background;
+                cell.style_mut().background = first_background;
             }
             for cell in &mut cells[end..replaced.end] {
-                cell.style.background = last_background;
+                cell.style_mut().background = last_background;
             }
         }
         if hidden {
             for cell in &mut Arc::make_mut(&mut self.cells)[start..end] {
-                cell.symbol.clear();
-                cell.symbol.push(' ');
-                cell.width = 1;
+                cell.set_symbol(" ", 1);
             }
         }
         self.paint_effects.mark(replaced.clone());
@@ -1161,7 +1152,7 @@ impl RenderedFrame {
             .as_ref()
             .filter(|backdrop| backdrop.coverage[index] != BackdropCoverage::Painted)
             .map_or(&self.cells[index], |backdrop| &backdrop.cells[index])
-            .style
+            .style()
             .background
     }
 
@@ -1206,12 +1197,12 @@ impl RenderedFrame {
             }
             let mut index = first;
             while index < right {
-                let width = usize::from(backdrop.cells[index].width).max(1);
+                let width = usize::from(backdrop.cells[index].width()).max(1);
                 let end = index + width;
                 if end > right {
                     break;
                 }
-                if backdrop.cells[index].width != 0
+                if backdrop.cells[index].width() != 0
                     && !backdrop.coverage[index..end].contains(&BackdropCoverage::Painted)
                 {
                     cells[index..end].clone_from_slice(&backdrop.cells[index..end]);
@@ -1244,7 +1235,7 @@ impl RenderedFrame {
             let mut index = first;
             while index < right {
                 let cell = &cells[index];
-                let length = usize::from(cell.width);
+                let length = usize::from(cell.width());
                 if length == 0 {
                     index += 1;
                     continue;
@@ -1255,18 +1246,18 @@ impl RenderedFrame {
                 }
                 if self.paint_effects.last_paint[index] >= epoch {
                     let under = background.at(line * width + index - first);
-                    let source = if cell.style.foreground == Color::Default && cell.symbol != " " {
-                        Color::White
-                    } else {
-                        cell.style.foreground
-                    };
-                    let style = Style {
-                        foreground: PaintColor::mix(source, under, opacity),
-                        background: PaintColor::mix(cell.style.background, under, opacity),
-                        bold: cell.style.bold,
-                    };
+                    let source =
+                        if cell.style().foreground == Color::Default && cell.symbol() != " " {
+                            Color::BrightWhite
+                        } else {
+                            cell.style().foreground
+                        };
+                    let style = Style::new()
+                        .with_foreground(PaintColor::mix(source, under, opacity))
+                        .with_background(PaintColor::mix(cell.style().background, under, opacity))
+                        .with_bold(cell.style().bold);
                     for cell in &mut cells[index..end] {
-                        cell.style = style;
+                        cell.set_style(style);
                     }
                 }
                 index = end;
@@ -1282,12 +1273,11 @@ impl RenderedFrame {
         for row in clip.y..clip.bottom() {
             let first = self.index(clip.x as u16, row as u16);
             for index in first..first + usize::from(clip.width) {
-                if self.cells[index].width == 1 && self.cells[index].symbol == " " {
+                if self.cells[index].width() == 1 && self.cells[index].symbol() == " " {
                     let style = style.composite(self.background_at(index));
                     let cell = &mut Arc::make_mut(&mut self.cells)[index];
-                    cell.style = style;
-                    cell.symbol.clear();
-                    cell.symbol.push_str(hatch.glyph);
+                    cell.set_style(style);
+                    cell.set_symbol(hatch.glyph, 1);
                     clear_attributes(&mut self.attributes, index..index + 1);
                     self.paint_effects.mark(index..index + 1);
                     if let Some(backdrop) = &mut self.paint_backdrop {
@@ -1325,7 +1315,7 @@ impl RenderedFrame {
                     .as_ref()
                     .filter(|backdrop| backdrop.coverage[index] != BackdropCoverage::Painted)
                     .map_or(&self.cells[index], |backdrop| &backdrop.cells[index]);
-                let mut chars = cell.symbol.chars();
+                let mut chars = cell.symbol().chars();
                 let symbol = chars.next()?;
                 (chars.next().is_none() && ('\u{2500}'..='\u{257f}').contains(&symbol))
                     .then_some(((x, y), symbol))
@@ -1493,7 +1483,7 @@ impl RenderedFrame {
             let right = first + usize::from(clip.width);
             let mut index = first;
             while index < right {
-                let width = usize::from(cells[index].width);
+                let width = usize::from(cells[index].width());
                 if width == 0 {
                     index += 1;
                     continue;
@@ -1502,10 +1492,10 @@ impl RenderedFrame {
                 if end > right {
                     break;
                 }
-                let mut under = cells[index].style;
+                let mut under = cells[index].style();
                 if let Some(backdrop) = backdrop {
                     if backdrop.coverage[index] != BackdropCoverage::Painted {
-                        under.background = backdrop.cells[index].style.background;
+                        under.background = backdrop.cells[index].style().background;
                     }
                     backdrop.coverage[index..end].fill(BackdropCoverage::Painted);
                 }
@@ -1514,18 +1504,12 @@ impl RenderedFrame {
                 if let Some(targets) = targets.as_deref_mut() {
                     clear_attributes(&mut self.attributes, index..end);
                     for (offset, cell) in cells.iter_mut().enumerate().take(end).skip(index) {
-                        *cell = Cell {
-                            style: Style {
-                                background: style.background,
-                                ..Style::default()
-                            },
-                            ..Cell::default()
-                        };
+                        *cell = Cell::new(" ", Style::new().with_background(style.background), 1);
                         targets.remove(&offset);
                     }
                 } else {
                     for cell in &mut cells[index..end] {
-                        cell.style = style;
+                        cell.set_style(style);
                     }
                 }
                 index = end;
@@ -1561,7 +1545,7 @@ pub(crate) struct Details<'a> {
 fn background_cell(theme: Theme, styles: &Styles) -> Cell {
     let mut cell = Cell::default();
     if styles.appearance.is_some() {
-        cell.style.background = theme.text.background;
+        cell.style_mut().background = theme.text.background;
     }
     cell
 }
@@ -2094,10 +2078,7 @@ impl SurfacePaint<'_> {
             .unwrap_or_default();
         let inner = self
             .style
-            .background(Style {
-                background: outer,
-                ..Style::default()
-            })
+            .background(Style::new().with_background(outer))
             .background;
         edge.paint(role, inner, outer, flip)
     }
@@ -3425,10 +3406,8 @@ impl<'view> Painter<'_, 'view> {
             Kind::Label(text) | Kind::Button { text, .. } => {
                 let flow = self.text_flow(crate::TextAlign::Start, crate::TextOverflow::Clip);
                 if flow.is_some() || self.content_alignment() != [AxisAlignment::Start; 2] {
-                    let text = crate::RichText {
-                        overflow: crate::TextOverflow::Clip,
-                        ..crate::RichText::plain(text)
-                    };
+                    let text =
+                        crate::RichText::plain(text).with_overflow(crate::TextOverflow::Clip);
                     Some(match flow {
                         Some(flow) => text.total_rows(flow.width(width), Some(flow.flow)),
                         None => text.total_rows(width, None),
@@ -4082,18 +4061,16 @@ impl<'view> Painter<'_, 'view> {
             let previous = self.background;
             if focused && list.cursor() == Some(extent.key) && !extent.disabled {
                 // Children without their own background inherit the highlight.
-                self.frame.transform_surface(visible, false, |style| Style {
-                    background: LIST_HIGHLIGHT,
-                    ..style
+                self.frame.transform_surface(visible, false, |style| {
+                    style.with_background(LIST_HIGHLIGHT)
                 });
                 self.background.own = true;
             }
             self.paint(&item.node, slot, viewport_clip);
             self.background = previous;
             if extent.disabled {
-                self.frame.transform_surface(visible, false, |style| Style {
-                    foreground: LIST_DISABLED,
-                    ..style
+                self.frame.transform_surface(visible, false, |style| {
+                    style.with_foreground(LIST_DISABLED)
                 });
             }
         }
@@ -4536,7 +4513,7 @@ impl<'view> Painter<'_, 'view> {
                 let column = (x - bounds.x) as u16;
                 let row = (y - bounds.y) as u16;
                 let cell = buffer.cell(column, row).expect("visible buffer cells");
-                if cell.width != 0 {
+                if cell.width() != 0 {
                     let attributes = buffer
                         .text_attributes(column, row)
                         .expect("visible buffer cells");
@@ -4544,8 +4521,8 @@ impl<'view> Painter<'_, 'view> {
                         x,
                         y,
                         visible,
-                        &cell.symbol,
-                        self.primitive_style(cell.style)
+                        cell.symbol(),
+                        self.primitive_style(cell.style())
                             .with_attributes(attributes)
                             .text_opacity(self.background.text_opacity),
                     );
@@ -4649,13 +4626,10 @@ impl<'view> Painter<'_, 'view> {
             return;
         };
         self.frame.chrome_measurements.clock = true;
-        let text = crate::RichText {
-            spans: vec![crate::TextSpan::plain(value)],
-            align: crate::TextAlign::Center,
-            overflow: crate::TextOverflow::Clip,
-            rows: Some(1),
-            ..crate::RichText::default()
-        };
+        let text = crate::RichText::new(vec![crate::TextSpan::plain(value)])
+            .with_align(crate::TextAlign::Center)
+            .with_overflow(crate::TextOverflow::Clip)
+            .with_rows(Some(1));
         let mut glyphs = text.layout(slot.width, 1);
         let row = if middle {
             1
@@ -4757,12 +4731,9 @@ impl<'view> Painter<'_, 'view> {
                 bounds.height,
             ),
         };
-        let text = crate::RichText {
-            spans: vec![crate::TextSpan::plain(source)],
-            overflow: crate::TextOverflow::Clip,
-            rows: Some(rows),
-            ..crate::RichText::default()
-        };
+        let text = crate::RichText::new(vec![crate::TextSpan::plain(source)])
+            .with_overflow(crate::TextOverflow::Clip)
+            .with_rows(Some(rows));
         self.paint_static_text(key, bounds, clip, &text, None, self.theme.text);
     }
 
@@ -4775,17 +4746,11 @@ impl<'view> Painter<'_, 'view> {
         let layout = crate::structural::digits_layout(source, heavy);
         let mut span = crate::TextSpan::plain(layout.text.as_str());
         if legacy {
-            span = span.styled(TextStyle {
-                bold: Some(true),
-                ..TextStyle::default()
-            });
+            span = span.styled(TextStyle::new().with_bold(true));
         }
-        let text = crate::RichText {
-            spans: vec![span],
-            overflow: crate::TextOverflow::Clip,
-            rows: Some(3),
-            ..crate::RichText::default()
-        };
+        let text = crate::RichText::new(vec![span])
+            .with_overflow(crate::TextOverflow::Clip)
+            .with_rows(Some(3));
         let (mut glyphs, _) = self.aligned_glyphs(&text, bounds, None, bounds.height, 0);
         for glyph in &mut glyphs {
             glyph.source = glyph.source.and_then(|offset| layout.source(offset));
@@ -5292,11 +5257,12 @@ impl<'view> Painter<'_, 'view> {
                     continue;
                 }
                 let index = self.frame.index(x as u16, y as u16);
-                let style = TextStyle {
-                    foreground: crate::image::rgb(cell.foreground),
-                    background: crate::image::rgb(cell.background)
-                        .or(Some(self.frame.background_at(index))),
-                    bold: None,
+                let style = {
+                    let mut value = TextStyle::new();
+                    value.foreground = crate::image::rgb(cell.foreground);
+                    value.background = crate::image::rgb(cell.background)
+                        .or(Some(self.frame.background_at(index)));
+                    value
                 };
                 let glyph = image.glyph(cell.bits).encode_utf8(&mut bytes);
                 self.frame.write_text(
@@ -5959,10 +5925,8 @@ impl<'view> Painter<'_, 'view> {
                     } else {
                         text
                     };
-                    let text = crate::RichText {
-                        overflow: crate::TextOverflow::Clip,
-                        ..crate::RichText::plain(text)
-                    };
+                    let text =
+                        crate::RichText::plain(text).with_overflow(crate::TextOverflow::Clip);
                     let bounds = flow.map_or(bounds, |flow| flow.inset(bounds));
                     self.paint_static_text(
                         node.key,
@@ -6244,10 +6208,15 @@ pub(crate) fn span_columns(spans: &[crate::TextSpan]) -> u16 {
 pub(crate) fn encode_color(color: Color) -> u32 {
     match color {
         Color::Default => 0,
-        Color::White => 1,
-        Color::Cyan => 2,
+        // Codes 1 and 2 predate the other named colors; the rest travel as
+        // their palette index.
+        Color::BrightWhite => 1,
+        Color::BrightCyan => 2,
         Color::Indexed(index) => 0x100 | u32::from(index),
         Color::Rgb(red, green, blue) => u32::from_be_bytes([1, red, green, blue]),
+        named => named
+            .ansi_index()
+            .map_or(0, |index| 0x100 | u32::from(index)),
     }
 }
 

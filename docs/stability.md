@@ -107,8 +107,23 @@ rule to every public type that is likely to grow:
 modes, its input types, its option, presentation and capability structs and
 its public lists. Types that are closed by definition (`Rect`, `Size`,
 `Cursor`, `KeyPhase`, `ComposePhase`, `EventResult` and `immediate::Margin`)
-say so in their documentation and stay exhaustive. The `termite-render`
-style and cell types follow in 0.7.
+say so in their documentation and stay exhaustive.
+
+0.7.0 applies it to `termite-render`. Its option and style structs
+(`Style`, `TextStyle`, `TextAttributes`, `TextAttributeOverrides`,
+`TextFlow`, `RichText`, `Progress`, `BigText`, `ImageLayout`, `Bidi`) are
+`#[non_exhaustive]` and built from `new()`, `Default` or a `NONE` const and
+the `with_*` setters; its growable enums (`Color`, `Underline`, `Blink`,
+`ClusterClass`, `ImageCellMode`, `ProgressKind`, `BigTextFont`,
+`SparklineSummary`, `TextTarget`, `TextOverflow`, `WallTimeError`,
+`ClockFormatError`) are `#[non_exhaustive]`. `Cell` keeps its fields
+private behind `Cell::new`, `symbol()`, `style()` and `width()`, and
+`termite::Theme` is opaque (`Theme::new`, `Theme::built_in`, the accessors
+and the `with_*` setters). `Color` names all sixteen ANSI palette entries
+with the standard numbering: `Cyan` is entry 6 and `White` entry 7, and the
+colors 0.6 called `Cyan` and `White` are `BrightCyan` (14) and
+`BrightWhite` (15). Plain data stays exhaustive: `Rect`, `Size`,
+`FitRect`, `ImageCell`, `SparklineSample` and `LineGaugeSegment`.
 
 New public types should follow this rule from the start, even before 1.0.
 

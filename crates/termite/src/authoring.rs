@@ -233,15 +233,15 @@ impl RenderedFrame {
         for row in 0..size.rows {
             for column in 0..size.columns {
                 let cell = self.cell(column, row).expect("frame bounds");
-                if cell.width == 0 {
+                if cell.width() == 0 {
                     continue;
                 }
                 let x = u32::from(column) * CELL_WIDTH;
                 let y = u32::from(row) * CELL_HEIGHT;
-                let width = u32::from(cell.width) * CELL_WIDTH;
+                let width = u32::from(cell.width()) * CELL_WIDTH;
                 let attributes = self.text_attributes(column, row).expect("frame bounds");
-                let mut foreground = display_rgb(cell.style.foreground, true);
-                let mut background = display_rgb(cell.style.background, false);
+                let mut foreground = display_rgb(cell.style().foreground, true);
+                let mut background = display_rgb(cell.style().background, false);
                 if attributes.reverse {
                     std::mem::swap(&mut foreground, &mut background);
                 }
@@ -251,12 +251,12 @@ impl RenderedFrame {
                             as u8
                     });
                 }
-                if cell.style.background != Color::Default || attributes.reverse {
+                if cell.style().background != Color::Default || attributes.reverse {
                     let fill = hex_color(background);
                     write!(svg, "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{CELL_HEIGHT}\" fill=\"{fill}\"/>").expect("String write");
                 }
                 if attributes.hidden
-                    || (cell.symbol == " "
+                    || (cell.symbol() == " "
                         && !attributes.overline
                         && !attributes.strike
                         && attributes.underline == Underline::None)
@@ -264,8 +264,8 @@ impl RenderedFrame {
                     continue;
                 }
                 let fill = hex_color(foreground);
-                if cell.symbol != " " {
-                    let weight = if cell.style.bold { "bold" } else { "normal" };
+                if cell.symbol() != " " {
+                    let weight = if cell.style().bold { "bold" } else { "normal" };
                     let italic = if attributes.italic {
                         " font-style=\"italic\""
                     } else {
@@ -273,7 +273,7 @@ impl RenderedFrame {
                     };
                     write!(svg, "<clipPath id=\"termite-cell-{column}-{row}-{width}\"><rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{CELL_HEIGHT}\"/></clipPath>").expect("String write");
                     write!(svg, "<text clip-path=\"url(#termite-cell-{column}-{row}-{width})\" x=\"{x}\" y=\"{}\" fill=\"{fill}\" font-family=\"monospace\" font-size=\"14\" font-weight=\"{weight}\"{italic} textLength=\"{width}\" lengthAdjust=\"spacingAndGlyphs\">", y + 13).expect("String write");
-                    escape_xml(&mut svg, &cell.symbol);
+                    escape_xml(&mut svg, cell.symbol());
                     svg.push_str("</text>");
                 }
                 for (enabled, offset) in [(attributes.overline, 2), (attributes.strike, 8)] {

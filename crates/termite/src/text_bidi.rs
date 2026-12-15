@@ -12,8 +12,6 @@ use std::cell::Cell;
 
 use crate::{Error, Session};
 
-#[allow(deprecated)]
-pub use termite_render::bidi::Direction;
 pub use termite_render::bidi::{Bidi, TextDirection};
 
 /// The environment variable a live session reads its bidi setting from.

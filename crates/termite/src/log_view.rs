@@ -626,14 +626,13 @@ pub(crate) fn frame_spans(frame: &RenderedFrame) -> Option<Vec<AttributedTextSpa
         let start = spans.len();
         for column in 0..size.columns {
             let cell = frame.cell(column, row).expect("within frame bounds");
-            if cell.width == 0 {
+            if cell.width() == 0 {
                 continue;
             }
-            let style = TextStyle {
-                foreground: Some(cell.style.foreground),
-                background: Some(cell.style.background),
-                bold: Some(cell.style.bold),
-            };
+            let style = TextStyle::new()
+                .with_foreground(cell.style().foreground)
+                .with_background(cell.style().background)
+                .with_bold(cell.style().bold);
             let attributes = frame
                 .text_attributes(column, row)
                 .expect("within frame bounds")
@@ -660,7 +659,7 @@ pub(crate) fn frame_spans(frame: &RenderedFrame) -> Option<Vec<AttributedTextSpa
             if column != 0 {
                 span.span.text.push('\u{200b}');
             }
-            span.span.text.push_str(&cell.symbol);
+            span.span.text.push_str(cell.symbol());
         }
     }
     Some(spans)
@@ -732,10 +731,10 @@ pub(crate) fn display_value(value: &Value) -> RichText {
             spans.push(TextSpan::plain("\n"));
         }
         if let Some(key_end) = json_key_end(line) {
-            spans.push(TextSpan::plain(&line[..key_end]).styled(TextStyle {
-                foreground: Some(Color::Cyan),
-                ..TextStyle::default()
-            }));
+            spans.push(
+                TextSpan::plain(&line[..key_end])
+                    .styled(TextStyle::new().with_foreground(Color::BrightCyan)),
+            );
             spans.push(TextSpan::plain(&line[key_end..]));
         } else {
             spans.push(TextSpan::plain(line));

@@ -13,7 +13,25 @@ erase glyphs whose entire footprint is inside the region. `diff` yields
 changed coordinates and cells when both buffers have the same size. On resize, send the
 complete new buffer. A glyph with width greater than one occupies
 subsequent cells, whose width is zero. Use that occupancy when sending
-the cells to a display or rasterizer.
+the cells to a display or rasterizer. Read a cell with `Cell::symbol`,
+`Cell::style` and `Cell::width`.
+
+The option and style types (`Style`, `TextStyle`, `TextFlow`, `RichText`,
+`Progress`, `BigText`, `ImageLayout` and the attribute structs) are
+`#[non_exhaustive]`, so a new field is not a breaking change. Build them
+from `new()` or `Default` and the `with_*` setters:
+
+```rust
+use termite_render::{Color, Progress, ProgressKind, Style, TextStyle};
+
+let base = Style::new().with_foreground(Color::BrightWhite);
+let accent = TextStyle::new().with_foreground(Color::BrightCyan).with_bold(true);
+let progress = Progress::new(3, Some(4)).with_label("Sensors").with_kind(ProgressKind::Inline);
+```
+
+`Color` names the sixteen ANSI palette entries with the standard
+numbering (`Color::Cyan` is entry 6, `Color::BrightCyan` entry 14), and a
+`match` on it needs a wildcard arm.
 
 `paint_image` draws decoded straight-alpha RGBA pixels (`RgbaImage`) into
 a rectangle as half-block cells, two pixels per cell in their own colors,

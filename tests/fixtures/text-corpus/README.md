@@ -9,7 +9,8 @@ inside a line). `manifest.json` describes every line:
   byte ranges, which is how Termite addresses text (editor offsets,
   selections and `widget_state` are byte offsets).
 - `width`: terminal cells per cluster in Termite's default profile, exactly
-  what `termite_render::rendered_graphemes` yields: `unicode-width` 0.2.3
+  what `termite_render::text::rendered_clusters` yields in
+  `WidthProfile::DEFAULT`: `unicode-width` 0.2.3
   (the version in `Cargo.lock`) applied to each cluster, control clusters
   shown as U+FFFD (one cell in every profile), tabs expanded to 8-column
   stops from the start of the line, and LF, CR LF, NEL, U+2028 and U+2029

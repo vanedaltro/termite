@@ -85,7 +85,7 @@ impl Dashboard {
                     Constraint::Length(6),
                 ],
             )
-            .header(Row::new(["ID", "Host", "Value"]).style(Style::new().fg(Color::Cyan)))
+            .header(Row::new(["ID", "Host", "Value"]).style(Style::new().fg(Color::BrightCyan)))
             .block(Block::new().borders(Borders::ALL).title("Hosts")),
             table,
         );

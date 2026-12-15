@@ -33,10 +33,7 @@ const CSS: &str = "
 const QUIT: u64 = 1;
 
 fn style(red: u8, green: u8, blue: u8) -> TextStyle {
-    TextStyle {
-        foreground: Some(Color::Rgb(red, green, blue)),
-        ..TextStyle::default()
-    }
+    TextStyle::new().with_foreground(Color::Rgb(red, green, blue))
 }
 
 fn panel(title: &str, body: Node) -> Node {

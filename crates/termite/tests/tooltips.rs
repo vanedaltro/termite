@@ -22,7 +22,7 @@ fn hover(session: &mut Session, column: u16, row: u16) {
 fn row_text(session: &mut Session, row: u16) -> String {
     let frame = session.draw().unwrap();
     (0..frame.size().columns)
-        .map(|column| frame.cell(column, row).unwrap().symbol.clone())
+        .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
 }
 
@@ -164,10 +164,10 @@ fn only_lone_tooltip_selectors_style_the_surface() {
     session.advance_clock(Duration::from_millis(500)).unwrap();
     let frame = session.draw().unwrap();
     let cell = frame.cell(2, 1).unwrap();
-    assert_eq!(cell.symbol, "H");
-    assert_eq!(cell.style.foreground, termite::Color::Indexed(0));
-    assert_eq!(cell.style.background, termite::Color::White);
-    assert!(!cell.style.bold);
+    assert_eq!(cell.symbol(), "H");
+    assert_eq!(cell.style().foreground, termite::Color::Indexed(0));
+    assert_eq!(cell.style().background, termite::Color::BrightWhite);
+    assert!(!cell.style().bold);
 }
 
 #[test]

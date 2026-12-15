@@ -22,7 +22,7 @@ fn screen(session: &mut Session) -> Vec<String> {
     (0..size.rows)
         .map(|row| {
             (0..size.columns)
-                .map(|column| frame.cell(column, row).unwrap().symbol.as_str())
+                .map(|column| frame.cell(column, row).unwrap().symbol())
                 .collect()
         })
         .collect()
@@ -824,10 +824,10 @@ fn stylesheet_parts_paint_the_crosshair_cursor_tooltip_and_selection() {
     );
     pointer(&mut session, 9, 3, PointerKind::Move);
     let frame = session.draw().unwrap();
-    let style = |column, row| frame.cell(column, row).unwrap().style;
-    assert_eq!(frame.cell(8, 4).unwrap().symbol, "┊");
+    let style = |column, row| frame.cell(column, row).unwrap().style();
+    assert_eq!(frame.cell(8, 4).unwrap().symbol(), "┊");
     assert_eq!(style(8, 4).foreground, Color::Rgb(0, 255, 0));
-    assert_eq!(frame.cell(8, 0).unwrap().symbol, "◆");
+    assert_eq!(frame.cell(8, 0).unwrap().symbol(), "◆");
     assert_eq!(style(8, 0).foreground, Color::Rgb(255, 0, 0));
     assert_eq!(style(10, 0).background, Color::Rgb(0, 0, 255));
     assert_eq!(style(13, 2).background, Color::Rgb(0, 0, 255));
@@ -836,10 +836,13 @@ fn stylesheet_parts_paint_the_crosshair_cursor_tooltip_and_selection() {
     pointer(&mut session, 3, 1, PointerKind::Drag(left));
     let frame = session.draw().unwrap();
     assert_eq!(
-        frame.cell(2, 4).unwrap().style.background,
+        frame.cell(2, 4).unwrap().style().background,
         Color::Rgb(255, 255, 0)
     );
-    assert_eq!(frame.cell(12, 4).unwrap().style.background, Color::Default);
+    assert_eq!(
+        frame.cell(12, 4).unwrap().style().background,
+        Color::Default
+    );
 }
 
 fn scene(interactive: Value) -> Value {
