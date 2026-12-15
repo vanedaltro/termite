@@ -176,10 +176,20 @@ impl ChartAxis {
     }
 
     /// Normalize against the ordered range so the bounds map to 0 and 1.
-    /// Halving first keeps the extremes of `f64` finite.
+    ///
+    /// The direct difference is exact enough and keeps subnormal ranges
+    /// apart, where halving would round a span such as `0..5e-324` to zero
+    /// and make every position NaN. Halving first is the fallback that keeps
+    /// the extremes of `f64` finite when a difference overflows.
     fn normalize(&self, value: f64) -> f64 {
-        let span = self.max / 2.0 - self.min / 2.0;
-        ((value / 2.0 - self.min / 2.0) / span).clamp(-NORMALIZED_LIMIT, NORMALIZED_LIMIT)
+        let span = self.max - self.min;
+        let offset = value - self.min;
+        let normalized = if span.is_finite() && offset.is_finite() {
+            offset / span
+        } else {
+            (value / 2.0 - self.min / 2.0) / (self.max / 2.0 - self.min / 2.0)
+        };
+        normalized.clamp(-NORMALIZED_LIMIT, NORMALIZED_LIMIT)
     }
 
     fn project(&self, value: f64, cells: i32) -> f64 {
@@ -742,8 +752,17 @@ impl ChartPresentation {
     /// Split a data segment at midpoints until each piece that meets the
     /// plot is short enough to clip precisely in plot space. Midpoints stay
     /// on the segment within the precision of the supplied samples.
+    ///
+    /// Only the pieces near the plot are split, so a segment needs a few
+    /// pieces per halving. The split budget is a backstop: once it runs out
+    /// the remaining pieces are clipped as they are, which costs precision
+    /// instead of memory.
     fn reduce(&self, from: (f64, f64), to: (f64, f64)) -> Vec<((f64, f64), (f64, f64))> {
         const SHORT: f64 = 1024.0;
+        // Enough for a segment spanning the whole `f64` range against a
+        // subnormal axis (about 2,100 halvings, two live pieces each).
+        const SPLITS: usize = 1 << 14;
+        let mut splits = 0;
         let mut pieces = Vec::new();
         let mut pending = vec![(from, to)];
         while let Some((a, b)) = pending.pop() {
@@ -758,10 +777,11 @@ impl ChartPresentation {
                 self.x.normalize(x).abs() <= SHORT && self.y.normalize(y).abs() <= SHORT
             });
             let middle = (a.0 / 2.0 + b.0 / 2.0, a.1 / 2.0 + b.1 / 2.0);
-            if short || middle == a || middle == b {
+            if short || middle == a || middle == b || splits >= SPLITS {
                 pieces.push((a, b));
                 continue;
             }
+            splits += 1;
             pending.push((middle, b));
             pending.push((a, middle));
         }
