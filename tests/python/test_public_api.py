@@ -1,4 +1,4 @@
-"""The public Python surface: ``__all__``, deprecations, errors and the 0.6 additions.
+"""The public Python surface: ``__all__``, the 0.7 removals, errors and the 0.6 additions.
 
     cargo build --locked -p termite-tui-ffi
     TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
@@ -8,9 +8,6 @@
 from __future__ import annotations
 
 import importlib
-import os
-import subprocess
-import sys
 import inspect
 import re
 import types
@@ -20,7 +17,7 @@ from typing import Any, Callable, Iterator, List, Set, get_args
 
 import termite_tui
 from termite_tui import (
-    InputKind, Session, SessionOptions, Status, TermiteError, UnsupportedError,
+    Session, SessionOptions, Status, TermiteError, UnsupportedError,
 )
 from termite_tui.app import App, AppPilot, ComposeResult, Pilot, Severity
 from termite_tui.app._reactive import reactive
@@ -82,37 +79,22 @@ def test_the_version_matches_the_package() -> None:
     assert termite_tui.__version__ == match.group(1), termite_tui.__version__
 
 
-def deprecated(access: Callable[[], Any], text: str) -> Any:
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        value = access()
-    messages = [str(warning.message) for warning in caught
-                if issubclass(warning.category, DeprecationWarning)]
-    assert any(text in message for message in messages), messages
-    assert all(warning.filename == __file__ for warning in caught), \
-        [warning.filename for warning in caught]
-    return value
-
-
-def test_deprecated_names_warn_and_still_work() -> None:
-    assert deprecated(lambda: termite_tui.Input, "InputKind") is InputKind
+def test_the_0_6_deprecations_are_removed() -> None:
     import termite_tui.app as app_module
     import termite_tui.widgets as widgets_module
     import termite_tui.testing as testing_module
-    for name in ("EventDriver", "HeadlessDriver", "ManualDriver", "TerminalDriver",
-                 "RuntimeSession", "rewrite_type_selectors"):
-        value = deprecated(lambda: getattr(app_module, name), f"termite_tui.app.{name}")
-        assert value.__name__ == name
-    scroll_view = deprecated(lambda: widgets_module.ScrollView, "VerticalScroll")
-    assert issubclass(scroll_view, VerticalScroll)
-    legacy = deprecated(lambda: testing_module.Pilot, "SessionPilot")
-    assert issubclass(legacy, SessionPilot) and legacy.__name__ == "Pilot"
-    try:
-        getattr(termite_tui, "NoSuchName")
-    except AttributeError:
-        pass
-    else:
-        raise AssertionError("an unknown name must raise AttributeError")
+    removed = [(termite_tui, "Input"), (widgets_module, "ScrollView"), (testing_module, "Pilot")]
+    removed += [(app_module, name) for name in (
+        "EventDriver", "HeadlessDriver", "ManualDriver", "TerminalDriver", "RuntimeSession",
+        "rewrite_type_selectors")]
+    for module, name in removed + [(termite_tui, "NoSuchName")]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            assert not hasattr(module, name), f"{module.__name__}.{name} is still public"
+    parameters = inspect.signature(SessionPilot.press).parameters
+    assert list(parameters) == ["self", "keys"], list(parameters)
+    parameters = inspect.signature(SessionPilot.advance).parameters
+    assert list(parameters) == ["self", "seconds"], list(parameters)
 
 
 CLOCK = {"kind": "header", "key": 1, "options": {}, "clock": {"format": "%H:%M:%S"}}
@@ -126,8 +108,6 @@ def test_the_session_pilot_takes_seconds_and_textual_key_names() -> None:
         pilot.advance(0.5)
         pilot.advance(0.5)
         assert "00:01:02" in pilot.screen_text(), pilot.screen_text()
-        deprecated(lambda: pilot.advance(millis=1000), "advance(millis=")
-        assert "00:01:03" in pilot.screen_text(), pilot.screen_text()
     form = {"kind": "column", "key": 1, "children": [
         {"kind": "editor", "mode": "field", "key": 2},
         {"kind": "button", "key": 3, "text": "Go", "action": 7}]}
@@ -137,23 +117,12 @@ def test_the_session_pilot_takes_seconds_and_textual_key_names() -> None:
         routed = pilot.press("shift+tab")
         assert routed is not None and routed["target"] == 2
         assert pilot.call("draw")["focus"] == 3
-        routed = deprecated(lambda: pilot.press("tab", shift=True), "ctrl+a")
+        routed = pilot.press("shift+tab")
         assert pilot.call("draw")["focus"] == 2, routed
         pilot.press("A", "d", "a")
         assert pilot.screen_text().startswith("Ada"), pilot.screen_text()
         pilot.resize_terminal(16, 3)
         assert pilot.call("inspect")["columns"] == 16
-
-
-def test_the_deprecated_pilot_keeps_milliseconds() -> None:
-    import termite_tui.testing as testing_module
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        legacy = testing_module.Pilot
-    with legacy(columns=30, rows=2) as pilot:
-        pilot.call("submit", root=CLOCK)
-        pilot.advance(61_000)
-        assert "00:01:01" in pilot.screen_text(), pilot.screen_text()
 
 
 def test_status_codes_and_errors_name_the_failure() -> None:
@@ -358,21 +327,12 @@ def test_the_ctypes_structures_match_the_frozen_c_layouts() -> None:
 
 
 
-def test_old_python_versions_get_a_future_warning_on_import() -> None:
-    """0.7 drops Python 3.9 and 3.10; 0.6 warns about them when imported."""
-    environment = os.environ.copy()
-    package_root = str(Path(termite_tui.__file__).resolve().parent.parent)
-    environment["PYTHONPATH"] = os.pathsep.join(
-        filter(None, [package_root, environment.get("PYTHONPATH")]))
-    result = subprocess.run(
-        [sys.executable, "-W", "error::FutureWarning", "-c", "import termite_tui"],
-        capture_output=True, text=True, env=environment,
-    )
-    if sys.version_info < (3, 11):
-        assert result.returncode != 0, "expected a FutureWarning on Python < 3.11"
-        assert "Python 3.11 or later" in result.stderr
-    else:
-        assert result.returncode == 0, result.stderr
+def test_the_package_needs_python_3_11() -> None:
+    """0.7 raises the floor to Python 3.11; pip refuses the wheel on older versions."""
+    text = (ROOT / "bindings/python/pyproject.toml").read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.11"' in text
+    versions = re.findall(r'"Programming Language :: Python :: (3\.\d+)"', text)
+    assert versions == ["3.11", "3.12", "3.13", "3.14", "3.15"], versions
 
 
 def tests() -> Iterator[Callable[[], None]]:

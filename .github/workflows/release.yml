@@ -291,9 +291,9 @@ jobs:
       - uses: actions/setup-python@v7
         if: runner.os == 'macOS'
         with:
-          # The last entry is the default `python3`; 3.9 is the oldest supported.
+          # The last entry is the default `python3`; 3.11 is the oldest supported.
           python-version: |
-            3.9
+            3.11
             3.13
       - name: Add the x86_64 macOS Rust target
         if: runner.os == 'macOS'
@@ -316,9 +316,11 @@ jobs:
               # Every CPython in the image, skipping free-threaded builds.
               pythons=$(ls -d /opt/python/cp3*-cp3*[0-9]/bin/python)
           else
-              pythons="python3.9 python3.13"
+              pythons="python3.11 python3.13"
           fi
           for python in $pythons; do
+              # pip refuses the wheel below its requires-python floor.
+              "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || continue
               tests/verify_python_wheel.sh wheels/*.whl "$python"
           done
           if [ "$RUNNER_OS" = macOS ]; then
@@ -357,7 +359,7 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" wheels target
       - name: Install the wheel in fresh python:alpine containers
         run: |
-          for image in python:3.9-alpine python:3.13-alpine; do
+          for image in python:3.11-alpine python:3.13-alpine; do
               # Rust's unwinder needs libgcc_s, which musllinux allows wheels to expect.
               docker run --rm -v "$PWD:/work" -w /work "$image" sh -c \
                   'apk add --no-cache bash libgcc >/dev/null && tests/verify_python_wheel.sh wheels/*.whl python3'
@@ -380,7 +382,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             tag: win_amd64
             architecture: x64
-            oldest: '3.9'
+            oldest: '3.11'
           - os: windows-11-arm
             target: aarch64-pc-windows-msvc
             tag: win_arm64
