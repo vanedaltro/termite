@@ -46,6 +46,7 @@ jobs:
       - name: Drive the search in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_site_search.cjs "$RUNNER_TEMP/site"
 
@@ -73,6 +74,7 @@ jobs:
       - name: Drive the playground in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           python3 site/build.py --wasm target/wasm32-unknown-unknown/wasm/termite_web.wasm --out "$RUNNER_TEMP/live"
           python3 site/build.py --out "$RUNNER_TEMP/plain"
@@ -307,6 +309,7 @@ jobs:
       - name: Drive the examples in xterm.js in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 @xterm/xterm@5.5.0 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_xterm_js.cjs target/debug/examples \
               --screenshots "$RUNNER_TEMP/xterm-js"
@@ -484,6 +487,7 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           cargo build --locked -p termite-tui --features browser,syntax --examples
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay
