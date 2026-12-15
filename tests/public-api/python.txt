@@ -2158,12 +2158,7 @@ method termite_tui.testing::SessionPilot.call
 method termite_tui.testing::SessionPilot.send
     def send(interaction: Dict[str, Any]) -> Optional[Dict[str, Any]]
 method termite_tui.testing::SessionPilot.press
-    def press(
-        *keys: Any,
-        shift: Optional[bool] = None,
-        control: Optional[bool] = None,
-        alt: Optional[bool] = None,
-    ) -> Optional[Dict[str, Any]]
+    def press(*keys: Any) -> Optional[Dict[str, Any]]
 method termite_tui.testing::SessionPilot.type
     def type(text: str) -> List[Dict[str, Any]]
 method termite_tui.testing::SessionPilot.paste
@@ -2189,7 +2184,7 @@ method termite_tui.testing::SessionPilot.resize
 method termite_tui.testing::SessionPilot.resize_terminal
     def resize_terminal(columns: int, rows: int) -> Optional[Dict[str, Any]]
 method termite_tui.testing::SessionPilot.advance
-    def advance(seconds: Optional[float] = None, *, millis: Optional[int] = None) -> None
+    def advance(seconds: float) -> None
 method termite_tui.testing::SessionPilot.snapshot_text
     def snapshot_text() -> str
 method termite_tui.testing::SessionPilot.screen_text

@@ -10,7 +10,7 @@ pip install termite-tui
 ```
 
 Wheels bundle the native library and are published for Linux x86_64
-(manylinux) and macOS arm64. The package needs Python 3.9 or later and has no
+(manylinux) and macOS arm64. The package needs Python 3.11 or later and has no
 Python dependencies.
 
 ## Quick start
