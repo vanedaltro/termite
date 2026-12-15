@@ -143,6 +143,12 @@ operations, so clients built against an older 1.x ABI keep working.
   The fuzz workflow symbolizes crash and leak reports, replays the inputs
   in `fuzz/regressions` before fuzzing, and can reproduce one committed
   input on demand.
+- A chart presentation with a subnormal axis range, such as `0` to
+  `5e-324`, ran out of memory when it drew a line or area dataset (found by
+  the `chart_values` fuzzer). Halving the range rounded its span to zero, so
+  every position was NaN and the line was split without end. Positions now
+  use the exact difference unless it overflows, and splitting a line stops
+  after a fixed budget.
 
 ## [0.6.0] - 2026-12-10
 

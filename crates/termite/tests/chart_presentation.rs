@@ -179,6 +179,23 @@ fn extreme_samples_keep_their_direction_through_the_plot() {
 }
 
 #[test]
+fn a_subnormal_axis_span_draws_lines_without_running_out_of_memory() {
+    // Halving `0..5e-324` rounds the span to zero. Positions became NaN, no
+    // piece of the line ever counted as short, and splitting it allocated
+    // until the process ran out of memory (fuzz target `chart_values`).
+    let chart = ChartPresentation::new(4, ChartAxis::new(0.0, 1.0), ChartAxis::new(0.0, 5e-324))
+        .without_legend()
+        .with_dataset(
+            ChartDataset::new(ChartDatasetKind::Line, [(0.0, 0.0), (1e300, 1.0)])
+                .with_marker(MarkerMode::Custom('x')),
+        );
+    let mut session = session(4, 4);
+    session.submit(Node::chart_presentation(1, chart)).unwrap();
+    // The line leaves the subnormal band within the first column.
+    assert_eq!(screen(&mut session), ["x   ", "x   ", "x   ", "x   "]);
+}
+
+#[test]
 fn legend_visibility_never_moves_the_plot() {
     let wide = ChartPresentation::new(8, ChartAxis::new(0.0, 1.0), ChartAxis::new(0.0, 1.0))
         .with_dataset(
