@@ -86,7 +86,19 @@ committed (`.gitignore`).
 - **Nightly:** the [fuzz workflow](../.github/workflows/fuzz.yml) runs each
   target for five minutes (`workflow_dispatch` takes another duration),
   keeps the grown and minimized corpus in the Actions cache, and uploads the
-  reproducing input of any failure as an artifact.
+  reproducing input of any failure as an artifact. Each job first replays
+  the inputs in `fuzz/regressions/<target>/`, and reports are symbolized
+  with the runner's `llvm-symbolizer`, so crash and leak stacks name
+  functions and lines.
+- **Reproducing in CI:** a manual run with `target` and `input` (a committed
+  file, relative to the repository root) runs only that input, and
+  `minimize` also runs `cargo fuzz tmin` and uploads the result. This is
+  how to read a LeakSanitizer report, which macOS arm64 cannot produce:
+
+  ```sh
+  gh workflow run fuzz.yml --ref my-branch -f target=scene_document \
+      -f input=fuzz/regressions/scene_document/unknown-query-field-with-capture
+  ```
 
 ## When a fuzzer finds a bug
 
@@ -94,9 +106,10 @@ committed (`.gitignore`).
    `cd fuzz && cargo +nightly fuzz tmin <target> <file>` if it is large.
 2. Fix the library, not the harness. Only a harness limit above may be
    tightened in the harness, and it must be listed there.
-3. Add the input as a regression test next to the code it broke, or as a
-   replay fixture when the scene protocol reaches it, so all six languages
-   check it.
+3. Add the input to `fuzz/regressions/<target>/`, which every fuzz run
+   replays, and a regression test next to the code it broke, or a replay
+   fixture when the scene protocol reaches it, so all six languages check
+   it.
 4. Note the fix in the changelog.
 
 ## Results

@@ -447,6 +447,109 @@ mod registry {
         crate::Error::invalid_syntax(message)
     }
 
+    /// Compile a highlight query, rejecting unknown field names first.
+    ///
+    /// Tree-sitter's query parser (`ts_query__parse_pattern` in `query.c`,
+    /// through at least 0.27.3) leaks the capture list of a field-prefixed
+    /// pattern such as `value: (string) @s` when the field name does not
+    /// exist in the grammar: that `return TSQueryErrorField` skips the
+    /// `capture_quantifiers_delete` its other error paths call. The leak is
+    /// small but repeats for every rejected query, so caller-provided queries
+    /// never reach that path: an unknown field fails here with the error
+    /// tree-sitter itself reports.
+    fn compile_query(language: &Language, source: &str) -> Result<Query, tree_sitter::QueryError> {
+        if let Some((offset, name)) = unknown_field(language, source) {
+            let line_start = source[..offset].rfind('\n').map_or(0, |index| index + 1);
+            // Like tree-sitter, the message names the field up to the first
+            // character that cannot start a name.
+            let shown = name
+                .find(|c: char| !c.is_alphanumeric() && c != '_' && c != '-')
+                .map_or(name, |end| &name[..end]);
+            return Err(tree_sitter::QueryError {
+                row: source[..offset].matches('\n').count(),
+                column: offset - line_start,
+                offset,
+                message: format!("\"{shown}\""),
+                kind: tree_sitter::QueryErrorKind::Field,
+            });
+        }
+        Query::new(language, source)
+    }
+
+    /// The offset and name of the first field prefix (`name:`) in a query
+    /// that the language does not define.
+    ///
+    /// This follows the token rules of tree-sitter's query parser: comments
+    /// run from `;` to the end of the line, strings are double-quoted with
+    /// backslash escapes, a name starts with an alphanumeric, `_` or `-` and
+    /// continues with those or `.`, and whitespace and comments may separate
+    /// a field name from its colon. Names after `@` (captures), `#`
+    /// (predicates) and `!` (negated fields, which tree-sitter checks
+    /// without leaking) are skipped. A pattern that starts with `_` is a
+    /// wildcard, so leading underscores are not part of a field name. Outside
+    /// strings and comments, a name followed by a colon is always a field
+    /// prefix in a valid query, so this never rejects a query tree-sitter
+    /// would accept.
+    fn unknown_field<'a>(language: &Language, source: &'a str) -> Option<(usize, &'a str)> {
+        let starts_name = |c: char| c.is_alphanumeric() || c == '_' || c == '-';
+        let continues_name = |c: char| starts_name(c) || c == '.';
+        let bytes = source.as_bytes();
+        let mut index = 0;
+        while let Some(c) = source[index..].chars().next() {
+            match c {
+                ';' => {
+                    index = source[index..]
+                        .find('\n')
+                        .map_or(source.len(), |end| index + end);
+                }
+                '"' => {
+                    index += 1;
+                    while index < bytes.len() && bytes[index] != b'"' {
+                        index += if bytes[index] == b'\\' { 2 } else { 1 };
+                    }
+                    index = (index + 1).min(source.len());
+                    while !source.is_char_boundary(index) {
+                        index += 1;
+                    }
+                }
+                '@' | '#' | '!' => {
+                    index += 1;
+                    let rest = &source[index..];
+                    index += rest
+                        .find(|c: char| !continues_name(c))
+                        .unwrap_or(rest.len());
+                }
+                c if starts_name(c) => {
+                    let start = index;
+                    let rest = &source[index..];
+                    index += rest
+                        .find(|c: char| !continues_name(c))
+                        .unwrap_or(rest.len());
+                    if followed_by_colon(&source[index..]) {
+                        let name = &source[start..index];
+                        let field = name.trim_start_matches('_');
+                        if !field.is_empty() && language.field_id_for_name(field).is_none() {
+                            return Some((index - field.len(), field));
+                        }
+                    }
+                }
+                c => index += c.len_utf8(),
+            }
+        }
+        None
+    }
+
+    /// Whether only whitespace and comments come before a colon.
+    fn followed_by_colon(mut rest: &str) -> bool {
+        loop {
+            rest = rest.trim_start();
+            match rest.strip_prefix(';') {
+                Some(comment) => rest = comment.find('\n').map_or("", |end| &comment[end..]),
+                None => return rest.starts_with(':'),
+            }
+        }
+    }
+
     impl SyntaxRegistry {
         fn next_generation(&mut self) -> u64 {
             self.generation += 1;
@@ -510,7 +613,7 @@ mod registry {
                         "profile {profile_name:?} uses the packaged query of {name:?}"
                     ))
                 })?;
-                let query = Query::new(&language, source)
+                let query = compile_query(&language, source)
                     .map_err(|error| invalid(format!("profile {profile_name:?}: {error}")))?;
                 recompiled.push((profile_name.clone(), query));
             }
@@ -608,7 +711,7 @@ mod registry {
                     )));
                 }
             };
-            let query = Query::new(&grammar.language, source)
+            let query = compile_query(&grammar.language, source)
                 .map_err(|error| invalid(format!("profile {name:?}: {error}")))?;
             let unchanged_query = self.profiles.get(name).filter(|previous| {
                 previous.grammar == profile.grammar && previous.source == profile.query
@@ -770,6 +873,59 @@ mod registry {
             }
         }
         runs.into()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn json() -> Language {
+            tree_sitter_json::LANGUAGE.into()
+        }
+
+        #[test]
+        fn unknown_field_names_are_found_outside_strings_comments_and_captures() {
+            let language = json();
+            for (source, expected) in [
+                ("(pair valum: (string) @string)", Some((6, "valum"))),
+                ("(pair value: (string) @string)", None),
+                ("(pair key : (string))", None),
+                (
+                    "(pair\n  nope\n  ; comment\n  : (string) @s)",
+                    Some((8, "nope")),
+                ),
+                ("(pair a.b: (string) @s)", Some((6, "a.b"))),
+                ("(pair __valum: (string) @s)", Some((8, "valum"))),
+                ("(pair _ (string))", None),
+                ("; nope: (x)\n(pair) @pair", None),
+                ("((string) @s (#eq? @s \"nope: \\\" nope:\"))", None),
+                ("(pair !nope) @p", None),
+                ("(pair) @nope:", None),
+                ("(pair kéy: (string) @s)", Some((6, "kéy"))),
+                ("\"é", None),
+                ("\"\\", None),
+            ] {
+                assert_eq!(unknown_field(&language, source), expected, "{source:?}");
+            }
+        }
+
+        #[test]
+        fn an_unknown_field_fails_like_tree_sitter_reports_it() {
+            let language = json();
+            let source = "(pair) @pair\n(pair valum: (string) @string)";
+            let error = compile_query(&language, source).unwrap_err();
+            // The query without the capture never reaches the leaking path,
+            // so tree-sitter reports the same error for it.
+            let reference = Query::new(&language, "(pair) @pair\n(pair valum: (string))")
+                .err()
+                .unwrap();
+            assert_eq!(error, reference);
+            assert_eq!(
+                error.to_string(),
+                "Query error at 2:7. Invalid field name \"valum\""
+            );
+            assert!(compile_query(&language, "(pair value: (string) @s)").is_ok());
+        }
     }
 }
 
