@@ -1,0 +1,1 @@
+{"op":"define_syntax_profile","name":"left","grammar":"json","theme":"termite","query":"(pair valum: (string) @string)"}

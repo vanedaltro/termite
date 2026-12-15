@@ -221,6 +221,40 @@ mod enabled {
         assert_eq!(catalog.themes, ["one", "termite"]);
     }
 
+    /// Found by the `scene_document` fuzzer: tree-sitter leaked memory for a
+    /// captured pattern behind an unknown field name. Termite rejects the
+    /// field before compiling, with tree-sitter's own error.
+    #[test]
+    fn an_unknown_field_name_with_a_capture_is_rejected() {
+        let mut session = session();
+        mounted(&mut session);
+        let message = invalid_syntax(session.define_syntax_profile(
+            "strings",
+            SyntaxProfile::new("json", "one").query("(pair) @pair\n(pair valum: (string) @string)"),
+        ));
+        assert_eq!(
+            message,
+            "profile \"strings\": Query error at 2:7. Invalid field name \"valum\""
+        );
+        let error = run(
+            &mut session,
+            json!({"op": "define_syntax_profile", "name": "strings", "grammar": "json",
+                   "theme": "one", "query": "(pair valum: (string) @string)"}),
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            DocumentError::Runtime(Error::InvalidSyntax(_))
+        ));
+        assert_eq!(foreground(&mut session, 1, 0), Color::Indexed(2));
+        session
+            .define_syntax_profile(
+                "strings",
+                SyntaxProfile::new("json", "one").query("(pair value: (string) @string)"),
+            )
+            .unwrap();
+    }
+
     #[test]
     fn unknown_profile_in_a_scene_keeps_the_previous_view() {
         let mut session = session();
