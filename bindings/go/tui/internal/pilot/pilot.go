@@ -1,6 +1,6 @@
 // Package pilot holds the synchronous headless pilot that drives a ui app
-// from tests. tuitest.StartHeadless and the deprecated ui.StartHeadless
-// both wrap it, so the two stay identical until ui.Pilot is removed.
+// from tests. tuitest.StartHeadless wraps it; it lives here so that package
+// ui can implement App without exporting a pilot of its own.
 package pilot
 
 import (
@@ -38,8 +38,8 @@ type App interface {
 
 // Start opens a headless app with a manual clock; package ui sets it.
 // root is a ui.AppElement and options a []ui.RunOption. It returns the
-// *ui.App, the pilot and the deprecated *ui.Pilot of the same app.
-var Start func(root any, columns, rows int, options any) (app any, pilot *Pilot, legacy any, err error)
+// *ui.App and its pilot.
+var Start func(root any, columns, rows int, options any) (app any, pilot *Pilot, err error)
 
 // Pilot drives a headless app: every input runs the app's handlers before
 // the method returns, and the session clock moves only through Advance.
