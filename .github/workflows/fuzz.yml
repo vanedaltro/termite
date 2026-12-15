@@ -5,8 +5,15 @@ name: Fuzz
 # the corpus earlier runs grew (kept in the Actions cache). A crash, panic,
 # timeout or out-of-memory fails the job and uploads the reproducing input
 # as the `fuzz-<target>-artifacts` artifact. Reproduce it locally with
-# `just fuzz-repro <target> <file>`, fix the library, and add the input as a
-# regression test or fixture.
+# `just fuzz-repro <target> <file>`, fix the library, and add the input to
+# fuzz/regressions/<target>/, which every run replays before fuzzing.
+#
+# Reports are symbolized with the toolchain's llvm-symbolizer (the
+# llvm-tools component), so crash and leak stacks name functions and lines.
+#
+# A manual run can reproduce one committed input instead of fuzzing: set
+# `target` and `input` (a path relative to the repository root); `minimize`
+# also runs `cargo fuzz tmin` and uploads the minimized input.
 
 on:
   schedule:
@@ -16,6 +23,16 @@ on:
       seconds:
         description: Seconds per target
         default: '300'
+      target:
+        description: Only this target (empty runs every target)
+        default: ''
+      input:
+        description: Reproduce this committed input (path from the repository root) instead of fuzzing
+        default: ''
+      minimize:
+        description: With input, also minimize it with cargo fuzz tmin
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,24 +47,57 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [scene_document, chart_values, stylesheet, input_decode, markdown, syntax, image_decode, ffi_ops]
+        target: ${{ fromJSON(github.event.inputs.target && format('["{0}"]', github.event.inputs.target) || '["scene_document", "chart_values", "stylesheet", "input_decode", "markdown", "syntax", "image_decode", "ffi_ops"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Install nightly Rust and cargo-fuzz
+      - name: Install nightly Rust, llvm-symbolizer and cargo-fuzz
         run: |
-          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal --component llvm-tools
           cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
+          symbolizer="$(rustc "+$FUZZ_TOOLCHAIN" --print sysroot)/lib/rustlib/$(rustc "+$FUZZ_TOOLCHAIN" -vV | sed -n 's/^host: //p')/bin/llvm-symbolizer"
+          "$symbolizer" --version
+          # ASan and LSan (which runs inside ASan) read these.
+          echo "ASAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
+          echo "LSAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
+          echo "ASAN_OPTIONS=symbolize=1" >> "$GITHUB_ENV"
+          echo "LSAN_OPTIONS=symbolize=1:report_objects=1" >> "$GITHUB_ENV"
+      - name: Reproduce ${{ github.event.inputs.input }}
+        if: github.event.inputs.input != ''
+        env:
+          INPUT: ${{ github.event.inputs.input }}
+        run: |
+          cd fuzz
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" "$GITHUB_WORKSPACE/$INPUT" -- -runs=1 -rss_limit_mb=4096
+      - name: Minimize ${{ github.event.inputs.input }}
+        if: always() && github.event.inputs.input != '' && github.event.inputs.minimize == 'true'
+        env:
+          INPUT: ${{ github.event.inputs.input }}
+        run: |
+          cd fuzz
+          cargo "+$FUZZ_TOOLCHAIN" fuzz tmin "${{ matrix.target }}" "$GITHUB_WORKSPACE/$INPUT" -- -rss_limit_mb=4096
+          mkdir -p "artifacts/${{ matrix.target }}"
+          ls -la "artifacts/${{ matrix.target }}"
+      - name: Replay the regression inputs
+        if: github.event.inputs.input == ''
+        run: |
+          cd fuzz
+          if [ -d "regressions/${{ matrix.target }}" ]; then
+            cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" regressions/${{ matrix.target }}/* -- -runs=1 -rss_limit_mb=4096
+          fi
       - name: Restore the grown corpus
+        if: github.event.inputs.input == ''
         uses: actions/cache@v6
         with:
           path: fuzz/corpus/${{ matrix.target }}
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
           restore-keys: fuzz-corpus-${{ matrix.target }}-
       - name: Add the seed corpus from the replay fixtures
+        if: github.event.inputs.input == ''
         run: python3 fuzz/seed_corpus.py
       - name: Fuzz ${{ matrix.target }}
+        if: github.event.inputs.input == ''
         env:
           SECONDS_PER_TARGET: ${{ github.event.inputs.seconds || '300' }}
         run: |
@@ -55,12 +105,12 @@ jobs:
           cargo "+$FUZZ_TOOLCHAIN" fuzz run "${{ matrix.target }}" -- $(test -f "corpus/${{ matrix.target }}.dict" && echo "-dict=$PWD/corpus/${{ matrix.target }}.dict") \
               -max_total_time="$SECONDS_PER_TARGET" -timeout=30 -rss_limit_mb=4096 -print_final_stats=1
       - name: Shrink the corpus before caching it
-        if: success()
+        if: success() && github.event.inputs.input == ''
         run: |
           cd fuzz
           cargo "+$FUZZ_TOOLCHAIN" fuzz cmin "${{ matrix.target }}" -- -rss_limit_mb=4096
       - name: Upload the crashing inputs
-        if: failure()
+        if: failure() || github.event.inputs.minimize == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: fuzz-${{ matrix.target }}-artifacts
