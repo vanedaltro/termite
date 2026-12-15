@@ -21,6 +21,7 @@
 
 // A bool no longer converts to a session (`termite::Session s = true;`).
 static_assert(!std::is_convertible_v<bool, termite::Session>);
+static_assert(!std::is_constructible_v<termite::Session, bool>);
 static_assert(std::is_nothrow_move_assignable_v<termite::Session>);
 static_assert(std::is_nothrow_move_constructible_v<termite::Session>);
 static_assert(termite::status_name(TERMITE_WRONG_THREAD) == "TERMITE_WRONG_THREAD");
@@ -56,15 +57,8 @@ int main() {
     same(authoring::row(1, {a, b}), expected_row);
     same(authoring::column(1, {a}), R"({"kind":"column","key":1,"children":[)" + a + "]}");
     same(authoring::column(1, {}), R"({"kind":"column","key":1,"children":[]})");
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
     const std::array pair{a, b};
-    same(authoring::group(1, false, pair), expected_row);
-#if defined(__GNUC__) || defined(__clang__)
-#pragma GCC diagnostic pop
-#endif
+    same(authoring::row(1, pair), expected_row);
     same(authoring::table_row(10, {{1, "x"}, {2, "y"}}), R"({"key":10,"cells":{"1":"x","2":"y"}})");
 
     // Absent strings keep the derived value; an empty string is sent; a

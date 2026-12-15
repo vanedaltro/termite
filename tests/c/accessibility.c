@@ -70,8 +70,7 @@ int main(void) {
     /* NULL keeps the derived value; an empty string is sent (D-28). */
     const TermiteAccessible empty = {.name = ""};
     WRITE(termite_document_accessible(&document, &empty), "{\"name\":\"\"}");
-    /* termite_document_row and termite_document_column replace the
-     * deprecated termite_document_group. */
+    /* Row and column containers (termite_document_group was removed in 0.7). */
     const char *const children[] = {"{\"kind\":\"label\",\"key\":2,\"text\":\"a\"}", "{}"};
     WRITE(termite_document_row(&document, 1, children, 2),
           "{\"kind\":\"row\",\"key\":1,\"children\":[{\"kind\":\"label\",\"key\":2,\"text\":\"a\"},{}]}");
