@@ -33,7 +33,7 @@ if sys.version_info < (3, 11):
     )
 
 #: The package version; the crates and the C library of a release share it.
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0
