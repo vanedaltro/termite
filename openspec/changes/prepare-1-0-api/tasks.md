@@ -129,8 +129,19 @@ Work packages:
   `termite-render`) and raises the `serde` and `serde_json` lower bounds
   (1.0.220, 1.0.145) to releases that build.
 - [ ] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
+- [ ] 1.24 [RS-P] API-11: replace the exact pins with caret requirements,
+  and add a minimal-versions build at MSRV. Partial in 0.6: the caret
+  requirements (`~0.26` for tree-sitter) landed, and each lower bound is the
+  version that was pinned and tested; the minimal-versions CI job is still
+  to do.
+- [x] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
   test 3.11 to 3.15 in CI, and add the classifiers. 0.6 groundwork done:
   3.14 and 3.15 in CI, and a `FutureWarning` on import under 3.9 and 3.10.
+  Done in 0.7: `requires-python = ">=3.11"`, classifiers 3.11 to 3.15,
+  mypy at 3.11, the `FutureWarning` and its test removed; the
+  `python-wheel` job tests 3.11, 3.13, 3.14 and 3.15, the `windows` job and
+  the release wheel jobs start at 3.11 (the manylinux and musllinux loops
+  skip older CPythons), and the cookbook starters ask for 3.11.
 - [x] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
 
 ## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)
@@ -191,6 +202,10 @@ Work packages:
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
+  Python part done in 0.7: `Input`, `testing.Pilot`, the `millis=` and
+  `shift`/`control`/`alt` keywords of `SessionPilot`, `widgets.ScrollView`
+  and the `app` driver and `rewrite_type_selectors` shims are removed; the
+  tests check that the names are gone.
   Go part done in 0.7: `ui.ScrollView`/`NewScrollView` (and the
   `ScrollView` type selector), `ui.Pilot`/`ui.StartHeadless` (the
   accessibility helpers live on `tuitest.HeadlessPilot`),
