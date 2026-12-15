@@ -125,9 +125,9 @@ impl Dashboard {
                         Node::label(5, format!("Max: {max}")),
                     ],
                 )
-                .identified("labels"),
+                .with_id("labels"),
                 Node::widget(6, Widget::table(table))
-                    .identified("hosts")
+                    .with_id("hosts")
                     .with_border_title(RichText::plain("Hosts")),
                 Node::sparkline(
                     7,
@@ -143,7 +143,7 @@ impl Dashboard {
                         ..Sparkline::default()
                     },
                 )
-                .identified("load")
+                .with_id("load")
                 .with_border_title(RichText::plain("Load")),
                 Node::label(8, "n: next step  q: quit"),
             ],
