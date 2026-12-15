@@ -6,7 +6,6 @@
 
 #define SESSION "termite.session"
 #define ERROR_METATABLE "termite.error"
-#define PARENT_NOTICE "termite.parent_notice"
 
 /* The module's constants: every status code, node kind and flag, input kind,
  * event kind, TERMITE_LOOP_* bit and TERMITE_CAP_* bit of termite.h, under
@@ -326,19 +325,24 @@ static lua_Integer field_int(lua_State *lua, int table, const char *field,
     return value;
 }
 
-/* Deprecated since 0.6: parent is a 0-based index into the node array. In
- * 0.7 it becomes the 1-based Lua index of the parent node. With warnings on
- * (lua -W, or warn("@on")) the first node with a parent field in a Lua state
- * issues this notice once. */
-static void parent_notice(lua_State *lua) {
-    if (lua_getfield(lua, LUA_REGISTRYINDEX, PARENT_NOTICE) == LUA_TNIL) {
-        lua_pushboolean(lua, 1);
-        lua_setfield(lua, LUA_REGISTRYINDEX, PARENT_NOTICE);
-        lua_warning(lua, "termite: the submit node field 'parent' is a 0-based index; "
-                         "Termite 0.7 makes it the 1-based Lua index of the parent node "
-                         "(see docs/stability.md)", 0);
+/* The parent field is the 1-based Lua index of the parent node in the
+ * submitted array (D-26), so parent = 1 names the first node. termite_submit
+ * takes a 0-based index, with UINT32_MAX for "no parent". Since 0.7, a
+ * parent of 0 (the 0.6 spelling of the first node) is an error. */
+static uint32_t field_parent(lua_State *lua, int table) {
+    lua_pushliteral(lua, "parent");
+    int type = lua_rawget(lua, table);
+    uint32_t parent = UINT32_MAX;
+    if (type != LUA_TNIL) {
+        int isnum = 0;
+        lua_Integer value = lua_tointegerx(lua, -1, &isnum);
+        if (!isnum) luaL_error(lua, "node field 'parent' must be an integer");
+        if (value < 1 || value > UINT32_MAX)
+            luaL_error(lua, "node field 'parent' must be a 1-based node index (got %I)", value);
+        parent = (uint32_t)(value - 1);
     }
     lua_pop(lua, 1);
+    return parent;
 }
 
 static void read_node(lua_State *lua, TermiteNode *node) {
@@ -347,8 +351,7 @@ static void read_node(lua_State *lua, TermiteNode *node) {
     node->key = (uint64_t)field_int(lua, table, "key", 0, LUA_MAXINTEGER);
     node->action = (uint64_t)field_int(lua, table, "action", 0, LUA_MAXINTEGER);
     node->kind = (uint32_t)field_int(lua, table, "kind", 0, UINT32_MAX);
-    node->parent = (uint32_t)field_int(lua, table, "parent", UINT32_MAX, UINT32_MAX);
-    if (node->parent != UINT32_MAX) parent_notice(lua);
+    node->parent = field_parent(lua, table);
     node->flags = (uint32_t)field_int(lua, table, "flags", 0, UINT32_MAX);
     node->style.foreground = (uint32_t)field_int(lua, table, "foreground", 0, UINT32_MAX);
     node->style.background = (uint32_t)field_int(lua, table, "background", 0, UINT32_MAX);

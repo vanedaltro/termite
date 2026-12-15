@@ -107,11 +107,13 @@ Work packages:
   mismatch as `TERMITE_UNSUPPORTED`.
   Also `termite::status_name` and the `Termite error 3 (wrong thread)`
   message text in both. Argument errors stay Lua error strings.
-- [ ] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
+- [x] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
   `open` optional sizes. Update `examples/lua` and `tests/lua`.
-  Partial in 0.6: `open` (and `inject`) take optional sizes, and the
-  0-based `parent` carries its deprecation notice (docs, changelog and a
-  one-time Lua `warn` notice). The 1-based switch is scheduled for 0.7.
+  0.6: `open` (and `inject`) take optional sizes, and the 0-based `parent`
+  carried a deprecation notice. 0.7: `parent` is the 1-based Lua index
+  (0 or a non-integer is a Lua error string), the `warn` notice is gone,
+  and `examples/lua`, the README, `tests/lua/session.lua`,
+  `tests/verify-lua.sh` and docs/stability.md use the new indexing.
 - [x] 1.21 [CL] API-28: one rule for empty strings and key 0 in the
   accessibility helpers, and `std::optional` fields in C++.
   Done for C, C++ and Lua: absent means derived, an empty string is
@@ -208,6 +210,12 @@ Work packages:
   tests, cookbook starters, the widget template and docs use the
   replacements. The `termite-render` items (`bidi::Direction`, the root
   `rendered_graphemes` and `display_symbol`) belong to 2.7.
+  C, C++ and Lua done: the C++ `Session(bool, ...)` constructor, C++
+  `authoring::group` and the C `termite_document_group` (a header-only
+  `static inline` helper, so no ABI step) are removed, with the header
+  snapshot regenerated; the Lua 0-based `parent` notice went with 1.20.
+  `TERMITE_AUTHORING_DEPRECATED` stays for later deprecations. Rust,
+  Python and Go are tracked in their own packages.
   Python part done in 0.7: `Input`, `testing.Pilot`, the `millis=` and
   `shift`/`control`/`alt` keywords of `SessionPilot`, `widgets.ScrollView`
   and the `app` driver and `rewrite_type_selectors` shims are removed; the
