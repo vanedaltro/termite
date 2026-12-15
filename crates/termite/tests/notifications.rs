@@ -1,6 +1,3 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{io, time::Duration};
 
 use termite::{
@@ -118,7 +115,13 @@ fn worker_threads_queue_notifications_for_owner_thread_delivery() {
     session
         .submit(Node::column(1, vec![Node::label(6, "Other")]))
         .unwrap();
-    assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Idle);
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap(),
+        Event::Idle
+    );
     let ids: Vec<_> = session
         .notifications()
         .unwrap()
@@ -267,4 +270,9 @@ fn toast_width_is_capped_and_narrow_viewports_paint_nothing() {
     let frame = narrow.draw().unwrap();
     assert!((0..9).all(|column| frame.notification_at(column, 3).is_none()));
     assert_eq!(narrow.notifications().unwrap().len(), 1);
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

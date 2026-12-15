@@ -73,7 +73,7 @@ pub fn without_blink(frame: &RenderedFrame) -> RenderedFrame {
 #[allow(deprecated)]
 mod tests {
     use super::terminal_update;
-    use crate::{Input, Node, Session, Size, Theme};
+    use crate::{LegacyInput, Node, Session, Size, Theme};
 
     fn frame(session: &mut Session, text: &str) -> crate::RenderedFrame {
         session.submit(Node::label(1, text)).unwrap();
@@ -97,8 +97,10 @@ mod tests {
     fn a_resized_previous_frame_counts_as_an_erased_screen() {
         let mut session = Session::headless(Size::new(12, 2), Theme::default()).unwrap();
         let small = frame(&mut session, "Count: 1");
-        session.inject(Input::Resize(Size::new(14, 2))).unwrap();
-        session.poll(std::time::Duration::ZERO).unwrap();
+        session
+            .inject_legacy(LegacyInput::Resize(Size::new(14, 2)))
+            .unwrap();
+        session.poll_legacy(std::time::Duration::ZERO).unwrap();
         assert_eq!(session.draw().unwrap().size(), Size::new(14, 2));
         let wide = frame(&mut session, "Count: 1");
         assert_eq!(

@@ -3,11 +3,8 @@
 //! Run with `cargo run -p termite-tui --example tutorial_2`. Tab moves between
 //! tasks, Enter ticks one off, and Escape exits. `--svg` prints a fixed frame.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
-use termite::{Error, Event, Input, Node, Session, Size, Theme};
+use termite::{Error, Event, InteractionInput, KeySymbol, Node, Session, Size, Theme};
 
 // ANCHOR: state
 /// Task `i` uses `TASK + i` as both its node key and its action.
@@ -77,11 +74,18 @@ fn main() -> Result<(), Error> {
         // ANCHOR: replay
         // The first button starts with focus. Enter, Tab, Tab, Enter ticks off
         // the first and third tasks.
-        let inputs = [Input::Enter, Input::Tab, Input::Tab, Input::Enter];
-        for input in inputs {
-            session.inject(input)?;
-            let event = session.poll(Duration::ZERO)?;
-            update(&mut session, &mut tasks, event)?;
+        let keys = [
+            KeySymbol::Enter,
+            KeySymbol::Tab,
+            KeySymbol::Tab,
+            KeySymbol::Enter,
+        ];
+        for key in keys {
+            session.inject_interaction(InteractionInput::key(key))?;
+            // Each routed input reports what it did as its `outcome`.
+            if let Some(routed) = session.poll_interaction(Duration::ZERO)? {
+                update(&mut session, &mut tasks, routed.outcome)?;
+            }
         }
         // ANCHOR_END: replay
         println!("{}", session.draw()?.snapshot_svg());
@@ -90,8 +94,9 @@ fn main() -> Result<(), Error> {
     // ANCHOR: loop
     loop {
         session.draw()?;
-        let event = session.poll(Duration::from_millis(250))?;
-        if !update(&mut session, &mut tasks, event)? {
+        if let Some(routed) = session.poll_interaction(Duration::from_millis(250))?
+            && !update(&mut session, &mut tasks, routed.outcome)?
+        {
             break;
         }
     }

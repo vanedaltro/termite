@@ -1,6 +1,3 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
@@ -201,8 +198,14 @@ fn priority_hints_and_key_phases_match_dispatch() {
     );
     assert!(matches!(session.focus(4), Err(Error::InvalidFocus(4))));
 
-    for (input, expected) in [(termite::Input::Tab, 5), (termite::Input::BackTab, 2)] {
-        session.inject(input).unwrap();
+    for (input, expected) in [
+        (InteractionInput::key(KeySymbol::Tab), 5),
+        (
+            InteractionInput::key_with(KeySymbol::Tab, Modifiers::SHIFT),
+            2,
+        ),
+    ] {
+        session.inject_interaction(input).unwrap();
         session.poll_interaction(Duration::ZERO).unwrap();
         assert_eq!(session.focused_key(), Some(expected));
     }
@@ -236,7 +239,7 @@ fn limited_transport_ignores_only_optional_reports() {
             })
             .unwrap()
     );
-    let tab = termite::Input::Tab.into();
+    let tab = InteractionInput::key(KeySymbol::Tab);
     dispatch(&mut session, tab);
     assert_eq!(session.focused_key(), Some(5));
 }

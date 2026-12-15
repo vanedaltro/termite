@@ -3,9 +3,6 @@
 //! Run with `cargo run -p termite-tui --example tutorial_1`. Escape exits.
 //! `--svg` prints the first frame instead of opening the terminal.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 use termite::{Error, Event, Node, Session, Size, Theme};
 
@@ -38,8 +35,9 @@ fn main() -> Result<(), Error> {
             println!("{}", frame.snapshot_svg());
             break;
         }
-        // Escape and Ctrl+C arrive as `Event::Quit`.
-        if session.poll(Duration::from_millis(250))? == Event::Quit {
+        // Escape and Ctrl+C arrive as an input whose outcome is `Event::Quit`.
+        let input = session.poll_interaction(Duration::from_millis(250))?;
+        if input.is_some_and(|routed| routed.outcome == Event::Quit) {
             break;
         }
     }

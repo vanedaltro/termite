@@ -1,15 +1,12 @@
-// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{
     collections::{HashSet, VecDeque},
     time::Duration,
 };
 
 use crate::{
-    ComponentId, Error, Event, Input, InputModes, InteractionInput, Invalidation, Key, KeyPhase,
-    KeySymbol, Mode, Modifiers, PointerBoundary, PointerButton, PointerClick, PointerKind,
-    RoutedInput, Session, view::Kind,
+    ComponentId, Error, Event, InputModes, InteractionInput, Invalidation, Key, KeyPhase,
+    KeySymbol, LegacyInput, Mode, Modifiers, PointerBoundary, PointerButton, PointerClick,
+    PointerKind, RoutedInput, Session, view::Kind,
 };
 
 const FOCUS_HISTORY: usize = 64;
@@ -595,7 +592,7 @@ impl Session {
         }
         let outside_viewport = matches!(&next, QueuedInput::OutsidePointer(_));
         let (input, legacy) = match next {
-            QueuedInput::Legacy(input) => (input.into(), input),
+            QueuedInput::Legacy(input) => (InteractionInput::from_legacy(input), input),
             QueuedInput::Interaction(input) | QueuedInput::OutsidePointer(input) => {
                 let legacy = input.legacy();
                 (input, legacy)
@@ -749,12 +746,12 @@ impl Session {
                 }
                 _ if handled => Event::Updated,
                 InteractionInput::Key { .. }
-                    if legacy == Input::Interrupt && self.copy_screen_selection()? =>
+                    if legacy == LegacyInput::Interrupt && self.copy_screen_selection()? =>
                 {
                     Event::Updated
                 }
                 InteractionInput::Key { .. }
-                    if legacy == Input::Escape && self.navigation.is_modal() =>
+                    if legacy == LegacyInput::Escape && self.navigation.is_modal() =>
                 {
                     self.pop_screen(None)?;
                     Event::Updated
@@ -1149,7 +1146,7 @@ impl Session {
 }
 
 pub(crate) enum QueuedInput {
-    Legacy(Input),
+    Legacy(LegacyInput),
     Interaction(InteractionInput),
     OutsidePointer(InteractionInput),
 }
