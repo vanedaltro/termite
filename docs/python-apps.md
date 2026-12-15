@@ -59,7 +59,7 @@ TERMITE_LIBRARY=target/debug/libtermite_ffi.dylib PYTHONPATH=bindings/python \
 ```
 
 An installed wheel (`pip install termite-tui`) bundles the library, so the
-environment variables are not needed. The package supports Python 3.9 and
+environment variables are not needed. The package supports Python 3.11 and
 later and ships a `py.typed` marker; the layer passes `mypy --strict`.
 
 `App.run(headless=False, size=None)` takes over the terminal (fullscreen,
@@ -136,9 +136,8 @@ Add and remove widgets while the app runs with `mount()`, `remove()` and
 | `Horizontal` | `row` | |
 | `Grid`, `VerticalScroll`, `HorizontalScroll`, `Center`, `Middle` | `column` or `row` with default CSS | |
 
-`ScrollView` is deprecated since 0.6 and is removed in 0.7. Use
-`VerticalScroll`, which it only renamed. Importing it raises a
-`DeprecationWarning`.
+0.7 removed `ScrollView`, the 0.6 alias of `VerticalScroll`: use
+`VerticalScroll`.
 
 ### Scrolling, cursors and runtime keys
 
@@ -691,7 +690,7 @@ Textual does not discover them one at a time.
 | --- | --- | --- |
 | Rendering | Widgets render Rich renderables in Python | Each widget maps onto a scene-protocol node that the Rust runtime lays out and paints |
 | `query()` | Returns a `DOMQuery` | Returns a `list`. A future `DOMQuery` would subclass `list` |
-| `ScrollView` | A base class for widgets that scroll content they draw themselves | Deprecated alias of `VerticalScroll`, removed in 0.7 |
+| `ScrollView` | A base class for widgets that scroll content they draw themselves | Not provided: use `VerticalScroll` (the 0.6 alias was removed in 0.7) |
 | Scrolling | `scroll_to` and the other scroll methods animate by default | Scrolling is immediate. Pass `animate=True` to animate it on the session clock |
 | Time in tests | Timers follow the real clock while a test runs | The session clock moves only through `pilot.advance(seconds)`, so timers are deterministic |
 | Timers | `Timer` objects run on asyncio | Timers run on the session clock; missed ticks of an interval coalesce into one |

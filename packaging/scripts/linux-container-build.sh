@@ -74,6 +74,8 @@ case "$mode" in
         "$PYTHON" -m zipfile -l "$out"/*.whl
         # Every CPython in the image, skipping free-threaded builds.
         for python in /opt/python/cp3*-cp3*[0-9]/bin/python; do
+            # pip refuses the wheel below its requires-python floor.
+            "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || continue
             tests/verify_python_wheel.sh "$out"/*.whl "$python"
         done
         ;;

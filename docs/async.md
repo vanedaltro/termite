@@ -344,7 +344,7 @@ waker. Lua offers
   detector: context cancellation without goroutine leaks, posts from eight
   goroutines, and calls from other goroutines that wake a blocking `Run`.
 - The [Python asyncio app tests](../tests/python/test_app_async.py) on
-  Linux, macOS and Windows (Python 3.9 and 3.13): handler ordering,
+  Linux, macOS and Windows (Python 3.11 and 3.13): handler ordering,
   concurrent per-widget pumps (one widget's awaiting handler does not hold
   back another widget, a key binding or timers; per-widget order and
   coalesced timer ticks; cancellation on unmount), worker lifecycle,
