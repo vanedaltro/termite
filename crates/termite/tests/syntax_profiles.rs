@@ -107,7 +107,7 @@ mod feature_free {
             error,
             DocumentError::Runtime(Error::UnsupportedOperation(_))
         ));
-        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol, "p");
+        assert_eq!(session.draw().unwrap().cell(0, 0).unwrap().symbol(), "p");
     }
 }
 
