@@ -8,8 +8,8 @@ name: Fuzz
 # `just fuzz-repro <target> <file>`, fix the library, and add the input to
 # fuzz/regressions/<target>/, which every run replays before fuzzing.
 #
-# Reports are symbolized with the toolchain's llvm-symbolizer (the
-# llvm-tools component), so crash and leak stacks name functions and lines.
+# Reports are symbolized with the runner's llvm-symbolizer, so crash and
+# leak stacks name functions and lines.
 #
 # A manual run can reproduce one committed input instead of fuzzing: set
 # `target` and `input` (a path relative to the repository root); `minimize`
@@ -54,15 +54,21 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install nightly Rust, llvm-symbolizer and cargo-fuzz
         run: |
-          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal --component llvm-tools
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
           cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
-          symbolizer="$(rustc "+$FUZZ_TOOLCHAIN" --print sysroot)/lib/rustlib/$(rustc "+$FUZZ_TOOLCHAIN" -vV | sed -n 's/^host: //p')/bin/llvm-symbolizer"
+          # Rust's llvm-tools component has no llvm-symbolizer; use the
+          # runner's LLVM, installing it if the image has none.
+          symbolizer="$(ls /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$symbolizer" ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q llvm
+            symbolizer="$(command -v llvm-symbolizer)"
+          fi
           "$symbolizer" --version
           # ASan and LSan (which runs inside ASan) read these.
           echo "ASAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
           echo "LSAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
           echo "ASAN_OPTIONS=symbolize=1" >> "$GITHUB_ENV"
-          echo "LSAN_OPTIONS=symbolize=1:report_objects=1" >> "$GITHUB_ENV"
+          echo "LSAN_OPTIONS=symbolize=1" >> "$GITHUB_ENV"
       - name: Reproduce ${{ github.event.inputs.input }}
         if: github.event.inputs.input != ''
         env:
