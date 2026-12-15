@@ -137,7 +137,7 @@ enum Request {
     SwitchTheme {
         name: String,
     },
-    ThemeNames,
+    ThemeNames {},
     ThemeContrast {
         theme: String,
         #[serde(default)]
@@ -147,7 +147,7 @@ enum Request {
         #[serde(default)]
         level: crate::contrast::Level,
     },
-    SyntaxCatalog,
+    SyntaxCatalog {},
     DefineSyntaxTheme {
         name: String,
         styles: BTreeMap<String, SceneSyntaxStyle>,
@@ -167,7 +167,7 @@ enum Request {
     RemoveSyntaxGrammar {
         name: String,
     },
-    ThemeState,
+    ThemeState {},
     Token {
         name: String,
         color: u32,
@@ -205,9 +205,9 @@ enum Request {
         tag: u64,
         payload: Option<String>,
     },
-    PollPosted,
-    Wake,
-    NextDeadline,
+    PollPosted {},
+    Wake {},
+    NextDeadline {},
     Timer {
         owner: Key,
         delay_ms: u64,
@@ -242,8 +242,8 @@ enum Request {
     WorkerState {
         ticket: u64,
     },
-    PollWorkerState,
-    Workers,
+    PollWorkerState {},
+    Workers {},
     WorkerProgress {
         ticket: u64,
     },
@@ -291,12 +291,12 @@ enum Request {
         #[serde(default)]
         refresh: crate::ReactiveEffect,
     },
-    PollReactive,
+    PollReactive {},
     RefreshComponent {
         key: Key,
         refresh: crate::ReactiveEffect,
     },
-    PendingRecomposition,
+    PendingRecomposition {},
     ScrollState {
         key: Key,
     },
@@ -335,7 +335,7 @@ enum Request {
     Poll {
         timeout_ms: u32,
     },
-    InputModes,
+    InputModes {},
     ConfigureInputModes {
         modes: InputModes,
     },
@@ -359,15 +359,15 @@ enum Request {
         #[serde(default)]
         container: bool,
     },
-    RestoreMaximized,
-    Maximized,
-    PollDeferredMounts,
+    RestoreMaximized {},
+    Maximized {},
+    PollDeferredMounts {},
     SetEscapeToRestore {
         enabled: bool,
     },
-    EscapeToRestore,
-    PollFocusEvents,
-    PollClick,
+    EscapeToRestore {},
+    PollFocusEvents {},
+    PollClick {},
     SetClickInterval {
         interval_ms: u64,
     },
@@ -410,14 +410,14 @@ enum Request {
         scope: BindingScope,
         binding: KeyBinding,
     },
-    KeyHints,
+    KeyHints {},
     SetKeymap {
         keymap: crate::Keymap,
     },
     UpdateKeymap {
         keymap: crate::Keymap,
     },
-    Keymap,
+    Keymap {},
     RegisterBinding {
         scope: BindingScope,
         binding: KeyBinding,
@@ -435,7 +435,7 @@ enum Request {
         scope: BindingScope,
         heading: Option<String>,
     },
-    BindingTable,
+    BindingTable {},
     HeaderTall {
         key: Key,
     },
@@ -477,7 +477,7 @@ enum Request {
         key: Key,
         clock: Option<SceneHeaderClock>,
     },
-    WallTime,
+    WallTime {},
     SetWallTime {
         #[serde(deserialize_with = "wall_time")]
         time: crate::WallTime,
@@ -499,7 +499,7 @@ enum Request {
     PopScreen {
         result: Option<String>,
     },
-    ScreenStack,
+    ScreenStack {},
     AddScreenMode {
         name: String,
         root: SceneNode,
@@ -512,9 +512,9 @@ enum Request {
     RemoveScreenMode {
         name: String,
     },
-    ActiveScreenMode,
-    ScreenModes,
-    PollNavigation,
+    ActiveScreenMode {},
+    ScreenModes {},
+    PollNavigation {},
     ShowOverlay {
         id: u64,
         overlay: OverlayKind,
@@ -526,7 +526,7 @@ enum Request {
     DismissOverlay {
         id: u64,
     },
-    Overlays,
+    Overlays {},
     Notify {
         title: Option<String>,
         #[serde(default)]
@@ -538,14 +538,14 @@ enum Request {
     DismissNotification {
         id: u64,
     },
-    ClearNotifications,
-    Notifications,
-    PollNotification,
+    ClearNotifications {},
+    Notifications {},
+    PollNotification {},
     TooltipOptions {
         delay_ms: Option<u64>,
         max_width: Option<u16>,
     },
-    Tooltip,
+    Tooltip {},
     SetCommandProviders {
         providers: Vec<String>,
     },
@@ -559,20 +559,20 @@ enum Request {
         provider: String,
         entries: Vec<CommandEntry>,
     },
-    CommandMatches,
+    CommandMatches {},
     InvokeCommand {
         provider: String,
         id: String,
     },
-    CancelCommandQuery,
+    CancelCommandQuery {},
     SetSystemCommands {
         #[serde(default)]
         provider: bool,
         #[serde(default)]
         quit_action: Option<crate::ActionId>,
     },
-    SystemCommands,
-    HelpPanel,
+    SystemCommands {},
+    HelpPanel {},
     SetHelpPanel {
         shown: bool,
     },
@@ -603,47 +603,47 @@ enum Request {
     ReducedMotion {
         enabled: Option<bool>,
     },
-    PollMotion,
-    Hyperlinks,
+    PollMotion {},
+    Hyperlinks {},
     SetHyperlinks {
         enabled: bool,
     },
-    PointerShape,
+    PointerShape {},
     SetTerminalPointerShapes {
         enabled: bool,
     },
-    TerminalCaret,
+    TerminalCaret {},
     SetTerminalCaret {
         mode: crate::TerminalCaret,
     },
     /// Read the bidi setting (ABI 1.145).
-    Bidi,
+    Bidi {},
     /// Choose whether layout reorders bidirectional text (ABI 1.145).
     SetBidi {
         mode: crate::BidiMode,
     },
-    SuspendTerminal,
-    ResumeTerminal,
-    TerminalSuspended,
-    Clipboard,
+    SuspendTerminal {},
+    ResumeTerminal {},
+    TerminalSuspended {},
+    Clipboard {},
     SetClipboard {
         value: Option<String>,
     },
-    TextSelection,
-    CopyTextSelection,
-    ClearTextSelection,
+    TextSelection {},
+    CopyTextSelection {},
+    ClearTextSelection {},
     SetScreenSelection {
         enabled: bool,
     },
-    ScreenSelection,
-    ClipboardExport,
+    ScreenSelection {},
+    ClipboardExport {},
     SetClipboardExport {
         enabled: bool,
     },
     CopyToClipboard {
         text: String,
     },
-    Bell,
+    Bell {},
     JumpMarkdown {
         key: Key,
         heading: usize,
@@ -658,11 +658,11 @@ enum Request {
     SetTitle {
         title: String,
     },
-    Subtitle,
+    Subtitle {},
     SetSubtitle {
         subtitle: String,
     },
-    ScreenTitles,
+    ScreenTitles {},
     SetScreenTitles {
         titles: ScreenTitles,
     },
@@ -670,13 +670,13 @@ enum Request {
         horizontal: Option<Vec<crate::Breakpoint>>,
         vertical: Option<Vec<crate::Breakpoint>>,
     },
-    Breakpoints,
+    Breakpoints {},
     SetScreenBreakpoints {
         horizontal: Option<Vec<crate::Breakpoint>>,
         vertical: Option<Vec<crate::Breakpoint>>,
     },
-    ScreenBreakpoints,
-    BreakpointClasses,
+    ScreenBreakpoints {},
+    BreakpointClasses {},
     SetPane {
         key: Key,
         pane: Option<Key>,
@@ -783,7 +783,7 @@ enum Request {
         x: u16,
         y: usize,
     },
-    PollWidget,
+    PollWidget {},
     WidgetState {
         key: Key,
     },
@@ -836,9 +836,9 @@ enum Request {
         server: bool,
         event_limit: Option<usize>,
     },
-    DevtoolsStop,
-    DevtoolsStatus,
-    DevtoolsTree,
+    DevtoolsStop {},
+    DevtoolsStatus {},
+    DevtoolsTree {},
     /// ABI 1.140: the semantic accessibility tree of the active screen.
     AccessibilityTree {
         root: Option<Key>,
@@ -849,7 +849,7 @@ enum Request {
         width: Option<u16>,
     },
     /// ABI 1.140: tree changes and announcements since the previous call.
-    AccessibilityEvents,
+    AccessibilityEvents {},
     /// ABI 1.140: queue a message for assistive technology.
     Announce {
         text: String,
@@ -862,7 +862,7 @@ enum Request {
         enabled: Option<bool>,
     },
     /// ABI 1.146: the screen-reader transcript lines since the previous call.
-    ScreenReaderTranscript,
+    ScreenReaderTranscript {},
     DevtoolsStyle {
         key: Key,
     },
@@ -872,7 +872,7 @@ enum Request {
         #[serde(default)]
         kinds: Vec<crate::devtools::DevtoolsEventKind>,
     },
-    DevtoolsTimings,
+    DevtoolsTimings {},
     DevtoolsSelect {
         key: Option<Key>,
     },
@@ -882,7 +882,7 @@ enum Request {
     DevtoolsContrastOverlay {
         level: Option<crate::contrast::Level>,
     },
-    DevtoolsStylesheet,
+    DevtoolsStylesheet {},
     DevtoolsApplyStylesheet {
         css: String,
     },
@@ -892,10 +892,10 @@ enum Request {
         #[serde(default)]
         attributes: bool,
     },
-    SnapshotAttributed,
-    SnapshotSvg,
-    SnapshotText,
-    FrameState,
+    SnapshotAttributed {},
+    SnapshotSvg {},
+    SnapshotText {},
+    FrameState {},
     SnapshotDiff {
         expected: String,
         actual: Option<String>,
@@ -905,26 +905,26 @@ enum Request {
     WatchStylesheet {
         path: String,
     },
-    UnwatchStylesheet,
-    PollDiagnostic,
+    UnwatchStylesheet {},
+    PollDiagnostic {},
     ReportDiagnostic {
         level: DiagnosticLevel,
         message: String,
         key: Option<Key>,
     },
-    TransportCapabilities,
+    TransportCapabilities {},
     /// Force an image protocol for the session and enable image file paths.
     ImageOptions {
         protocol: Option<crate::ImageProtocol>,
         file_root: Option<String>,
     },
-    BackendProfiles,
+    BackendProfiles {},
     FeatureCapabilities {},
-    Cursor,
+    Cursor {},
     SetCursor {
         cursor: Option<Cursor>,
     },
-    ClearViewport,
+    ClearViewport {},
     ScrollRows {
         top: u16,
         bottom: u16,
@@ -933,7 +933,7 @@ enum Request {
     InsertBefore {
         text: String,
     },
-    Draw,
+    Draw {},
 }
 
 #[derive(Deserialize)]
@@ -953,11 +953,11 @@ enum WorkerOutcome {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum SceneInput {
-    Tab,
-    BackTab,
-    Enter,
-    Escape,
-    Interrupt,
+    Tab {},
+    BackTab {},
+    Enter {},
+    Escape {},
+    Interrupt {},
     Resize { columns: u16, rows: u16 },
     Pointer { column: u16, row: u16 },
 }
@@ -2480,8 +2480,74 @@ struct SceneChoiceItem {
     children: Option<Vec<SceneNode>>,
 }
 
-#[derive(Deserialize)]
+/// A scene node: the keys every kind shares, and the fields of its `kind`.
+///
+/// A node does not flatten its kind's fields, because a flattened struct
+/// cannot deny unknown keys. Deserialization splits the object instead: the
+/// shared keys go to [`SceneNodeShared`], and the rest, `kind` included, to
+/// [`SceneLayout`]. Both reject keys they do not define (API-05).
 struct SceneNode {
+    shared: SceneNodeShared,
+    layout: SceneLayout,
+}
+
+impl SceneNode {
+    /// The keys of [`SceneNodeShared`], which every node kind accepts.
+    const SHARED_KEYS: [&'static str; 16] = [
+        "key",
+        "id",
+        "classes",
+        "style",
+        "help",
+        "maximizable",
+        "border_title",
+        "border_subtitle",
+        "selectable",
+        "tooltip",
+        "mount",
+        "stage_interval_ms",
+        "item_grid",
+        "loading",
+        "focusable",
+        "accessible",
+    ];
+}
+
+impl<'de> Deserialize<'de> for SceneNode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error as _;
+        let mut layout = serde_json::Map::<String, Value>::deserialize(deserializer)?;
+        let mut shared = serde_json::Map::new();
+        for name in Self::SHARED_KEYS {
+            if let Some((name, value)) = layout.remove_entry(name) {
+                shared.insert(name, value);
+            }
+        }
+        let shared =
+            SceneNodeShared::deserialize(Value::Object(shared)).map_err(D::Error::custom)?;
+        let layout = SceneLayout::deserialize(Value::Object(layout))
+            .map_err(|error| D::Error::custom(node_key_error(&error.to_string())))?;
+        Ok(Self { shared, layout })
+    }
+}
+
+/// A kind's unknown-field message lists only that kind's fields; name the
+/// shared node keys too, so `"toltip"` on a label does not read as if a
+/// label accepted nothing but `text`.
+fn node_key_error(message: &str) -> String {
+    if !message.starts_with("unknown field") {
+        return message.to_owned();
+    }
+    match message.strip_suffix(", there are no fields") {
+        Some(field) => format!("{field}, expected a key every node accepts"),
+        None => format!("{message}, or a key every node accepts"),
+    }
+}
+
+/// The keys every node kind shares.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneNodeShared {
     key: Key,
     id: Option<String>,
     #[serde(default)]
@@ -2502,8 +2568,6 @@ struct SceneNode {
     focusable: Option<SceneFocusable>,
     /// ABI 1.140: accessibility overrides.
     accessible: Option<SceneAccessible>,
-    #[serde(flatten)]
-    layout: SceneLayout,
 }
 
 /// Overrides of a node's accessibility semantics (ABI 1.140).
@@ -2633,7 +2697,7 @@ enum SceneMount {
 const DEFAULT_STAGE_INTERVAL_MS: u64 = 20;
 
 #[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum SceneLayout {
     Row {
         children: Vec<SceneNode>,
@@ -2702,8 +2766,8 @@ enum SceneLayout {
         #[serde(default)]
         table: bool,
     },
-    Separator,
-    LoadingIndicator,
+    Separator {},
+    LoadingIndicator {},
     Rule {
         #[serde(default)]
         orientation: crate::RuleOrientation,
@@ -3330,22 +3394,25 @@ struct SceneDraw {
 impl SceneNode {
     fn build(self) -> Result<Node, DocumentError> {
         let Self {
-            key,
-            id,
-            classes,
-            style,
-            help,
-            maximizable,
-            border_title,
-            border_subtitle,
-            selectable,
-            tooltip,
-            mount,
-            stage_interval_ms,
-            item_grid,
-            loading,
-            focusable,
-            accessible,
+            shared:
+                SceneNodeShared {
+                    key,
+                    id,
+                    classes,
+                    style,
+                    help,
+                    maximizable,
+                    border_title,
+                    border_subtitle,
+                    selectable,
+                    tooltip,
+                    mount,
+                    stage_interval_ms,
+                    item_grid,
+                    loading,
+                    focusable,
+                    accessible,
+                },
             layout,
         } = self;
         let mut node = layout.build(key)?;
@@ -3512,8 +3579,8 @@ impl SceneLayout {
                     Chrome::HelpPanel { rows }
                 },
             ),
-            Self::Separator => Node::chrome(key, Chrome::Separator),
-            Self::LoadingIndicator => Node::loading_indicator(key),
+            Self::Separator {} => Node::chrome(key, Chrome::Separator),
+            Self::LoadingIndicator {} => Node::loading_indicator(key),
             Self::Placeholder { text } => Node::chrome(key, Chrome::Placeholder(text)),
             Self::Rule {
                 orientation,
@@ -4514,58 +4581,10 @@ fn deadline_millis(deadline: Duration) -> u64 {
 /// See the dashboard document protocol for request fields and response shapes.
 pub fn execute(session: &mut Session, request: &str) -> Result<Value, DocumentError> {
     let command: Request = serde_json::from_str(request).map_err(DocumentError::Syntax)?;
-    if session.devtools.is_some()
-        && let Some((op, ignored)) = ignored_fields(request)
-    {
-        session.record_devtools(
-            crate::devtools::DevtoolsEventKind::Protocol,
-            None,
-            || json!({ "op": op, "ignored": ignored }),
-        );
-    }
     let file_root = session.image_file_root().map(std::path::Path::to_path_buf);
     crate::image::with_file_root(file_root.as_deref(), || {
         session.with_text_width(|session| command.execute(session))
     })
-}
-
-/// Whether a request type ignores unknown keys. Each probe carries a key no
-/// request type declares; the request types with fields already deny
-/// unknown keys and reject it, so no hand-written list is needed.
-fn accepts_probe(probe: Value) -> bool {
-    serde_json::from_value::<Request>(probe).is_ok()
-}
-
-/// The keys of an accepted request that the runtime ignored, with the
-/// operation name, or `None` when it ignored none.
-///
-/// Termite 0.6 still accepts extra keys on an operation that takes no fields
-/// and on a legacy `input` kind that takes no fields; 0.7 rejects them
-/// (API-05). Scene node keys are checked in 0.7, when a node stops
-/// flattening its kind's fields.
-fn ignored_fields(request: &str) -> Option<(String, Vec<String>)> {
-    let Ok(Value::Object(object)) = serde_json::from_str::<Value>(request) else {
-        return None;
-    };
-    let op = object.get("op")?.as_str()?.to_owned();
-    let ignored: Vec<String> =
-        if object.len() > 1 && accepts_probe(json!({"op": op, "\u{0}probe": null})) {
-            object.keys().filter(|key| *key != "op").cloned().collect()
-        } else if op == "input"
-            && let Some(Value::Object(input)) = object.get("input")
-            && input.len() > 1
-            && let Some(kind) = input.get("kind")
-            && accepts_probe(json!({"op": op, "input": {"kind": kind, "\u{0}probe": null}}))
-        {
-            input
-                .keys()
-                .filter(|key| *key != "kind")
-                .map(|key| format!("input.{key}"))
-                .collect()
-        } else {
-            Vec::new()
-        };
-    (!ignored.is_empty()).then_some((op, ignored))
 }
 
 /// The document operations the browser inspector may run.
@@ -4765,13 +4784,13 @@ impl Request {
                 session.switch_theme(&name)?;
                 json!(null)
             }
-            Self::ThemeNames => json!({ "names": session.theme_names()? }),
+            Self::ThemeNames {} => json!({ "names": session.theme_names()? }),
             Self::ThemeContrast { theme, level } => {
                 let report = session.theme_contrast(&theme, level)?;
                 contrast_report(&theme, &report)
             }
             Self::ContrastAudit { level } => contrast_audit(&session.contrast_audit(level)?),
-            Self::SyntaxCatalog => {
+            Self::SyntaxCatalog {} => {
                 let catalog = session.syntax_catalog()?;
                 let grammars: Vec<_> = catalog
                     .grammars
@@ -4820,7 +4839,7 @@ impl Request {
                 session.remove_syntax_grammar(&name)?;
                 json!(null)
             }
-            Self::ThemeState => {
+            Self::ThemeState {} => {
                 let state = session.theme_state()?;
                 let encode = crate::render::encode_color;
                 let tokens: BTreeMap<_, _> = state
@@ -4949,18 +4968,18 @@ impl Request {
                 session.post(tag, payload)?;
                 json!(null)
             }
-            Self::PollPosted => session.poll_posted()?.map_or(Value::Null, |message| {
+            Self::PollPosted {} => session.poll_posted()?.map_or(Value::Null, |message| {
                 let mut reply = json!({ "tag": message.tag });
                 if let Some(payload) = message.payload {
                     reply["payload"] = json!(payload);
                 }
                 reply
             }),
-            Self::Wake => {
+            Self::Wake {} => {
                 session.wake()?;
                 json!(null)
             }
-            Self::NextDeadline => json!({
+            Self::NextDeadline {} => json!({
                 "deadline_ms": session.next_deadline()?.map(deadline_millis),
             }),
             Self::Timer {
@@ -4993,8 +5012,8 @@ impl Request {
             }),
             Self::StartWorker { ticket } => json!({"started": session.start_host_worker(crate::TaskId::from_raw(ticket))?}),
             Self::WorkerState { ticket } => json!(session.worker_status(crate::TaskId::from_raw(ticket))?),
-            Self::PollWorkerState => json!(session.poll_worker_state()?),
-            Self::Workers => json!({ "workers": session.workers()? }),
+            Self::PollWorkerState {} => json!(session.poll_worker_state()?),
+            Self::Workers {} => json!({ "workers": session.workers()? }),
             Self::WorkerProgress { ticket } => session.worker_progress(crate::TaskId::from_raw(ticket))?.map_or(Value::Null, |progress| json!({
                 "completed_steps": progress.completed_steps,
                 "total_steps": progress.total_steps,
@@ -5036,12 +5055,12 @@ impl Request {
                 session.watch_reactive_with_effect(owner, &name, action, refresh)?;
                 Value::Null
             }
-            Self::PollReactive => json!(session.poll_reactive()?),
+            Self::PollReactive {} => json!(session.poll_reactive()?),
             Self::RefreshComponent { key, refresh } => {
                 session.refresh_component(key, refresh)?;
                 Value::Null
             }
-            Self::PendingRecomposition => json!(session.pending_recomposition()?),
+            Self::PendingRecomposition {} => json!(session.pending_recomposition()?),
             Self::ScrollState { key } => {
                 let mut state = json!(session.scroll_state(key)?);
                 // Only anchored regions report an anchor, so other replies stay unchanged.
@@ -5074,7 +5093,7 @@ impl Request {
             Self::Poll { timeout_ms } => {
                 event(session.poll(Duration::from_millis(u64::from(timeout_ms)))?)
             }
-            Self::InputModes => json!(session.input_modes()?),
+            Self::InputModes {} => json!(session.input_modes()?),
             Self::ConfigureInputModes { modes } => json!(session.configure_input_modes(modes)?),
             Self::SetHeadlessInputModes { modes } => {
                 session.set_headless_input_modes(modes)?;
@@ -5103,9 +5122,9 @@ impl Request {
                 };
                 json!({ "maximized": maximized })
             }
-            Self::RestoreMaximized => json!({ "restored": session.restore_maximized()? }),
-            Self::Maximized => json!(session.maximized()?),
-            Self::PollDeferredMounts => {
+            Self::RestoreMaximized {} => json!({ "restored": session.restore_maximized()? }),
+            Self::Maximized {} => json!(session.maximized()?),
+            Self::PollDeferredMounts {} => {
                 let changes = session.poll_deferred_mounts()?;
                 json!({ "lifecycle": lifecycle(changes), "pending": session.pending_mounts()? })
             }
@@ -5113,9 +5132,9 @@ impl Request {
                 session.set_escape_to_restore(enabled)?;
                 json!({ "escape_to_restore": enabled })
             }
-            Self::EscapeToRestore => json!(session.escape_to_restore()?),
-            Self::PollFocusEvents => json!(session.poll_focus_events()?),
-            Self::PollClick => json!(session.poll_click()?),
+            Self::EscapeToRestore {} => json!(session.escape_to_restore()?),
+            Self::PollFocusEvents {} => json!(session.poll_focus_events()?),
+            Self::PollClick {} => json!(session.poll_click()?),
             Self::SetClickInterval { interval_ms } => {
                 session.set_click_interval(Duration::from_millis(interval_ms))?;
                 json!(null)
@@ -5150,10 +5169,10 @@ impl Request {
                 session.bind_key(scope, binding)?;
                 json!(null)
             }
-            Self::KeyHints => json!(session.key_hints()?),
+            Self::KeyHints {} => json!(session.key_hints()?),
             Self::SetKeymap { keymap } => json!({ "shadowed": session.set_keymap(keymap)? }),
             Self::UpdateKeymap { keymap } => json!({ "shadowed": session.update_keymap(keymap)? }),
-            Self::Keymap => json!(session.keymap()?),
+            Self::Keymap {} => json!(session.keymap()?),
             Self::RegisterBinding {
                 scope,
                 binding,
@@ -5184,7 +5203,7 @@ impl Request {
                 session.set_binding_heading(scope, heading)?;
                 json!(null)
             }
-            Self::BindingTable => binding_table_reply(&session.binding_table()?),
+            Self::BindingTable {} => binding_table_reply(&session.binding_table()?),
             Self::HeaderTall { key } => json!(session.header_tall(key)?),
             Self::SetHeaderTall { key, tall } => json!({"changed": session.set_header_tall(key, tall)?}),
             Self::SetDigits { key, text } => json!({"changed": session.set_digits(key, text)?}),
@@ -5208,7 +5227,7 @@ impl Request {
             Self::SetHeaderClock { key, clock } => json!({
                 "changed": session.set_header_clock(key, clock.map(SceneHeaderClock::build))?
             }),
-            Self::WallTime => {
+            Self::WallTime {} => {
                 let time = session.wall_time()?;
                 json!({ "time": time.to_rfc3339(), "zone": time.zone() })
             }
@@ -5232,7 +5251,7 @@ impl Request {
                 session.pop_screen(result)?;
                 json!(null)
             }
-            Self::ScreenStack => json!(session.screen_stack()?),
+            Self::ScreenStack {} => json!(session.screen_stack()?),
             Self::AddScreenMode { name, root, titles } => {
                 session.add_screen_mode_with_titles(name, root.build()?, titles)?;
                 Value::Null
@@ -5245,9 +5264,9 @@ impl Request {
                 session.remove_screen_mode(&name)?;
                 Value::Null
             }
-            Self::ActiveScreenMode => json!(session.active_screen_mode()?),
-            Self::ScreenModes => json!(session.screen_modes()?),
-            Self::PollNavigation => json!(session.poll_navigation()?),
+            Self::ActiveScreenMode {} => json!(session.active_screen_mode()?),
+            Self::ScreenModes {} => json!(session.screen_modes()?),
+            Self::PollNavigation {} => json!(session.poll_navigation()?),
             Self::ShowOverlay {
                 id,
                 overlay,
@@ -5290,9 +5309,9 @@ impl Request {
             Self::DismissNotification { id } => {
                 json!({ "removed": session.dismiss_notification(id)? })
             }
-            Self::ClearNotifications => json!({ "cleared": session.clear_notifications()? }),
-            Self::Notifications => json!(session.notifications()?),
-            Self::PollNotification => json!(session.poll_notification()?),
+            Self::ClearNotifications {} => json!({ "cleared": session.clear_notifications()? }),
+            Self::Notifications {} => json!(session.notifications()?),
+            Self::PollNotification {} => json!(session.poll_notification()?),
             Self::TooltipOptions {
                 delay_ms,
                 max_width,
@@ -5308,8 +5327,8 @@ impl Request {
                     "max_width": options.max_width,
                 })
             }
-            Self::Tooltip => json!(session.tooltip()?),
-            Self::Overlays => {
+            Self::Tooltip {} => json!(session.tooltip()?),
+            Self::Overlays {} => {
                 let rows: Vec<_> = session
                     .overlays()?
                     .map(|surface| {
@@ -5335,7 +5354,7 @@ impl Request {
             } => {
                 json!({ "accepted": session.publish_commands(ticket, &provider, entries)? })
             }
-            Self::CommandMatches => json!(session.command_matches()?),
+            Self::CommandMatches {} => json!(session.command_matches()?),
             Self::InvokeCommand { provider, id } => session
                 .run_command(&provider, &id)?
                 .map_or(Value::Null, command_invocation),
@@ -5349,13 +5368,13 @@ impl Request {
                 })?;
                 Value::Null
             }
-            Self::SystemCommands => json!(session.system_commands()?),
-            Self::HelpPanel => json!({ "shown": session.help_panel()? }),
+            Self::SystemCommands {} => json!(session.system_commands()?),
+            Self::HelpPanel {} => json!({ "shown": session.help_panel()? }),
             Self::SetHelpPanel { shown } => {
                 session.set_help_panel(shown)?;
                 Value::Null
             }
-            Self::CancelCommandQuery => json!({ "cancelled": session.cancel_command_query()? }),
+            Self::CancelCommandQuery {} => json!({ "cancelled": session.cancel_command_query()? }),
             Self::StartTransition {
                 id,
                 from,
@@ -5385,47 +5404,47 @@ impl Request {
             Self::ReducedMotion { enabled: None } => {
                 json!({ "enabled": session.reduced_motion()? })
             }
-            Self::PollMotion => json!(session.poll_motion()?),
-            Self::Hyperlinks => json!({"enabled":session.hyperlinks()?}),
+            Self::PollMotion {} => json!(session.poll_motion()?),
+            Self::Hyperlinks {} => json!({"enabled":session.hyperlinks()?}),
             Self::SetHyperlinks { enabled } => {
                 session.set_hyperlinks(enabled)?;
                 Value::Null
             }
-            Self::PointerShape => json!({"shape":session.pointer_shape()?}),
+            Self::PointerShape {} => json!({"shape":session.pointer_shape()?}),
             Self::SetTerminalPointerShapes { enabled } => {
                 session.set_terminal_pointer_shapes(enabled)?;
                 Value::Null
             }
-            Self::TerminalCaret => json!({ "mode": session.terminal_caret()? }),
+            Self::TerminalCaret {} => json!({ "mode": session.terminal_caret()? }),
             Self::SetTerminalCaret { mode } => {
                 session.set_terminal_caret(mode)?;
                 Value::Null
             }
-            Self::Bidi => json!(session.bidi_state()?),
+            Self::Bidi {} => json!(session.bidi_state()?),
             Self::SetBidi { mode } => json!(session.set_bidi(mode)?),
-            Self::Clipboard => json!(session.clipboard()?),
-            Self::TextSelection => json!({ "selection": session.text_selection()? }),
-            Self::CopyTextSelection => json!({ "text": session.copy_text_selection()? }),
-            Self::ClearTextSelection => json!({ "cleared": session.clear_text_selection()? }),
+            Self::Clipboard {} => json!(session.clipboard()?),
+            Self::TextSelection {} => json!({ "selection": session.text_selection()? }),
+            Self::CopyTextSelection {} => json!({ "text": session.copy_text_selection()? }),
+            Self::ClearTextSelection {} => json!({ "cleared": session.clear_text_selection()? }),
             Self::SetScreenSelection { enabled } => {
                 session.set_screen_selection(enabled)?;
                 json!({ "screen_selection": enabled })
             }
-            Self::ScreenSelection => json!(session.screen_selection()?),
-            Self::SuspendTerminal => json!({"changed": session.suspend_terminal()?}),
-            Self::ResumeTerminal => json!({"changed": session.resume_terminal()?}),
-            Self::TerminalSuspended => json!({"suspended": session.terminal_suspended()?}),
+            Self::ScreenSelection {} => json!(session.screen_selection()?),
+            Self::SuspendTerminal {} => json!({"changed": session.suspend_terminal()?}),
+            Self::ResumeTerminal {} => json!({"changed": session.resume_terminal()?}),
+            Self::TerminalSuspended {} => json!({"suspended": session.terminal_suspended()?}),
             Self::SetClipboard { value } => {
                 session.set_clipboard(value)?;
                 Value::Null
             }
-            Self::ClipboardExport => json!({"enabled": session.clipboard_export()?}),
+            Self::ClipboardExport {} => json!({"enabled": session.clipboard_export()?}),
             Self::SetClipboardExport { enabled } => {
                 session.set_clipboard_export(enabled)?;
                 Value::Null
             }
             Self::CopyToClipboard { text } => transport_effect(session.copy_to_clipboard(text)?),
-            Self::Bell => transport_effect(session.bell()?),
+            Self::Bell {} => transport_effect(session.bell()?),
             Self::JumpMarkdown { key, heading } => {
                 json!({"scroll":session.jump_markdown(key, heading)?})
             }
@@ -5437,23 +5456,23 @@ impl Request {
                 session.set_title(title)?;
                 Value::Null
             }
-            Self::Subtitle => json!(session.subtitle()?),
+            Self::Subtitle {} => json!(session.subtitle()?),
             Self::SetSubtitle { subtitle } => {
                 session.set_subtitle(subtitle)?;
                 Value::Null
             }
-            Self::ScreenTitles => json!(session.screen_titles()?),
+            Self::ScreenTitles {} => json!(session.screen_titles()?),
             Self::SetBreakpoints { horizontal, vertical } => {
                 session.set_breakpoints(crate::Breakpoints { horizontal, vertical })?;
                 json!({ "classes": session.breakpoint_classes()? })
             }
-            Self::Breakpoints => json!(session.breakpoints()?),
+            Self::Breakpoints {} => json!(session.breakpoints()?),
             Self::SetScreenBreakpoints { horizontal, vertical } => {
                 session.set_screen_breakpoints(crate::Breakpoints { horizontal, vertical })?;
                 json!({ "classes": session.breakpoint_classes()? })
             }
-            Self::ScreenBreakpoints => json!(session.screen_breakpoints()?),
-            Self::BreakpointClasses => json!({ "classes": session.breakpoint_classes()? }),
+            Self::ScreenBreakpoints {} => json!(session.screen_breakpoints()?),
+            Self::BreakpointClasses {} => json!({ "classes": session.breakpoint_classes()? }),
             Self::SetScreenTitles { titles } => {
                 session.set_screen_titles(titles)?;
                 Value::Null
@@ -5545,7 +5564,7 @@ impl Request {
                 session.scroll_log(key, x, y)?;
                 Value::Null
             }
-            Self::PollWidget => json!(session.poll_widget()?),
+            Self::PollWidget {} => json!(session.poll_widget()?),
             Self::WidgetState { key } if session.image_view(key).is_some() => {
                 let state = session.image_state(key)?.expect("image node was checked");
                 let mut state = serde_json::to_value(state).expect("image state JSON");
@@ -5776,12 +5795,12 @@ impl Request {
                 })?;
                 json!(status)
             }
-            Self::DevtoolsStop => json!({ "stopped": session.stop_devtools()? }),
-            Self::DevtoolsStatus => {
+            Self::DevtoolsStop {} => json!({ "stopped": session.stop_devtools()? }),
+            Self::DevtoolsStatus {} => {
                 session.ensure_open()?;
                 json!(session.devtools_status())
             }
-            Self::DevtoolsTree => {
+            Self::DevtoolsTree {} => {
                 let nodes = session.devtools_tree()?;
                 json!({ "nodes": nodes, "focus": session.focused_key(),
                         "selected": session.devtools_status().selected })
@@ -5801,7 +5820,7 @@ impl Request {
             Self::AccessibilityText { width } => {
                 json!({ "text": session.accessibility_text(width.filter(|&width| width > 0))? })
             }
-            Self::AccessibilityEvents => {
+            Self::AccessibilityEvents {} => {
                 let mut events = Vec::new();
                 let mut announcements = Vec::new();
                 while let Some(event) = session.poll_accessibility_event()? {
@@ -5827,7 +5846,7 @@ impl Request {
             Self::ScreenReader { enabled: None } => {
                 json!({ "enabled": session.screen_reader()? })
             }
-            Self::ScreenReaderTranscript => {
+            Self::ScreenReaderTranscript {} => {
                 json!({ "lines": session.take_screen_reader_lines()? })
             }
             Self::DevtoolsStyle { key } => json!(session.computed_style(key)?),
@@ -5836,7 +5855,7 @@ impl Request {
                 let status = session.devtools_status();
                 json!({ "events": events, "retained": status.events, "dropped": status.dropped })
             }
-            Self::DevtoolsTimings => json!({ "frames": session.frame_timings()? }),
+            Self::DevtoolsTimings {} => json!({ "frames": session.frame_timings()? }),
             Self::DevtoolsSelect { key } => {
                 session.devtools_select(key)?;
                 json!({ "selected": key })
@@ -5849,7 +5868,7 @@ impl Request {
                 session.set_contrast_overlay(level)?;
                 json!({ "contrast_overlay": level })
             }
-            Self::DevtoolsStylesheet => json!({ "css": session.stylesheet_source()? }),
+            Self::DevtoolsStylesheet {} => json!({ "css": session.stylesheet_source()? }),
             Self::DevtoolsApplyStylesheet { css } => {
                 let diagnostic = session.apply_devtools_stylesheet(&css)?;
                 let applied = diagnostic.level != DiagnosticLevel::Error;
@@ -5915,15 +5934,15 @@ impl Request {
                     result
                 })
             }
-            Self::SnapshotAttributed => {
+            Self::SnapshotAttributed {} => {
                 let frame = session.inspect_frame()?;
                 json!({ "version": 1, "snapshot": snapshot_hex(&frame.snapshot_attributed_bytes()) })
             }
-            Self::SnapshotSvg => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
-            Self::SnapshotText => {
+            Self::SnapshotSvg {} => json!({"svg": session.inspect_frame()?.snapshot_svg()}),
+            Self::SnapshotText {} => {
                 json!({"version": 1, "text": session.inspect_frame()?.snapshot_text()})
             }
-            Self::FrameState => {
+            Self::FrameState {} => {
                 let frame = session.inspect_frame()?;
                 let (size, caret) = (frame.size(), frame.caret());
                 json!({
@@ -5951,11 +5970,11 @@ impl Request {
                 session.watch_stylesheet(path)?;
                 Value::Null
             }
-            Self::UnwatchStylesheet => {
+            Self::UnwatchStylesheet {} => {
                 session.unwatch_stylesheet()?;
                 Value::Null
             }
-            Self::PollDiagnostic => json!(session.poll_diagnostic()?),
+            Self::PollDiagnostic {} => json!(session.poll_diagnostic()?),
             Self::ReportDiagnostic {
                 level,
                 message,
@@ -5964,7 +5983,7 @@ impl Request {
                 session.report_diagnostic(level, message, key)?;
                 Value::Null
             }
-            Self::BackendProfiles => {
+            Self::BackendProfiles {} => {
                 let profiles: Vec<_> = crate::Backend::ALL.iter().map(|&backend| json!({
                     "backend": backend,
                     "available": backend.available(),
@@ -5975,7 +5994,7 @@ impl Request {
                 })).collect();
                 json!(profiles)
             }
-            Self::TransportCapabilities => json!(session.transport_capabilities()?),
+            Self::TransportCapabilities {} => json!(session.transport_capabilities()?),
             Self::FeatureCapabilities {} => json!({ "features": feature_capabilities() }),
             Self::ImageOptions { protocol, file_root } => {
                 session.set_image_protocol(protocol)?;
@@ -5986,7 +6005,7 @@ impl Request {
                     "file_access": session.image_file_root().is_some(),
                 })
             }
-            Self::Cursor => json!(session.cursor()?),
+            Self::Cursor {} => json!(session.cursor()?),
             Self::SetCursor { cursor } => {
                 session.set_cursor(cursor)?;
                 Value::Null
@@ -5999,7 +6018,7 @@ impl Request {
                 session.scroll_rows(top, bottom, amount)?;
                 Value::Null
             }
-            Self::ClearViewport => {
+            Self::ClearViewport {} => {
                 session.clear_viewport()?;
                 Value::Null
             }
@@ -6007,7 +6026,7 @@ impl Request {
                 session.insert_before(&text)?;
                 Value::Null
             }
-            Self::Draw => {
+            Self::Draw {} => {
                 let frame = session.draw()?;
                 let snapshot = snapshot_hex(&frame.snapshot_bytes());
                 let positions: Vec<_> = frame.geometry().iter().map(|entry| geometry(&frame, entry)).collect();
@@ -6064,11 +6083,11 @@ fn snapshot_hex(bytes: &[u8]) -> String {
 impl From<SceneInput> for Input {
     fn from(value: SceneInput) -> Self {
         match value {
-            SceneInput::Tab => Self::Tab,
-            SceneInput::BackTab => Self::BackTab,
-            SceneInput::Enter => Self::Enter,
-            SceneInput::Escape => Self::Escape,
-            SceneInput::Interrupt => Self::Interrupt,
+            SceneInput::Tab {} => Self::Tab,
+            SceneInput::BackTab {} => Self::BackTab,
+            SceneInput::Enter {} => Self::Enter,
+            SceneInput::Escape {} => Self::Escape,
+            SceneInput::Interrupt {} => Self::Interrupt,
             SceneInput::Resize { columns, rows } => Self::Resize(Size::new(columns, rows)),
             SceneInput::Pointer { column, row } => Self::Pointer { column, row },
         }

@@ -76,11 +76,11 @@ fn rejected_radio_configurations_keep_the_mounted_set() {
         request["root"]["children"][0]["items"] = json!([{"key":11,"label":"One"}]);
         assert!(invalid_widget(execute(&mut session, request)), "{control}");
     }
-    // Explicit legacy is still a radio-only option.
-    let mut legacy_checkbox = radio(json!({"radio_mode":"legacy"}));
-    legacy_checkbox["root"]["children"][0]["control"] = json!("checkbox");
-    legacy_checkbox["root"]["children"][0]["items"] = json!([{"key":11,"label":"One"}]);
-    assert!(invalid_widget(execute(&mut session, legacy_checkbox)));
+    // The explicit default is still a radio-only option.
+    let mut default_checkbox = radio(json!({"radio_mode":"commit_on_move"}));
+    default_checkbox["root"]["children"][0]["control"] = json!("checkbox");
+    default_checkbox["root"]["children"][0]["items"] = json!([{"key":11,"label":"One"}]);
+    assert!(invalid_widget(execute(&mut session, default_checkbox)));
     // A standalone radio has exactly one item.
     assert!(invalid_widget(execute(
         &mut session,
@@ -263,9 +263,11 @@ fn widget_state_names_the_default_radio_mode_and_select_policy() {
     assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
     execute(&mut session, radio(json!({"radio_mode":"commit_on_move"}))).unwrap();
     assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
-    // `legacy` stays an accepted alias until 0.7.
-    execute(&mut session, radio(json!({"radio_mode":"legacy"}))).unwrap();
-    assert_eq!(state(&mut session)["radio_mode"], "commit_on_move");
+    // The `legacy` alias was removed in 0.7 (API-22).
+    assert!(matches!(
+        execute(&mut session, radio(json!({"radio_mode":"legacy"}))),
+        Err(document::DocumentError::Syntax(_))
+    ));
     assert_eq!(RadioMode::default(), RadioMode::CommitOnMove);
 
     let select = |extra: Value| {
@@ -276,7 +278,6 @@ fn widget_state_names_the_default_radio_mode_and_select_policy() {
     for (policy, reported) in [
         (None, "sticky"),
         (Some("sticky"), "sticky"),
-        (Some("legacy"), "sticky"),
         (Some("clearable"), "clearable"),
         (Some("required"), "required"),
     ] {
@@ -286,6 +287,10 @@ fn widget_state_names_the_default_radio_mode_and_select_policy() {
         assert_eq!(state["value_policy"], reported, "{policy:?}");
         assert!(state.get("radio_mode").is_none());
     }
+    assert!(matches!(
+        execute(&mut session, select(json!({"value_policy":"legacy"}))),
+        Err(document::DocumentError::Syntax(_))
+    ));
     assert_eq!(
         termite::SelectValuePolicy::default(),
         termite::SelectValuePolicy::Sticky
