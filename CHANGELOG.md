@@ -56,6 +56,27 @@ operations, so clients built against an older 1.x ABI keep working.
 - `text::cluster_width`, `text::str_width`, `text::is_narrow_symbol` and
   `text::is_narrow_char` take `WidthProfile` by value (API-33):
   `str_width(text, &profile)` becomes `str_width(text, profile)`.
+- The `serde` and `serde_json` requirements of the Rust crates now start at
+  `serde` 1.0.220 and `serde_json` 1.0.145, releases Termite is verified to
+  build with, instead of `1`. A new CI job builds `termite-tui` and
+  `termite-render` at the MSRV, Rust 1.88, with every direct dependency at
+  its lower bound, so the requirements stay honest.
+- CI re-runs, up to attempt 3, the failed jobs of a workflow run when no
+  runner ever started them (zero completed steps). Real failures are never
+  re-run; CONTRIBUTING.md ("CI retries") has the rules.
+- Python: `termite-tui` needs Python 3.11 or later (`requires-python =
+  ">=3.11"`, API-29, D-30). Python 3.9 and 3.10 are past their upstream end
+  of life, and pip no longer installs the package on them, so the 0.6
+  `FutureWarning` on import is gone. The package lists one classifier per
+  tested version, 3.11 to 3.15, and CI tests the wheel with 3.11, 3.13,
+  3.14 and 3.15 (3.11 and 3.13 on Windows). The cookbook starters ask for
+  Python 3.11 in their inline metadata.
+- **Breaking (Lua):** the `parent` field of a `session:submit` node is the
+  1-based Lua index of its parent node in the submitted array (D-26), so
+  `parent = 1` names the first node. Add 1 to every 0.6 `parent` value. A
+  `parent` of 0, or one that is not an integer, raises a Lua error string;
+  the 0.6 one-time `warn` notice is gone. `examples/lua`, the README and
+  the Lua tests use the new indexing (API-25).
 - **Breaking (Rust):** one accessibility role (API-14). A custom widget's
   `widget_api::Accessibility::role` is now the single
   `termite::accessibility::Role`, so a widget can report any WAI-ARIA role,
