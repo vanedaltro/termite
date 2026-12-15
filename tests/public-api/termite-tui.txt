@@ -10,7 +10,6 @@ pub use termite::CellBuffer
 pub use termite::ClockFormat
 pub use termite::ClockFormatError
 pub use termite::Color
-pub use termite::Direction
 pub use termite::ImageAlign
 pub use termite::ImageCellMode
 pub use termite::ImageFit
@@ -303,24 +302,6 @@ pub termite::accessibility::Role::Tooltip
 pub termite::accessibility::Role::Tree
 pub termite::accessibility::Role::TreeItem
 impl termite::accessibility::Role
-pub const termite::accessibility::Role::Alertdialog: Self
-pub const termite::accessibility::Role::Columnheader: Self
-pub const termite::accessibility::Role::Combobox: Self
-pub const termite::accessibility::Role::Contentinfo: Self
-pub const termite::accessibility::Role::Gridcell: Self
-pub const termite::accessibility::Role::Img: Self
-pub const termite::accessibility::Role::Listbox: Self
-pub const termite::accessibility::Role::Listitem: Self
-pub const termite::accessibility::Role::Menuitem: Self
-pub const termite::accessibility::Role::Option: Self
-pub const termite::accessibility::Role::Progressbar: Self
-pub const termite::accessibility::Role::Radiogroup: Self
-pub const termite::accessibility::Role::Rowheader: Self
-pub const termite::accessibility::Role::Searchbox: Self
-pub const termite::accessibility::Role::Tablist: Self
-pub const termite::accessibility::Role::Tabpanel: Self
-pub const termite::accessibility::Role::Textbox: Self
-pub const termite::accessibility::Role::Treeitem: Self
 pub const fn termite::accessibility::Role::as_str(self) -> &'static str
 pub fn termite::accessibility::Role::from_name(&str) -> core::option::Option<Self>
 impl core::clone::Clone for termite::accessibility::Role
@@ -1593,7 +1574,7 @@ pub fn termite::immediate::ImmediateTerminal::headless(termite_render::geometry:
 pub fn termite::immediate::ImmediateTerminal::inject(&mut self, termite::InteractionInput) -> core::result::Result<bool, termite::Error>
 pub fn termite::immediate::ImmediateTerminal::into_session(self) -> termite::Session
 pub fn termite::immediate::ImmediateTerminal::live(termite::Theme) -> core::result::Result<Self, termite::Error>
-pub fn termite::immediate::ImmediateTerminal::next_event(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<termite::immediate::ImmediateEvent>, termite::Error>
+pub async fn termite::immediate::ImmediateTerminal::next_event(&mut self) -> core::result::Result<termite::immediate::ImmediateEvent, termite::Error>
 pub async fn termite::immediate::ImmediateTerminal::next_event_async(&mut self) -> core::result::Result<termite::immediate::ImmediateEvent, termite::Error>
 pub fn termite::immediate::ImmediateTerminal::poll_event(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<termite::immediate::ImmediateEvent>, termite::Error>
 pub fn termite::immediate::ImmediateTerminal::post(&mut self, u64, core::option::Option<alloc::string::String>) -> core::result::Result<(), termite::Error>
@@ -2113,41 +2094,6 @@ impl core::marker::Unpin for termite::widget_api::EventResult
 impl core::marker::UnsafeUnpin for termite::widget_api::EventResult
 impl core::panic::unwind_safe::RefUnwindSafe for termite::widget_api::EventResult
 impl core::panic::unwind_safe::UnwindSafe for termite::widget_api::EventResult
-#[non_exhaustive] pub enum termite::widget_api::Role
-pub termite::widget_api::Role::Button
-pub termite::widget_api::Role::Chart
-pub termite::widget_api::Role::Generic
-pub termite::widget_api::Role::Image
-pub termite::widget_api::Role::List
-pub termite::widget_api::Role::Meter
-pub termite::widget_api::Role::ProgressBar
-pub termite::widget_api::Role::Slider
-pub termite::widget_api::Role::Table
-pub termite::widget_api::Role::Text
-impl core::clone::Clone for termite::widget_api::Role
-pub fn termite::widget_api::Role::clone(&self) -> Self
-impl core::cmp::Eq for termite::widget_api::Role
-impl core::cmp::PartialEq for termite::widget_api::Role
-pub fn termite::widget_api::Role::eq(&self, &Self) -> bool
-impl core::default::Default for termite::widget_api::Role
-pub fn termite::widget_api::Role::default() -> Self
-impl core::fmt::Debug for termite::widget_api::Role
-pub fn termite::widget_api::Role::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for termite::widget_api::Role
-impl core::marker::StructuralPartialEq for termite::widget_api::Role
-impl serde_core::ser::Serialize for termite::widget_api::Role
-pub fn termite::widget_api::Role::serialize<__S>(&self, __S) -> core::result::Result<<__S as serde_core::ser::Serializer>::Ok, <__S as serde_core::ser::Serializer>::Error> where __S: serde_core::ser::Serializer
-impl<'de> serde_core::de::Deserialize<'de> for termite::widget_api::Role
-pub fn termite::widget_api::Role::deserialize<__D>(__D) -> core::result::Result<Self, <__D as serde_core::de::Deserializer>::Error> where __D: serde_core::de::Deserializer<'de>
-impl core::marker::Forget for termite::widget_api::Role
-impl core::marker::Freeze for termite::widget_api::Role
-impl core::marker::Move for termite::widget_api::Role
-impl core::marker::Send for termite::widget_api::Role
-impl core::marker::Sync for termite::widget_api::Role
-impl core::marker::Unpin for termite::widget_api::Role
-impl core::marker::UnsafeUnpin for termite::widget_api::Role
-impl core::panic::unwind_safe::RefUnwindSafe for termite::widget_api::Role
-impl core::panic::unwind_safe::UnwindSafe for termite::widget_api::Role
 #[non_exhaustive] pub enum termite::widget_api::WidgetInput
 pub termite::widget_api::WidgetInput::Focus
 pub termite::widget_api::WidgetInput::Focus::focused: bool
@@ -2187,11 +2133,11 @@ impl core::panic::unwind_safe::RefUnwindSafe for termite::widget_api::WidgetInpu
 impl core::panic::unwind_safe::UnwindSafe for termite::widget_api::WidgetInput
 #[non_exhaustive] pub struct termite::widget_api::Accessibility
 pub termite::widget_api::Accessibility::label: core::option::Option<alloc::string::String>
-pub termite::widget_api::Accessibility::role: termite::widget_api::Role
+pub termite::widget_api::Accessibility::role: termite::accessibility::Role
 pub termite::widget_api::Accessibility::value: core::option::Option<alloc::string::String>
 impl termite::widget_api::Accessibility
 pub fn termite::widget_api::Accessibility::label(self, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn termite::widget_api::Accessibility::new(termite::widget_api::Role) -> Self
+pub fn termite::widget_api::Accessibility::new(termite::accessibility::Role) -> Self
 pub fn termite::widget_api::Accessibility::value(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::clone::Clone for termite::widget_api::Accessibility
 pub fn termite::widget_api::Accessibility::clone(&self) -> Self
@@ -2373,6 +2319,7 @@ pub fn termite::widget_api::dispatch<W: termite::widget_api::CustomWidget + ?cor
 pub fn termite::widget_api::dispatch_input<W: termite::widget_api::CustomWidget + ?core::marker::Sized>(&mut W, &termite::widget_api::WidgetInput, termite_render::geometry::Size) -> termite::widget_api::Dispatched
 pub fn termite::widget_api::render<W: termite::widget_api::CustomWidget + ?core::marker::Sized>(&W, termite_render::geometry::Rect, &mut termite::immediate::Buffer, &termite::widget_api::RenderContext<'_>)
 pub fn termite::widget_api::valid_type_name(&str) -> bool
+pub type termite::widget_api::Role = termite::accessibility::Role
 pub macro termite::assert_snapshot!
 #[non_exhaustive] pub enum termite::Backend
 pub termite::Backend::Crossterm
@@ -3888,37 +3835,6 @@ impl core::marker::Unpin for termite::ImageProtocol
 impl core::marker::UnsafeUnpin for termite::ImageProtocol
 impl core::panic::unwind_safe::RefUnwindSafe for termite::ImageProtocol
 impl core::panic::unwind_safe::UnwindSafe for termite::ImageProtocol
-#[non_exhaustive] pub enum termite::Input
-pub termite::Input::BackTab
-pub termite::Input::Enter
-pub termite::Input::Escape
-pub termite::Input::Interrupt
-pub termite::Input::Other
-pub termite::Input::Pointer
-pub termite::Input::Pointer::column: u16
-pub termite::Input::Pointer::row: u16
-pub termite::Input::Resize(termite_render::geometry::Size)
-pub termite::Input::Tab
-impl core::clone::Clone for termite::Input
-pub fn termite::Input::clone(&self) -> Self
-impl core::cmp::Eq for termite::Input
-impl core::cmp::PartialEq for termite::Input
-pub fn termite::Input::eq(&self, &Self) -> bool
-impl core::convert::From<termite::Input> for termite::InteractionInput
-pub fn termite::InteractionInput::from(termite::Input) -> Self
-impl core::fmt::Debug for termite::Input
-pub fn termite::Input::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for termite::Input
-impl core::marker::StructuralPartialEq for termite::Input
-impl core::marker::Forget for termite::Input
-impl core::marker::Freeze for termite::Input
-impl core::marker::Move for termite::Input
-impl core::marker::Send for termite::Input
-impl core::marker::Sync for termite::Input
-impl core::marker::Unpin for termite::Input
-impl core::marker::UnsafeUnpin for termite::Input
-impl core::panic::unwind_safe::RefUnwindSafe for termite::Input
-impl core::panic::unwind_safe::UnwindSafe for termite::Input
 #[non_exhaustive] pub enum termite::InteractionInput
 pub termite::InteractionInput::Compose
 pub termite::InteractionInput::Compose::caret: core::option::Option<usize>
@@ -3951,8 +3867,6 @@ pub fn termite::InteractionInput::clone(&self) -> Self
 impl core::cmp::Eq for termite::InteractionInput
 impl core::cmp::PartialEq for termite::InteractionInput
 pub fn termite::InteractionInput::eq(&self, &Self) -> bool
-impl core::convert::From<termite::Input> for termite::InteractionInput
-pub fn termite::InteractionInput::from(termite::Input) -> Self
 impl core::fmt::Debug for termite::InteractionInput
 pub fn termite::InteractionInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for termite::InteractionInput
@@ -8873,7 +8787,6 @@ pub fn termite::Node::cell_buffer(termite::Key, termite_render::buffer::CellBuff
 pub fn termite::Node::chart_presentation(termite::Key, termite::ChartPresentation) -> Self
 pub fn termite::Node::chart_with_markers(termite::Key, termite::Chart, alloc::vec::Vec<core::option::Option<termite::MarkerMode>>) -> Self
 pub fn termite::Node::chrome(termite::Key, termite::Chrome) -> Self
-pub fn termite::Node::class(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn termite::Node::column(termite::Key, alloc::vec::Vec<termite::Node>) -> Self
 pub fn termite::Node::custom(termite::Key, termite_render::geometry::Size, impl core::ops::function::FnOnce(&mut termite_render::buffer::CellBuffer)) -> core::result::Result<Self, termite::Error>
 pub fn termite::Node::disabled(self) -> Self
@@ -8889,14 +8802,12 @@ pub fn termite::Node::header(termite::Key, termite::HeaderOptions) -> Self
 pub fn termite::Node::header_with_action(termite::Key, termite::HeaderOptions, impl core::convert::Into<core::option::Option<termite::HeaderAction>>) -> Self
 pub fn termite::Node::heatmap(termite::Key, termite::Heatmap) -> Self
 pub fn termite::Node::histogram(termite::Key, termite::Histogram) -> Self
-pub fn termite::Node::identified(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn termite::Node::image(termite::Key, termite::ImageView) -> Self
 pub fn termite::Node::interactive_chart(termite::Key, termite::ChartPresentation, termite::ChartInteraction) -> Self
 pub fn termite::Node::label(termite::Key, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn termite::Node::layers(termite::Key, termite::Node, alloc::vec::Vec<termite::Layer>) -> Self
 pub fn termite::Node::line_gauge(termite::Key, termite_render::visual::LineGauge) -> Self
 pub fn termite::Node::loading_indicator(termite::Key) -> Self
-pub fn termite::Node::maximizable(self, bool) -> Self
 pub fn termite::Node::panes(termite::Key, termite::PaneMode, alloc::vec::Vec<termite::Pane>, core::option::Option<termite::Key>) -> Self
 pub fn termite::Node::pie_chart(termite::Key, termite::PieChart) -> Self
 pub fn termite::Node::progress_bar(termite::Key, termite::ProgressBar) -> Self
@@ -8907,7 +8818,6 @@ pub fn termite::Node::scroll(termite::Key, termite_render::geometry::Size, u16, 
 pub fn termite::Node::scroll_with_scrollbars(termite::Key, termite_render::geometry::Size, u16, u16, termite::Node, termite::Scrollbars) -> Self
 pub fn termite::Node::sparkline(termite::Key, termite_render::sparkline::Sparkline) -> Self
 pub fn termite::Node::structured_list(termite::Key, termite::StructuredList) -> Self
-pub fn termite::Node::styled(self, termite_render::style::Style) -> Self
 pub fn termite::Node::switcher_allowing_empty(termite::Key, alloc::vec::Vec<termite::Pane>, core::option::Option<termite::Key>) -> Self
 pub fn termite::Node::tabs_with_strip(termite::Key, alloc::vec::Vec<termite::Pane>, core::option::Option<termite::Key>, termite::TabStrip) -> Self
 pub fn termite::Node::widget(termite::Key, termite::Widget) -> Self
@@ -8935,15 +8845,10 @@ pub fn termite::Node::with_tooltip(self, impl core::convert::Into<termite_render
 impl termite::Node
 pub fn termite::Node::custom_drawing(termite::Key, impl core::convert::Into<alloc::string::String>, termite_render::geometry::Size, alloc::vec::Vec<termite::DrawingStep>, bool) -> Self
 pub fn termite::Node::custom_widget<W: termite::widget_api::CustomWidget + core::marker::Send + 'static>(termite::Key, &termite::widget_api::WidgetHandle<W>) -> Self
-pub fn termite::Node::with_accessibility(self, termite::widget_api::Accessibility) -> Self
 impl termite::Node
 pub fn termite::Node::deferred(self) -> Self
 pub fn termite::Node::staged(self, core::time::Duration) -> Self
 pub fn termite::Node::with_mount(self, termite::MountMode) -> Self
-impl termite::Node
-pub fn termite::Node::focusable(self, bool) -> Self
-pub fn termite::Node::with_activation(self, termite::ActionId) -> Self
-pub fn termite::Node::with_focusable(self, bool) -> Self
 impl termite::Node
 pub fn termite::Node::immediate(termite::Key, termite_render::geometry::Size, impl core::ops::function::Fn(&mut termite::immediate::Frame<'_>) + core::marker::Send + core::marker::Sync + 'static) -> Self
 impl termite::Node
@@ -8951,6 +8856,9 @@ pub fn termite::Node::item_grid(self, u16) -> Self
 pub fn termite::Node::with_item_grid(self, termite::ItemGrid) -> Self
 impl termite::Node
 pub fn termite::Node::split(termite::Key, termite::Split) -> Self
+impl termite::Node
+pub fn termite::Node::with_activation(self, termite::ActionId) -> Self
+pub fn termite::Node::with_focusable(self, bool) -> Self
 impl core::clone::Clone for termite::Node
 pub fn termite::Node::clone(&self) -> Self
 impl core::cmp::Eq for termite::Node
@@ -9902,13 +9810,9 @@ pub fn termite::Session::draw(&mut self) -> core::result::Result<termite::Render
 pub fn termite::Session::finish_host_worker(&mut self, termite::TaskId, termite::WorkResult) -> core::result::Result<bool, termite::Error>
 pub fn termite::Session::focused_key(&self) -> core::option::Option<termite::Key>
 pub fn termite::Session::headless(termite_render::geometry::Size, termite::Theme) -> core::result::Result<Self, termite::Error>
-pub fn termite::Session::headless_with_input(termite_render::geometry::Size, termite::Theme, termite::InputModes) -> core::result::Result<Self, termite::Error>
 pub fn termite::Session::hyperlinks(&self) -> core::result::Result<bool, termite::Error>
-pub fn termite::Session::inject(&mut self, termite::Input) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::live(termite::Theme) -> core::result::Result<Self, termite::Error>
-pub fn termite::Session::live_with_input(termite::Theme, termite::InputModes) -> core::result::Result<Self, termite::Error>
 pub fn termite::Session::pointer_shape(&mut self) -> core::result::Result<core::option::Option<&'static str>, termite::Error>
-pub fn termite::Session::poll(&mut self, core::time::Duration) -> core::result::Result<termite::Event, termite::Error>
 pub fn termite::Session::poll_runtime(&mut self) -> core::result::Result<core::option::Option<termite::RuntimeEvent>, termite::Error>
 pub fn termite::Session::poll_runtime_with_timer_tick(&mut self) -> core::result::Result<core::option::Option<(termite::RuntimeEvent, core::option::Option<termite::TimerTick>)>, termite::Error>
 pub fn termite::Session::poll_worker_state(&mut self) -> core::result::Result<core::option::Option<termite::WorkerStatusEvent>, termite::Error>
@@ -9918,10 +9822,7 @@ pub fn termite::Session::query_one(&self, &str, core::option::Option<termite::Ke
 pub fn termite::Session::query_one_optional(&self, &str, core::option::Option<termite::Key>, core::option::Option<termite::ComponentKind>) -> core::result::Result<core::option::Option<termite::MountedComponent>, termite::Error>
 pub fn termite::Session::register_host_worker(&mut self, termite::Key, termite::WorkerOptions, termite::WorkerLaunch) -> core::result::Result<termite::TaskId, termite::Error>
 pub fn termite::Session::schedule_timer(&mut self, termite::Key, core::time::Duration, core::option::Option<core::time::Duration>, termite::ActionId) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::schedule_timer_named(&mut self, termite::Key, termite::TimerOptions, termite::TimerMissedTicks, termite::ActionId, core::option::Option<alloc::string::String>) -> core::result::Result<termite::TaskId, termite::Error>
 pub fn termite::Session::schedule_timer_with(&mut self, termite::Key, termite::TimerOptions, termite::ActionId) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::schedule_timer_with_options(&mut self, termite::Key, termite::TimerOptions, termite::ActionId) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::schedule_timer_with_policy(&mut self, termite::Key, termite::TimerOptions, termite::TimerMissedTicks, termite::ActionId) -> core::result::Result<termite::TaskId, termite::Error>
 pub fn termite::Session::screen_titles(&self) -> core::result::Result<&termite::ScreenTitles, termite::Error>
 pub fn termite::Session::set_color_token(&mut self, impl core::convert::Into<alloc::string::String>, termite_render::style::Color) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::set_fallback_color_token(&mut self, impl core::convert::Into<alloc::string::String>, termite_render::style::Color) -> core::result::Result<(), termite::Error>
@@ -9935,9 +9836,6 @@ pub fn termite::Session::set_theme(&mut self, termite::Theme) -> core::result::R
 pub fn termite::Session::set_title(&mut self, impl core::convert::Into<alloc::string::String>) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::spawn_worker(&mut self, termite::Key, core::option::Option<u64>, impl core::ops::function::FnOnce(termite::Cancellation) -> core::result::Result<u64, alloc::string::String> + core::marker::Send + 'static) -> core::result::Result<termite::TaskId, termite::Error>
 pub fn termite::Session::spawn_worker_with(&mut self, termite::Key, termite::WorkerOptions, impl core::ops::function::FnOnce(termite::WorkerContext) -> core::result::Result<u64, alloc::string::String> + core::marker::Send + 'static) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::spawn_worker_with_context(&mut self, termite::Key, termite::WorkerOptions, impl core::ops::function::FnOnce(termite::WorkerContext) -> core::result::Result<u64, alloc::string::String> + core::marker::Send + 'static) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::spawn_worker_with_notifications(&mut self, termite::Key, termite::WorkerOptions, bool, impl core::ops::function::FnOnce(termite::WorkerContext) -> core::result::Result<u64, alloc::string::String> + core::marker::Send + 'static) -> core::result::Result<termite::TaskId, termite::Error>
-pub fn termite::Session::spawn_worker_with_options(&mut self, termite::Key, termite::WorkerOptions, impl core::ops::function::FnOnce(termite::Cancellation) -> core::result::Result<u64, alloc::string::String> + core::marker::Send + 'static) -> core::result::Result<termite::TaskId, termite::Error>
 pub fn termite::Session::start_host_worker(&mut self, termite::TaskId) -> core::result::Result<bool, termite::Error>
 pub fn termite::Session::submit(&mut self, termite::Node) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::submit_with_lifecycle(&mut self, termite::Node) -> core::result::Result<alloc::vec::Vec<termite::Lifecycle>, termite::Error>
@@ -9959,13 +9857,11 @@ pub fn termite::Session::cancel_message(&mut self, u64) -> core::result::Result<
 impl termite::Session
 pub fn termite::Session::anchor_scroll(&mut self, termite::Key, bool) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::reveal_component(&mut self, termite::Key) -> core::result::Result<bool, termite::Error>
-pub fn termite::Session::reveal_component_forced(&mut self, termite::Key) -> core::result::Result<bool, termite::Error>
 pub fn termite::Session::reveal_component_with(&mut self, termite::Key, termite::RevealAlignment, termite::ScrollOptions) -> core::result::Result<bool, termite::Error>
 pub fn termite::Session::scroll_anchor(&mut self, termite::Key) -> core::result::Result<core::option::Option<termite::ScrollAnchor>, termite::Error>
 pub fn termite::Session::scroll_by(&mut self, termite::Key, core::option::Option<i32>, core::option::Option<i32>, termite::ScrollOptions) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::scroll_state(&mut self, termite::Key) -> core::result::Result<termite::ScrollState, termite::Error>
 pub fn termite::Session::scroll_to(&mut self, termite::Key, u16, u16) -> core::result::Result<(), termite::Error>
-pub fn termite::Session::scroll_to_forced(&mut self, termite::Key, u16, u16) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::scroll_to_with(&mut self, termite::Key, core::option::Option<u16>, core::option::Option<u16>, termite::ScrollOptions) -> core::result::Result<(), termite::Error>
 impl termite::Session
 pub fn termite::Session::append_attributed_log_entries(&mut self, termite::Key, impl core::iter::traits::collect::IntoIterator<Item = alloc::vec::Vec<termite_render::rich_text::AttributedTextSpan>>, impl core::convert::Into<termite::LogScroll>) -> core::result::Result<(), termite::Error>
@@ -10004,8 +9900,6 @@ pub fn termite::Session::widget(&self, termite::Key) -> core::option::Option<&te
 pub fn termite::Session::widget_value(&self, termite::Key) -> core::result::Result<&termite::Editor, termite::Error>
 pub fn termite::Session::write_log(&mut self, termite::Key, &str, bool, core::option::Option<core::num::nonzero::NonZeroU16>) -> core::result::Result<(), termite::Error>
 pub fn termite::Session::write_log_with(&mut self, termite::Key, &str, termite::WriteLogOptions) -> core::result::Result<(), termite::Error>
-pub fn termite::Session::write_log_with_options(&mut self, termite::Key, &str, bool, termite::LogWidth, impl core::convert::Into<termite::LogScroll>) -> core::result::Result<(), termite::Error>
-pub fn termite::Session::write_log_with_scroll(&mut self, termite::Key, &str, bool, core::option::Option<core::num::nonzero::NonZeroU16>, core::option::Option<bool>) -> core::result::Result<(), termite::Error>
 impl termite::Session
 pub fn termite::Session::append_chart_points(&mut self, termite::Key, impl core::convert::Into<termite::ChartDatasetSelector>, &[(f64, f64)]) -> core::result::Result<termite::SeriesAppend, termite::Error>
 pub fn termite::Session::append_sparkline_samples(&mut self, termite::Key, &[termite_render::sparkline::SparklineSample], core::option::Option<usize>) -> core::result::Result<termite::SeriesAppend, termite::Error>
@@ -11745,6 +11639,5 @@ pub fn termite::kitty_sequence(u32, u32, u32, &[u8], u16, u16) -> alloc::vec::Ve
 pub fn termite::sixel_sequence(u32, u32, &[u8]) -> alloc::vec::Vec<u8>
 pub const fn termite::syntax_highlighting_available() -> bool
 pub type termite::ActionId = u64
-pub type termite::Frame = termite::RenderedFrame
 pub type termite::Key = u64
 pub type termite::RawWaitHandle = std::os::fd::raw::RawFd

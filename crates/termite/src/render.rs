@@ -258,15 +258,6 @@ fn copy_attributes(
     }
 }
 
-/// The old name of [`RenderedFrame`].
-///
-/// Renamed in 0.6 so it no longer shares a name with
-/// [`immediate::Frame`](crate::immediate::Frame), the drawing surface
-/// [`ImmediateTerminal::draw`](crate::immediate::ImmediateTerminal::draw)
-/// passes to its closure. Removal is planned for 0.7.
-#[deprecated(since = "0.6.0", note = "renamed to `RenderedFrame`")]
-pub type Frame = RenderedFrame;
-
 impl RenderedFrame {
     fn paint_shadow(&mut self, bounds: Rect, clip: Rect, shadow: Shadow<'_>, opacity: u8) {
         let color = shadow.color.with_opacity(opacity);

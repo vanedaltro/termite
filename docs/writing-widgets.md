@@ -66,7 +66,7 @@ impl CustomWidget for Counter {
 | `handle_event` | no | React to a `WidgetInput`: a key press or repeat, a pointer report relative to the widget, a paste or a focus change. Return `Consumed` to repaint, `Ignored` to let the input continue. `EventContext::emit` sends messages to the application. |
 | `parts` | no | The part names `render` resolves, for documentation and tools. |
 | `classes` | no | State classes such as `-active`, matched by selectors in a retained view. |
-| `accessibility` | no | Metadata (`Role`, label and value). Termite reports it and maps it into the [accessibility tree](dashboard-protocol.md#accessibility-tree), which the terminal screen-reader mode and the browser mirror read ([accessibility guide](accessibility.md)). |
+| `accessibility` | no | Metadata (the single `termite::accessibility::Role`, label and value; the default role is `Role::Group`). Termite reports it and maps it into the [accessibility tree](dashboard-protocol.md#accessibility-tree), which the terminal screen-reader mode and the browser mirror read ([accessibility guide](accessibility.md)). |
 
 `RenderContext` gives `render` the theme, whether the widget has focus or the
 pointer, and `part(name)`, the style patch declared for a part.
@@ -264,7 +264,9 @@ their usual meaning (Escape is still reported).
 
 `termite::widget_api` follows semantic versioning more strictly than the
 rest of the crate, and `widget_api::CONTRACT_VERSION` names its revision
-(2 since 0.6.0, when the input types became `#[non_exhaustive]`). Breaking changes need a new contract version and a new major (before
+(3 since 0.7.0, when `Accessibility::role` became the single
+`termite::accessibility::Role`; 2 since 0.6.0, when the input types became
+`#[non_exhaustive]`). Breaking changes need a new contract version and a new major (before
 1.0, minor) release:
 
 - removing or renaming an item, or changing a signature;
@@ -274,7 +276,7 @@ rest of the crate, and `widget_api::CONTRACT_VERSION` names its revision
 - changing how type and part selectors resolve.
 
 These are not breaking: new defaulted methods, new variants of the
-`#[non_exhaustive]` enums (`WidgetInput`, `Role`, `KeySymbol`,
+`#[non_exhaustive]` enums (`WidgetInput`, `accessibility::Role`, `KeySymbol`,
 `PointerKind`, `PointerButton`, `InteractionInput`), new fields of the
 `#[non_exhaustive]` structs (`Measure`, `Accessibility`, `Modifiers`,
 `InputModes`, `CellStyle`), and new helpers. Match the enums with a

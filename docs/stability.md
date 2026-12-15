@@ -130,7 +130,7 @@ These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
 - **Grammar registration is stable.** The `syntax` feature takes a grammar
   as a `SyntaxLanguageFn`, the `tree-sitter-language` 0.1 shim, so the
   Tree-sitter version is not part of the API. `SyntaxLanguage`
-  (`tree_sitter::Language`) is deprecated and leaves in 0.7.
+  (`tree_sitter::Language`) was removed in 0.7.
 - **Public dependencies.** These crates appear in public signatures, so a
   major release of one of them needs a Termite major release: `serde` 1 and
   `serde_json` 1; `tokio` 1 (feature `tokio`); `futures-core` 0.3 (feature
@@ -153,8 +153,8 @@ These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
   be added in a 1.x minor without breaking this one.
 - **One event model.** `InteractionInput`, `Session::poll_interaction` and
   `SessionEvent` (`Session::next_event`) are the event model. The basic
-  `Input`, `Session::inject` and `Session::poll` are deprecated and leave in
-  0.7; `Event` stays as the outcome of a routed input
+  `Input`, `Session::inject` and `Session::poll` were removed in 0.7;
+  `Event` stays as the outcome of a routed input
   (`RoutedInput::outcome`). The C `termite_inject` and `termite_poll` keep
   working for the life of ABI 1.
 - **Errors.** `Error` and `DocumentError` print a short context message and

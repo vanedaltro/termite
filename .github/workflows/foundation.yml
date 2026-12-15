@@ -55,6 +55,7 @@ jobs:
       - name: Drive the search in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_site_search.cjs "$RUNNER_TEMP/site"
 
@@ -82,6 +83,7 @@ jobs:
       - name: Drive the playground in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           python3 site/build.py --wasm target/wasm32-unknown-unknown/wasm/termite_web.wasm --out "$RUNNER_TEMP/live"
           python3 site/build.py --out "$RUNNER_TEMP/plain"
@@ -329,7 +331,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install tmux and GNU Screen
-        run: sudo apt-get update && sudo apt-get install -y tmux screen
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y tmux screen
       - name: Build the examples
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
@@ -344,6 +346,7 @@ jobs:
       - name: Drive the examples in xterm.js in Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 @xterm/xterm@5.5.0 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_xterm_js.cjs target/debug/examples \
               --screenshots "$RUNNER_TEMP/xterm-js"
@@ -401,7 +404,7 @@ jobs:
           cache: false
       - name: Install Lua on Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
       - name: Install Lua on macOS
         if: runner.os == 'macOS'
         run: |
@@ -521,6 +524,7 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: |
           npm install --prefix "$RUNNER_TEMP/termite-browser" playwright@1.58.2 --no-audit --no-fund
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           "$RUNNER_TEMP/termite-browser/node_modules/.bin/playwright" install --with-deps chromium
           cargo build --locked -p termite-tui --features browser,syntax --examples
           NODE_PATH="$RUNNER_TEMP/termite-browser/node_modules" node tests/verify_browser.cjs target/debug/examples/browser target/debug/examples/dashboard_replay
@@ -552,7 +556,7 @@ jobs:
       - name: Install Lua 5.4
         if: matrix.lua == '5.4'
         run: |
-          sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y lua5.4 liblua5.4-dev pkg-config
           echo "LUA=lua5.4" >> "$GITHUB_ENV"
           echo "LUA_PKG_CONFIG=lua5.4" >> "$GITHUB_ENV"
       - name: Build Lua 5.5 from source

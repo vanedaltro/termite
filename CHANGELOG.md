@@ -31,6 +31,73 @@ operations, so clients built against an older 1.x ABI keep working.
   `parent` of 0, or one that is not an integer, raises a Lua error string;
   the 0.6 one-time `warn` notice is gone. `examples/lua`, the README and
   the Lua tests use the new indexing (API-25).
+- **Breaking (Rust):** one accessibility role (API-14). A custom widget's
+  `widget_api::Accessibility::role` is now the single
+  `termite::accessibility::Role`, so a widget can report any WAI-ARIA role,
+  and `widget_api::CONTRACT_VERSION` is 3. The widget role enum is gone:
+  `Generic` is `Role::Group` (the default) and `Chart` is `Role::Figure`;
+  the other eight keep their names. The scene protocol is unchanged: a
+  `custom` node's `accessibility.role` still takes `generic`, `button`,
+  `slider`, `progress_bar`, `meter`, `chart`, `list`, `table`, `image` or
+  `text`, and the accessibility tree reports the same roles and role
+  descriptions as before. Migration: import `termite::accessibility::Role`
+  and replace `Role::Generic` with `Role::Group` and `Role::Chart` with
+  `Role::Figure`.
+- **Breaking (Rust):** `ImmediateTerminal::next_event` is the asynchronous
+  read that was `next_event_async` in 0.6, matching `Session::next_event`
+  (API-13, D-1). The blocking read with a timeout is `poll_event`, its name
+  since 0.6. Migration: `next_event(timeout)` becomes `poll_event(timeout)`
+  and `next_event_async().await` becomes `next_event().await`.
+
+### Deprecated
+
+- Rust: `widget_api::Role`, now an alias of `termite::accessibility::Role`,
+  and `ImmediateTerminal::next_event_async`, the old name of `next_event`.
+  Both may be removed in 1.0.0-rc.1.
+
+### Removed
+
+- Rust: every API deprecated in 0.6 (task 2.14). Each line names the
+  replacement.
+  - The basic event model: `Input`, `Session::inject` and `Session::poll`.
+    Use `InteractionInput` with `Session::inject_interaction`, and
+    `Session::poll_interaction` (its `outcome` is the old `Event`) or
+    `Session::next_event`. The C `termite_inject` and `termite_poll` and
+    the scene protocol's `input` and `poll` requests keep the basic model
+    for the life of ABI 1.
+  - `Session::headless_with_input` and `Session::live_with_input`: use
+    `Session::open` with `SessionOptions::headless(size).with_input(modes)`
+    or `SessionOptions::new().with_input(modes)`.
+  - `Session::schedule_timer_with_options`, `schedule_timer_with_policy`
+    and `schedule_timer_named`: use `schedule_timer_with` with
+    `TimerOptions::with_missed_ticks` and `TimerOptions::with_name`.
+  - `Session::spawn_worker_with_options`, `spawn_worker_with_context` and
+    `spawn_worker_with_notifications`: use `spawn_worker_with` with
+    `WorkerOptions::with_notify`.
+  - `Session::write_log_with_scroll` and `write_log_with_options`: use
+    `write_log_with` and `WriteLogOptions`.
+  - `Session::scroll_to_forced` and `reveal_component_forced`: use
+    `scroll_to_with` and `reveal_component_with` with
+    `ScrollOptions::default().forced()`.
+  - `Node::styled`, `identified`, `class`, `maximizable` and `focusable`:
+    use `with_style`, `with_id`, `with_class`, `with_maximizable` and
+    `with_focusable`.
+  - `Node::with_accessibility` on custom nodes: use
+    `Node::with_accessible(Accessible::from(accessibility))`.
+  - The lowercase `accessibility::Role` constants (`Alertdialog`,
+    `Contentinfo`, `Radiogroup`, `Combobox`, `Listbox`, `Option`,
+    `Listitem`, `Treeitem`, `Columnheader`, `Rowheader`, `Gridcell`,
+    `Tablist`, `Tabpanel`, `Textbox`, `Searchbox`, `Progressbar`, `Img` and
+    `Menuitem`): use the CamelCase variants, such as `Role::AlertDialog`,
+    `Role::ListOption` and `Role::Image`.
+  - `termite::Frame`: use `RenderedFrame`.
+  - The root `termite::Direction` re-export: use `TextDirection`.
+  - `SyntaxLanguage` and `Session::register_syntax_language`: use
+    `Session::register_syntax_grammar` with the grammar's
+    `SyntaxLanguageFn` (its `LANGUAGE` constant).
+  - `ImmediateTerminal::next_event(timeout)`: use `poll_event(timeout)`.
+- The `legacy` wire value of `radio_mode` and `value_policy`, deprecated in
+  0.6. Use `commit_on_move` and `sticky`.
 - The scene protocol rejects every request key it does not define (API-05,
   D-12). Operations that take no fields (such as `{"op":"draw","extra":1}`
   or `theme_names`), the kinds of the legacy `input` operation that take no
@@ -41,11 +108,6 @@ operations, so clients built against an older 1.x ABI keep working.
   stays valid in `devtools_events` filters. The shared fixture
   `tests/fixtures/unknown-fields.ndjson` replays the rejected requests
   through every language.
-
-### Removed
-
-- The `legacy` wire value of `radio_mode` and `value_policy`, deprecated in
-  0.6. Use `commit_on_move` and `sticky`.
 - **Breaking (C++):** the `termite::Session(bool, uint16_t, uint16_t)`
   constructor, deprecated in 0.6: use `Session::live()` or
   `Session::headless(columns, rows)` (API-25).

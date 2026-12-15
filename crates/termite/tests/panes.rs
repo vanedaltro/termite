@@ -1,12 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
-    BindingScope, Chrome, EditMode, Editor, Input, InteractionInput, KeyBinding, KeyPhase,
-    KeySymbol, Modifiers, Node, Pane, PaneMode, Session, Shortcut, Size, Theme, Widget,
-    WidgetOutcome,
+    BindingScope, Chrome, EditMode, Editor, InteractionInput, KeyBinding, KeyPhase, KeySymbol,
+    Modifiers, Node, Pane, PaneMode, Session, Shortcut, Size, Theme, Widget, WidgetOutcome,
 };
 
 fn press(session: &mut Session, key: KeySymbol) {
@@ -128,7 +124,9 @@ fn header_and_footer_follow_title_and_focused_binding() {
     assert!(actual(&mut session, 0).starts_with("New title"));
     assert!(actual(&mut session, 1).starts_with("Empty"));
     assert!(actual(&mut session, 4).starts_with("k Forward"));
-    session.inject(Input::Tab).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+        .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();
     assert!(actual(&mut session, 4).starts_with("k Return"));
 }

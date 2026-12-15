@@ -1,14 +1,13 @@
 //! The `tokio` feature: `AsyncSession`, spawned tasks that post back to the
 //! UI loop, and the `Stream` of session events.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
 #![cfg(feature = "tokio")]
 
 use std::{collections::HashMap, future::poll_fn, pin::Pin, time::Duration};
 
 use futures_core::Stream;
-use termite::{AsyncSession, Input, Node, Session, SessionEvent, Size, Theme};
+use termite::{AsyncSession, Node, Session, SessionEvent, Size, Theme};
+use termite::{InteractionInput, KeySymbol};
 
 fn session() -> AsyncSession {
     let mut session = Session::headless(Size::new(20, 4), Theme::default()).unwrap();
@@ -70,7 +69,9 @@ async fn a_current_thread_runtime_interleaves_tasks_with_the_ui_loop() {
         tokio::time::sleep(Duration::from_millis(20)).await;
         waker.wake();
     });
-    session.inject(Input::Tab).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+        .unwrap();
     assert!(matches!(
         session.next_event().await.unwrap(),
         SessionEvent::Input(_)

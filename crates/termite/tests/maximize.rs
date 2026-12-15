@@ -1,11 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
-    Chrome, Error, Event, Input, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect,
-    ScreenKind, Session, Size, Theme, ViewError,
+    Chrome, Error, Event, InteractionInput, KeyPhase, KeySymbol, Modifiers, Node, Rect, ScreenKind,
+    Session, Size, Theme, ViewError,
 };
 
 fn screen() -> Node {
@@ -16,11 +13,11 @@ fn screen() -> Node {
                 10,
                 vec![Node::button(11, "Edit", 1), Node::button(12, "Peer", 2)],
             )
-            .maximizable(true),
-            Node::button(13, "Outside", 3).identified("outside"),
+            .with_maximizable(true),
+            Node::button(13, "Outside", 3).with_id("outside"),
             Node::label(14, "Label"),
             Node::scroll(16, Size::new(8, 4), 0, 0, Node::button(17, "Inner", 4)),
-            Node::button(18, "Locked", 5).maximizable(false),
+            Node::button(18, "Locked", 5).with_maximizable(false),
             Node::chrome(15, Chrome::Footer),
         ],
     )
@@ -177,11 +174,15 @@ fn only_an_escape_press_or_repeat_restores_the_layout() {
 
     // The legacy Escape input restores instead of quitting while maximized.
     session.maximize(11).unwrap();
-    session.inject(Input::Escape).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Escape))
+        .unwrap();
     let routed = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
     assert!(matches!(routed.outcome, Event::Updated));
     assert_eq!(session.maximized().unwrap(), None);
-    session.inject(Input::Escape).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Escape))
+        .unwrap();
     let routed = session.poll_interaction(Duration::ZERO).unwrap().unwrap();
     assert!(matches!(routed.outcome, Event::Quit));
 }

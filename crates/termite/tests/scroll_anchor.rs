@@ -1,6 +1,4 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
+use termite::InteractionInput;
 use termite::{Error, Node, ScreenKind, ScrollAnchor, Session, Size, Theme, ViewError, document};
 
 fn feed(rows: u16) -> Node {
@@ -99,14 +97,26 @@ fn native_anchor_follows_growth_until_released_and_resumes_at_the_end() {
 
     // Resizing the viewport keeps a following region at its new end.
     session
-        .inject(termite::Input::Resize(Size::new(8, 6)))
+        .inject_interaction(InteractionInput::Resize {
+            columns: 8,
+            rows: 6,
+        })
         .unwrap();
-    session.poll(std::time::Duration::ZERO).unwrap();
+    session
+        .poll_interaction(std::time::Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 7);
     session
-        .inject(termite::Input::Resize(Size::new(8, 3)))
+        .inject_interaction(InteractionInput::Resize {
+            columns: 8,
+            rows: 3,
+        })
         .unwrap();
-    session.poll(std::time::Duration::ZERO).unwrap();
+    session
+        .poll_interaction(std::time::Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     assert_eq!(session.scroll_state(1).unwrap().y, 10);
 }
 
@@ -123,7 +133,7 @@ fn anchors_follow_locked_axes_and_belong_to_their_screen() {
                 .map(|row| Node::label(10 + row, format!("L{row}")))
                 .collect(),
         )
-        .identified("feed")
+        .with_id("feed")
     };
     session.submit(column(5)).unwrap();
     assert_eq!(session.scroll_state(1).unwrap().max_y, 2);
@@ -163,7 +173,7 @@ fn anchors_on_screens_sharing_a_key_stay_separate() {
                 .map(|row| Node::label(10 + row, format!("L{row}")))
                 .collect(),
         )
-        .identified("feed")
+        .with_id("feed")
     };
     session.submit(column(5)).unwrap();
     session.anchor_scroll(1, true).unwrap();
@@ -248,7 +258,7 @@ fn stylesheet_feed(rows: u64, width: usize) -> Node {
             .map(|row| Node::label(10 + row, format!("{row:0width$}")))
             .collect(),
     )
-    .identified("feed")
+    .with_id("feed")
 }
 
 /// A timed sample that reaches the end keeps following when content grows
@@ -316,4 +326,9 @@ fn timed_horizontal_scroll_keeps_following() {
         (state.x, state.y, state.max_y),
         (10, start.max_y + 3, start.max_y + 3)
     );
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

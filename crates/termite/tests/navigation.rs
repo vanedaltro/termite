@@ -1,11 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
     Chrome, CommandEntry, Error, Event, FocusEvent, FooterGroup, FooterOptions, FooterPalette,
-    FooterPresentation, HeaderAction, HeaderOptions, Input, InteractionInput, KeyPhase, KeySymbol,
+    FooterPresentation, HeaderAction, HeaderOptions, InteractionInput, KeyPhase, KeySymbol,
     Modifiers, NavigationEvent, Node, Overlay, OverlayKind, PointerKind, Rect, ScreenKind,
     ScreenTitles, Session, Shortcut, Size, Style, Theme, ViewError,
 };
@@ -192,7 +189,9 @@ fn modal_is_drawn_over_workspace_and_contains_focus_and_targets() {
     assert_eq!(frame.hit_test(1, 0), None);
 
     assert_eq!(session.focused_key(), Some(4));
-    session.inject(Input::Tab).unwrap();
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Tab))
+        .unwrap();
     session.poll_interaction(Duration::ZERO).unwrap();
     assert_eq!(session.focused_key(), Some(6));
     let pointer = |column, row| InteractionInput::Pointer {

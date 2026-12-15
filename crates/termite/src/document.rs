@@ -1,8 +1,5 @@
 //! Versioned dashboard documents used by the foreign bindings.
 
-// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{collections::BTreeMap, fmt::Write, io, num::NonZeroU16, time::Duration};
 
 use serde::Deserialize;
@@ -28,10 +25,10 @@ use crate::{
 };
 use crate::{
     BindingScope, Color, ColorDepth, CommandEntry, Cursor, DiagnosticLevel, Dock, DrawText, Edge,
-    Error, Event, Geometry, Grid, GridItem, Input, InputModes, InteractionInput, Invalidation, Key,
-    KeyBinding, Layer, Lifecycle, MountedComponent, Node, Overlay, OverlayKind, Property, Rect,
-    RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style, Theme,
-    ThemeAppearance, ThemePalette, Track, Update, WorkResult,
+    Error, Event, Geometry, Grid, GridItem, InputModes, InteractionInput, Invalidation, Key,
+    KeyBinding, Layer, LegacyInput, Lifecycle, MountedComponent, Node, Overlay, OverlayKind,
+    Property, Rect, RoutedInput, RuntimeEvent, ScreenKind, Session, SessionOptions, Size, Style,
+    Theme, ThemeAppearance, ThemePalette, Track, Update, WorkResult,
 };
 
 /// A malformed dashboard document or a failed runtime operation.
@@ -2631,11 +2628,11 @@ struct SceneFocusOptions {
 impl SceneFocusable {
     fn apply(self, node: Node) -> Node {
         match self {
-            Self::Flag(enabled) => node.focusable(enabled),
+            Self::Flag(enabled) => node.with_focusable(enabled),
             Self::Options(SceneFocusOptions { action, disabled }) => {
                 let node = match action {
                     Some(action) => node.with_activation(action),
-                    None => node.focusable(true),
+                    None => node.with_focusable(true),
                 };
                 if disabled { node.disabled() } else { node }
             }
@@ -3430,19 +3427,19 @@ impl SceneNode {
             node = node.with_item_grid(grid.build());
         }
         if let Some(id) = id {
-            node = node.identified(id);
+            node = node.with_id(id);
         }
         for class in classes {
-            node = node.class(class);
+            node = node.with_class(class);
         }
         if let Some(style) = style {
-            node = node.styled(style.build()?);
+            node = node.with_style(style.build()?);
         }
         if let Some(help) = help {
             node = node.with_help(help);
         }
         if let Some(allowed) = maximizable {
-            node = node.maximizable(allowed);
+            node = node.with_maximizable(allowed);
         }
         if let Some(title) = border_title {
             node = node.with_attributed_border_title(title.build()?);
@@ -3896,7 +3893,7 @@ impl SceneLayout {
                     .collect::<Result<_, _>>()?,
                 can_focus,
             )
-            .with_accessibility(accessibility.unwrap_or_default()),
+            .with_custom_accessibility(accessibility.unwrap_or_default()),
             Self::Table {
                 columns,
                 rows,
@@ -5087,11 +5084,11 @@ impl Request {
                 json!({ "changed": changed })
             }
             Self::Input { input } => {
-                session.inject(input.into())?;
+                session.inject_legacy(input.into())?;
                 json!(null)
             }
             Self::Poll { timeout_ms } => {
-                event(session.poll(Duration::from_millis(u64::from(timeout_ms)))?)
+                event(session.poll_legacy(Duration::from_millis(u64::from(timeout_ms)))?)
             }
             Self::InputModes {} => json!(session.input_modes()?),
             Self::ConfigureInputModes { modes } => json!(session.configure_input_modes(modes)?),
@@ -6080,7 +6077,7 @@ fn snapshot_hex(bytes: &[u8]) -> String {
     snapshot
 }
 
-impl From<SceneInput> for Input {
+impl From<SceneInput> for LegacyInput {
     fn from(value: SceneInput) -> Self {
         match value {
             SceneInput::Tab {} => Self::Tab,

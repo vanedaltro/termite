@@ -603,11 +603,12 @@ impl Deriver<'_> {
             }
             Kind::Custom(custom) => {
                 let accessibility = self.session.custom_accessibility(key).unwrap_or_default();
-                let mut mapped = Mapped::new(node, custom_role(accessibility.role));
-                // A chart says what it is; a generic widget names its type.
+                let mut mapped = Mapped::new(node, accessibility.role);
+                // A chart (the scene role `chart`, a figure) says what it is;
+                // a generic widget (a group) names its type.
                 mapped.node.role_description = match accessibility.role {
-                    crate::widget_api::Role::Chart => Some("chart".to_owned()),
-                    crate::widget_api::Role::Generic => Some(custom.type_name.clone()),
+                    Role::Figure => Some("chart".to_owned()),
+                    Role::Group => Some(custom.type_name.clone()),
                     _ => None,
                 };
                 mapped.name = accessibility.label;
@@ -1038,22 +1039,6 @@ impl Deriver<'_> {
                 Synthetic::leaf(option)
             })
             .collect()
-    }
-}
-
-pub(crate) fn custom_role(role: crate::widget_api::Role) -> Role {
-    use crate::widget_api::Role as Widget;
-    match role {
-        Widget::Generic => Role::Group,
-        Widget::Button => Role::Button,
-        Widget::Slider => Role::Slider,
-        Widget::ProgressBar => Role::ProgressBar,
-        Widget::Meter => Role::Meter,
-        Widget::Chart => Role::Figure,
-        Widget::List => Role::List,
-        Widget::Table => Role::Table,
-        Widget::Image => Role::Image,
-        Widget::Text => Role::Text,
     }
 }
 

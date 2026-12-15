@@ -1,11 +1,8 @@
 //! Transport-independent input for interactive workspaces.
 
-// The basic `Input` model is deprecated since 0.6 and still served here until 0.7 removes it.
-#![allow(deprecated)]
-
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Input, Key, Size};
+use crate::{Event, Key, LegacyInput, Size};
 
 /// Optional terminal reporting modes. Enabling one requests reports from the emulator.
 ///
@@ -431,50 +428,48 @@ impl InteractionInput {
         }
     }
 
-    #[allow(deprecated)]
-    pub(crate) fn legacy(&self) -> Input {
+    pub(crate) fn legacy(&self) -> LegacyInput {
         match self {
-            Self::Resize { columns, rows } => Input::Resize(Size::new(*columns, *rows)),
+            Self::Resize { columns, rows } => LegacyInput::Resize(Size::new(*columns, *rows)),
             Self::Key {
                 key,
                 phase: KeyPhase::Press,
                 modifiers,
             } => match key {
-                KeySymbol::Tab if modifiers.shift => Input::BackTab,
-                KeySymbol::Tab => Input::Tab,
-                KeySymbol::Enter => Input::Enter,
-                KeySymbol::Escape => Input::Escape,
-                KeySymbol::Character('c') if modifiers.control => Input::Interrupt,
-                _ => Input::Other,
+                KeySymbol::Tab if modifiers.shift => LegacyInput::BackTab,
+                KeySymbol::Tab => LegacyInput::Tab,
+                KeySymbol::Enter => LegacyInput::Enter,
+                KeySymbol::Escape => LegacyInput::Escape,
+                KeySymbol::Character('c') if modifiers.control => LegacyInput::Interrupt,
+                _ => LegacyInput::Other,
             },
-            _ => Input::Other,
+            _ => LegacyInput::Other,
         }
     }
 }
 
-#[allow(deprecated)]
-impl From<Input> for InteractionInput {
-    fn from(value: Input) -> Self {
+impl InteractionInput {
+    pub(crate) fn from_legacy(value: LegacyInput) -> Self {
         let mut modifiers = Modifiers::default();
         let key = match value {
-            Input::Tab => KeySymbol::Tab,
-            Input::BackTab => {
+            LegacyInput::Tab => KeySymbol::Tab,
+            LegacyInput::BackTab => {
                 modifiers.shift = true;
                 KeySymbol::Tab
             }
-            Input::Enter => KeySymbol::Enter,
-            Input::Escape => KeySymbol::Escape,
-            Input::Interrupt => {
+            LegacyInput::Enter => KeySymbol::Enter,
+            LegacyInput::Escape => KeySymbol::Escape,
+            LegacyInput::Interrupt => {
                 modifiers.control = true;
                 KeySymbol::Character('c')
             }
-            Input::Resize(size) => {
+            LegacyInput::Resize(size) => {
                 return Self::Resize {
                     columns: size.columns,
                     rows: size.rows,
                 };
             }
-            Input::Pointer { column, row } => {
+            LegacyInput::Pointer { column, row } => {
                 return Self::Pointer {
                     column,
                     row,
@@ -482,7 +477,7 @@ impl From<Input> for InteractionInput {
                     modifiers,
                 };
             }
-            Input::Other => return Self::Other,
+            LegacyInput::Other => return Self::Other,
         };
         Self::Key {
             key,

@@ -1,9 +1,6 @@
 //! The opt-in live inspector: event capture, tree and computed style data,
 //! terminal overlay and inspect mode, frame timings and the local server.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{sync::Mutex, time::Duration};
 
 use termite::{
@@ -29,10 +26,10 @@ fn scene() -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Title").identified("title").class("hero"),
+            Node::label(2, "Title").with_id("title").with_class("hero"),
             Node::button(3, "Save", 7)
-                .identified("save")
-                .class("primary"),
+                .with_id("save")
+                .with_class("primary"),
             Node::button(4, "Quit", 8),
         ],
     )
@@ -66,7 +63,7 @@ fn route(session: &mut Session, input: InteractionInput) -> termite::RoutedInput
     session.poll_interaction(Duration::ZERO).unwrap().unwrap()
 }
 
-fn row_text(frame: &termite::Frame, row: u16) -> String {
+fn row_text(frame: &termite::RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol.to_string())
         .collect()
@@ -766,9 +763,20 @@ mod server {
         });
         // The poll ends early because the selection changes the terminal.
         let started = Instant::now();
-        assert_eq!(session.poll(Duration::from_secs(8)).unwrap(), Event::Idle);
+        assert_eq!(
+            session
+                .poll_interaction(Duration::from_secs(8))
+                .map(outcome)
+                .unwrap(),
+            Event::Idle
+        );
         assert!(started.elapsed() < Duration::from_secs(6));
         assert_eq!(request.join().unwrap().status, 200);
         assert_eq!(session.devtools_status().selected, Some(3));
     }
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

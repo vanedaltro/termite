@@ -1,9 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
-use termite::{Error, Event, Frame, Input, Node, Session, Size, Theme};
+use termite::{
+    Error, Event, InteractionInput, KeySymbol, Modifiers, Node, RenderedFrame, Session, Size, Theme,
+};
 
 pub(crate) fn view(count: i64) -> Node {
     Node::column(
@@ -29,7 +28,7 @@ pub(crate) fn update(session: &mut Session, count: &mut i64, event: Event) -> Re
     Ok(true)
 }
 
-fn print_frame(frame: Frame) {
+fn print_frame(frame: RenderedFrame) {
     for byte in frame.snapshot_bytes() {
         print!("{byte:02x}");
     }
@@ -49,6 +48,14 @@ fn print_event(event: Event) {
     println!("event {kind} {action}");
 }
 
+/// Wait up to `timeout` for one input and return what it did, or
+/// [`Event::Idle`] when nothing arrived.
+fn poll(session: &mut Session, timeout: Duration) -> Result<Event, Error> {
+    Ok(session
+        .poll_interaction(timeout)?
+        .map_or(Event::Idle, |routed| routed.outcome))
+}
+
 fn main() -> Result<(), Error> {
     let headless = std::env::args().any(|arg| arg == "--headless");
     let mut session = if headless {
@@ -62,16 +69,19 @@ fn main() -> Result<(), Error> {
     if headless {
         print_frame(initial);
         for input in [
-            Input::Tab,
-            Input::Enter,
-            Input::Resize(Size::new(12, 3)),
-            Input::BackTab,
-            Input::Enter,
-            Input::BackTab,
-            Input::Escape,
+            InteractionInput::key(KeySymbol::Tab),
+            InteractionInput::key(KeySymbol::Enter),
+            InteractionInput::Resize {
+                columns: 12,
+                rows: 3,
+            },
+            InteractionInput::key_with(KeySymbol::Tab, Modifiers::SHIFT),
+            InteractionInput::key(KeySymbol::Enter),
+            InteractionInput::key_with(KeySymbol::Tab, Modifiers::SHIFT),
+            InteractionInput::key(KeySymbol::Escape),
         ] {
-            session.inject(input)?;
-            let event = session.poll(Duration::ZERO)?;
+            session.inject_interaction(input)?;
+            let event = poll(&mut session, Duration::ZERO)?;
             print_event(event);
             if !update(&mut session, &mut count, event)? {
                 break;
@@ -80,7 +90,7 @@ fn main() -> Result<(), Error> {
         }
     } else {
         loop {
-            let event = session.poll(Duration::from_millis(250))?;
+            let event = poll(&mut session, Duration::from_millis(250))?;
             if !update(&mut session, &mut count, event)? {
                 break;
             }

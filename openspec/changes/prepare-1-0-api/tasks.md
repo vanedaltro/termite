@@ -155,14 +155,22 @@ Work packages:
   `Session::inject` and `Session::poll` are deprecated; `Event` stays as
   `RoutedInput::outcome`. `ImmediateTerminal::next_event(timeout)` is
   deprecated for `poll_event`; 0.7 gives the name to the async read.
-- [ ] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
+  Done in 0.7: `ImmediateTerminal::next_event` is the async read and
+  `next_event_async` is its deprecated old name; `Input`, `inject` and
+  `poll` are gone from the Rust API (the C ABI keeps them through hidden
+  `LegacyInput`, `inject_legacy` and `poll_legacy`).
+- [x] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
   `From<widget_api::Accessibility> for Accessible`, `RenderedFrame` and
   `TextDirection`, each with a deprecated alias. Partial in 0.6: CamelCase
   accessibility roles with deprecated constants, the `From` impl (and
   `with_accessibility` deprecated), `RenderedFrame` and `TextDirection`
   landed. Folding `widget_api::Role` into it waits for 0.7: its scene
   protocol names (`progress_bar`, `generic`, `chart`) differ from the ARIA
-  names.
+  names. Done in 0.7: `widget_api::Accessibility::role` is the single
+  `accessibility::Role` (contract version 3); the scene names map through
+  a custom serde module (`generic` is `Group`, `chart` is `Figure`), so the
+  wire format and the accessibility tree are unchanged; `widget_api::Role`
+  is a deprecated alias; the lowercase role constants are removed.
 - [x] 2.4 [RS-A] API-15: add the `with_*` builders on `Node` and deprecate
   `identified`, `styled`, `class`, `focusable` and `maximizable`. Write the
   naming convention in CONTRIBUTING.md.
@@ -198,6 +206,11 @@ Work packages:
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
+  Rust (`termite-tui`, `termite-tui-ffi`) done: every
+  `#[deprecated(since = "0.6.0")]` item is removed and listed, examples,
+  tests, cookbook starters, the widget template and docs use the
+  replacements. The `termite-render` items (`bidi::Direction`, the root
+  `rendered_graphemes` and `display_symbol`) belong to 2.7.
   C, C++ and Lua done: the C++ `Session(bool, ...)` constructor, C++
   `authoring::group` and the C `termite_document_group` (a header-only
   `static inline` helper, so no ABI step) are removed, with the header
