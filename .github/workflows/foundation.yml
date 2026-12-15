@@ -21,6 +21,15 @@ jobs:
         run: npm exec --yes --package=@fission-ai/openspec@2.0.0 -- openspec validate --all --strict
       - name: Check the mixed-script text corpus
         run: node tests/verify_text_corpus.cjs
+      - name: Test the CI re-run rules
+        run: python3 .github/scripts/test_rerun_infra.py
+      - name: Lint the re-run workflow
+        env:
+          ACTIONLINT_VERSION: 1.7.7
+        run: |
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/rerun-infra.yml
 
   site:
     # A quick check that the website still builds: every injected example and
@@ -113,6 +122,34 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo clippy --locked -p termite-tui -p termite-web --features termite-tui/web --lib --target wasm32-unknown-unknown -- -D warnings
+
+  minimal-versions:
+    # The published crates build at MSRV with every direct dependency at the
+    # lowest version its Cargo.toml requirement allows, so the lower bounds
+    # are honest. `-Z direct-minimal-versions` lowers only our own direct
+    # requirements; the full `-Z minimal-versions` would also pick ancient
+    # transitive releases (syn 1.0.0) that no longer compile, which no
+    # requirement here can fix. The other jobs build the latest compatible
+    # versions from Cargo.lock.
+    runs-on: ubuntu-24.04
+    env:
+      NIGHTLY_TOOLCHAIN: nightly-2026-12-06
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install nightly Cargo (resolver only) and Rust 1.88
+        run: |
+          rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal
+          rustup toolchain install 1.88.0 --profile minimal
+      - name: Resolve direct dependencies at their lower bounds
+        run: cargo "+$NIGHTLY_TOOLCHAIN" update -Z direct-minimal-versions
+      - name: Build termite-tui and termite-render at MSRV
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+        run: |
+          cargo build --locked -p termite-tui -p termite-render
+          cargo build --locked -p termite-render --no-default-features
+          cargo build --locked -p termite-tui -p termite-render --all-features
+          cargo check --locked -p termite-tui -p termite-render --all-features --all-targets
 
   rustdoc:
     # The API reference: every public item is documented (the crates deny

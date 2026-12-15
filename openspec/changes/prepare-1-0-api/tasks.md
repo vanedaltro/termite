@@ -122,11 +122,12 @@ Work packages:
 - [x] 1.23 [RS-P] API-20: add an optional `serde` feature to
   `termite-render` and make its derives consistent. On by default in 0.6,
   so it is additive.
-- [ ] 1.24 [RS-P] API-11: replace the exact pins with caret requirements,
-  and add a minimal-versions build at MSRV. Partial in 0.6: the caret
-  requirements (`~0.26` for tree-sitter) landed, and each lower bound is the
-  version that was pinned and tested; the minimal-versions CI job is still
-  to do.
+- [x] 1.24 [RS-P] API-11: replace the exact pins with caret requirements,
+  and add a minimal-versions build at MSRV. The caret requirements (`~0.26`
+  for tree-sitter) landed in 0.6; 0.7 adds the `minimal-versions` CI job
+  (`-Z direct-minimal-versions`, then Rust 1.88 builds of `termite-tui` and
+  `termite-render`) and raises the `serde` and `serde_json` lower bounds
+  (1.0.220, 1.0.145) to releases that build.
 - [ ] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
   test 3.11 to 3.15 in CI, and add the classifiers. 0.6 groundwork done:
   3.14 and 3.15 in CI, and a `FutureWarning` on import under 3.9 and 3.10.

@@ -8,6 +8,17 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Changed
+
+- The `serde` and `serde_json` requirements of the Rust crates now start at
+  `serde` 1.0.220 and `serde_json` 1.0.145, releases Termite is verified to
+  build with, instead of `1`. A new CI job builds `termite-tui` and
+  `termite-render` at the MSRV, Rust 1.88, with every direct dependency at
+  its lower bound, so the requirements stay honest.
+- CI re-runs, up to attempt 3, the failed jobs of a workflow run when no
+  runner ever started them (zero completed steps). Real failures are never
+  re-run; CONTRIBUTING.md ("CI retries") has the rules.
+
 ### Fixed
 
 - A syntax profile whose highlight query put a capture behind an unknown

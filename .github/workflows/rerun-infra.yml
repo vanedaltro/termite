@@ -1,0 +1,41 @@
+name: Re-run jobs that never got a runner
+
+# GitHub sometimes fails or cancels a job (most often on macOS) before any
+# runner picks it up, so the job has no completed steps. This workflow re-runs
+# the failed jobs of such a run, up to attempt 3. It never re-runs a real
+# failure: one failed job with a completed step blocks the retry. The rules
+# are in .github/scripts/rerun_infra.py and CONTRIBUTING.md ("CI retries").
+
+on:
+  workflow_run:
+    workflows:
+      - Consumer conformance
+      - Website
+      - Release
+      - Performance
+      - Fuzz
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.run_attempt < 3 &&
+      contains(fromJSON('["failure", "cancelled", "timed_out", "startup_failure"]'),
+               github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The default branch's script, never the triggering run's code.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Re-run the jobs no runner ever ran
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 .github/scripts/rerun_infra.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID"
