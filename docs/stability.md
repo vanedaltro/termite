@@ -187,13 +187,23 @@ documented values in a minor release. The common ones are already
 `Literal` aliases: `Severity`, `ButtonVariant`, `InputType`, `Orientation`,
 `UpdateMode` and `ComposePhase`.
 
-The Python package supports Python 3.9 and later (`requires-python` in
-`bindings/python/pyproject.toml`). Support for a Python version is dropped
-only in a minor release, after it has reached its upstream end of life,
-and the changelog says so. Python 3.9 and 3.10 reached their end of life in
-October 2025 and October 2026, so 0.6 warns about them when the package is
-imported, 0.7 drops both, and 1.0 starts at Python 3.11. CI tests every
-supported version up to the newest release, 3.15.
+The Python package supports Python 3.11 and later (`requires-python` in
+`bindings/python/pyproject.toml`, with one classifier per tested version).
+Support for a Python version is dropped only in a minor release, after it
+has reached its upstream end of life, and the changelog says so. Python 3.9
+and 3.10 reached their end of life in October 2025 and October 2026, so 0.6
+warned about them on import and 0.7 dropped both: pip refuses to install
+0.7 on them. 1.0 starts at Python 3.11. CI tests 3.11, 3.13, 3.14 and the
+newest release, 3.15.
+
+0.7 removed the Python names deprecated in 0.6: `termite_tui.Input` (use
+`InputKind`), `termite_tui.testing.Pilot` (use `SessionPilot`, whose
+`advance` takes seconds), the `millis=` keyword of `SessionPilot.advance`,
+the `shift`, `control` and `alt` keywords of `SessionPilot.press` (write
+`"shift+tab"`), `termite_tui.widgets.ScrollView` (use `VerticalScroll`),
+and the `termite_tui.app` driver exports (`EventDriver`, `TerminalDriver`,
+`HeadlessDriver`, `ManualDriver`, `RuntimeSession`) and
+`rewrite_type_selectors`, which no public API takes.
 
 ### Go
 
@@ -573,7 +583,7 @@ blocker.
 `just api-check` runs the snapshot checks locally. The Rust check needs
 `cargo install cargo-public-api --locked --version 0.53.0` and the nightly
 toolchain that `tests/verify_api_drift.py` names. The Python surface reads
-the same from Python 3.9 to 3.15, and the Go surface is read as
+the same from Python 3.11 to 3.15, and the Go surface is read as
 linux/amd64 with cgo, so the host does not matter.
 
 ## Version floors and names
@@ -581,7 +591,7 @@ linux/amd64 with cgo, so the host does not matter.
 | Language | Floor | Rule |
 | --- | --- | --- |
 | Rust | 1.88 (`rust-version`) | [MSRV policy](#minimum-supported-rust-version) |
-| Python | 3.9; 3.11 from 0.7 | Dropped in a minor release, after upstream end of life |
+| Python | 3.11 (`requires-python`) | Dropped in a minor release, after upstream end of life |
 | Go | 1.24 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
 | C | C11 | Raised only in a minor release, announced one release ahead |
 | C++ | C++20 | Raised only in a minor release, announced one release ahead |

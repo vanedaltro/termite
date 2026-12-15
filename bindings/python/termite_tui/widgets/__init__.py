@@ -33,13 +33,7 @@ Grid, VerticalScroll, ...   ``column`` / ``row`` with default CSS
 ==========================  =========================================
 
 The public names are those in ``__all__``.
-
-.. deprecated:: 0.6
-   ``ScrollView``: use ``VerticalScroll``.
 """
-
-from typing import TYPE_CHECKING as _TYPE_CHECKING, Any as _Any
-import warnings as _warnings
 
 from ._charts import BarChart, BigText, Chart, Heatmap, Histogram
 from ._containers import (
@@ -55,18 +49,6 @@ from ._data import (
     DataTable, Digits, Footer, Header, LoadingIndicator, Log, Markdown, MarkdownViewer,
     Placeholder, ProgressBar, Rule, Sparkline, Tree, TreeNode,
 )
-
-if _TYPE_CHECKING:
-    from ._containers import ScrollView as ScrollView
-else:
-    def __getattr__(name: str) -> _Any:
-        if name == "ScrollView":
-            _warnings.warn("termite_tui.widgets.ScrollView is deprecated since 0.6 and will be "
-                           "removed in 0.7; use VerticalScroll", DeprecationWarning, stacklevel=2)
-            from ._containers import ScrollView
-            return ScrollView
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
 
 __all__ = [
     "BarChart", "BigText", "Button", "ButtonVariant", "Canvas", "Center", "Chart", "Checkbox",

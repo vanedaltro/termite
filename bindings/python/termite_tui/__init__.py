@@ -2,10 +2,6 @@
 
 The public names are those in ``__all__``. Names that start with an
 underscore and the imported standard-library modules are private.
-
-.. deprecated:: 0.6
-   ``Input``: use :class:`InputKind`, which no longer clashes with
-   ``termite_tui.widgets.Input``.
 """
 
 from __future__ import annotations
@@ -18,19 +14,9 @@ from pathlib import Path
 import os
 import sys
 import threading
-import warnings
 from typing import (
-    TYPE_CHECKING, Any, Dict, List, Optional, Protocol, Sequence, TypedDict, Union,
+    Any, Dict, List, Optional, Protocol, Sequence, TypedDict, Union,
 )
-
-if sys.version_info < (3, 11):
-    warnings.warn(
-        "termite-tui 0.7 drops Python %d.%d, which no longer receives security fixes "
-        "upstream; termite-tui 0.7 and 1.0 need Python 3.11 or later"
-        % sys.version_info[:2],
-        FutureWarning,
-        stacklevel=2,
-    )
 
 #: The package version; the crates and the C library of a release share it.
 __version__ = "0.7.0"
@@ -787,18 +773,6 @@ class Session:
 
 
 from .capture import OutputCapture, capture_output  # noqa: E402
-
-if TYPE_CHECKING:
-    #: Deprecated since 0.6: use :class:`InputKind`.
-    Input = InputKind
-else:
-    def __getattr__(name: str) -> Any:
-        if name == "Input":
-            warnings.warn("termite_tui.Input is deprecated since 0.6 and will be removed in "
-                          "0.7; use termite_tui.InputKind", DeprecationWarning, stacklevel=2)
-            return InputKind
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
 
 __all__ = [
     "CAP_ATTRIBUTED_SNAPSHOT", "CAP_ATTRIBUTED_TEXT", "CAP_BORDER_CAPTIONS",

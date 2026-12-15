@@ -131,7 +131,7 @@ metadata that names its requirements:
 
 ```python
 # /// script
-# requires-python = ">=3.9"
+# requires-python = ">=3.11"
 # dependencies = ["termite-tui>=0.6"]
 # ///
 ```
@@ -183,7 +183,7 @@ take a sample run deterministically, without fixed sleeps.
 
 [`tests/verify_cookbook_bindings.py`](../tests/verify_cookbook_bindings.py)
 (`just cookbook-bindings`) checks the layout of every starter, that each
-Python file's metadata asks for `termite-tui>=0.6` and Python 3.9, and that
+Python file's metadata asks for `termite-tui>=0.6` and Python 3.11, and that
 each `go.mod` points at the checkout. It then runs every Python test with
 `TERMITE_LIBRARY` and `PYTHONPATH=bindings/python`, so it exercises the
 library built from source rather than a wheel from PyPI, and runs `go vet`

@@ -170,10 +170,10 @@ one normalized input with `inject_interaction` and immediately routes it with
 to the app's own update logic. Python keys use the Textual names of the app
 layer: `"enter"`, `"f2"`, `"shift+tab"`, `"ctrl+a"`.
 
-Python's `SessionPilot` was named `Pilot` before 0.6. `termite_tui.testing.Pilot`
-still works until 0.7 and warns with a `DeprecationWarning`. The old name keeps
-its millisecond `advance`. The `shift`, `control` and `alt` keywords of
-`press` and the `millis` keyword of `advance` are deprecated too.
+Python's `SessionPilot` was named `Pilot` before 0.6. 0.7 removed the
+`termite_tui.testing.Pilot` alias (whose `advance` took milliseconds), the
+`shift`, `control` and `alt` keywords of `press` and the `millis` keyword of
+`advance`: write `press("shift+tab")` and `advance(0.5)`.
 
 | Rust | Python | Does |
 | --- | --- | --- |

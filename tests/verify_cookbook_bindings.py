@@ -85,8 +85,8 @@ def check_metadata(path: Path) -> None:
         requires = found.group(1) if found else ""
     if not any(re.fullmatch(r"termite-tui\s*>=\s*0\.6(\.\d+)?", d) for d in dependencies):
         fail(f"{path}: the script metadata must depend on termite-tui>=0.6, has {dependencies}")
-    if requires != ">=3.9":
-        fail(f"{path}: requires-python must be '>=3.9' (the package's floor), is {requires!r}")
+    if requires != ">=3.11":
+        fail(f"{path}: requires-python must be '>=3.11' (the package's floor), is {requires!r}")
 
 
 def python_starters(lib: Path) -> int:
