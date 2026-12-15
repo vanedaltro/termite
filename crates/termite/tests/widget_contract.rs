@@ -4,10 +4,11 @@
 
 use std::time::Duration;
 
+use termite::accessibility::Role;
 use termite::immediate::{Buffer, CellStyle, ImmediateTerminal};
 use termite::widget_api::{
     self, Accessibility, CustomEvent, CustomWidget, EventContext, EventResult, Measure, PartStyles,
-    RenderContext, Role, WidgetHandle, WidgetInput, testing,
+    RenderContext, WidgetHandle, WidgetInput, testing,
 };
 use termite::{
     Color, DrawingCommand, DrawingShape, DrawingStep, Event, InteractionInput, KeyPhase, KeySymbol,

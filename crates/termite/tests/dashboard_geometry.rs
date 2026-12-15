@@ -1,11 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
+use termite::InteractionInput;
 use termite::{
-    Dock, DrawText, Edge, Grid, GridItem, Input, Layer, Node, Rect, Session, Size, Style, Theme,
-    Track,
+    Dock, DrawText, Edge, Grid, GridItem, Layer, Node, Rect, Session, Size, Style, Theme, Track,
 };
 
 fn dashboard() -> Node {
@@ -95,8 +92,16 @@ fn dashboard_layout_preserves_dock_and_clips_draw_commands() {
     assert_eq!(first.cell(5, 1).unwrap().symbol(), "X");
     assert_eq!(first.cell(6, 1).unwrap().symbol(), " ");
 
-    session.inject(Input::Resize(Size::new(9, 3))).unwrap();
-    session.poll(Duration::ZERO).unwrap();
+    session
+        .inject_interaction(InteractionInput::Resize {
+            columns: 9,
+            rows: 3,
+        })
+        .unwrap();
+    session
+        .poll_interaction(Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     let smaller = session.draw().unwrap();
     assert_eq!(
         smaller
@@ -117,4 +122,9 @@ fn dashboard_layout_preserves_dock_and_clips_draw_commands() {
         Rect::new(0, 0, 6, 1)
     );
     assert_eq!(smaller.hit_test(5, 1), Some(6));
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

@@ -228,7 +228,7 @@ fn a_tokio_task_posts_to_an_immediate_loop() {
             tokio::time::sleep(Duration::from_millis(5)).await;
             waker.post_text(1, "42 ms").unwrap();
         });
-        let event = tokio::time::timeout(Duration::from_secs(30), terminal.next_event_async())
+        let event = tokio::time::timeout(Duration::from_secs(30), terminal.next_event())
             .await
             .expect("the posted message arrives")
             .unwrap();

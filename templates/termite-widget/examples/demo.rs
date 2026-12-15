@@ -12,8 +12,6 @@ use termite::widget_api::{RenderContext, dispatch};
 use termite::{InteractionInput, KeySymbol, Rect, Theme};
 use {{crate_name}}::{{widget_name | pascal_case}};
 
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 fn main() -> Result<(), termite::Error> {
     let mut widget = {{widget_name | pascal_case}}::new("Wi-Fi", false);
     let area = Rect::new(2, 1, 20, 1);
@@ -23,7 +21,7 @@ fn main() -> Result<(), termite::Error> {
             let context = RenderContext::new(frame.theme()).with_focus(true);
             frame.render_custom_with(&widget, area, &context);
         })?;
-        match terminal.next_event(Duration::from_millis(250))? {
+        match terminal.poll_event(Duration::from_millis(250))? {
             Some(ImmediateEvent::Input(InteractionInput::Key {
                 key: KeySymbol::Character('q'),
                 ..

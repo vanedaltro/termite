@@ -608,12 +608,10 @@ fn edit_text(value: &mut String, cursor: &mut usize, key: KeySymbol) -> bool {
 }
 
 /// The event loop: draw, wait for an event, apply it.
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 pub fn run(terminal: &mut ImmediateTerminal, app: &mut App) -> Result<(), Error> {
     loop {
         terminal.draw(|frame| app.draw(frame))?;
-        let event = terminal.next_event(Duration::from_secs(1))?;
+        let event = terminal.poll_event(Duration::from_secs(1))?;
         if app.update(event) == Flow::Quit {
             return Ok(());
         }

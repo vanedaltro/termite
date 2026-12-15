@@ -20,9 +20,10 @@ pub type ActionId = u64;
 
 /// One node of a declarative view: a layout container, text, a widget or chrome.
 ///
-/// Build a view from the constructors below, refine nodes with the `with_*`,
-/// [`styled`](Node::styled), [`class`](Node::class) and
-/// [`identified`](Node::identified) builders, and hand the root to
+/// Build a view from the constructors below, refine nodes with the `with_*`
+/// builders, such as [`with_style`](Node::with_style),
+/// [`with_class`](Node::with_class) and [`with_id`](Node::with_id), and hand
+/// the root to
 /// [`Session::submit`](crate::Session::submit).
 ///
 /// ```
@@ -1261,7 +1262,7 @@ impl Node {
         self
     }
 
-    /// Disable a button, or a focusable container (see [`Node::focusable`]),
+    /// Disable a button, or a focusable container (see [`Node::with_focusable`]),
     /// which then leaves the focus order and matches `:disabled`.
     pub fn disabled(mut self) -> Self {
         if let Kind::Button { enabled, .. } = &mut self.kind {
@@ -1298,24 +1299,6 @@ impl Node {
         self
     }
 
-    /// Set the node's inline style, which overrides stylesheet rules.
-    #[deprecated(since = "0.6.0", note = "renamed to `with_style`")]
-    pub fn styled(self, style: Style) -> Self {
-        self.with_style(style)
-    }
-
-    /// Set the node's stylesheet id, matched by `#id` selectors.
-    #[deprecated(since = "0.6.0", note = "renamed to `with_id`")]
-    pub fn identified(self, id: impl Into<String>) -> Self {
-        self.with_id(id)
-    }
-
-    /// Add a stylesheet class, matched by `.class` selectors.
-    #[deprecated(since = "0.6.0", note = "renamed to `with_class`")]
-    pub fn class(self, class: impl Into<String>) -> Self {
-        self.with_class(class)
-    }
-
     /// Set the Markdown help shown when this node or an eligible descendant has focus.
     pub fn with_help(mut self, markdown: impl Into<String>) -> Self {
         self.help = Some(markdown.into());
@@ -1328,12 +1311,6 @@ impl Node {
     pub fn with_maximizable(mut self, allowed: bool) -> Self {
         self.maximizable = Some(allowed);
         self
-    }
-
-    /// Allow or forbid maximizing this component.
-    #[deprecated(since = "0.6.0", note = "renamed to `with_maximizable`")]
-    pub fn maximizable(self, allowed: bool) -> Self {
-        self.with_maximizable(allowed)
     }
 
     /// Start each new mounted generation of this component behind a loading

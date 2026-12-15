@@ -73,10 +73,8 @@ pub enum SelectAppearance {
 #[non_exhaustive]
 pub enum SelectValuePolicy {
     /// Start empty and keep a committed value once one is chosen. The
-    /// default. The wire name is `sticky`; `legacy` is still accepted as an
-    /// alias until 0.7.
+    /// default. The wire name is `sticky`.
     #[default]
-    #[serde(alias = "legacy")]
     Sticky,
     /// Offer a first menu row that clears the committed value.
     Clearable,
@@ -93,10 +91,8 @@ pub enum SelectValuePolicy {
 #[non_exhaustive]
 pub enum RadioMode {
     /// Always commit an enabled item and commit on arrow movement. The
-    /// default. The wire name is `commit_on_move`; `legacy` is still accepted
-    /// as an alias until 0.7.
+    /// default. The wire name is `commit_on_move`.
     #[default]
-    #[serde(alias = "legacy")]
     CommitOnMove,
     /// One item that Space, Enter and clicks toggle between checked and unchecked.
     Standalone,

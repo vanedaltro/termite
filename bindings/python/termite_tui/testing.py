@@ -23,9 +23,6 @@ records only missing snapshots and ``0`` compares only. When the variable is
 unset, missing snapshots are recorded unless ``CI`` is set.
 
 The public names are those in ``__all__``.
-
-.. deprecated:: 0.6
-   ``Pilot``: use :class:`SessionPilot`, whose ``advance`` takes seconds.
 """
 
 from __future__ import annotations
@@ -35,10 +32,9 @@ import json
 import os
 import re
 import unicodedata
-import warnings
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING, Any, Callable, Dict, List, Literal, Optional, Protocol, Tuple, Union,
+    Any, Callable, Dict, List, Literal, Optional, Protocol, Tuple, Union,
 )
 
 from . import Session, SupportsRuntime
@@ -457,8 +453,8 @@ def _key_symbol(key: Any) -> Any:
     return key
 
 
-def _key_input(key: Any, flags: Dict[str, bool]) -> Dict[str, Any]:
-    """The key press for a Textual-style key name, with the deprecated flag modifiers."""
+def _key_input(key: Any) -> Dict[str, Any]:
+    """The key press for a Textual-style key name or a protocol key symbol."""
     from .app._binding import parse_key
 
     modifiers: Dict[str, bool] = {}
@@ -472,7 +468,6 @@ def _key_input(key: Any, flags: Dict[str, bool]) -> Dict[str, Any]:
     else:
         symbol = shortcut["key"]
         modifiers.update(shortcut.get("modifiers", {}))
-    modifiers.update(flags)
     return {"kind": "key", "key": symbol, "phase": "press", "modifiers": modifiers}
 
 
@@ -514,28 +509,18 @@ class SessionPilot:
         routed: Optional[Dict[str, Any]] = self.call("poll_interaction", timeout_ms=0)
         return routed
 
-    def press(self, *keys: Any, shift: Optional[bool] = None, control: Optional[bool] = None,
-              alt: Optional[bool] = None) -> Optional[Dict[str, Any]]:
+    def press(self, *keys: Any) -> Optional[Dict[str, Any]]:
         """Press keys given as Textual-style names: ``"q"``, ``"enter"``, ``"f2"``, ``"ctrl+p"``.
 
         Returns the routed reply of the last key. A name the key syntax does
         not know is sent as a protocol key symbol (such as ``"back_tab"``).
-
-        .. deprecated:: 0.6
-           The ``shift``, ``control`` and ``alt`` keywords: write
-           ``"shift+tab"`` or ``"ctrl+a"`` instead.
+        Modifiers are part of the name, as in ``"shift+tab"`` or ``"ctrl+a"``.
         """
         if not keys:
             raise TypeError("press() needs at least one key")
-        flags = {name: True for name, on in
-                 (("shift", shift), ("control", control), ("alt", alt)) if on}
-        if shift is not None or control is not None or alt is not None:
-            warnings.warn("the shift, control and alt keywords of press() are deprecated since "
-                          "0.6 and will be removed in 0.7; write the modifiers in the key name, "
-                          "such as 'ctrl+a'", DeprecationWarning, stacklevel=2)
         routed: Optional[Dict[str, Any]] = None
         for key in keys:
-            routed = self.send(_key_input(key, flags))
+            routed = self.send(_key_input(key))
         return routed
 
     def type(self, text: str) -> List[Dict[str, Any]]:
@@ -619,23 +604,8 @@ class SessionPilot:
         """Textual's name for :meth:`resize`."""
         return self.resize(columns, rows)
 
-    def advance(self, seconds: Optional[float] = None, *,
-                millis: Optional[int] = None) -> None:
-        """Advance the session clock by ``seconds`` and let the timers that fell due run.
-
-        .. deprecated:: 0.6
-           The ``millis`` keyword: pass seconds instead.
-        """
-        if millis is not None:
-            if seconds is not None:
-                raise TypeError("pass seconds or millis, not both")
-            warnings.warn("advance(millis=...) is deprecated since 0.6 and will be removed in "
-                          "0.7; pass seconds, as in advance(0.5)", DeprecationWarning,
-                          stacklevel=2)
-            self.call("advance_clock", millis=millis)
-            return
-        if seconds is None:
-            raise TypeError("advance() needs the seconds to move the clock by")
+    def advance(self, seconds: float) -> None:
+        """Advance the session clock by ``seconds`` and let the timers that fell due run."""
         self.call("advance_clock", millis=int(round(seconds * 1000)))
 
     def snapshot_text(self) -> str:
@@ -688,39 +658,6 @@ class SessionPilot:
         """Compare the screen-reader text and tree with ``NAME.a11y.txt`` and ``.a11y.json``."""
         check_accessibility_snapshot(self, name, directory=directory, tree=tree, update=update,
                                      _depth=2)
-
-
-class _LegacyPilot(SessionPilot):
-    """The 0.5 session pilot; :meth:`advance` takes milliseconds.
-
-    .. deprecated:: 0.6
-       Use :class:`SessionPilot`, whose ``advance`` takes seconds.
-    """
-
-    def advance(self, millis: Optional[float] = None, *,  # type: ignore[override]
-                seconds: Optional[float] = None) -> None:
-        """Advance the clock by ``millis`` milliseconds (or by ``seconds``)."""
-        if seconds is not None:
-            super().advance(seconds)
-        elif millis is None:
-            raise TypeError("advance() needs the milliseconds to move the clock by")
-        else:
-            self.call("advance_clock", millis=int(millis))
-
-
-_LegacyPilot.__name__ = _LegacyPilot.__qualname__ = "Pilot"
-
-if TYPE_CHECKING:
-    #: Deprecated since 0.6: use :class:`SessionPilot` (whose ``advance`` takes seconds).
-    Pilot = _LegacyPilot
-else:
-    def __getattr__(name: str) -> Any:
-        if name == "Pilot":
-            warnings.warn("termite_tui.testing.Pilot is deprecated since 0.6 and will be removed "
-                          "in 0.7; use SessionPilot, whose advance() takes seconds",
-                          DeprecationWarning, stacklevel=2)
-            return _LegacyPilot
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = [

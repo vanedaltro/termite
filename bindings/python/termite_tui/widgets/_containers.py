@@ -39,17 +39,6 @@ class VerticalScroll(Vertical):
     DEFAULT_CSS = "VerticalScroll { overflow-y: auto; height: 1fr; }"
 
 
-class ScrollView(VerticalScroll):
-    """A scrolling column; another name for :class:`VerticalScroll`.
-
-    .. deprecated:: 0.6
-       Use :class:`VerticalScroll`. Textual's ``ScrollView`` is a different
-       widget (a base for content that draws itself), so 0.7 removes the name.
-    """
-
-    DEFAULT_CSS = "ScrollView { overflow-y: auto; height: 1fr; }"
-
-
 class HorizontalScroll(Horizontal):
     """A row that scrolls horizontally when its children overflow."""
 

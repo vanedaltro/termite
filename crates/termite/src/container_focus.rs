@@ -49,12 +49,6 @@ impl Node {
         self
     }
 
-    /// Make a container, label or rule focusable, or not.
-    #[deprecated(since = "0.6.0", note = "renamed to `with_focusable`")]
-    pub fn focusable(self, enabled: bool) -> Self {
-        self.with_focusable(enabled)
-    }
-
     /// Make this container focusable and report `action` as
     /// [`crate::Event::Action`] when Enter or Space is pressed while it has focus.
     pub fn with_activation(mut self, action: ActionId) -> Self {

@@ -251,13 +251,13 @@ local session <close> = termite.open(false)
 local count = 0
 
 local function submit()
-    -- parent is the 0-based index of the parent node; 0.7 makes it 1-based.
+    -- parent is the 1-based index of the parent node in this array.
     session:submit({
         {key = 1, kind = termite.COLUMN},
-        {key = 2, kind = termite.LABEL, parent = 0, text = "Count: " .. count},
-        {key = 3, kind = termite.ROW, parent = 0},
-        {key = 4, kind = termite.BUTTON, parent = 2, text = "[-]", action = 1},
-        {key = 5, kind = termite.BUTTON, parent = 2, text = "[+]", action = 2},
+        {key = 2, kind = termite.LABEL, parent = 1, text = "Count: " .. count},
+        {key = 3, kind = termite.ROW, parent = 1},
+        {key = 4, kind = termite.BUTTON, parent = 3, text = "[-]", action = 1},
+        {key = 5, kind = termite.BUTTON, parent = 3, text = "[+]", action = 2},
     })
 end
 
@@ -879,7 +879,7 @@ tests/verify-consumers.sh
 tests/verify-consumers.sh --installed HEAD
 ```
 
-The conformance script needs Rust, C11 and C++20 compilers, Python 3.9+ with
+The conformance script needs Rust, C11 and C++20 compilers, Python 3.11+ with
 `venv`, Go with cgo, pkg-config, and the Lua 5.4 interpreter and development
 headers. It runs the counter in headless and live modes, compares the
 [dashboard](docs/dashboard-protocol.md), [workspace](docs/workspace-protocol.md),

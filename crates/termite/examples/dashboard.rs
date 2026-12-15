@@ -1,11 +1,8 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
 use termite::{
-    Color, ColorDepth, Dock, DrawText, Edge, Error, Event, Grid, GridItem, Input, Layer, Node,
-    RuntimeEvent, Session, Size, Style, Theme, Track, WorkResult,
+    Color, ColorDepth, Dock, DrawText, Edge, Error, Event, Grid, GridItem, InteractionInput,
+    KeySymbol, Layer, Node, RuntimeEvent, Session, Size, Style, Theme, Track, WorkResult,
 };
 
 const STYLES: &str = "
@@ -38,7 +35,7 @@ impl Dashboard {
                 ],
             ),
         )
-        .class("activity");
+        .with_class("activity");
         let grid = Node::grid(
             4,
             Grid {
@@ -53,7 +50,7 @@ impl Dashboard {
                 ],
             },
         )
-        .identified("dashboard");
+        .with_id("dashboard");
         Node::dock(
             1,
             vec![Dock {
@@ -122,6 +119,14 @@ impl Dashboard {
     }
 }
 
+/// Wait up to `timeout` for one input and return what it did, or
+/// [`Event::Idle`] when nothing arrived.
+fn poll(session: &mut Session, timeout: Duration) -> Result<Event, Error> {
+    Ok(session
+        .poll_interaction(timeout)?
+        .map_or(Event::Idle, |routed| routed.outcome))
+}
+
 fn item(column: u16, row: u16, node: Node) -> GridItem {
     GridItem {
         column,
@@ -152,11 +157,14 @@ fn main() -> Result<(), Error> {
     if headless {
         session.set_color_depth(ColorDepth::Indexed)?;
         session.advance_clock(INTERVAL)?;
-        session.inject(Input::Resize(Size::new(28, 6)))?;
-        let event = session.poll(Duration::ZERO)?;
+        session.inject_interaction(InteractionInput::Resize {
+            columns: 28,
+            rows: 6,
+        })?;
+        let event = poll(&mut session, Duration::ZERO)?;
         dashboard.apply(&mut session, event)?;
-        session.inject(Input::Enter)?;
-        let event = session.poll(Duration::ZERO)?;
+        session.inject_interaction(InteractionInput::key(KeySymbol::Enter))?;
+        let event = poll(&mut session, Duration::ZERO)?;
         dashboard.apply(&mut session, event)?;
         let frame = session.draw()?;
         for row in frame.cells().chunks(usize::from(frame.size().columns)) {
@@ -168,7 +176,7 @@ fn main() -> Result<(), Error> {
     } else {
         session.spawn_worker(7, Some(1), |_| Ok(42))?;
         loop {
-            let event = session.poll(Duration::from_millis(50))?;
+            let event = poll(&mut session, Duration::from_millis(50))?;
             if !dashboard.apply(&mut session, event)? {
                 break;
             }

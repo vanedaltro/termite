@@ -557,14 +557,12 @@ fn to_i64(value: u64) -> i64 {
 
 /// The event loop: draw, wait for input until the next sample is due, and
 /// take a sample every [`SAMPLE_INTERVAL`].
-// `next_event` is `poll_event` from termite-tui 0.6; the starter still builds on 0.5.
-#[allow(deprecated)]
 pub fn run(terminal: &mut ImmediateTerminal, app: &mut App) -> Result<(), Error> {
     let mut next_sample = Instant::now() + SAMPLE_INTERVAL;
     loop {
         terminal.draw(|frame| app.draw(frame))?;
         let wait = next_sample.saturating_duration_since(Instant::now());
-        if let Some(event) = terminal.next_event(wait)?
+        if let Some(event) = terminal.poll_event(wait)?
             && app.update(Some(event)) == Flow::Quit
         {
             return Ok(());

@@ -35,7 +35,7 @@ Prebuilt artifacts by platform:
 | Linux arm64, musl | `aarch64-unknown-linux-musl` (shared and static) | `musllinux_1_2_aarch64` | In fresh Alpine containers on an arm64 runner |
 | macOS arm64 | `aarch64-apple-darwin` | `macosx_11_0_universal2` | Natively |
 | macOS x86_64 | `x86_64-apple-darwin` | `macosx_11_0_universal2` | Under Rosetta 2 |
-| Windows x86_64 | `x86_64-pc-windows-msvc` (zip) | `win_amd64` (CPython 3.9+) | Natively |
+| Windows x86_64 | `x86_64-pc-windows-msvc` (zip) | `win_amd64` (CPython 3.11+) | Natively |
 | Windows arm64 | `aarch64-pc-windows-msvc` (zip) | `win_arm64` (CPython 3.11+) | Natively on a Windows 11 Arm runner |
 
 Each archive holds one directory with `include/` (`termite.h`,
@@ -234,7 +234,7 @@ c++ -std=c++20 -I "$termite_prefix/include" "$termite_source/examples/cpp/counte
 
 ## Python
 
-Use Python 3.9 or later.
+Use Python 3.11 or later.
 
 ### From PyPI
 
@@ -398,7 +398,7 @@ already have; otherwise install the Visual C++ Redistributable.
 ### Python on Windows
 
 `pip install termite-tui` installs the `win_amd64` wheel, which bundles
-`termite_ffi.dll`, for 64-bit CPython 3.9 or later (the `win_arm64` wheel
+`termite_ffi.dll`, for 64-bit CPython 3.11 or later (the `win_arm64` wheel
 for ARM64 CPython 3.11 or later). To use a source build
 instead, point `TERMITE_LIBRARY` at the DLL:
 

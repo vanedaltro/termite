@@ -1,12 +1,10 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::Duration;
 
+use termite::InteractionInput;
 use termite::{
-    BindingScope, CommandEntry, CommandInvocation, CommandMatchMode, Error, Event, Frame, Input,
-    KeyBinding, KeySymbol, Modifiers, Node, SYSTEM_COMMAND_PROVIDER, ScreenKind, Session, Shortcut,
-    Size, SystemCommands, Theme,
+    BindingScope, CommandEntry, CommandInvocation, CommandMatchMode, Error, Event, KeyBinding,
+    KeySymbol, Modifiers, Node, RenderedFrame, SYSTEM_COMMAND_PROVIDER, ScreenKind, Session,
+    Shortcut, Size, SystemCommands, Theme,
 };
 
 fn session(columns: u16, rows: u16) -> Session {
@@ -52,7 +50,7 @@ fn ids(session: &Session) -> Vec<String> {
         .collect()
 }
 
-fn row(frame: &Frame, row: u16) -> String {
+fn row(frame: &RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
@@ -263,12 +261,34 @@ fn the_interrupt_hint_needs_a_winning_quit_binding() {
     session
         .set_system_commands(SystemCommands::new().with_quit_action(90))
         .unwrap();
-    session.inject(Input::Interrupt).unwrap();
-    assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Quit);
+    session
+        .inject_interaction(InteractionInput::key_with(
+            KeySymbol::Character('c'),
+            Modifiers::CONTROL,
+        ))
+        .unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap(),
+        Event::Quit
+    );
     bind_quit(&mut session);
     // The legacy poll path shows the same hint.
-    session.inject(Input::Interrupt).unwrap();
-    assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Updated);
+    session
+        .inject_interaction(InteractionInput::key_with(
+            KeySymbol::Character('c'),
+            Modifiers::CONTROL,
+        ))
+        .unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap(),
+        Event::Updated
+    );
     let notifications = session.notifications().unwrap();
     assert_eq!(notifications.len(), 1);
     assert_eq!(
@@ -279,8 +299,16 @@ fn the_interrupt_hint_needs_a_winning_quit_binding() {
     assert!((0..6).any(|line| row(&frame, line).contains("Press Ctrl+q to")));
     assert!(frame.cell(28, 3).unwrap().style().bold);
     // Escape still quits, and the provider stays disabled.
-    session.inject(Input::Escape).unwrap();
-    assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Quit);
+    session
+        .inject_interaction(InteractionInput::key(KeySymbol::Escape))
+        .unwrap();
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap(),
+        Event::Quit
+    );
     session.begin_command_query("").unwrap();
     assert!(session.command_matches().unwrap().is_empty());
 }
@@ -340,4 +368,9 @@ fn closed_sessions_reject_system_command_requests() {
         session.run_command("system", "quit"),
         Err(Error::Closed)
     ));
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

@@ -172,96 +172,6 @@ pub enum Role {
 }
 
 impl Role {
-    /// Deprecated spelling of [`Role::AlertDialog`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::AlertDialog`")]
-    #[allow(non_upper_case_globals)]
-    pub const Alertdialog: Self = Self::AlertDialog;
-
-    /// Deprecated spelling of [`Role::ContentInfo`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ContentInfo`")]
-    #[allow(non_upper_case_globals)]
-    pub const Contentinfo: Self = Self::ContentInfo;
-
-    /// Deprecated spelling of [`Role::RadioGroup`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::RadioGroup`")]
-    #[allow(non_upper_case_globals)]
-    pub const Radiogroup: Self = Self::RadioGroup;
-
-    /// Deprecated spelling of [`Role::ComboBox`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ComboBox`")]
-    #[allow(non_upper_case_globals)]
-    pub const Combobox: Self = Self::ComboBox;
-
-    /// Deprecated spelling of [`Role::ListBox`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListBox`")]
-    #[allow(non_upper_case_globals)]
-    pub const Listbox: Self = Self::ListBox;
-
-    /// Deprecated spelling of [`Role::ListOption`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListOption`")]
-    #[allow(non_upper_case_globals)]
-    pub const Option: Self = Self::ListOption;
-
-    /// Deprecated spelling of [`Role::ListItem`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ListItem`")]
-    #[allow(non_upper_case_globals)]
-    pub const Listitem: Self = Self::ListItem;
-
-    /// Deprecated spelling of [`Role::TreeItem`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::TreeItem`")]
-    #[allow(non_upper_case_globals)]
-    pub const Treeitem: Self = Self::TreeItem;
-
-    /// Deprecated spelling of [`Role::ColumnHeader`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ColumnHeader`")]
-    #[allow(non_upper_case_globals)]
-    pub const Columnheader: Self = Self::ColumnHeader;
-
-    /// Deprecated spelling of [`Role::RowHeader`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::RowHeader`")]
-    #[allow(non_upper_case_globals)]
-    pub const Rowheader: Self = Self::RowHeader;
-
-    /// Deprecated spelling of [`Role::GridCell`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::GridCell`")]
-    #[allow(non_upper_case_globals)]
-    pub const Gridcell: Self = Self::GridCell;
-
-    /// Deprecated spelling of [`Role::TabList`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::TabList`")]
-    #[allow(non_upper_case_globals)]
-    pub const Tablist: Self = Self::TabList;
-
-    /// Deprecated spelling of [`Role::TabPanel`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::TabPanel`")]
-    #[allow(non_upper_case_globals)]
-    pub const Tabpanel: Self = Self::TabPanel;
-
-    /// Deprecated spelling of [`Role::TextBox`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::TextBox`")]
-    #[allow(non_upper_case_globals)]
-    pub const Textbox: Self = Self::TextBox;
-
-    /// Deprecated spelling of [`Role::SearchBox`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::SearchBox`")]
-    #[allow(non_upper_case_globals)]
-    pub const Searchbox: Self = Self::SearchBox;
-
-    /// Deprecated spelling of [`Role::ProgressBar`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::ProgressBar`")]
-    #[allow(non_upper_case_globals)]
-    pub const Progressbar: Self = Self::ProgressBar;
-
-    /// Deprecated spelling of [`Role::Image`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::Image`")]
-    #[allow(non_upper_case_globals)]
-    pub const Img: Self = Self::Image;
-
-    /// Deprecated spelling of [`Role::MenuItem`].
-    #[deprecated(since = "0.6.0", note = "renamed to `Role::MenuItem`")]
-    #[allow(non_upper_case_globals)]
-    pub const Menuitem: Self = Self::MenuItem;
-
     const ALL: [Self; 51] = [
         Self::Application,
         Self::Dialog,
@@ -854,9 +764,9 @@ pub struct Accessible {
 ///
 /// ```
 /// use termite::accessibility::{Accessible, Role};
-/// use termite::widget_api::{self, Accessibility};
+/// use termite::widget_api::Accessibility;
 ///
-/// let accessible = Accessible::from(Accessibility::new(widget_api::Role::ProgressBar).label("Upload"));
+/// let accessible = Accessible::from(Accessibility::new(Role::ProgressBar).label("Upload"));
 /// assert_eq!(accessible.role, Some(Role::ProgressBar));
 /// assert_eq!(accessible.name.as_deref(), Some("Upload"));
 /// ```
@@ -865,11 +775,11 @@ pub struct Accessible {
 impl From<crate::widget_api::Accessibility> for Accessible {
     fn from(accessibility: crate::widget_api::Accessibility) -> Self {
         let role_description = match accessibility.role {
-            crate::widget_api::Role::Chart => Some("chart".to_owned()),
+            Role::Figure => Some("chart".to_owned()),
             _ => None,
         };
         Self {
-            role: Some(derive::custom_role(accessibility.role)),
+            role: Some(accessibility.role),
             name: accessibility.label,
             value_text: accessibility.value,
             role_description,

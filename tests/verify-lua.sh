@@ -8,9 +8,9 @@
 #
 # It builds the C library, compiles bindings/lua/termite.c with
 # -Wall -Wextra -Werror -pedantic against the chosen Lua headers, then runs
-# tests/lua/*.lua with the native module, the headless Lua counter, the
-# 0-based `parent` deprecation notice and the replay of every registered
-# fixture through examples/lua/dashboard.lua. CI runs it with Lua 5.4 and
+# tests/lua/*.lua with the native module, the headless Lua counter, a check
+# that the 1-based `parent` prints no warning, and the replay of every
+# registered fixture through examples/lua/dashboard.lua. CI runs it with Lua 5.4 and
 # 5.5, the range the rockspec allows (`lua >= 5.4, < 5.6`).
 set -euo pipefail
 
@@ -58,16 +58,13 @@ last="$(tail -n 1 <<< "$output")"
     { echo "Lua counter: actions '$actions', last '$last'" >&2; exit 1; }
 echo "Lua counter --headless: actions [+] [-], then quit"
 
-# The 0-based parent is deprecated (D-26): with warnings on, the first node
-# with a parent warns once per Lua state; with warnings off, nothing is printed.
-notice='local t = require("termite"); local s <close> = t.open(true, 4, 1)
-for _ = 1, 2 do s:submit({{key = 1, kind = t.COLUMN}, {key = 2, kind = t.LABEL, parent = 0, text = "a"}}) end'
-warnings="$("$lua" -W -e "$notice" 2>&1)"
-[[ "$(grep -c "makes it the 1-based Lua index" <<< "$warnings")" == 1 ]] ||
-    { echo "expected one parent notice with warnings on, got: $warnings" >&2; exit 1; }
-quiet="$("$lua" -e "$notice" 2>&1)"
-[[ -z "$quiet" ]] || { echo "expected no output with warnings off, got: $quiet" >&2; exit 1; }
-echo "Lua parent notice: once with warnings on, silent otherwise"
+# Since 0.7 parent is 1-based (D-26) and the 0.6 notice is gone: a submit with
+# a parent prints nothing, even with warnings on.
+parented='local t = require("termite"); local s <close> = t.open(true, 4, 1)
+s:submit({{key = 1, kind = t.COLUMN}, {key = 2, kind = t.LABEL, parent = 1, text = "a"}})'
+warnings="$("$lua" -W -e "$parented" 2>&1)"
+[[ -z "$warnings" ]] || { echo "expected no output from a 1-based parent, got: $warnings" >&2; exit 1; }
+echo "Lua parent: 1-based, no warning"
 
 python3 tests/replay_fixtures.py "$target/examples/dashboard_replay" \
     --consumer "Lua=$lua examples/lua/dashboard.lua"

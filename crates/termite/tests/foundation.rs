@@ -1,9 +1,7 @@
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::time::{Duration, Instant};
 
-use termite::{Cell, Color, Error, Event, Input, Node, Session, Size, Style, Theme};
+use termite::{Cell, Color, Error, Event, Node, Session, Size, Style, Theme};
+use termite::{InteractionInput, KeySymbol, Modifiers};
 
 fn counter(count: i32) -> Node {
     Node::column(
@@ -18,9 +16,12 @@ fn counter(count: i32) -> Node {
     )
 }
 
-fn step(session: &mut Session, input: Input) -> Event {
-    session.inject(input).unwrap();
-    session.poll(Duration::ZERO).unwrap()
+fn step(session: &mut Session, input: InteractionInput) -> Event {
+    session.inject_interaction(input).unwrap();
+    session
+        .poll_interaction(Duration::ZERO)
+        .map(outcome)
+        .unwrap()
 }
 
 fn verify_checkpoint(session: &mut Session, width: u16, count: i32, focus: u64) {
@@ -55,26 +56,62 @@ fn shared_counter_checkpoints() {
     let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
     session.submit(counter(0)).unwrap();
     verify_checkpoint(&mut session, 16, 0, 4);
-    assert_eq!(step(&mut session, Input::Tab), Event::Updated);
+    assert_eq!(
+        step(&mut session, InteractionInput::key(KeySymbol::Tab)),
+        Event::Updated
+    );
     verify_checkpoint(&mut session, 16, 0, 5);
-    assert_eq!(step(&mut session, Input::Enter), Event::Action(2));
+    assert_eq!(
+        step(&mut session, InteractionInput::key(KeySymbol::Enter)),
+        Event::Action(2)
+    );
     session.submit(counter(1)).unwrap();
     verify_checkpoint(&mut session, 16, 1, 5);
     let resized = Size::new(12, 3);
     assert_eq!(
-        step(&mut session, Input::Resize(resized)),
+        step(
+            &mut session,
+            InteractionInput::Resize {
+                columns: resized.columns,
+                rows: resized.rows
+            }
+        ),
         Event::Resized(resized)
     );
     verify_checkpoint(&mut session, 12, 1, 5);
-    assert_eq!(step(&mut session, Input::BackTab), Event::Updated);
+    assert_eq!(
+        step(
+            &mut session,
+            InteractionInput::key_with(KeySymbol::Tab, Modifiers::SHIFT)
+        ),
+        Event::Updated
+    );
     verify_checkpoint(&mut session, 12, 1, 4);
-    assert_eq!(step(&mut session, Input::Enter), Event::Action(1));
+    assert_eq!(
+        step(&mut session, InteractionInput::key(KeySymbol::Enter)),
+        Event::Action(1)
+    );
     session.submit(counter(0)).unwrap();
     verify_checkpoint(&mut session, 12, 0, 4);
-    assert_eq!(step(&mut session, Input::BackTab), Event::Updated);
+    assert_eq!(
+        step(
+            &mut session,
+            InteractionInput::key_with(KeySymbol::Tab, Modifiers::SHIFT)
+        ),
+        Event::Updated
+    );
     verify_checkpoint(&mut session, 12, 0, 5);
-    assert_eq!(step(&mut session, Input::Escape), Event::Quit);
-    assert_eq!(session.poll(Duration::ZERO).unwrap(), Event::Idle);
+    assert_eq!(
+        step(&mut session, InteractionInput::key(KeySymbol::Escape)),
+        Event::Quit
+    );
+    assert_eq!(
+        session
+            .poll_interaction(Duration::ZERO)
+            .map(outcome)
+            .unwrap(),
+        Event::Idle
+    );
     session.close().unwrap();
     session.close().unwrap();
     assert!(matches!(session.draw(), Err(Error::Closed)));
@@ -84,7 +121,7 @@ fn shared_counter_checkpoints() {
 fn rejected_view_preserves_frame_and_focus() {
     let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
     session.submit(counter(0)).unwrap();
-    step(&mut session, Input::Tab);
+    step(&mut session, InteractionInput::key(KeySymbol::Tab));
     let before = session.draw().unwrap();
     let invalid = Node::row(1, vec![Node::label(1, "duplicate")]);
     assert!(matches!(
@@ -105,12 +142,30 @@ fn wide_and_combining_graphemes_clip_cleanly() {
     assert_eq!(wide.cell(0, 0).unwrap().symbol(), "e\u{301}");
     assert_eq!(wide.cell(1, 0).unwrap().width(), 2);
     assert_eq!(wide.cell(2, 0).unwrap().width(), 0);
-    step(&mut session, Input::Resize(Size::new(2, 1)));
+    step(
+        &mut session,
+        InteractionInput::Resize {
+            columns: 2,
+            rows: 1,
+        },
+    );
     assert_eq!(session.draw().unwrap().cell(1, 0), Some(&Cell::default()));
-    step(&mut session, Input::Resize(Size::new(3, 1)));
+    step(
+        &mut session,
+        InteractionInput::Resize {
+            columns: 3,
+            rows: 1,
+        },
+    );
     session.submit(Node::label(1, "abc")).unwrap();
     assert_eq!(session.draw().unwrap().cell(2, 0).unwrap().symbol(), "c");
-    step(&mut session, Input::Resize(Size::new(0, 1)));
+    step(
+        &mut session,
+        InteractionInput::Resize {
+            columns: 0,
+            rows: 1,
+        },
+    );
     assert!(session.draw().unwrap().cells().is_empty());
 }
 
@@ -119,7 +174,21 @@ fn idle_poll_waits_and_pending_input_is_processed() {
     let mut session = Session::headless(Size::new(16, 3), Theme::default()).unwrap();
     let wait = Duration::from_millis(10);
     let start = Instant::now();
-    assert_eq!(session.poll(wait).unwrap(), Event::Idle);
+    assert_eq!(
+        session.poll_interaction(wait).map(outcome).unwrap(),
+        Event::Idle
+    );
     assert!(start.elapsed() >= wait);
-    assert_eq!(step(&mut session, Input::Interrupt), Event::Quit);
+    assert_eq!(
+        step(
+            &mut session,
+            InteractionInput::key_with(KeySymbol::Character('c'), Modifiers::CONTROL)
+        ),
+        Event::Quit
+    );
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

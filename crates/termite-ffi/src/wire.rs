@@ -1,8 +1,7 @@
-// The basic `Input` model is deprecated in Rust since 0.6; the legacy C view (`termite_inject`, `termite_poll`) keeps it for the life of ABI 1.
-#![allow(deprecated)]
+// The legacy C view (`termite_inject`, `termite_poll`) keeps the basic input model for the life of ABI 1; Rust removed it from its public API in 0.7.
 
 use std::{slice, str};
-use termite::{Color, Event, Input, Node, Size, Style};
+use termite::{Color, Event, LegacyInput, Node, Size, Style};
 
 use super::{Fallible, INVALID_ARGUMENT, INVALID_UTF8, INVALID_VIEW};
 
@@ -170,7 +169,7 @@ unsafe fn build_node(node: &TermiteNode, children: &mut Vec<Node>) -> Fallible<N
         if node.style.bold > 1 {
             return Err(INVALID_ARGUMENT);
         }
-        result = result.styled(
+        result = result.with_style(
             Style::new()
                 .with_foreground(decode_color(node.style.foreground)?)
                 .with_background(decode_color(node.style.background)?)
@@ -195,15 +194,15 @@ fn decode_color(value: u32) -> Fallible<Color> {
     }
 }
 
-pub(crate) fn input(kind: u32, columns: u16, rows: u16) -> Fallible<Input> {
+pub(crate) fn input(kind: u32, columns: u16, rows: u16) -> Fallible<LegacyInput> {
     match kind {
-        1 => Ok(Input::Tab),
-        2 => Ok(Input::BackTab),
-        3 => Ok(Input::Enter),
-        4 => Ok(Input::Escape),
-        5 => Ok(Input::Interrupt),
-        6 => Ok(Input::Resize(Size::new(columns, rows))),
-        7 => Ok(Input::Pointer {
+        1 => Ok(LegacyInput::Tab),
+        2 => Ok(LegacyInput::BackTab),
+        3 => Ok(LegacyInput::Enter),
+        4 => Ok(LegacyInput::Escape),
+        5 => Ok(LegacyInput::Interrupt),
+        6 => Ok(LegacyInput::Resize(Size::new(columns, rows))),
+        7 => Ok(LegacyInput::Pointer {
             column: columns,
             row: rows,
         }),

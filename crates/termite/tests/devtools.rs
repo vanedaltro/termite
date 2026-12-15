@@ -1,9 +1,6 @@
 //! The opt-in live inspector: event capture, tree and computed style data,
 //! terminal overlay and inspect mode, frame timings and the local server.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use std::{sync::Mutex, time::Duration};
 
 use termite::{
@@ -29,10 +26,10 @@ fn scene() -> Node {
     Node::column(
         1,
         vec![
-            Node::label(2, "Title").identified("title").class("hero"),
+            Node::label(2, "Title").with_id("title").with_class("hero"),
             Node::button(3, "Save", 7)
-                .identified("save")
-                .class("primary"),
+                .with_id("save")
+                .with_class("primary"),
             Node::button(4, "Quit", 8),
         ],
     )
@@ -66,7 +63,7 @@ fn route(session: &mut Session, input: InteractionInput) -> termite::RoutedInput
     session.poll_interaction(Duration::ZERO).unwrap().unwrap()
 }
 
-fn row_text(frame: &termite::Frame, row: u16) -> String {
+fn row_text(frame: &termite::RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol().to_string())
         .collect()
@@ -507,44 +504,27 @@ fn stylesheet_edits_apply_through_the_reload_path_and_keep_the_last_valid_style(
 }
 
 #[test]
-fn ignored_request_keys_are_logged_as_protocol_events() {
+fn rejected_request_keys_are_not_logged_as_protocol_events() {
     let mut session = session();
     let execute = |session: &mut Session, request: &str| {
         termite::document::execute(session, request).map(|_| ())
     };
-    // Without the inspector nothing is recorded, and the request still works.
-    execute(&mut session, r#"{"op":"theme_names","x":1}"#).unwrap();
     session.start_devtools(CAPTURE).unwrap();
-    // 0.6 still accepts these keys; 0.7 rejects them (API-05).
-    execute(&mut session, r#"{"op":"theme_names","x":1,"y":2}"#).unwrap();
-    execute(&mut session, r#"{"op":"draw","extra":true}"#).unwrap();
-    execute(
-        &mut session,
-        r#"{"op":"input","input":{"kind":"tab","columns":3}}"#,
-    )
-    .unwrap();
-    // Clean requests, and operations whose fields are already strict, log nothing.
+    // 0.7 rejects the keys that 0.6 ignored and logged (API-05).
+    assert!(execute(&mut session, r#"{"op":"theme_names","x":1}"#).is_err());
+    assert!(execute(&mut session, r#"{"op":"draw","extra":true}"#).is_err());
+    assert!(
+        execute(
+            &mut session,
+            r#"{"op":"input","input":{"kind":"tab","columns":3}}"#
+        )
+        .is_err()
+    );
     execute(&mut session, r#"{"op":"theme_names"}"#).unwrap();
-    execute(&mut session, r#"{"op":"input","input":{"kind":"tab"}}"#).unwrap();
-    execute(
-        &mut session,
-        r#"{"op":"input","input":{"kind":"resize","columns":20,"rows":6}}"#,
-    )
-    .unwrap();
-    assert!(execute(&mut session, r#"{"op":"feature_capabilities","x":1}"#).is_err());
     let logged = session
         .devtools_events(0, &[DevtoolsEventKind::Protocol])
         .unwrap();
-    let details: Vec<_> = logged.iter().map(|event| event.detail.clone()).collect();
-    assert_eq!(
-        details,
-        [
-            serde_json::json!({"op": "theme_names", "ignored": ["x", "y"]}),
-            serde_json::json!({"op": "draw", "ignored": ["extra"]}),
-            serde_json::json!({"op": "input", "ignored": ["input.columns"]}),
-        ]
-    );
-    assert!(logged.iter().all(|event| event.key.is_none()));
+    assert!(logged.is_empty());
 }
 
 #[test]
@@ -787,9 +767,20 @@ mod server {
         });
         // The poll ends early because the selection changes the terminal.
         let started = Instant::now();
-        assert_eq!(session.poll(Duration::from_secs(8)).unwrap(), Event::Idle);
+        assert_eq!(
+            session
+                .poll_interaction(Duration::from_secs(8))
+                .map(outcome)
+                .unwrap(),
+            Event::Idle
+        );
         assert!(started.elapsed() < Duration::from_secs(6));
         assert_eq!(request.join().unwrap().status, 200);
         assert_eq!(session.devtools_status().selected, Some(3));
     }
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

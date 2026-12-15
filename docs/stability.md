@@ -145,7 +145,7 @@ These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
 - **Grammar registration is stable.** The `syntax` feature takes a grammar
   as a `SyntaxLanguageFn`, the `tree-sitter-language` 0.1 shim, so the
   Tree-sitter version is not part of the API. `SyntaxLanguage`
-  (`tree_sitter::Language`) is deprecated and leaves in 0.7.
+  (`tree_sitter::Language`) was removed in 0.7.
 - **Public dependencies.** These crates appear in public signatures, so a
   major release of one of them needs a Termite major release: `serde` 1 and
   `serde_json` 1; `tokio` 1 (feature `tokio`); `futures-core` 0.3 (feature
@@ -168,8 +168,8 @@ These rules, settled in 0.6.0, say which Rust items 1.0 freezes and how:
   be added in a 1.x minor without breaking this one.
 - **One event model.** `InteractionInput`, `Session::poll_interaction` and
   `SessionEvent` (`Session::next_event`) are the event model. The basic
-  `Input`, `Session::inject` and `Session::poll` are deprecated and leave in
-  0.7; `Event` stays as the outcome of a routed input
+  `Input`, `Session::inject` and `Session::poll` were removed in 0.7;
+  `Event` stays as the outcome of a routed input
   (`RoutedInput::outcome`). The C `termite_inject` and `termite_poll` keep
   working for the life of ABI 1.
 - **Errors.** `Error` and `DocumentError` print a short context message and
@@ -202,13 +202,23 @@ documented values in a minor release. The common ones are already
 `Literal` aliases: `Severity`, `ButtonVariant`, `InputType`, `Orientation`,
 `UpdateMode` and `ComposePhase`.
 
-The Python package supports Python 3.9 and later (`requires-python` in
-`bindings/python/pyproject.toml`). Support for a Python version is dropped
-only in a minor release, after it has reached its upstream end of life,
-and the changelog says so. Python 3.9 and 3.10 reached their end of life in
-October 2025 and October 2026, so 0.6 warns about them when the package is
-imported, 0.7 drops both, and 1.0 starts at Python 3.11. CI tests every
-supported version up to the newest release, 3.15.
+The Python package supports Python 3.11 and later (`requires-python` in
+`bindings/python/pyproject.toml`, with one classifier per tested version).
+Support for a Python version is dropped only in a minor release, after it
+has reached its upstream end of life, and the changelog says so. Python 3.9
+and 3.10 reached their end of life in October 2025 and October 2026, so 0.6
+warned about them on import and 0.7 dropped both: pip refuses to install
+0.7 on them. 1.0 starts at Python 3.11. CI tests 3.11, 3.13, 3.14 and the
+newest release, 3.15.
+
+0.7 removed the Python names deprecated in 0.6: `termite_tui.Input` (use
+`InputKind`), `termite_tui.testing.Pilot` (use `SessionPilot`, whose
+`advance` takes seconds), the `millis=` keyword of `SessionPilot.advance`,
+the `shift`, `control` and `alt` keywords of `SessionPilot.press` (write
+`"shift+tab"`), `termite_tui.widgets.ScrollView` (use `VerticalScroll`),
+and the `termite_tui.app` driver exports (`EventDriver`, `TerminalDriver`,
+`HeadlessDriver`, `ManualDriver`, `RuntimeSession`) and
+`rewrite_type_selectors`, which no public API takes.
 
 ### Go
 
@@ -277,11 +287,10 @@ missing feature and an ABI major mismatch raise `termite.UNSUPPORTED`. A
 bad argument (a wrong type or an out-of-range size) raises an ordinary Lua
 error string. A session closes on `<close>` and on garbage collection.
 
-In `session:submit`, a node's `parent` is a 0-based index into the node
-array. That is deprecated in 0.6: 0.7 makes it the 1-based Lua index of the
-parent node (D-26), so `parent = 1` will name the first node. With Lua
-warnings on (`lua -W` or `warn("@on")`), the first node with a `parent`
-field prints a notice once per Lua state.
+In `session:submit`, a node's `parent` is the 1-based Lua index of its
+parent node in the submitted array (D-26), so `parent = 1` names the first
+node; leave it out for the root. Before 0.7 it was a 0-based index; since
+0.7 a `parent` of 0 or a non-integer raises an ordinary Lua error string.
 
 The pure-Lua `termite_authoring` module builds scene requests: `style`,
 `label`, `row`, `column`, `table_row`, `submit`, `write_output`,
@@ -588,7 +597,7 @@ blocker.
 `just api-check` runs the snapshot checks locally. The Rust check needs
 `cargo install cargo-public-api --locked --version 0.53.0` and the nightly
 toolchain that `tests/verify_api_drift.py` names. The Python surface reads
-the same from Python 3.9 to 3.15, and the Go surface is read as
+the same from Python 3.11 to 3.15, and the Go surface is read as
 linux/amd64 with cgo, so the host does not matter.
 
 ## Version floors and names
@@ -596,7 +605,7 @@ linux/amd64 with cgo, so the host does not matter.
 | Language | Floor | Rule |
 | --- | --- | --- |
 | Rust | 1.88 (`rust-version`) | [MSRV policy](#minimum-supported-rust-version) |
-| Python | 3.9; 3.11 from 0.7 | Dropped in a minor release, after upstream end of life |
+| Python | 3.11 (`requires-python`) | Dropped in a minor release, after upstream end of life |
 | Go | 1.24 (`go.mod`) | Raised in a minor release, to a Go release upstream supports |
 | C | C11 | Raised only in a minor release, announced one release ahead |
 | C++ | C++20 | Raised only in a minor release, announced one release ahead |

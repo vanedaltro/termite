@@ -17,10 +17,10 @@
 //! work), `done` (the completed share of a bar), `selected` (the selected
 //! row's label) and `axis`.
 
+use termite::accessibility::Role;
 use termite::immediate::{Buffer, CellStyle};
 use termite::widget_api::{
-    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, Role,
-    WidgetInput,
+    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, WidgetInput,
 };
 use termite::{Color, KeySymbol, PointerButton, PointerKind, Rect, Size};
 
@@ -232,7 +232,7 @@ impl CustomWidget for Gantt {
     }
 
     fn accessibility(&self) -> Accessibility {
-        let mut accessibility = Accessibility::new(Role::Chart).label("Timeline");
+        let mut accessibility = Accessibility::new(Role::Figure).label("Timeline");
         if let Some(task) = self.tasks.get(self.selected) {
             accessibility = accessibility.value(format!(
                 "{}: day {} to {}, {}% done",

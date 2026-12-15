@@ -1275,7 +1275,7 @@ mod tests {
         (0..20).any(|_| {
             while session.poll_posted().unwrap().is_some() {}
             while session.poll_runtime().unwrap().is_some() {}
-            while session.poll(Duration::ZERO).unwrap() != crate::Event::Idle {}
+            while session.poll_legacy(Duration::ZERO).unwrap() != crate::Event::Idle {}
             matches!(
                 os::wait(&[handle], Some(Duration::from_millis(50))).unwrap(),
                 os::Wait::Timeout
@@ -1302,7 +1302,7 @@ mod tests {
         });
         // A pseudoconsole may report its size or focus first; skip those.
         let started = Instant::now();
-        while session.poll(Duration::from_secs(30)).unwrap() != crate::Event::Idle {
+        while session.poll_legacy(Duration::from_secs(30)).unwrap() != crate::Event::Idle {
             assert!(started.elapsed() < Duration::from_secs(10));
         }
         assert!(started.elapsed() < Duration::from_secs(10));
@@ -1364,7 +1364,7 @@ mod tests {
         session
             .schedule_timer(1, Duration::from_millis(100), None, 9)
             .unwrap();
-        session.poll(Duration::ZERO).unwrap();
+        session.poll_legacy(Duration::ZERO).unwrap();
         let started = Instant::now();
         assert!(matches!(
             os::wait(&[handle], Some(Duration::from_secs(10))).unwrap(),

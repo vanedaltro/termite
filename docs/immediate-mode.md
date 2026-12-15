@@ -188,7 +188,7 @@ height. The node mounts as a `buffer` component.
 
 It returns `None` when the timeout passes or a `Waker` woke the loop
 without a message. `waker()` returns the session's cross-thread waker and
-`next_event_async()` waits without blocking the thread on any executor,
+`next_event()` waits without blocking the thread on any executor,
 including Tokio; it also reports `Woken` and `Frame`. See
 [Async and event loops](async.md) for the waker's rules; the immediate
 terminal adds nothing to them.

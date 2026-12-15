@@ -9,10 +9,10 @@
 //! The sample is an on/off switch: Enter, Space or a click toggles it and
 //! emits `toggled:on` or `toggled:off`. Replace it with your widget.
 
+use termite::accessibility::Role;
 use termite::immediate::{Buffer, CellStyle};
 use termite::widget_api::{
-    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, Role,
-    WidgetInput,
+    Accessibility, CustomWidget, EventContext, EventResult, Measure, RenderContext, WidgetInput,
 };
 use termite::{Color, KeySymbol, PointerButton, PointerKind, Rect, Size};
 

@@ -1,13 +1,11 @@
 //! Inline images: decoding, fitting, subcell fallback, protocol encoders,
 //! scene protocol and exports.
 
-// These use the basic `Input`/`poll` model, deprecated since 0.6; they move to `InteractionInput` before 0.7 removes it.
-#![allow(deprecated)]
-
 use serde_json::{Value, json};
+use termite::InteractionInput;
 use termite::{
     Color, Error, Image, ImageAlign, ImageCellMode, ImageError, ImageFit, ImageFormat, ImageLayout,
-    ImageProtocol, ImageView, Input, Layer, Node, RgbaImage, Session, Size, Theme, document,
+    ImageProtocol, ImageView, Layer, Node, RgbaImage, Session, Size, Theme, document,
     iterm2_sequence, kitty_delete, kitty_sequence, sixel_sequence,
 };
 use termite_render::{CellBuffer, Rect, fit_rect, image_cells, resample};
@@ -53,7 +51,7 @@ fn run(session: &mut Session, request: Value) -> Value {
     document::execute(session, &request.to_string()).unwrap()
 }
 
-fn symbols(frame: &termite::Frame, row: u16) -> String {
+fn symbols(frame: &termite::RenderedFrame, row: u16) -> String {
     (0..frame.size().columns)
         .map(|column| frame.cell(column, row).unwrap().symbol().to_owned())
         .collect()
@@ -338,8 +336,16 @@ fn images_follow_the_layout_when_the_viewport_resizes() {
     assert_eq!(symbols(&frame, 1), "██  ");
     assert_eq!(session.image_state(1).unwrap().unwrap().cells, [4, 2]);
 
-    session.inject(Input::Resize(Size::new(2, 1))).unwrap();
-    session.poll(std::time::Duration::ZERO).unwrap();
+    session
+        .inject_interaction(InteractionInput::Resize {
+            columns: 2,
+            rows: 1,
+        })
+        .unwrap();
+    session
+        .poll_interaction(std::time::Duration::ZERO)
+        .map(outcome)
+        .unwrap();
     let frame = session.draw().unwrap();
     // 2x1 cells are 16x16 units: each cell shows one column of quadrants.
     assert_eq!(symbols(&frame, 0), "▀▀");
@@ -640,4 +646,9 @@ fn root_cause(error: &(dyn std::error::Error + 'static)) -> String {
         cause = next;
     }
     cause.to_string()
+}
+
+/// What a polled input did, or `Event::Idle` when nothing arrived.
+fn outcome(routed: Option<termite::RoutedInput>) -> termite::Event {
+    routed.map_or(termite::Event::Idle, |routed| routed.outcome)
 }

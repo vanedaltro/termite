@@ -56,7 +56,7 @@ Work packages:
   `Display`, add `DocumentError::source`, and use opaque `Unsupported` and
   syntax payloads. The syntax payload is `SyntaxProblem`; protocol replies
   keep their text.
-- [ ] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
+- [x] 1.7 [PROTO] API-05: reject unknown keys on operations that take no
   fields, on scene nodes and on the kinds of the legacy `input` operation.
   Add `tests/fixtures/unknown-fields.ndjson`, and fix every binding that
   sends a stray key. Scheduled for 0.7 (D-12). 0.6 groundwork done: ABI
@@ -107,11 +107,13 @@ Work packages:
   mismatch as `TERMITE_UNSUPPORTED`.
   Also `termite::status_name` and the `Termite error 3 (wrong thread)`
   message text in both. Argument errors stay Lua error strings.
-- [ ] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
+- [x] 1.20 [CL] API-25: make the Lua `parent` field 1-based (D-26) and give
   `open` optional sizes. Update `examples/lua` and `tests/lua`.
-  Partial in 0.6: `open` (and `inject`) take optional sizes, and the
-  0-based `parent` carries its deprecation notice (docs, changelog and a
-  one-time Lua `warn` notice). The 1-based switch is scheduled for 0.7.
+  0.6: `open` (and `inject`) take optional sizes, and the 0-based `parent`
+  carried a deprecation notice. 0.7: `parent` is the 1-based Lua index
+  (0 or a non-integer is a Lua error string), the `warn` notice is gone,
+  and `examples/lua`, the README, `tests/lua/session.lua`,
+  `tests/verify-lua.sh` and docs/stability.md use the new indexing.
 - [x] 1.21 [CL] API-28: one rule for empty strings and key 0 in the
   accessibility helpers, and `std::optional` fields in C++.
   Done for C, C++ and Lua: absent means derived, an empty string is
@@ -127,9 +129,14 @@ Work packages:
   requirements (`~0.26` for tree-sitter) landed, and each lower bound is the
   version that was pinned and tested; the minimal-versions CI job is still
   to do.
-- [ ] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
+- [x] 1.25 [PY] API-29 (D-30 as revised): set `requires-python >= 3.11`,
   test 3.11 to 3.15 in CI, and add the classifiers. 0.6 groundwork done:
   3.14 and 3.15 in CI, and a `FutureWarning` on import under 3.9 and 3.10.
+  Done in 0.7: `requires-python = ">=3.11"`, classifiers 3.11 to 3.15,
+  mypy at 3.11, the `FutureWarning` and its test removed; the
+  `python-wheel` job tests 3.11, 3.13, 3.14 and 3.15, the `windows` job and
+  the release wheel jobs start at 3.11 (the manylinux and musllinux loops
+  skip older CPythons), and the cookbook starters ask for 3.11.
 - [x] 1.26 [GO] API-29: raise `go` to 1.24 and add `nocgo.go`.
 
 ## 2. Deprecations (start in 0.6; remove in 0.7 or keep through 1.x)
@@ -147,14 +154,22 @@ Work packages:
   `Session::inject` and `Session::poll` are deprecated; `Event` stays as
   `RoutedInput::outcome`. `ImmediateTerminal::next_event(timeout)` is
   deprecated for `poll_event`; 0.7 gives the name to the async read.
-- [ ] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
+  Done in 0.7: `ImmediateTerminal::next_event` is the async read and
+  `next_event_async` is its deprecated old name; `Input`, `inject` and
+  `poll` are gone from the Rust API (the C ABI keeps them through hidden
+  `LegacyInput`, `inject_legacy` and `poll_legacy`).
+- [x] 2.3 [RS-A] API-14: a single `Role` with CamelCase variants,
   `From<widget_api::Accessibility> for Accessible`, `RenderedFrame` and
   `TextDirection`, each with a deprecated alias. Partial in 0.6: CamelCase
   accessibility roles with deprecated constants, the `From` impl (and
   `with_accessibility` deprecated), `RenderedFrame` and `TextDirection`
   landed. Folding `widget_api::Role` into it waits for 0.7: its scene
   protocol names (`progress_bar`, `generic`, `chart`) differ from the ARIA
-  names.
+  names. Done in 0.7: `widget_api::Accessibility::role` is the single
+  `accessibility::Role` (contract version 3); the scene names map through
+  a custom serde module (`generic` is `Group`, `chart` is `Figure`), so the
+  wire format and the accessibility tree are unchanged; `widget_api::Role`
+  is a deprecated alias; the lowercase role constants are removed.
 - [x] 2.4 [RS-A] API-15: add the `with_*` builders on `Node` and deprecate
   `identified`, `styled`, `class`, `focusable` and `maximizable`. Write the
   naming convention in CONTRIBUTING.md.
@@ -190,6 +205,26 @@ Work packages:
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
+  Rust (`termite-tui`, `termite-tui-ffi`) done: every
+  `#[deprecated(since = "0.6.0")]` item is removed and listed, examples,
+  tests, cookbook starters, the widget template and docs use the
+  replacements. The `termite-render` items (`bidi::Direction`, the root
+  `rendered_graphemes` and `display_symbol`) belong to 2.7.
+  C, C++ and Lua done: the C++ `Session(bool, ...)` constructor, C++
+  `authoring::group` and the C `termite_document_group` (a header-only
+  `static inline` helper, so no ABI step) are removed, with the header
+  snapshot regenerated; the Lua 0-based `parent` notice went with 1.20.
+  `TERMITE_AUTHORING_DEPRECATED` stays for later deprecations. Rust,
+  Python and Go are tracked in their own packages.
+  Python part done in 0.7: `Input`, `testing.Pilot`, the `millis=` and
+  `shift`/`control`/`alt` keywords of `SessionPilot`, `widgets.ScrollView`
+  and the `app` driver and `rewrite_type_selectors` shims are removed; the
+  tests check that the names are gone.
+  Go part done in 0.7: `ui.ScrollView`/`NewScrollView` (and the
+  `ScrollView` type selector), `ui.Pilot`/`ui.StartHeadless` (the
+  accessibility helpers live on `tuitest.HeadlessPilot`),
+  `tuitest.AppPilot.Pilot()` and `tui.Node.IDValue` are removed; the
+  module path is unchanged (D-22) and the Go snapshot is regenerated.
 
 ## 3. Additive work
 

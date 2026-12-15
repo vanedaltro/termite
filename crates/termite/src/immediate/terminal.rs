@@ -281,17 +281,6 @@ impl ImmediateTerminal {
         self.session.inspect_frame().cloned()
     }
 
-    /// Wait up to `timeout` for the next event.
-    ///
-    /// Deprecated since 0.6: the same method is now
-    /// [`ImmediateTerminal::poll_event`]. In 0.7 the name `next_event` moves
-    /// to the asynchronous read that is [`ImmediateTerminal::next_event_async`]
-    /// today, matching [`Session::next_event`](crate::Session::next_event).
-    #[deprecated(since = "0.6.0", note = "renamed to `poll_event`")]
-    pub fn next_event(&mut self, timeout: Duration) -> Result<Option<ImmediateEvent>, Error> {
-        self.poll_event(timeout)
-    }
-
     /// Wait up to `timeout` for the next event, blocking the thread. Returns
     /// `None` when the timeout passes or a [`Waker`] woke the loop without a
     /// message.
@@ -313,7 +302,11 @@ impl ImmediateTerminal {
 
     /// Wait for the next event without blocking the thread, on any
     /// executor (see [`Session::next_event`]).
-    pub async fn next_event_async(&mut self) -> Result<ImmediateEvent, Error> {
+    ///
+    /// Until 0.6 this name was the blocking read with a timeout, which is
+    /// now [`ImmediateTerminal::poll_event`]; 0.7 gives it to the
+    /// asynchronous read, matching [`Session::next_event`].
+    pub async fn next_event(&mut self) -> Result<ImmediateEvent, Error> {
         Ok(match self.session.next_event().await? {
             SessionEvent::Input(routed) => ImmediateEvent::from_input(routed.input),
             SessionEvent::Posted(message) => ImmediateEvent::Posted(message),
@@ -321,6 +314,12 @@ impl ImmediateTerminal {
             SessionEvent::Woken => ImmediateEvent::Woken,
             SessionEvent::Frame => ImmediateEvent::Frame,
         })
+    }
+
+    /// The old name of [`ImmediateTerminal::next_event`].
+    #[deprecated(since = "0.7.0", note = "renamed to `next_event`")]
+    pub async fn next_event_async(&mut self) -> Result<ImmediateEvent, Error> {
+        self.next_event().await
     }
 
     /// A cloneable handle other threads and tasks use to wake the loop and
