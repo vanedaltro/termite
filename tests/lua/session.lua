@@ -1,6 +1,7 @@
 -- The Lua module's surface for 1.0 (API-17, API-25 and API-27): the
 -- constants of termite.h, error tables with a status, open and inject with
--- optional sizes, and session:snapshot_attributed. Needs the native module
+-- optional sizes, the 1-based submit parent (D-26) and
+-- session:snapshot_attributed. Needs the native module
 -- on package.cpath; tests/verify-lua.sh builds it and runs this file.
 --
 --   LUA_CPATH="target/debug/?.so" lua5.4 tests/lua/session.lua
@@ -74,4 +75,24 @@ sized:draw()
 local attributed = sized:snapshot_attributed()
 assert(#attributed > 0, "the attributed snapshot is empty")
 check(#sized:snapshot() > 0, true)
-print("Lua session: constants, error tables, optional sizes and the attributed snapshot verified")
+-- parent is the 1-based Lua index of the parent node (D-26): parent = 1
+-- names the first node. A node cannot be its own parent, and 0 (the 0.6
+-- spelling of the first node) is an argument error.
+local tree <close> = termite.open(true, 8, 2)
+tree:submit({
+    {key = 1, kind = termite.COLUMN},
+    {key = 2, kind = termite.ROW, parent = 1},
+    {key = 3, kind = termite.LABEL, parent = 2, text = "a"},
+    {key = 4, kind = termite.LABEL, parent = 1, text = "b"},
+})
+ok, failure = pcall(tree.submit, tree, {{key = 1, kind = termite.COLUMN}, {key = 2, kind = termite.LABEL, parent = 2}})
+check(ok, false)
+check(failure.status, termite.INVALID_VIEW)
+ok, failure = pcall(tree.submit, tree, {{key = 1, kind = termite.COLUMN}, {key = 2, kind = termite.LABEL, parent = 0}})
+check(ok, false)
+check(type(failure), "string")
+assert(failure:find("1-based node index", 1, true), failure)
+ok, failure = pcall(tree.submit, tree, {{key = 1, kind = termite.COLUMN}, {key = 2, kind = termite.LABEL, parent = 1.5}})
+check(ok, false)
+check(type(failure), "string")
+print("Lua session: constants, error tables, optional sizes, the 1-based parent and the attributed snapshot verified")
