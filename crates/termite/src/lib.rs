@@ -783,7 +783,7 @@ enum Mode {
 }
 
 impl Session {
-    /// Open a session without a terminal, `size` cells large, that reads input only from [`Session::inject`] and the other injection methods.
+    /// Open a session without a terminal, `size` cells large, that reads input only from [`Session::inject_interaction`] and the other injection methods.
     ///
     /// Every optional input mode is on. Headless sessions back tests, snapshots and browser hosts.
     pub fn headless(size: Size, theme: Theme) -> Result<Self, Error> {
