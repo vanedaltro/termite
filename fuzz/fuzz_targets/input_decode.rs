@@ -81,7 +81,7 @@ fuzz_target!(|data: &[u8]| {
             continue;
         }
         if legacy {
-            let _ = session.poll(std::time::Duration::ZERO);
+            let _ = session.poll_legacy(std::time::Duration::ZERO);
         } else {
             let _ = session.poll_interaction(std::time::Duration::ZERO);
         }
