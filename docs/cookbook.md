@@ -132,7 +132,7 @@ metadata that names its requirements:
 ```python
 # /// script
 # requires-python = ">=3.9"
-# dependencies = ["termite-tui>=0.5"]
+# dependencies = ["termite-tui>=0.6"]
 # ///
 ```
 
@@ -162,8 +162,8 @@ own, drop the replacement, install the C library and fetch the module
 cp -r cookbook/go/log_viewer my-viewer && cd my-viewer
 go mod edit -module example.com/my-viewer \
     -dropreplace github.com/vanedaltro/termite/bindings/go
-eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v0.5.0)"
-go get github.com/vanedaltro/termite/bindings/go@v0.5.0
+eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v0.6.0)"
+go get github.com/vanedaltro/termite/bindings/go@v0.6.0
 go run .
 go test ./...
 ```
@@ -183,7 +183,7 @@ take a sample run deterministically, without fixed sleeps.
 
 [`tests/verify_cookbook_bindings.py`](../tests/verify_cookbook_bindings.py)
 (`just cookbook-bindings`) checks the layout of every starter, that each
-Python file's metadata asks for `termite-tui>=0.5` and Python 3.9, and that
+Python file's metadata asks for `termite-tui>=0.6` and Python 3.9, and that
 each `go.mod` points at the checkout. It then runs every Python test with
 `TERMITE_LIBRARY` and `PYTHONPATH=bindings/python`, so it exercises the
 library built from source rather than a wheel from PyPI, and runs `go vet`

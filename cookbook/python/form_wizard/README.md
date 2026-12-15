@@ -10,7 +10,7 @@ pipx run form_wizard.py > answers.json   # the JSON goes to standard output
 ```
 
 `form_wizard.py` is a single file with [PEP 723](https://peps.python.org/pep-0723/)
-inline metadata (`dependencies = ["termite-tui>=0.5"]`), so `pipx run`
+inline metadata (`dependencies = ["termite-tui>=0.6"]`), so `pipx run`
 (pipx 1.4 or later) installs [`termite-tui`](../../../docs/install.md#from-pypi)
 into a cached environment and runs it. The wheel bundles the native library.
 With `termite-tui` already installed, `python3 form_wizard.py` works too.

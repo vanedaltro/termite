@@ -214,7 +214,7 @@ the session closes.
 ### The `tokio` feature
 
 ```toml
-termite-tui = { version = "0.5", features = ["tokio"] }
+termite-tui = { version = "0.6", features = ["tokio"] }
 ```
 
 `AsyncSession` wraps a session, enables its waker and dereferences to the

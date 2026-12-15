@@ -693,7 +693,7 @@ entry.
 ## Release process
 
 **Branches.** `main` carries the next minor release; its version is the next
-unreleased version (for example 0.6.0 while 0.5.x is current). Each released
+unreleased version (for example 0.7.0 while 0.6.x is current). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
 `release/0.4`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
