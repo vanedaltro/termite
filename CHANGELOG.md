@@ -8,6 +8,27 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking (Lua):** the `parent` field of a `session:submit` node is the
+  1-based Lua index of its parent node in the submitted array (D-26), so
+  `parent = 1` names the first node. Add 1 to every 0.6 `parent` value. A
+  `parent` of 0, or one that is not an integer, raises a Lua error string;
+  the 0.6 one-time `warn` notice is gone. `examples/lua`, the README and
+  the Lua tests use the new indexing (API-25).
+
+### Removed
+
+- **Breaking (C++):** the `termite::Session(bool, uint16_t, uint16_t)`
+  constructor, deprecated in 0.6: use `Session::live()` or
+  `Session::headless(columns, rows)` (API-25).
+- **Breaking (C++):** `termite::authoring::group(key, vertical, nodes)`,
+  deprecated in 0.6: use `row` or `column` (API-28).
+- **Breaking (C):** `termite_document_group` in the header-only
+  `termite_authoring.h`, deprecated in 0.6: use `termite_document_row` or
+  `termite_document_column` (API-28). It was a `static inline` helper, not
+  a `termite.h` export, so the C ABI and its version are unchanged.
+
 ### Fixed
 
 - A syntax profile whose highlight query put a capture behind an unknown

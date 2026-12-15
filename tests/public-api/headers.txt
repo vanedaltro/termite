@@ -28,8 +28,6 @@ function termite_authoring.h::termite_document_row
     void termite_document_row(TermiteDocument *doc, uint64_t key, const char *const *children, size_t count);
 function termite_authoring.h::termite_document_column
     void termite_document_column(TermiteDocument *doc, uint64_t key, const char *const *children, size_t count);
-function termite_authoring.h::termite_document_group
-    TERMITE_AUTHORING_DEPRECATED("use termite_document_row or termite_document_column") void termite_document_group(TermiteDocument *doc, uint64_t key, int vertical, const char *const *children, size_t count);
 function termite_authoring.h::termite_document_table_row
     void termite_document_table_row(TermiteDocument *doc, uint64_t key, const TermiteTableCell *cells, size_t count);
 function termite_authoring.h::termite_document_write_output
@@ -107,14 +105,13 @@ static method termite.hpp::Session::live
     static Session live();
 static method termite.hpp::Session::headless
     static Session headless(uint16_t columns, uint16_t rows);
-constructor termite.hpp::Session::Session
-    [[deprecated("use termite::Session::live() or termite::Session::headless(columns, rows)")]] explicit Session(bool headless_session, uint16_t columns = 0, uint16_t rows = 0);
-    Session(const Session &) = delete;
-    Session(Session &&other) noexcept;
 static method termite.hpp::Session::with_options
     static Session with_options(std::string_view document);
 destructor termite.hpp::Session::~Session
     ~Session();
+constructor termite.hpp::Session::Session
+    Session(const Session &) = delete;
+    Session(Session &&other) noexcept;
 method termite.hpp::Session::operator=
     Session &operator=(const Session &) = delete;
     Session &operator=(Session &&other) noexcept;
@@ -159,8 +156,6 @@ function termite_authoring.hpp::authoring::row
 function termite_authoring.hpp::authoring::column
     std::string column(uint64_t key, std::span<const std::string> nodes);
     std::string column(uint64_t key, std::initializer_list<std::string> nodes);
-function termite_authoring.hpp::authoring::group
-    [[deprecated("use termite::authoring::row or termite::authoring::column")]] std::string group(uint64_t key, bool vertical, std::span<const std::string> nodes);
 function termite_authoring.hpp::authoring::table_row
     std::string table_row(uint64_t key, std::span<const TermiteTableCell> cells);
     std::string table_row(uint64_t key, std::initializer_list<TermiteTableCell> cells);

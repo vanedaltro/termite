@@ -262,11 +262,10 @@ missing feature and an ABI major mismatch raise `termite.UNSUPPORTED`. A
 bad argument (a wrong type or an out-of-range size) raises an ordinary Lua
 error string. A session closes on `<close>` and on garbage collection.
 
-In `session:submit`, a node's `parent` is a 0-based index into the node
-array. That is deprecated in 0.6: 0.7 makes it the 1-based Lua index of the
-parent node (D-26), so `parent = 1` will name the first node. With Lua
-warnings on (`lua -W` or `warn("@on")`), the first node with a `parent`
-field prints a notice once per Lua state.
+In `session:submit`, a node's `parent` is the 1-based Lua index of its
+parent node in the submitted array (D-26), so `parent = 1` names the first
+node; leave it out for the root. Before 0.7 it was a 0-based index; since
+0.7 a `parent` of 0 or a non-integer raises an ordinary Lua error string.
 
 The pure-Lua `termite_authoring` module builds scene requests: `style`,
 `label`, `row`, `column`, `table_row`, `submit`, `write_output`,

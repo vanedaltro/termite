@@ -252,11 +252,6 @@ public:
     static Session headless(uint16_t columns, uint16_t rows) {
         return Session(OpenTag{}, true, columns, rows);
     }
-    // Deprecated since 0.6: use Session::live() or Session::headless(columns,
-    // rows). Removed in 0.7.
-    [[deprecated("use termite::Session::live() or termite::Session::headless(columns, rows)")]]
-    explicit Session(bool headless_session, uint16_t columns = 0, uint16_t rows = 0)
-        : Session(OpenTag{}, headless_session, columns, rows) {}
     // Open with a transport options document (termite_open_with_options).
     // Throws Error(TERMITE_UNSUPPORTED) when the library lacks the feature.
     static Session with_options(std::string_view document) {
