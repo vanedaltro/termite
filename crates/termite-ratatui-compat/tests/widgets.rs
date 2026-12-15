@@ -65,8 +65,16 @@ fn assert_matches(expected: &RatatuiBuffer, frame: &termite::RenderedFrame) {
             let cell = &expected[(x, y)];
             let actual = frame.cell(x, y).unwrap();
             assert_eq!(actual.symbol(), cell.symbol(), "symbol at ({x}, {y})");
-            assert_eq!(actual.style().foreground, color(cell.fg), "fg at ({x}, {y})");
-            assert_eq!(actual.style().background, color(cell.bg), "bg at ({x}, {y})");
+            assert_eq!(
+                actual.style().foreground,
+                color(cell.fg),
+                "fg at ({x}, {y})"
+            );
+            assert_eq!(
+                actual.style().background,
+                color(cell.bg),
+                "bg at ({x}, {y})"
+            );
             assert_eq!(
                 actual.style().bold,
                 cell.modifier.contains(Modifier::BOLD),
