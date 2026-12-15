@@ -166,9 +166,9 @@ before the widget mounts or call `Refresh` after.
 | `Header`, `Footer`, `Rule`, `Placeholder`, `LoadingIndicator` | chrome | |
 | `Container`, `Vertical`, `Horizontal`, `VerticalScroll`, `HorizontalScroll`, `Grid`, `Center`, `Middle` | `column` or `row` | |
 
-`ScrollView` is deprecated since 0.6 and is removed in 0.7: it is the same
-as `VerticalScroll`, while Textual's `ScrollView` is a different widget.
-Use `VerticalScroll`.
+There is no `ScrollView`: Textual's `ScrollView` is a different widget (a
+scrollable canvas), so a port uses `VerticalScroll`. The 0.6 alias was
+removed in 0.7.
 
 Scrolling and cursors have methods too. On a scrolling container,
 `ScrollTo(x, y)`, `ScrollHome()` and `ScrollEnd()` move the viewport, and
@@ -436,9 +436,8 @@ exits the app and waits for its workers, so a test leaks no goroutines.
 `tuitest.StartHeadless(app, columns, rows)` returns the same pilot as a
 `*tuitest.HeadlessPilot` whose methods return errors instead of failing a
 test, for programs and benchmarks; `AppPilot.Headless()` returns the one
-under a `RunTest` pilot. `ui.StartHeadless`, `ui.Pilot` and
-`AppPilot.Pilot()` are deprecated since 0.6 and are removed in 0.7; they
-forward to the same implementation.
+under a `RunTest` pilot. (`ui.StartHeadless`, `ui.Pilot` and
+`AppPilot.Pilot()` were removed in 0.7; use these instead.)
 
 `tests/parity/*.json` scripts drive the Python apps and their Go ports
 alike: `tests/python/test_app_parity.py` records every frame, styles

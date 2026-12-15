@@ -12,7 +12,6 @@ func init() {
 	registerBuiltin((*Vertical)(nil), "Vertical", "Container")
 	registerBuiltin((*Horizontal)(nil), "Horizontal", "Container")
 	registerBuiltin((*VerticalScroll)(nil), "VerticalScroll", "Vertical", "Container")
-	registerBuiltin((*ScrollView)(nil), "ScrollView", "VerticalScroll", "Vertical", "Container")
 	registerBuiltin((*HorizontalScroll)(nil), "HorizontalScroll", "Horizontal", "Container")
 	registerBuiltin((*Grid)(nil), "Grid", "Container")
 	registerBuiltin((*Center)(nil), "Center", "Container")
@@ -27,7 +26,6 @@ func init() {
 	registerBuiltin((*Heatmap)(nil), "Heatmap")
 	registerBuiltin((*BigText)(nil), "BigText")
 	builtinCSS["VerticalScroll"] = "VerticalScroll { overflow-y: auto; height: 1fr; }"
-	builtinCSS["ScrollView"] = "ScrollView { overflow-y: auto; height: 1fr; }"
 	builtinCSS["HorizontalScroll"] = "HorizontalScroll { overflow-x: auto; }"
 	builtinCSS["Grid"] = "Grid { layout: grid; grid-size: 2; }"
 	builtinCSS["Center"] = "Center { align: center top; }"
@@ -85,23 +83,6 @@ func NewVerticalScroll(options ...Option) *VerticalScroll {
 	v := &VerticalScroll{}
 	v.init(v, options)
 	return v
-}
-
-// ScrollView is a scrolling column, the same as VerticalScroll. Textual's
-// ScrollView is a different widget (a scrollable canvas for line-based
-// rendering), so the name misleads porters.
-//
-// Deprecated: Use [VerticalScroll]. ScrollView will be removed in 0.7.
-type ScrollView struct{ Container }
-
-// NewScrollView returns a scrolling column.
-//
-// Deprecated: Use [NewVerticalScroll]. NewScrollView will be removed in
-// 0.7.
-func NewScrollView(options ...Option) *ScrollView {
-	s := &ScrollView{}
-	s.init(s, options)
-	return s
 }
 
 // HorizontalScroll is a row that scrolls when its children overflow.

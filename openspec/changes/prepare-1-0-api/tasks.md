@@ -203,6 +203,11 @@ Work packages:
   tests, cookbook starters, the widget template and docs use the
   replacements. The `termite-render` items (`bidi::Direction`, the root
   `rendered_graphemes` and `display_symbol`) belong to 2.7.
+  Go part done in 0.7: `ui.ScrollView`/`NewScrollView` (and the
+  `ScrollView` type selector), `ui.Pilot`/`ui.StartHeadless` (the
+  accessibility helpers live on `tuitest.HeadlessPilot`),
+  `tuitest.AppPilot.Pilot()` and `tui.Node.IDValue` are removed; the
+  module path is unchanged (D-22) and the Go snapshot is regenerated.
 
 ## 3. Additive work
 
