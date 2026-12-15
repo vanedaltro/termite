@@ -500,44 +500,27 @@ fn stylesheet_edits_apply_through_the_reload_path_and_keep_the_last_valid_style(
 }
 
 #[test]
-fn ignored_request_keys_are_logged_as_protocol_events() {
+fn rejected_request_keys_are_not_logged_as_protocol_events() {
     let mut session = session();
     let execute = |session: &mut Session, request: &str| {
         termite::document::execute(session, request).map(|_| ())
     };
-    // Without the inspector nothing is recorded, and the request still works.
-    execute(&mut session, r#"{"op":"theme_names","x":1}"#).unwrap();
     session.start_devtools(CAPTURE).unwrap();
-    // 0.6 still accepts these keys; 0.7 rejects them (API-05).
-    execute(&mut session, r#"{"op":"theme_names","x":1,"y":2}"#).unwrap();
-    execute(&mut session, r#"{"op":"draw","extra":true}"#).unwrap();
-    execute(
-        &mut session,
-        r#"{"op":"input","input":{"kind":"tab","columns":3}}"#,
-    )
-    .unwrap();
-    // Clean requests, and operations whose fields are already strict, log nothing.
+    // 0.7 rejects the keys that 0.6 ignored and logged (API-05).
+    assert!(execute(&mut session, r#"{"op":"theme_names","x":1}"#).is_err());
+    assert!(execute(&mut session, r#"{"op":"draw","extra":true}"#).is_err());
+    assert!(
+        execute(
+            &mut session,
+            r#"{"op":"input","input":{"kind":"tab","columns":3}}"#
+        )
+        .is_err()
+    );
     execute(&mut session, r#"{"op":"theme_names"}"#).unwrap();
-    execute(&mut session, r#"{"op":"input","input":{"kind":"tab"}}"#).unwrap();
-    execute(
-        &mut session,
-        r#"{"op":"input","input":{"kind":"resize","columns":20,"rows":6}}"#,
-    )
-    .unwrap();
-    assert!(execute(&mut session, r#"{"op":"feature_capabilities","x":1}"#).is_err());
     let logged = session
         .devtools_events(0, &[DevtoolsEventKind::Protocol])
         .unwrap();
-    let details: Vec<_> = logged.iter().map(|event| event.detail.clone()).collect();
-    assert_eq!(
-        details,
-        [
-            serde_json::json!({"op": "theme_names", "ignored": ["x", "y"]}),
-            serde_json::json!({"op": "draw", "ignored": ["extra"]}),
-            serde_json::json!({"op": "input", "ignored": ["input.columns"]}),
-        ]
-    );
-    assert!(logged.iter().all(|event| event.key.is_none()));
+    assert!(logged.is_empty());
 }
 
 #[test]

@@ -75,6 +75,18 @@ operations, so clients built against an older 1.x ABI keep working.
     `Session::register_syntax_grammar` with the grammar's
     `SyntaxLanguageFn` (its `LANGUAGE` constant).
   - `ImmediateTerminal::next_event(timeout)`: use `poll_event(timeout)`.
+- The `legacy` wire value of `radio_mode` and `value_policy`, deprecated in
+  0.6. Use `commit_on_move` and `sticky`.
+- The scene protocol rejects every request key it does not define (API-05,
+  D-12). Operations that take no fields (such as `{"op":"draw","extra":1}`
+  or `theme_names`), the kinds of the legacy `input` operation that take no
+  fields, and scene nodes now fail with a syntax error on an extra key
+  instead of ignoring it, so a misspelled node field such as `"toltip"`
+  fails the `submit`. Termite 0.6 logged these keys as `protocol` inspector
+  events (ABI 1.149); 0.7 no longer records that event, though the kind
+  stays valid in `devtools_events` filters. The shared fixture
+  `tests/fixtures/unknown-fields.ndjson` replays the rejected requests
+  through every language.
 - **Breaking (C++):** the `termite::Session(bool, uint16_t, uint16_t)`
   constructor, deprecated in 0.6: use `Session::live()` or
   `Session::headless(columns, rows)` (API-25).
