@@ -17,20 +17,19 @@ import (
 // and fails the test instead. A HeadlessPilot is the UI goroutine of its
 // app: call its methods from one goroutine.
 type HeadlessPilot struct {
-	app    *ui.App
-	core   *pilot.Pilot
-	legacy any
+	app  *ui.App
+	core *pilot.Pilot
 }
 
 // StartHeadless mounts root on a headless session of columns x rows with a
 // manual clock and returns a pilot. Close it to exit the app. Extra
 // options such as ui.WithScreenReader apply too.
 func StartHeadless(root ui.AppElement, columns, rows int, options ...ui.RunOption) (*HeadlessPilot, error) {
-	app, core, legacy, err := pilot.Start(root, columns, rows, options)
+	app, core, err := pilot.Start(root, columns, rows, options)
 	if err != nil {
 		return nil, err
 	}
-	return &HeadlessPilot{app: app.(*ui.App), core: core, legacy: legacy}, nil
+	return &HeadlessPilot{app: app.(*ui.App), core: core}, nil
 }
 
 // App returns the app under test.

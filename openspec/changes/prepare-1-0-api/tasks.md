@@ -199,6 +199,11 @@ Work packages:
   `shift`/`control`/`alt` keywords of `SessionPilot`, `widgets.ScrollView`
   and the `app` driver and `rewrite_type_selectors` shims are removed; the
   tests check that the names are gone.
+  Go part done in 0.7: `ui.ScrollView`/`NewScrollView` (and the
+  `ScrollView` type selector), `ui.Pilot`/`ui.StartHeadless` (the
+  accessibility helpers live on `tuitest.HeadlessPilot`),
+  `tuitest.AppPilot.Pilot()` and `tui.Node.IDValue` are removed; the
+  module path is unchanged (D-22) and the Go snapshot is regenerated.
 
 ## 3. Additive work
 

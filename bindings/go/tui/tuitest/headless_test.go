@@ -72,32 +72,3 @@ func TestStartHeadlessDrivesAUIApp(t *testing.T) {
 		t.Fatalf("a call after Close reported %v", err)
 	}
 }
-
-// The deprecated ui.StartHeadless and AppPilot.Pilot forward to the same
-// pilot until they are removed in 0.7.
-func TestDeprecatedPilotsStillWork(t *testing.T) {
-	app := NewClicker()
-	//lint:ignore SA1019 the deprecated forward is under test.
-	legacy, err := ui.StartHeadless(app, 30, 4)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := legacy.Click("#add"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := legacy.Close(); err != nil || app.Count.Get() != 1 {
-		t.Fatalf("count %d, close %v", app.Count.Get(), err)
-	}
-
-	other := NewClicker()
-	pilot := tuitest.RunTest(t, other, 30, 4)
-	if err := pilot.Headless().Click("#add"); err != nil {
-		t.Fatal(err)
-	}
-	if err := pilot.Pilot().Click("#add"); err != nil {
-		t.Fatal(err)
-	}
-	if other.Count.Get() != 2 {
-		t.Fatalf("count %d after a click through each accessor", other.Count.Get())
-	}
-}
