@@ -83,8 +83,8 @@ def check_metadata(path: Path) -> None:
         dependencies = re.findall(r'"([^"]+)"', toml.split("dependencies", 1)[-1])
         found = re.search(r'requires-python\s*=\s*"([^"]+)"', toml)
         requires = found.group(1) if found else ""
-    if not any(re.fullmatch(r"termite-tui\s*>=\s*0\.6(\.\d+)?", d) for d in dependencies):
-        fail(f"{path}: the script metadata must depend on termite-tui>=0.6, has {dependencies}")
+    if not any(re.fullmatch(r"termite-tui\s*>=\s*0\.7(\.\d+)?", d) for d in dependencies):
+        fail(f"{path}: the script metadata must depend on termite-tui>=0.7, has {dependencies}")
     if requires != ">=3.11":
         fail(f"{path}: requires-python must be '>=3.11' (the package's floor), is {requires!r}")
 

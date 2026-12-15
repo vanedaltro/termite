@@ -447,6 +447,8 @@ viewer, a form wizard and a monitoring dashboard, as single-file
 
 ## What's new
 
+**0.7.0: the last breaking release before 1.0.** Everything deprecated in 0.6 is removed, `Color` names the sixteen ANSI colors (`Color::White` and `Color::Cyan` now mean ANSI 7 and 6), `termite-render` types are opaque or `#[non_exhaustive]`, the scene protocol rejects unknown keys, Lua `parent` is 1-based and Python needs 3.11. Each change is listed with its migration in the [changelog](CHANGELOG.md).
+
 **0.6.0: ready for 1.0.** The API is prepared for the 1.0 freeze: growable Rust types are `#[non_exhaustive]`, every language has a defined public surface checked in CI, errors carry details in every language, and deprecated APIs warn before 0.7 removes them. Upgrading from 0.5 needs small changes, each listed with its migration in the [changelog](CHANGELOG.md). New [cookbook starters](docs/cookbook.md) in Rust, Python and Go, and the website has API references for every language with search. See the [stability policy](docs/stability.md) for the road to 1.0.
 
 **Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.

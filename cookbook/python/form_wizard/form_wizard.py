@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["termite-tui>=0.6"]
+# dependencies = ["termite-tui>=0.7"]
 # ///
 """A three-step sign-up wizard that validates each step before moving on.
 
