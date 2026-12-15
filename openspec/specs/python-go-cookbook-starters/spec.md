@@ -6,12 +6,12 @@ Give Python and Go developers runnable starter apps (`pipx run` files and `go ru
 ## Requirements
 
 ### Requirement: Python cookbook starters run with pipx
-The repository SHALL provide Python cookbook starters for a log viewer, a form wizard and a monitoring dashboard, each a single file built on `termite_tui.app` whose PEP 723 inline script metadata declares `requires-python = ">=3.9"` and a dependency on `termite-tui>=0.5`, so that `pipx run <file>.py` installs and runs it. Each starter SHALL have a README that explains how to run it, its keys and how it works.
+The repository SHALL provide Python cookbook starters for a log viewer, a form wizard and a monitoring dashboard, each a single file built on `termite_tui.app` whose PEP 723 inline script metadata declares `requires-python = ">=3.9"` and a dependency on `termite-tui>=0.6`, so that `pipx run <file>.py` installs and runs it. Each starter SHALL have a README that explains how to run it, its keys and how it works.
 
 #### Scenario: The metadata lets pipx install the starter
 - GIVEN any Python cookbook starter file
 - WHEN its `# /// script` block is parsed as TOML
-- THEN it SHALL require Python 3.9 or later and depend on `termite-tui` version 0.5 or later
+- THEN it SHALL require Python 3.9 or later and depend on `termite-tui` version 0.6 or later
 
 #### Scenario: Every starter ships a README and a test
 - GIVEN a directory under `cookbook/python/`

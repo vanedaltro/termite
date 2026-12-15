@@ -2,7 +2,7 @@
 // matches this Go module's version, verifies its SHA-256 checksum, unpacks it
 // and prints the cgo settings that build the termite packages against it.
 //
-//	eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v0.5.0)"
+//	eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v0.6.0)"
 //	go build ./...
 //
 // The version comes from the module version `go run` resolved (the Go
@@ -127,7 +127,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 // moduleVersion is the release version of the module `go run` built, such
-// as 0.5.0 for github.com/vanedaltro/termite/bindings/go@v0.5.0.
+// as 0.6.0 for github.com/vanedaltro/termite/bindings/go@v0.6.0.
 func moduleVersion(info *debug.BuildInfo) (string, error) {
 	if info == nil {
 		return "", errors.New("no build information; pass -version")

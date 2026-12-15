@@ -8,6 +8,20 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
+Prepares the API for 1.0, following the 1.0 API review. Rust enums and
+option structs that may grow are `#[non_exhaustive]` with constructors and
+setters, each language has a defined public surface checked by API drift
+snapshots in CI, and `termite_last_error` reports error details in every
+language, at C ABI 1.150. Also new: the cookbook starters in Rust, Python
+and Go, generated API references with site search, the timer `continue`
+control and fixed radio sets. This release contains breaking changes for
+Rust, Python, Go, C++ and Lua, each listed under Changed with its
+migration. The APIs listed under Deprecated still work, with warnings,
+and are removed in 0.7. Importing the Python package on Python 3.9 or 3.10
+warns that 0.7 requires Python 3.11.
+
 ### Added
 
 - API drift checks for 1.0 (API-19, API-01): a new `api-drift` CI job
@@ -1584,7 +1598,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/vanedaltro/termite/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vanedaltro/termite/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/vanedaltro/termite/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/vanedaltro/termite/compare/v0.3.0...v0.4.0
