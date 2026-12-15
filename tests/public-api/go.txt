@@ -556,8 +556,6 @@ method github.com/vanedaltro/termite/bindings/go/tui::Node.GetID
     func (node Node) GetID() string
 method github.com/vanedaltro/termite/bindings/go/tui::Node.ID
     func (node Node) ID(id string) Node
-method github.com/vanedaltro/termite/bindings/go/tui::Node.IDValue
-    func (node Node) IDValue() string
 method github.com/vanedaltro/termite/bindings/go/tui::Node.Kind
     func (node Node) Kind() string
 method github.com/vanedaltro/termite/bindings/go/tui::Node.Password
@@ -1629,56 +1627,6 @@ type github.com/vanedaltro/termite/bindings/go/tui/ui::PaneSize
         Cells int
         Fraction float64
     }
-type github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot
-    type Pilot struct {
-        // contains filtered or unexported fields
-    }
-func github.com/vanedaltro/termite/bindings/go/tui/ui::StartHeadless
-    func StartHeadless(root AppElement, columns, rows int, options ...RunOption) (*Pilot, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityEvents
-    func (p *Pilot) AccessibilityEvents() (tui.AccessibilityEvents, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityText
-    func (p *Pilot) AccessibilityText() (string, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibilityTree
-    func (p *Pilot) AccessibilityTree() (tui.AccessibilityTree, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Accessible
-    func (p *Pilot) Accessible(selectorText string) (tui.AccessibleNode, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.AccessibleElement
-    func (p *Pilot) AccessibleElement(element Element) (tui.AccessibleNode, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Advance
-    func (p *Pilot) Advance(duration time.Duration) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.App
-    func (p *Pilot) App() *App
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Call
-    func (p *Pilot) Call(op string, fields map[string]any) (json.RawMessage, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Click
-    func (p *Pilot) Click(selectorText string) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.ClickElement
-    func (p *Pilot) ClickElement(element Element) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Close
-    func (p *Pilot) Close() (any, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Exited
-    func (p *Pilot) Exited() bool
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Paste
-    func (p *Pilot) Paste(text string) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Pause
-    func (p *Pilot) Pause() error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Press
-    func (p *Pilot) Press(keys ...string) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Resize
-    func (p *Pilot) Resize(columns, rows int) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.ScreenReaderTranscript
-    func (p *Pilot) ScreenReaderTranscript() ([]tui.TranscriptLine, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Send
-    func (p *Pilot) Send(input map[string]any) (bool, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.SnapshotText
-    func (p *Pilot) SnapshotText() (string, error)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.Type
-    func (p *Pilot) Type(text string) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.WaitFor
-    func (p *Pilot) WaitFor(timeout time.Duration, cond func() bool) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::Pilot.WaitForWorkers
-    func (p *Pilot) WaitForWorkers(timeout time.Duration) error
 type github.com/vanedaltro/termite/bindings/go/tui/ui::Placeholder
     type Placeholder struct {
         Widget
@@ -1867,18 +1815,6 @@ type github.com/vanedaltro/termite/bindings/go/tui/ui::ScreenProvider
     type ScreenProvider interface {
         Screens() map[string]func() ScreenElement
     }
-type github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView
-    type ScrollView struct{ Container }
-func github.com/vanedaltro/termite/bindings/go/tui/ui::NewScrollView
-    func NewScrollView(options ...Option) *ScrollView
-method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.Listen
-    func (d *ScrollView) Listen(handlers ...Handler)
-method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.PostMessage
-    func (d *ScrollView) PostMessage(message Message) bool
-method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.RunAction
-    func (d *ScrollView) RunAction(action string) error
-method github.com/vanedaltro/termite/bindings/go/tui/ui::ScrollView.RunWorker
-    func (d *ScrollView) RunWorker(fn WorkerFunc, options ...WorkerOption) *Worker
 type github.com/vanedaltro/termite/bindings/go/tui/ui::Select
     type Select struct {
         Widget
@@ -2469,8 +2405,6 @@ method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Paste
     func (p *AppPilot) Paste(text string)
 method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Pause
     func (p *AppPilot) Pause()
-method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Pilot
-    func (p *AppPilot) Pilot() *ui.Pilot
 method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Press
     func (p *AppPilot) Press(keys ...string)
 method github.com/vanedaltro/termite/bindings/go/tui/tuitest::AppPilot.Resize

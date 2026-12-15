@@ -44,11 +44,6 @@ func (node Node) Kind() string { return node.kind }
 // chainable setter.)
 func (node Node) GetID() string { return node.id }
 
-// IDValue reports the node's string id.
-//
-// Deprecated: Use [Node.GetID]. IDValue will be removed in 0.7.
-func (node Node) IDValue() string { return node.GetID() }
-
 // Children reports the node's children.
 func (node Node) Children() []Node { return append([]Node(nil), node.children...) }
 
