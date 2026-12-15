@@ -190,6 +190,11 @@ Work packages:
   docs and on each binding's `submit`, `inject` and `poll` wrappers.
 - [ ] 2.14 Remove every 0.6 deprecation in 0.7, and list the removals
   under "Removed" in the changelog.
+  Go part done in 0.7: `ui.ScrollView`/`NewScrollView` (and the
+  `ScrollView` type selector), `ui.Pilot`/`ui.StartHeadless` (the
+  accessibility helpers live on `tuitest.HeadlessPilot`),
+  `tuitest.AppPilot.Pilot()` and `tui.Node.IDValue` are removed; the
+  module path is unchanged (D-22) and the Go snapshot is regenerated.
 
 ## 3. Additive work
 

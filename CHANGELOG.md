@@ -25,6 +25,15 @@ operations, so clients built against an older 1.x ABI keep working.
 
 - The `legacy` wire value of `radio_mode` and `value_policy`, deprecated in
   0.6. Use `commit_on_move` and `sticky`.
+- Go: the identifiers deprecated in 0.6 (decisions 20 and 23, API-23 and
+  API-30). Migration: `ui.ScrollView` and `ui.NewScrollView` become
+  `ui.VerticalScroll` and `ui.NewVerticalScroll` (the `ScrollView` type
+  selector goes too; select `VerticalScroll`); `ui.StartHeadless` and
+  `*ui.Pilot` become `tuitest.StartHeadless` and `*tuitest.HeadlessPilot`,
+  which have the same methods, accessibility helpers included;
+  `tuitest.AppPilot.Pilot()` becomes `AppPilot.Headless()`; and
+  `tui.Node.IDValue` becomes `Node.GetID`. The module path stays
+  `github.com/vanedaltro/termite/bindings/go` (decision 22).
 
 ### Fixed
 
