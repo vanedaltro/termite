@@ -9,9 +9,10 @@ native runtime.
 pip install termite-tui
 ```
 
-Wheels bundle the native library and are published for Linux x86_64
-(manylinux) and macOS arm64. The package needs Python 3.11 or later and has no
-Python dependencies.
+Wheels bundle the native library and are published for Linux x86_64 and
+arm64 (manylinux_2_28 and musllinux_1_2), macOS 11 or later on Apple silicon
+and Intel (universal2), and Windows x86_64 and arm64. The package needs
+Python 3.11 or later and has no Python dependencies.
 
 ## Quick start
 
