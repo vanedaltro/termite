@@ -7,9 +7,9 @@ line, from its maintenance branch, and land on `main` for the next release.
 
 | Version | Supported | Notes |
 | --- | --- | --- |
-| 0.7.x (`main`, unreleased) | Yes | Fixes land here first. |
-| 0.6.x | Yes | Latest release line; patches come from the `release/0.6` branch. |
-| 0.5.x and older | No | Upgrade to 0.6.x. |
+| 0.8.x (`main`, unreleased) | Yes | Fixes land here first. |
+| 0.7.x | Yes | Latest release line; patches come from the `release/0.7` branch. |
+| 0.6.x and older | No | Upgrade to 0.7.x. |
 
 When a new minor version is released, the previous line stops receiving
 fixes. The [stability policy](docs/stability.md#release-process) describes

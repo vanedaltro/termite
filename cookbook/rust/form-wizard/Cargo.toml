@@ -15,4 +15,4 @@ name = "form_wizard"
 path = "src/lib.rs"
 
 [dependencies]
-termite-tui = "0.6"
+termite-tui = "0.7"

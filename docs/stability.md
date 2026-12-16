@@ -445,7 +445,7 @@ release never changes it.
 | `0.4.0`, `0.4.1` | 1.136 |
 | `0.5.0` | 1.147 |
 | `0.6.0` | 1.150 |
-| `0.7.0` (unreleased) | 1.150 |
+| `0.7.0` | 1.150 |
 
 Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
 is not planned for the 1.x releases. `tests/verify_docs.py` checks that
@@ -718,7 +718,7 @@ entry.
 ## Release process
 
 **Branches.** `main` carries the next minor release; its version is the next
-unreleased version (for example 0.7.0 while 0.6.x is current). Each released
+unreleased version (for example 0.8.0 while 0.7.x is current). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
 `release/0.4`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
@@ -807,10 +807,10 @@ The maintainer accepted the review's recommendation for every decision
 | D-17 Python helpers | `testing`, `authoring` and `capture` get the full promise |
 | D-18 synchronous pilot | `AppPilot`, `App.headless` and `App.run_sync` stay, with the async pilot's methods |
 | D-19 Python strings | `Literal` aliases for the common cases, and a documented `str` parameter may narrow to a `Literal` |
-| D-20 `ScrollView` | deprecated in Python and Go |
+| D-20 `ScrollView` | deprecated in Python and Go in 0.6, removed in 0.7 |
 | D-21 Go major | follows the C ABI major |
 | D-22 Go import path | `github.com/vanedaltro/termite/bindings/go`, permanent unless a vanity domain is chosen before the release candidate |
-| D-23 Go pilots | `ui.Pilot` and `StartHeadless` move to `tui/tuitest`, with deprecated forwards |
+| D-23 Go pilots | `ui.Pilot` and `StartHeadless` moved to `tui/tuitest`; the deprecated forwards were removed in 0.7 |
 | D-24 Go layers | both `tui` and `ui` are covered |
 | D-25 C++ standard | C++20, raised only in a minor release announced one release ahead |
 | D-26 Lua `parent` | 1-based, in 0.7 |

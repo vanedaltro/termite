@@ -8,6 +8,19 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+Removes everything deprecated in 0.6 and makes the remaining breaking
+changes planned for 1.0, so 1.0.0-rc.1 can follow without further breaks.
+`Color` names the sixteen ANSI colors with standard numbering, and
+**`Color::White` and `Color::Cyan` now mean ANSI 7 and 6** (use
+`BrightWhite` and `BrightCyan` for the 0.6 output). `termite-render` types
+that may grow are `#[non_exhaustive]` with constructors, `Cell` and
+`Theme` are opaque, the scene protocol rejects unknown request keys, Lua
+`parent` indexes are 1-based, and the Python package requires Python 3.11.
+The C ABI stays at 1.150. Every breaking change is listed under Changed or
+Removed with its migration.
+
 ### Changed
 
 - **`Color::White` and `Color::Cyan` changed meaning (Rust, D-7).** `Color`
@@ -167,12 +180,6 @@ operations, so clients built against an older 1.x ABI keep working.
   `termite_authoring.h`, deprecated in 0.6: use `termite_document_row` or
   `termite_document_column` (API-28). It was a `static inline` helper, not
   a `termite.h` export, so the C ABI and its version are unchanged.
-- **Breaking (Lua):** the `parent` field of a `session:submit` node is the
-  1-based Lua index of its parent node in the submitted array (D-26), so
-  `parent = 1` names the first node. Add 1 to every 0.6 `parent` value. A
-  `parent` of 0, or one that is not an integer, raises a Lua error string;
-  the 0.6 one-time `warn` notice is gone. `examples/lua`, the README and
-  the Lua tests use the new indexing (API-25).
 - Python: the names deprecated in 0.6 (API-07, API-23, API-26, API-30).
   Migrate as follows:
   - `termite_tui.Input`: use `termite_tui.InputKind`.
@@ -1811,7 +1818,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/vanedaltro/termite/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vanedaltro/termite/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vanedaltro/termite/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/vanedaltro/termite/compare/v0.4.0...v0.4.1

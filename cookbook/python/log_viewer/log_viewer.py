@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["termite-tui>=0.6"]
+# dependencies = ["termite-tui>=0.7"]
 # ///
 """A log viewer that follows a file, like ``tail -f`` with a filter box.
 
