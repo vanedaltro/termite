@@ -103,7 +103,7 @@
 //!   setters.
 //! - 3 (0.7.0): [`Accessibility::role`] is the single
 //!   [`accessibility::Role`](crate::accessibility::Role); the widget role
-//!   enum is gone (`widget_api::Role` is a deprecated alias), `Generic` is
+//!   enum is gone (the `widget_api::Role` alias went in 1.0.0-rc.1), `Generic` is
 //!   `Role::Group` and `Chart` is `Role::Figure`. The scene protocol names
 //!   are unchanged.
 //!
@@ -561,15 +561,6 @@ impl Accessibility {
         self
     }
 }
-
-/// The role of a widget for assistive technology.
-///
-/// Deprecated since 0.7: widgets use the single
-/// [`accessibility::Role`](crate::accessibility::Role). `Generic` is
-/// [`Role::Group`](crate::accessibility::Role::Group) and `Chart` is
-/// [`Role::Figure`](crate::accessibility::Role::Figure).
-#[deprecated(since = "0.7.0", note = "use `termite::accessibility::Role`")]
-pub type Role = crate::accessibility::Role;
 
 /// The scene protocol's role names for `custom` nodes, which predate the
 /// single accessibility role and stay on the wire unchanged.

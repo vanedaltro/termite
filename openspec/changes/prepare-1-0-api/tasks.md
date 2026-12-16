@@ -305,7 +305,7 @@ Work packages:
 
 ## 5. Release candidate
 
-- [ ] 5.1 Check the entry conditions: every blocker is done or decided,
+- [x] 5.1 Check the entry conditions: every blocker is done or decided,
   every 0.6 deprecation is removed or kept on purpose, the drift checks
   pass, and `tests/verify_docs.py` passes.
 - [ ] 5.2 Bump to `1.0.0-rc.1` and run the release workflow dry run. Tag

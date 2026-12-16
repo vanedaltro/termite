@@ -16,7 +16,8 @@ name: Release
 #     aarch64 Windows (zip);
 #   termite-tui wheels: manylinux_2_28 x86_64 and aarch64, musllinux_1_2
 #     x86_64 and aarch64, macOS universal2, win_amd64 and win_arm64;
-#   termite.rb (Homebrew formula), termite-tui-VERSION-1.rockspec (LuaRocks) and
+#   termite.rb (Homebrew formula), termite-tui-PACKAGE_VERSION-1.rockspec
+#     (LuaRocks; PACKAGE_VERSION is 1.0.0rc1 for 1.0.0-rc.1) and
 #     termite-VERSION-vcpkg-port.tar.gz (vcpkg overlay port), rendered from
 #     packaging/ with the archive checksums. None is submitted anywhere.
 # A tag release also pushes the Go submodule tag `bindings/go/vVERSION`, so
@@ -55,6 +56,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      package_version: ${{ steps.version.outputs.package_version }}
       release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v7
@@ -82,6 +84,10 @@ jobs:
               echo "::warning::CHANGELOG.md has no '## [$tui]' section yet; a tag release needs one"
           fi
           echo "version=$tui" >> "$GITHUB_OUTPUT"
+          # Python and LuaRocks spell a prerelease without the hyphen:
+          # 1.0.0-rc.1 is 1.0.0rc1 there (packaging/render.py).
+          package=$(python3 -c 'import sys; sys.path.insert(0, "packaging"); import render; print(render.package_version(sys.argv[1]))' "$tui")
+          echo "package_version=$package" >> "$GITHUB_OUTPUT"
 
   c-library:
     # Linux (glibc) and macOS archives. Each is installed into an empty
@@ -451,6 +457,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -463,9 +470,9 @@ jobs:
           python3 tests/verify_packaging.py
           python3 packaging/render.py --version "$VERSION" --archives archives --out rendered --require-all
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
-          luarocks lint "rendered/luarocks/termite-tui-$VERSION-1.rockspec"
+          luarocks lint "rendered/luarocks/termite-tui-$PACKAGE_VERSION-1.rockspec"
           mkdir -p release-files
-          cp rendered/homebrew/termite.rb "rendered/luarocks/termite-tui-$VERSION-1.rockspec" release-files/
+          cp rendered/homebrew/termite.rb "rendered/luarocks/termite-tui-$PACKAGE_VERSION-1.rockspec" release-files/
           tar -czf "release-files/termite-$VERSION-vcpkg-port.tar.gz" -C rendered/vcpkg termite
           ls -l release-files
       - uses: actions/upload-artifact@v7
@@ -586,15 +593,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
+          PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
         run: |
+          # A release candidate (1.0.0-rc.1) is a GitHub prerelease, so the
+          # latest release stays the last stable one.
+          prerelease=()
+          case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
           # The release notes are this version's CHANGELOG section.
           awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           # termite-*.tar.gz also matches termite-VERSION-vcpkg-port.tar.gz.
           test -f "termite-$VERSION-vcpkg-port.tar.gz"
           gh release create "v$VERSION" termite-*.tar.gz termite-*.tar.gz.sha256 \
               termite-*.zip termite-*.zip.sha256 termite_tui-*.whl \
-              termite.rb "termite-tui-$VERSION-1.rockspec" \
-              --title "Termite $VERSION" --notes-file notes.md --verify-tag
+              termite.rb "termite-tui-$PACKAGE_VERSION-1.rockspec" \
+              --title "Termite $VERSION" --notes-file notes.md --verify-tag "${prerelease[@]}"
       - name: Tag the Go module
         # Go resolves a module in a subdirectory from tags prefixed with its
         # path, so `go get .../bindings/go@vVERSION` needs bindings/go/vVERSION.
@@ -661,7 +673,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: pypi
-      url: https://pypi.org/project/termite-tui/${{ needs.version.outputs.version }}/
+      url: https://pypi.org/project/termite-tui/${{ needs.version.outputs.package_version }}/
     permissions:
       id-token: write
     steps:
@@ -689,12 +701,12 @@ jobs:
       - name: Upload the rockspec to luarocks.org
         env:
           RELEASE: ${{ needs.version.outputs.release }}
-          VERSION: ${{ needs.version.outputs.version }}
+          PACKAGE_VERSION: ${{ needs.version.outputs.package_version }}
           LUAROCKS_API_KEY: ${{ secrets.LUAROCKS_API_KEY }}
           PUBLISH_LUAROCKS: ${{ vars.PUBLISH_LUAROCKS }}
         run: |
           if [ "$RELEASE" != true ]; then
-              echo "::notice::Dry run: not uploading termite-tui-$VERSION-1.rockspec to luarocks.org"
+              echo "::notice::Dry run: not uploading termite-tui-$PACKAGE_VERSION-1.rockspec to luarocks.org"
               exit 0
           fi
           if [ -z "$LUAROCKS_API_KEY" ] || [ "$PUBLISH_LUAROCKS" != true ]; then
@@ -702,4 +714,4 @@ jobs:
               exit 0
           fi
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
-          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$VERSION-1.rockspec"
+          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$PACKAGE_VERSION-1.rockspec"

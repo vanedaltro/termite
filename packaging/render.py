@@ -12,7 +12,10 @@ SHA-256 (Homebrew) and SHA-512 (vcpkg) checksums, and writes:
 
     OUT/homebrew/termite.rb
     OUT/vcpkg/termite/{vcpkg.json,portfile.cmake,usage}
-    OUT/luarocks/termite-tui-VERSION-1.rockspec
+    OUT/luarocks/termite-tui-PACKAGE_VERSION-1.rockspec
+
+PACKAGE_VERSION is VERSION as Python and LuaRocks spell it: the same for a
+release such as 0.7.0, and 1.0.0rc1 for the release candidate 1.0.0-rc.1.
 
 --base-url is where the archives are downloaded from; it defaults to the
 GitHub release for the version. CI renders against a local web server to
@@ -42,7 +45,8 @@ TARGETS = {
     "x86_64-pc-windows-msvc": "zip",
     "aarch64-pc-windows-msvc": "zip",
 }
-VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$")
+VERSION = re.compile(r"^(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.(\d+))?$")
+PRERELEASE = {"alpha": "a", "beta": "b", "rc": "rc"}
 PLACEHOLDER = re.compile(r"@[A-Z_0-9]+(?::[a-z0-9_-]+)?@")
 
 
@@ -88,19 +92,33 @@ def substitute(text, version, base_url, digests):
     return text
 
 
+def package_version(version):
+    """The version as Python and LuaRocks spell it: 1.0.0-rc.1 is 1.0.0rc1.
+
+    Both reject a hyphen inside the version (LuaRocks reads the last hyphen
+    as the start of the rockspec revision), so a prerelease drops the hyphen
+    and the dot, as PEP 440 normalizes it. A plain X.Y.Z is unchanged.
+    """
+    match = VERSION.match(version)
+    if not match:
+        raise SystemExit(f"{version!r} is not a release version such as 0.5.0 or 1.0.0-rc.1")
+    base, kind, number = match.groups()
+    return base if kind is None else f"{base}{PRERELEASE[kind]}{number}"
+
+
 def release_rockspec(version):
     """The scm rockspec, pinned to the release version and its tag."""
     text = (ROOT / "luarocks" / "termite-tui-scm-1.rockspec").read_text()
-    pinned = text.replace('version = "scm-1"', f'version = "{version}-1"')
+    rock = package_version(version)
+    pinned = text.replace('version = "scm-1"', f'version = "{rock}-1"')
     pinned = pinned.replace('   branch = "main",', f'   tag = "v{version}",')
-    if pinned.count(f"{version}-1") != 1 or f'tag = "v{version}"' not in pinned:
+    if pinned.count(f"{rock}-1") != 1 or f'tag = "v{version}"' not in pinned:
         raise SystemExit("termite-tui-scm-1.rockspec no longer has the expected version and branch lines")
     return pinned
 
 
 def render(version, archives, out, base_url=None, require_all=False):
-    if not VERSION.match(version):
-        raise SystemExit(f"{version!r} is not a release version such as 0.5.0")
+    package_version(version)  # rejects a version the packages cannot spell
     base_url = (base_url or f"{REPOSITORY}/releases/download/v{version}").rstrip("/")
     digests = checksums(version, Path(archives), require_all)
     out = Path(out)
@@ -118,7 +136,7 @@ def render(version, archives, out, base_url=None, require_all=False):
         shutil.rmtree(port)
     for name in ("vcpkg.json", "portfile.cmake", "usage"):
         write(port / name, substitute((ROOT / "vcpkg" / "termite" / name).read_text(), version, base_url, digests))
-    write(out / "luarocks" / f"termite-tui-{version}-1.rockspec", release_rockspec(version))
+    write(out / "luarocks" / f"termite-tui-{package_version(version)}-1.rockspec", release_rockspec(version))
     return written
 
 
