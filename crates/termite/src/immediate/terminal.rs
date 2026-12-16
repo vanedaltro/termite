@@ -316,12 +316,6 @@ impl ImmediateTerminal {
         })
     }
 
-    /// The old name of [`ImmediateTerminal::next_event`].
-    #[deprecated(since = "0.7.0", note = "renamed to `next_event`")]
-    pub async fn next_event_async(&mut self) -> Result<ImmediateEvent, Error> {
-        self.next_event().await
-    }
-
     /// A cloneable handle other threads and tasks use to wake the loop and
     /// post messages to it.
     pub fn waker(&mut self) -> Waker {

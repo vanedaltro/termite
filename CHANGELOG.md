@@ -8,6 +8,21 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow publishes a release candidate: a `vX.Y.Z-rc.N` tag
+  creates a GitHub prerelease (so the latest release stays the last stable
+  one), and Python and LuaRocks get the version spelled `X.Y.ZrcN`, as PEP
+  440 normalizes it and as LuaRocks requires. `tests/verify_versions.py`
+  accepts that spelling for the Python package.
+
+### Removed
+
+- Rust: the two aliases deprecated in 0.7, as the deprecation policy allows
+  for 1.0.0-rc.1. Use `termite::accessibility::Role` for
+  `widget_api::Role`, and `ImmediateTerminal::next_event` for
+  `next_event_async`.
+
 ## [0.7.0] - 2026-12-15
 
 Removes everything deprecated in 0.6 and makes the remaining breaking

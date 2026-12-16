@@ -3,7 +3,9 @@
 The published crates (termite-render, termite-tui, termite-tui-ffi), the
 Python package (bindings/python/pyproject.toml) and its `__version__`
 (bindings/python/termite_tui/__init__.py) must all carry the same
-version. Exits non-zero, naming each version, when they differ.
+version. Python spells a prerelease the PEP 440 way, so the crates'
+1.0.0-rc.1 is 1.0.0rc1 there. Exits non-zero, naming each version, when
+they differ.
 
 termite-render and termite-tui release in lockstep, so termite-tui must pin
 termite-render exactly (`version = "=X.Y.Z"`, docs/stability.md); the check
@@ -24,6 +26,16 @@ except ImportError:  # Python < 3.11
     tomllib = None
 
 CRATES = ("termite-render", "termite-tui", "termite-tui-ffi")
+PRERELEASE = {"alpha": "a", "beta": "b", "rc": "rc"}
+
+
+def pep440(version):
+    """1.0.0-rc.1 as Python spells it (1.0.0rc1); X.Y.Z is unchanged."""
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.(\d+))?", version)
+    if match is None:
+        return version
+    base, kind, number = match.groups()
+    return base if kind is None else f"{base}{PRERELEASE[kind]}{number}"
 
 
 def python_version(pyproject):
@@ -47,14 +59,15 @@ def main():
         cwd=root, check=True, capture_output=True, text=True).stdout)
     versions = {package["name"]: package["version"] for package in metadata["packages"]
                 if package["name"] in CRATES}
-    versions["termite-tui (PyPI)"] = python_version(root / "bindings/python/pyproject.toml")
+    python = {"termite-tui (PyPI)": python_version(root / "bindings/python/pyproject.toml")}
     module = (root / "bindings/python/termite_tui/__init__.py").read_text(encoding="utf-8")
     match = re.search(r'^__version__ = "([^"]+)"$', module, re.M)
     if match is None:
         raise SystemExit("bindings/python/termite_tui/__init__.py: no __version__")
-    versions["termite_tui.__version__"] = match.group(1)
-    if len(set(versions.values())) != 1:
-        listing = ", ".join(f"{name} {version}" for name, version in versions.items())
+    python["termite_tui.__version__"] = match.group(1)
+    crate_versions = set(versions.values())
+    if len(crate_versions) != 1 or set(python.values()) != {pep440(v) for v in crate_versions}:
+        listing = ", ".join(f"{name} {version}" for name, version in {**versions, **python}.items())
         print(f"package versions differ: {listing}", file=sys.stderr)
         return 1
     version = versions["termite-tui"]

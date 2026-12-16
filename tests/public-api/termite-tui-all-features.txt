@@ -1653,7 +1653,6 @@ pub fn termite::immediate::ImmediateTerminal::inject(&mut self, termite::Interac
 pub fn termite::immediate::ImmediateTerminal::into_session(self) -> termite::Session
 pub fn termite::immediate::ImmediateTerminal::live(termite::Theme) -> core::result::Result<Self, termite::Error>
 pub async fn termite::immediate::ImmediateTerminal::next_event(&mut self) -> core::result::Result<termite::immediate::ImmediateEvent, termite::Error>
-pub async fn termite::immediate::ImmediateTerminal::next_event_async(&mut self) -> core::result::Result<termite::immediate::ImmediateEvent, termite::Error>
 pub fn termite::immediate::ImmediateTerminal::poll_event(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<termite::immediate::ImmediateEvent>, termite::Error>
 pub fn termite::immediate::ImmediateTerminal::post(&mut self, u64, core::option::Option<alloc::string::String>) -> core::result::Result<(), termite::Error>
 pub fn termite::immediate::ImmediateTerminal::prepare(&mut self, impl core::ops::function::FnOnce(&mut termite::immediate::Frame<'_>)) -> core::result::Result<(), termite::Error>
@@ -2397,7 +2396,6 @@ pub fn termite::widget_api::dispatch<W: termite::widget_api::CustomWidget + ?cor
 pub fn termite::widget_api::dispatch_input<W: termite::widget_api::CustomWidget + ?core::marker::Sized>(&mut W, &termite::widget_api::WidgetInput, termite_render::geometry::Size) -> termite::widget_api::Dispatched
 pub fn termite::widget_api::render<W: termite::widget_api::CustomWidget + ?core::marker::Sized>(&W, termite_render::geometry::Rect, &mut termite::immediate::Buffer, &termite::widget_api::RenderContext<'_>)
 pub fn termite::widget_api::valid_type_name(&str) -> bool
-pub type termite::widget_api::Role = termite::accessibility::Role
 pub macro termite::assert_snapshot!
 #[non_exhaustive] pub enum termite::Backend
 pub termite::Backend::Crossterm

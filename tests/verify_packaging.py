@@ -158,6 +158,16 @@ class RenderTest(unittest.TestCase):
         self.assertIn('tag = "v9.8.7"', rockspec)
         self.assertNotIn("branch", rockspec)
 
+    def test_release_candidate_rockspec_drops_the_hyphen(self):
+        # LuaRocks reads the last hyphen as the revision, so 1.0.0-rc.1 is
+        # spelled 1.0.0rc1, as in PEP 440; the source tag keeps the hyphen.
+        versions = ["9.8.7", "9.8.7-rc.2", "9.8.7-beta.1", "9.8.7-alpha.3"]
+        self.assertEqual([render.package_version(version) for version in versions],
+                         ["9.8.7", "9.8.7rc2", "9.8.7b1", "9.8.7a3"])
+        rockspec = render.release_rockspec("9.8.7-rc.2")
+        self.assertIn('version = "9.8.7rc2-1"', rockspec)
+        self.assertIn('tag = "v9.8.7-rc.2"', rockspec)
+
     def test_release_requires_every_archive(self):
         (self.archives / render.archive_name("9.8.7", "aarch64-pc-windows-msvc")).unlink()
         with self.assertRaisesRegex(SystemExit, "missing release archives: termite-9.8.7-aarch64-pc-windows-msvc.zip"):
@@ -174,7 +184,7 @@ class RenderTest(unittest.TestCase):
             self.render()
 
     def test_versions_are_checked(self):
-        for version in ["v9.8.7", "9.8", "latest", "9.8.7; rm -rf /"]:
+        for version in ["v9.8.7", "9.8", "latest", "9.8.7; rm -rf /", "9.8.7-rc1", "9.8.7-dev.1"]:
             with self.assertRaises(SystemExit):
                 render.render(version, self.archives, self.work / "bad")
 
@@ -198,7 +208,8 @@ class RockspecTest(unittest.TestCase):
         self.assertIn("      termite = {", text)
         workflow = RELEASE.read_text()
         self.assertNotRegex(workflow, r"termite-(scm|\$VERSION)-1\.rockspec")
-        self.assertIn('termite-tui-$VERSION-1.rockspec', workflow)
+        self.assertNotIn('termite-tui-$VERSION-1.rockspec', workflow)
+        self.assertIn('termite-tui-$PACKAGE_VERSION-1.rockspec', workflow)
 
 
 def jobs(workflow):
