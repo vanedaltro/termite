@@ -171,7 +171,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      ALPINE: alpine:3.22
+      # Docker official images from Amazon ECR Public's mirror, not Docker
+      # Hub, which refused anonymous pulls during the 1.0.0-rc.1 release.
+      ALPINE: public.ecr.aws/docker/library/alpine:3.22
     steps:
       - uses: actions/checkout@v7
       - name: Build and package the library in Alpine
@@ -365,7 +367,10 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" wheels target
       - name: Install the wheel in fresh python:alpine containers
         run: |
-          for image in python:3.11-alpine python:3.13-alpine; do
+          # The python:alpine images from ECR Public's mirror of the Docker
+          # official images (Docker Hub refused anonymous pulls).
+          for image in public.ecr.aws/docker/library/python:3.11-alpine \
+                       public.ecr.aws/docker/library/python:3.13-alpine; do
               # Rust's unwinder needs libgcc_s, which musllinux allows wheels to expect.
               docker run --rm -v "$PWD:/work" -w /work "$image" sh -c \
                   'apk add --no-cache bash libgcc >/dev/null && tests/verify_python_wheel.sh wheels/*.whl python3'
