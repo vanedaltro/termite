@@ -8,6 +8,15 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Changed
+
+- CI no longer pulls images from Docker Hub, which refused anonymous pulls
+  (401, then 429) and failed the 1.0.0-rc.1 release and the `package` and
+  `ratatui-compat` jobs. The release workflow's Alpine and `python:alpine`
+  containers come from Amazon ECR Public's mirror of the Docker official
+  images (`public.ecr.aws/docker/library/…`), and `cargo-deny` runs from
+  its prebuilt binary instead of the Docker-based action.
+
 ## [1.0.0-rc.1] - 2026-12-16
 
 The first release candidate for 1.0. The API is the one 1.0.0 will ship:
