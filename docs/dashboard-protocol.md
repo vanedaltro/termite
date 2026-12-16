@@ -539,7 +539,7 @@ updates. Progress reports do not enqueue completion events. Native
 threads can call `WorkerContext::update_progress` using the context from
 `Session::spawn_worker_with`.
 
-The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Native terminal mouse reporting belongs to the next input and navigation milestone.
+The input kinds are `tab`, `back_tab`, `enter`, `escape`, `interrupt`, `resize` with `columns` and `rows`, and `pointer` with zero-based `column` and `row`. Poll replies use `idle`, `updated`, `resized` with dimensions, `action` with its ID, `targeted` with the topmost visible component key, or `quit`. Dashboard replay uses injected pointer events. Live terminal pointer, key and paste input uses the [interaction inputs](workspace-protocol.md#input-and-reports) instead.
 
 `draw` returns the ABI 1 frame bytes as a lowercase hexadecimal string. Geometry entries contain `key`, `bounds`, and `clip`. Both rectangles are `[x, y, width, height]`. Only visible entries are listed, in paint order. Each mounted component has `key`, `generation`, `kind`, and its nullable `parent` key.
 
@@ -693,7 +693,7 @@ node kind is rejected as an unsupported property.
 The flat node arrays of the C, Python, Go and Lua bindings describe only
 rows, columns, labels and buttons with the disabled and style flags; they
 reach focusable containers through this scene protocol. In Rust, use
-`Node::focusable(true)` and `Node::with_activation(action)`, and call
+`Node::with_focusable(true)` and `Node::with_activation(action)`, and call
 `Node::disabled()` after them to disable the container.
 
 ### Custom widgets
@@ -789,8 +789,8 @@ as before.
   rectangles; a divider cell belongs to the split.
 - Each divider is a line (`│` or `─`) with a heavy grip (`┃` or `━`) at its
   middle. The grip becomes `▸` or `◂` (`▾` or `▴` for a vertical split) when
-  the pane before or after it is collapsed. Dividers paint dim gray, cyan
-  under the pointer, and cyan and bold while dragged or while the split has
+  the pane before or after it is collapsed. Dividers paint dim gray, bright
+  cyan under the pointer, and bright cyan and bold while dragged or while the split has
   focus and the divider is its active one. The `splitter-divider`,
   `splitter-divider-hover` and `splitter-divider-active` widget parts
   (`-color`, `-background` and `-style`) layer over that paint in turn, so
@@ -879,7 +879,7 @@ falls back to a line diff, and `differing_cells` is zero.
 {"op":"snapshot_diff","expected":"termite snapshot v1 8x3\n-- text\n…","name":"greeting"}
 ```
 
-Rust exposes the same encoder as `Frame::snapshot_text` and the comparison as
+Rust exposes the same encoder as `RenderedFrame::snapshot_text` and the comparison as
 `termite::testing::compare_snapshots` and `snapshot_report`. The
 [testing guide](testing.md) covers the assertion helpers built on them.
 
@@ -892,9 +892,11 @@ frames are unchanged.
 
 - `palette: "native"` keeps indexed and named colors for the terminal
   palette and matches `:ansi`. `palette: "rgb"` resolves explicit indexed
-  colors, `1` (white) and `2` (cyan) through the fixed export palette.
-  `ansi_palette` can replace the first 16 slots with 16 RGB color codes.
-  White and cyan use slots 15 and 14. Terminal default colors stay implicit.
+  colors and the named colors, including codes `1` (bright white) and `2`
+  (bright cyan), through the fixed export palette. `ansi_palette` can
+  replace the first 16 slots with 16 RGB color codes. A named color uses
+  its ANSI slot, so codes 1 and 2 use slots 15 and 14. Terminal default
+  colors stay implicit.
 - `no_color: true` or `false` sets the preference explicitly.
   `"environment"` samples `NO_COLOR` from the host process once, when the
   request is applied. A present variable counts even with an empty value.
@@ -1151,7 +1153,7 @@ that behavior. The later border supplies the cell style. Merge
 decisions affect the painted glyph and leave layout and pointer
 routing to the existing pane order.
 
-The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `Frame::content_geometry`.
+The `inspect` and `draw` operations report outer `bounds` and `clip`, with `content_bounds` and `content_clip` for bordered entries. Rust callers can also use `RenderedFrame::content_geometry`.
 
 ABI 1.16 advertises `TERMITE_CAP_BORDER_CAPTIONS`. A node can specify `border_title` for its top edge and `border_subtitle` for its bottom edge. Each accepts a literal string or an array of styled text spans. Rust uses `Node::with_border_title` and `Node::with_border_subtitle` with `RichText`. Use the corresponding `update` properties to change captions without changing layout or component identity. A null value clears the caption.
 
@@ -1168,11 +1170,11 @@ Use `link-color`, `link-background`, and `link-style` to style inline action tar
 ABI 1.118 adds widget part properties. Each part takes `-color`, `-background`, and `-style` declarations, such as `cursor-line-background` or `bracket-match-style`. Part colors accept named colors, hex values, and tokens, but not `auto` or alpha percentages. The style properties accept the `text-style` flags, including `not` and `none`. Each part resolves in its owner's current state, so `#doc:focus { caret-background: red; }` styles the caret only while the editor has focus. A stylesheet reload repaints parts and keeps the mounted widget and its cursor, selection, and scroll position. A part without declarations keeps the widget's default paint, and an unset property leaves the corresponding value of the layer below unchanged.
 
 - Editors support `caret`, `selection`, `placeholder`, `suggestion`, `gutter`, `cursor-line`, and `bracket-match`, and fields with a suggestion menu also take `suggestion-menu` and `suggestion-menu-highlight` (ABI 1.125) for its rows and its highlighted row. `suggestion` layers over the muted default of a provider completion suffix shown after the caret of a focused field. `selection` layers over the default selection paint, and `caret` layers over the effective selection paint. `gutter` styles the line-number column, which keeps its own style on the cursor line. `cursor-line` and `bracket-match` are the stylesheet layer of the editor's `options.cursor_line` and `options.matching_bracket` decorations described below: they cover the same cells, follow the same bracket rules, and declaring either part turns its decoration on even when the option is absent. Each part property layers over the matching field of the option's style, so `options.cursor_line: {"background": 492}` with `cursor-line-color: red` paints red text on color 492. `cursor-line` covers every display row of the caret's line, including soft-wrapped rows, and extends from the end of the text to the editor's right edge. `bracket-match` styles the bracket after the caret and its partner while the selection is empty. As in the pinned TextArea, both also paint while the editor is unfocused; use `:focus` rules to limit them to the focused editor. From bottom to top, text cells layer the cursor line, syntax colors, the bracket match, the selection, and the caret. Field editors take both parts like document editors. Masked fields and fields with a `template` never paint either part, as with the options. These parts change paint only, so line wrapping, tab expansion, pointer hits, and the caret position use the same geometry with or without them.
-- ABI 1.123 gives editors with the built-in lexical `syntax` option (`rust` or `json`) the token parts `syntax-keyword`, `syntax-string`, `syntax-key`, `syntax-number`, `syntax-comment`, and `syntax-punctuation`, so a stylesheet themes the lexical colors without the optional `syntax` library feature. Each part layers over its token's default paint: keywords use color 5 (Rust keywords, and `true`, `false` and `null` in JSON), strings color 2, numbers color 3, and Rust `//` and nested `/* */` comments color 8. `syntax-key` styles a JSON object key, a string whose next non-space character is `:`, and defaults to the string color, so `syntax-key-color: cyan` tells keys from string values while an editor without the part paints exactly as before. Rust strings are never keys. `syntax-punctuation` styles brackets and delimiters (`{ } [ ] , :` in JSON, plus `( ) ; .` in Rust) and has no default paint. The names follow the `keyword`, `string`, `number`, `comment`, and `punctuation` capture names of [syntax themes](#editor-syntax-profiles), and `syntax-key` corresponds to the `json.label` and `property` captures. The parts resolve in the editor's current state, so `#doc:focus { syntax-keyword-color: red; }` applies only while it has focus and `!important` wins over a state rule. They take the place of the syntax colors in the editor layer order above, under the bracket match, selection, and caret. A `syntax_profile` paints from its theme and ignores these parts, masked fields never paint syntax, and formatted log `highlight` keeps its default colors.
+- ABI 1.123 gives editors with the built-in lexical `syntax` option (`rust` or `json`) the token parts `syntax-keyword`, `syntax-string`, `syntax-key`, `syntax-number`, `syntax-comment`, and `syntax-punctuation`, so a stylesheet themes the lexical colors without the optional `syntax` library feature. Each part layers over its token's default paint: keywords use indexed color 5 (Rust keywords, and `true`, `false` and `null` in JSON), strings indexed color 2, numbers indexed color 3, and Rust `//` and nested `/* */` comments indexed color 8. `syntax-key` styles a JSON object key, a string whose next non-space character is `:`, and defaults to the string color, so `syntax-key-color: cyan` tells keys from string values while an editor without the part paints exactly as before. Rust strings are never keys. `syntax-punctuation` styles brackets and delimiters (`{ } [ ] , :` in JSON, plus `( ) ; .` in Rust) and has no default paint. The names follow the `keyword`, `string`, `number`, `comment`, and `punctuation` capture names of [syntax themes](#editor-syntax-profiles), and `syntax-key` corresponds to the `json.label` and `property` captures. The parts resolve in the editor's current state, so `#doc:focus { syntax-keyword-color: red; }` applies only while it has focus and `!important` wins over a state rule. They take the place of the syntax colors in the editor layer order above, under the bracket match, selection, and caret. A `syntax_profile` paints from its theme and ignores these parts, masked fields never paint syntax, and formatted log `highlight` keeps its default colors.
 - Toggles and expanded choice lists support `indicator`, `indicator-selected`, `option-highlight`, and `option-disabled`. `option-highlight` layers over the focused cursor row's default paint, and `option-disabled` layers over a disabled row. `indicator` styles the `[ ]`, `( )`, or `on`/`off` marker over its row. `slider` layers over `indicator` on a switch's `on`/`off` marker, and `indicator-selected` styles a selected marker on top. `option-separator` layers over the muted rule of a separator row. Row text and widths stay the same.
 - Trees support `tree-guide`, `tree-folder`, `tree-file`, `tree-extension`, and `tree-hidden`. Declaring a `tree-guide` property replaces each two-cell indentation unit with `├─`, `└─`, `│ `, or blank guide cells in that style; without one, trees keep their space indentation. Guides use the same cells as the indentation, so labels, markers, row hits, and measured widths stay the same. The directory parts style entries listed by a directory provider and entries whose children come from a directory path. `tree-folder` styles a branch's marker and label, and `tree-file` a leaf's. `tree-extension` styles a file label from its last `.` when that is not the first character, and `tree-hidden` styles a label starting with `.`. From bottom to top, a label layers the row's cursor paint, the folder or file part, the extension, and the hidden part. Status suffixes keep the row paint.
 - Tables support `table-header-cursor`, `table-header-hover`, `table-fixed-cursor`, and `table-fixed-hover`. Header parts apply to the column header of the cursor's column in cell or column selection, to the row label of the cursor's row in cell or row selection, and to hovered header and label cells. Fixed parts apply to body cells in pinned rows or pinned columns that are under the cursor or hovered. Cursor parts require a focused table with a visible cursor and layer over hover parts, which layer over each cell's resolved paint, including padding. Footer cells keep their paint.
-- ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the cyan run under the active tab. `tree-cursor` layers over the cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
+- ABI 1.124 adds cursor parts for tabs, trees and tables. `tab-active` layers over the active tab's caption, including its padding and any `active_underline`, in a `tabs` pane header. Its default paint is bright cyan and bold, with an indexed color 4 background while the panes have focus, so `#tabs:focus { tab-active-background: #000080; }` replaces only the focused background. `tab-track` layers over the dim bar of a tab track, and `tab-indicator` over the bright cyan run under the active tab. `tree-cursor` layers over the bright cyan, bold paint of the focused tree's cursor row, under the directory parts. `table-cursor` overrides the table's `cursor_style` field by field, so its colors still follow the cursor's `foreground_priority` and `background_priority` against cell colors, and its text flags layer over the cursor cells' spans, under the header and fixed band parts. These parts appear only where the default cursor paint appears: an unfocused tree or table shows no cursor and so paints neither part. Collapsible pane titles keep their paint.
 - ABI 1.133 gives [interactive charts](#interactive-charts) `chart-crosshair`, `chart-cursor`, `chart-tooltip` and `chart-selection`. They layer over the crosshair guides, the cursor point marker, the tooltip box and the drag selection band.
 - ABI 1.134 gives chart presentations `chart-threshold`, `chart-band` and `chart-annotation` for [annotation](#chart-axes-and-annotations) lines, bands and labels. An annotation's own `style` layers over its part.
 - ABI 1.130 gives [split](#split-panes) dividers `splitter-divider`, `splitter-divider-hover` and `splitter-divider-active`. The first layers over every divider's default paint, the hover part over a divider under the pointer, and the active part over a dragged divider or the focused split's active divider, which also takes the hover part.
@@ -1482,8 +1484,8 @@ bit values returned by the loaded library.
 
 Use `poll_interaction` to dispatch input to mounted controls. `poll_widget`
 returns the next widget event as `{"key": 3, "generation": 7, "outcome": {...}}`, or `null`.
-The outcome kind is `edit`, `scrolled`, `cursor`, `chosen`, or
-`activated`. Cursor and activation outcomes contain `item`. A choice
+Common outcome kinds are `edit`, `scrolled`, `cursor`, `chosen`, and
+`activated`; the sections below add the outcomes of other widgets. Cursor and activation outcomes contain `item`. A choice
 outcome includes the selected keys in view order.
 
 - An `editor` node takes `mode` (`field` or `document`), an optional
@@ -1595,8 +1597,8 @@ outcome includes the selected keys in view order.
   a snapshot of the field value, and the ordered validator IDs.
   The operation returns null when no host results are pending.
   The application evaluates the snapshot and sends
-  `finish_field_validation` with the key, ticket, and one result per
-  validator ID. A result has a `validator` and optional `error` string.
+  `finish_field_validation` with the `key`, `ticket`, and `results`, one
+  per validator ID. A result has a `validator` and optional `error` string.
   A missing or null error accepts the value. Invalid result batches
   leave the pending request intact. Stale or already used tickets
   return `accepted: false`.
@@ -1704,7 +1706,7 @@ outcome includes the selected keys in view order.
   `width`, `height`, or null). Rows report the `pointer` shape and the
   field keeps `text`. The `suggestion-menu` part styles every row and
   `suggestion-menu-highlight` styles the highlighted row over a default
-  cyan bold highlight. Rust exposes `FieldSuggestionMenu`,
+  bright cyan bold highlight. Rust exposes `FieldSuggestionMenu`,
   `Editor::set_suggestion_menu`, `Editor::suggestion_menu_candidates`,
   `Session::field_suggestion_menu` and `FieldSuggestionMenuState`.
 - A `choice` node takes `control` (`checkbox`, `switch`, `radio`, `select`,
@@ -1781,14 +1783,14 @@ outcome includes the selected keys in view order.
   `with_prompt` and `with_value_policy`.
   The default policy is `sticky`: the select starts empty and keeps a
   committed value once one is chosen. ABI 1.149 names it; before, the
-  default was called `legacy`, which stays accepted until 0.7.
+  default was called `legacy`, which Termite 0.7 no longer accepts.
   `widget_state` reports the `value_policy` of every select from ABI
   1.149, including the default.
 - ABI 1.93 adds `radio_mode` to `radio` choices. Other controls
   reject it. The default `commit_on_move` keeps the existing contract:
   an enabled item is always committed and arrow keys commit as they move.
-  ABI 1.149 names it; before, the default was called `legacy`, which stays
-  accepted until 0.7.
+  ABI 1.149 names it; before, the default was called `legacy`, which
+  Termite 0.7 no longer accepts.
   Both opt-in modes start unchecked unless `selected` names keys, accept
   an empty `selected`, and may commit a disabled item. `widget_state`
   reports the `radio_mode` of every radio from ABI 1.149, and of an
@@ -2210,7 +2212,7 @@ ABI 1.52 advertises `TERMITE_CAP_TABLE_CURSOR_STYLE`. A table can set
 `cursor_style` with a `style` object containing any of `foreground`,
 `background`, and `bold`. These fields apply to the selected cell, row,
 or column. An omitted field inherits from the cell and its row. An
-omitted `style` object uses the default cyan, bold cursor.
+omitted `style` object uses the default bright cyan, bold cursor.
 
 Set `foreground_priority` and `background_priority` inside
 `cursor_style` to `cursor` or `cell` independently. Defaults are
@@ -2258,8 +2260,8 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   use an indeterminate display driven by the integer phase.
 - ABI 1.113 adds `loading_indicator`, which takes no fields. It centers
   five dots in its clipped content box and samples the session clock: the
-  leading dot advances every 250 ms and is bold cyan, the dot behind it is
-  cyan, and the rest use color 8. Under reduced motion it shows a static
+  leading dot advances every 250 ms and is bold bright cyan, the dot behind
+  it is bright cyan, and the rest use indexed color 8. Under reduced motion it shows a static
   `Loading...` label. A live terminal repaints a visible animated indicator
   while it waits for input; hidden, covered and static indicators schedule
   no repaints. Rust exposes `Node::loading_indicator`.
@@ -2309,7 +2311,7 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   cell. `show_bar`, `show_percentage` (five right-aligned cells) and
   `show_eta` (nine right-aligned cells) default to `true` and are
   independent. `bar` and `track` objects take `style` and `attributes` for
-  the filled and unfilled cells (defaults cyan and indexed 240). `gradient`
+  the filled and unfilled cells (defaults bright cyan and indexed 240). `gradient`
   takes two or more color codes spaced evenly, or `{position, color}` stops
   from 0 to 1 in non-decreasing order. Stops cannot mix the two forms or use
   the terminal default color. The gradient replaces the filled cells'
@@ -2441,7 +2443,8 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   A rising candle (close above open) has a hollow `║` body and a falling
   candle a filled `█` body, so the direction reads without color. A doji
   (open equal to close) draws `┼`, `┴`, `┬` or `─` as its wicks require.
-  Rising candles default to color 2 and falling candles to color 1, and a
+  Rising candles default to indexed color 2 (green) and falling candles to
+  indexed color 1 (red), and a
   dataset `style` replaces both. When any visible candle has a volume, the
   volumes draw dim eighth-block bars (`▁` to `█`) scaled to the largest
   volume in the bottom quarter of the plot (at least one row), under the
@@ -2508,7 +2511,7 @@ viewport. Rust exposes `Session::move_table_cursor_animated`.
   columns for the pie moves below it, and a legend below that leaves fewer
   than two rows is hidden. With `other_threshold` above 0, slices whose
   share is below it merge into one slice named `other_label` (default
-  `Other`, color 8) when at least two qualify. The stylesheet parts
+  `Other`, indexed color 8) when at least two qualify. The stylesheet parts
   `pie-center`, `pie-legend` and `pie-other` layer over the center label,
   the legend text and the merged slice. The node reports the `chart`
   component kind, and `widget_state` reports `kind` `pie`, the resolved
@@ -3239,9 +3242,9 @@ and centers the title vertically by default. A completed primary click
 on an expandable header toggles its height and leaves keyboard focus in
 place. The mounted state survives a keyed update with the same options.
 A click routed from a popover to its header owner leaves header height unchanged.
-`header_tall` reads the state, and `set_header_tall` sets it and reports
-`changed`. Rust exposes `HeaderOptions`, `Node::header`, and the two
-session methods.
+`header_tall` with the header `key` reads the state, and
+`set_header_tall` with `key` and `tall` sets it and reports `changed`.
+Rust exposes `HeaderOptions`, `Node::header`, and the two session methods.
 
 ABI 1.92 lets a `header` take `title_style` and `subtitle_style`.
 Each object takes an optional `style` with `foreground`, `background`
@@ -3402,7 +3405,7 @@ it as one document, so emphasis, links and headings split across writes
 render once they complete. The reply's `retained_bytes` counts the leading
 source bytes whose rendered blocks were kept. The block holding the last
 complete line and everything after it are parsed again, and a document with
-link reference definitions is parsed again in full. `finish_markdown` marks
+link reference definitions is parsed again in full. `finish_markdown` with `key` marks
 the stream complete and replies with `changed`; later appends are rejected.
 `widget_state` reports `finished`. Appends keep the reader's scroll position,
 heading anchor and still-present selected link. A viewer with
@@ -3515,7 +3518,7 @@ grapheme. A release without movement, or a press anywhere else, clears the
 selection. Selection never consumes the input, so links, editors, buttons and
 scrollbars still receive it.
 
-Selected graphemes use the editor selection style (background color 4, bold)
+Selected graphemes use the editor selection style (indexed background color 4, bold)
 without changing geometry. Ends are stored as source offsets of mounted
 component generations, so resizing, scrolling and stylesheet changes repaint
 the same text. Only visible cells are highlighted.
@@ -3590,7 +3593,7 @@ every scene node, and four operations. The tree is derived only when asked:
 a session that never sends these operations derives and keeps nothing, and
 its replies do not change. The [accessibility guide](accessibility.md)
 describes the role mapping, the [screen-reader mode](#screen-reader-mode)
-and the plan for the browser mirror.
+and the browser mirror.
 
 `accessibility_tree` returns the nodes in depth-first order, the screen root
 first. An optional `root` key returns the subtree of one component; send
