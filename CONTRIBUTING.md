@@ -47,7 +47,7 @@ If your change touches a public API in any language, also compare it with
 the committed API snapshots:
 
 ```sh
-just api-check        # Rust, Python, Go and C surfaces, and the non_exhaustive rule
+just api-check        # every surface (Rust, Python, Go, C, headers, Lua), binding coverage, the non_exhaustive rule
 just api-snapshots    # after an intended change: regenerate, review the diff, commit it
 ```
 
@@ -132,11 +132,13 @@ Bump the version in every published crate, in
 fails when they differ), add a `CHANGELOG.md` section, and push a `vX.Y.Z` tag. The
 [release workflow](.github/workflows/release.yml) builds the C library
 archives and the Python wheels, creates the GitHub release and publishes to
-crates.io and PyPI. Its header comment lists the one-time setup: the
+crates.io, PyPI and LuaRocks. Its header comment lists the one-time setup: the
 `CARGO_REGISTRY_TOKEN` secret, and for PyPI a Trusted Publisher on pypi.org
 plus the `pypi` environment and the `PUBLISH_PYPI=true` repository variable,
 and for LuaRocks the `LUAROCKS_API_KEY` secret and `PUBLISH_LUAROCKS=true`.
-A tag release also pushes the Go module tag `bindings/go/vX.Y.Z`. Running the
+A tag release also pushes the Go module tag `bindings/go/vX.Y.Z`. A release
+candidate tag (`vX.Y.Z-rc.N`) creates a GitHub prerelease instead, and the
+Python package and the rockspec spell its version `X.Y.ZrcN`. Running the
 workflow by hand is a dry run that builds, installs and tests every package
 but publishes and tags nothing. `just packaging` checks the packaging files
 locally and `just archive-check` builds and installs this host's archive.

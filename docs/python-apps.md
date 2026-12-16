@@ -615,8 +615,8 @@ tests, for both the synchronous loop and the asyncio loop. `App.run`,
 `App.run_test` and `App.headless` choose the driver. The driver classes
 (`EventDriver`, `TerminalDriver`, `HeadlessDriver`, `ManualDriver`), the
 `RuntimeSession` protocol and `rewrite_type_selectors` were exported from
-`termite_tui.app` until 0.5. Since 0.6 importing them raises a
-`DeprecationWarning`, and 0.7 removes them.
+`termite_tui.app` until 0.5, deprecated in 0.6 and removed in 0.7; no
+public API takes a driver.
 
 | Async layer | Event loop API |
 | --- | --- |

@@ -93,10 +93,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Audit advisories, licenses, bans and sources
-        uses: EmbarkStudios/cargo-deny-action@v2
+      # The prebuilt cargo-deny binary, not the Docker-based action: Docker
+      # Hub refused anonymous pulls of its image (401, then 429).
+      - uses: taiki-e/install-action@v2
         with:
-          command: check
+          tool: cargo-deny
+      - name: Audit advisories, licenses, bans and sources
+        run: cargo deny --locked check
       - name: Package the published crates
         # Stable Cargo packages both crates together. The patch makes
         # termite-tui verify against this checkout's termite-render even when
@@ -223,11 +226,11 @@ jobs:
           cargo +1.88.0 fmt --manifest-path crates/termite-ratatui-compat/Cargo.toml -- --check
           cargo +1.88.0 test --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml
           cargo +1.99.1 clippy --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml --all-targets -- -D warnings
-      - name: Audit the adapter's advisories, licenses, bans and sources
-        uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: taiki-e/install-action@v2
         with:
-          manifest-path: crates/termite-ratatui-compat/Cargo.toml
-          command: check
+          tool: cargo-deny
+      - name: Audit the adapter's advisories, licenses, bans and sources
+        run: cargo deny --locked --manifest-path crates/termite-ratatui-compat/Cargo.toml check
 
   widget-template:
     # The cargo-generate template for third-party widgets passes as an

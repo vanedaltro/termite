@@ -451,7 +451,7 @@ showcase scene="notes" *args:
 immediate-demo *args:
     cargo run --locked -p termite-tui --example immediate_demo -- {{ args }}
 
-# The Tokio dashboard whose tasks post simulated network responses to a live chart.
+# The Tokio dashboard whose tasks post responses from a loopback TCP server to a live chart.
 [group('run')]
 async-dashboard *args:
     cargo run --locked -p termite-tui --features tokio --example async_dashboard -- {{ args }}

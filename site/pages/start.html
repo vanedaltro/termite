@@ -20,7 +20,7 @@
 <ul>
   <li>Rust 1.88 or later, on Linux, macOS or Windows 10/11 (x86_64, MSVC toolchain). Every language needs it to build the runtime.
     See <a href="{{root}}guides/install.html#windows">Windows</a> for the library names and which bindings are verified there.</li>
-  <li>For the bindings: a C11 or C++20 compiler, Python 3.9+, Go 1.24+ with cgo, or Lua 5.4 with its headers and pkg-config.</li>
+  <li>For the bindings: a C11 or C++20 compiler, Python 3.11+, Go 1.24+ with cgo, or Lua 5.4 or 5.5 with its headers and pkg-config.</li>
   <li>Optional: <a href="https://github.com/casey/just">just</a> (<code>brew install just</code> or
     <code>cargo install just</code>) to run the recipes below.</li>
 </ul>
@@ -86,7 +86,7 @@ c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quicks
 <!-- code: examples/cpp/quickstart.cpp -->
 
 <h2 id="lua">Lua</h2>
-<p>The <code>termite</code> module is a C extension for Lua 5.4. With Homebrew Lua, set <code>LUA</code> to the
+<p>The <code>termite</code> module is a C extension for Lua 5.4 and 5.5. With Homebrew Lua, set <code>LUA</code> to the
   formula's interpreter and <code>LUA_PKG_CONFIG=lua</code>.</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">cc -std=c11 -shared -fPIC -I crates/termite-ffi/include $(pkg-config --cflags "${LUA_PKG_CONFIG:-lua5.4}") \
     bindings/lua/termite.c $(pkg-config --libs "${LUA_PKG_CONFIG:-lua5.4}") -L target/debug -ltermite_ffi \
@@ -98,7 +98,7 @@ c++ -std=c++20 -I crates/termite-ffi/include -I bindings/cpp examples/cpp/quicks
 <p>The <a href="{{gh:justfile}}">justfile</a> collects the common commands. Run <code>just</code> to list them all.</p>
 <figure class="code" data-lang="sh"><button class="copy" type="button" aria-label="Copy code">Copy</button><pre><code class="language-sh">just quickstart go    <span class="tok-comment"># the quick start in rust, python, go, c, cpp or lua</span>
 just python-app app_stopwatch  <span class="tok-comment"># a Python application-layer example</span>
-just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, system_monitor, calculator</span>
+just app monitor      <span class="tok-comment"># an example app: launcher, requests, monitor, system_monitor, calculator, plots, live</span>
 just showcase editor  <span class="tok-comment"># a showcase scene: notes, signals, controls, editor, split, explore, markets</span>
 just gallery          <span class="tok-comment"># the widget gallery (F1–F5 switch pages)</span>
 just web              <span class="tok-comment"># the same session served to Chromium</span>

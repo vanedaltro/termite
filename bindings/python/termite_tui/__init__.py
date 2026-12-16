@@ -165,8 +165,9 @@ class EventKind(IntEnum):
 class Style:
     """Colors and weight of a styled :class:`Node`.
 
-    Colors are codes: 0 default, 1 white, 2 cyan, ``0x100 | index`` for the 256-color
-    palette and ``0x01RRGGBB`` for RGB.
+    Colors are codes: 0 default, 1 bright white (ANSI 15), 2 bright cyan
+    (ANSI 14), ``0x100 | index`` for the 256-color palette and ``0x01RRGGBB``
+    for RGB.
     """
 
     foreground: int = 0

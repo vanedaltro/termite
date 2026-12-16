@@ -124,8 +124,10 @@ C fg=white bg=default
   continuation column adds nothing, so rows line up in a monospace font.
   Control characters appear as their Unicode control pictures.
 - `-- styles` has one style letter per column, including continuation columns.
-- `-- legend` gives each letter's style: `fg=` and `bg=` colors (`default`,
-  `white`, `cyan`, `idx(N)` for an indexed color or `#rrggbb`), then the flags
+- `-- legend` gives each letter's style: `fg=` and `bg=` colors (`default`;
+  `white` and `cyan` for `Color::BrightWhite` and `Color::BrightCyan`;
+  `idx(N)` for an indexed color or any other named color, such as `idx(7)`
+  for `Color::White`; or `#rrggbb`), then the flags
   `bold`, `dim`, `italic`, `underline`, `double-underline`, `overline`,
   `strike`, `reverse`, `hidden`, `blink` and `rapid-blink` in that order, and
   `underline-color=` when set.
@@ -136,7 +138,7 @@ frame always gives the same bytes. They run through `A`–`Z`, `a`–`z` and
 Use Area characters for frames with more than 62 styles. The diff compares
 resolved styles, so a renumbered letter alone never counts as a change.
 
-`Frame::snapshot_text()` returns this text in Rust. Every binding gets it from
+`RenderedFrame::snapshot_text()` returns this text in Rust. Every binding gets it from
 the `snapshot_text` document request, and `snapshot_diff` returns the diff
 and the HTML report for two snapshot texts. See the
 [document protocol](dashboard-protocol.md#snapshot-testing).

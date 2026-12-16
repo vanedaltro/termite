@@ -8,7 +8,7 @@ line, from its maintenance branch, and land on `main` for the next release.
 | Version | Supported | Notes |
 | --- | --- | --- |
 | 1.0.0 release candidates (`main`) | Yes | Fixes land here first. |
-| 0.7.x | Yes | Latest release line; patches come from the `release/0.7` branch. |
+| 0.7.x | Yes | Latest release line; patches come from a `release/0.7` branch, created from `v0.7.0` when the first patch is needed. |
 | 0.6.x and older | No | Upgrade to 0.7.x. |
 
 When a new minor version is released, the previous line stops receiving

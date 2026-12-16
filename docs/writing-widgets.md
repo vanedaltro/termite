@@ -266,8 +266,8 @@ their usual meaning (Escape is still reported).
 rest of the crate, and `widget_api::CONTRACT_VERSION` names its revision
 (3 since 0.7.0, when `Accessibility::role` became the single
 `termite::accessibility::Role`; 2 since 0.6.0, when the input types became
-`#[non_exhaustive]`). Breaking changes need a new contract version and a new major (before
-1.0, minor) release:
+`#[non_exhaustive]`). Breaking changes need a new contract version and a
+new major release:
 
 - removing or renaming an item, or changing a signature;
 - adding a required method or a supertrait to `CustomWidget`;

@@ -493,6 +493,6 @@ What each transport does:
   is sent as `text`.
 - **Embedding hosts and tests** send `text` and `compose` inputs
   themselves, with `inject_interaction` or the binding helpers (Python
-  `Pilot.compose`, Go `tui.Compose`, C `termite_document_compose`, C++
+  `SessionPilot.compose` and the app pilot's `compose`, Go `tui.Compose`, C `termite_document_compose`, C++
   `termite::authoring::compose`, Lua `termite_authoring.compose`), and read
   the preedit from `widget_state` and the caret cell from `frame_state`.

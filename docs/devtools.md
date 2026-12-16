@@ -45,9 +45,9 @@ eprintln!("inspector: {}", status.url.unwrap_or_default());
 session.stop_devtools()?;
 ```
 
-Set `DevtoolsOptions { server: false, .. }` to capture events and use
-inspect mode without a server. `event_limit` sets the size of the event log,
-from 1 to 4096 entries. The default is 256.
+Use `DevtoolsOptions::new().with_server(false)` to capture events and use
+inspect mode without a server. `with_event_limit` sets the size of the event
+log, from 1 to 4096 entries. The default is 256.
 
 **Document protocol.** Every language binding can send these requests:
 

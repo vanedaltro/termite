@@ -25,12 +25,14 @@ The reference host listens only on IPv4 loopback. A single client connects
 using the short-lived token in the URL fragment. The browser removes the
 fragment after reading it. Requests must match the server host and origin.
 On page exit the client sends a disconnect message and the host closes the
-session. A client that stops responding expires after 15 seconds. Hosted
+session. A client that stops responding expires after 15 seconds, and a
+session that no client connects to within 120 seconds expires too. Hosted
 deployments can provide their own transport and access policy.
 
 The version 1 JSON protocol accepts `connect`, `input`, `refresh`,
 `preferences`, `accessibility_action` and `disconnect` messages on
-`POST /session`. Version 1 is frozen for the life of ABI 1: an
+`POST /session`. Each request body is one packet,
+`{"version": 1, "message": {"kind": "refresh"}}`. Version 1 is frozen for the life of ABI 1: an
 incompatible change would add version 2 beside it. The live inspector's
 `{"ok": ...}`/`{"error": ...}` envelope is internal to `termite-web` and
 not part of this protocol. [Accessibility](#accessibility) describes
@@ -71,8 +73,10 @@ without selecting an in-screen cell. Canceling or losing primary
 pointer capture sends an outside release, which cancels a pending
 click.
 Frame cells have a symbol, display width, foreground, background, and
-bold state. Continuations report zero width. Clamp the viewport to 240
-columns and 120 rows. The server accepts at most 128 KiB per request.
+bold state. Continuations report zero width. A `connect` or `resize`
+larger than 240 columns or 120 rows, or with a zero dimension, is refused,
+so the reference client clamps the viewport to that size. The server
+accepts at most 128 KiB per request.
 
 Cells carrying text flags also include an `attributes` object with dim,
 italic, overline, reverse, hidden, and strike booleans, `underline`
@@ -83,8 +87,8 @@ text continuously when the operating system asks for reduced motion or
 the frame response's `reduced_motion` is true (the session's
 `set_reduced_motion` flag).
 
-Use `BrowserHost::bind` with a hosted in-memory session and call
-`serve` on that session's owner thread. Its dispatch callback can apply
+Bind a host with `BrowserHost::bind`, then call `serve` with a hosted
+in-memory session on that session's owner thread. Its dispatch callback can apply
 application actions before the next frame is sent. The reference host
 advances the existing virtual clock between client updates. Chromium
 conformance compares the resulting cells to an independent headless replay.
@@ -99,7 +103,7 @@ the page.
 ## Accessibility
 
 The bundled page connects with `accessibility: true` and the page's
-display preferences:
+display preferences (the `message` of the packet):
 
 ```json
 {"kind": "connect", "input": {"mouse": true}, "columns": 80, "rows": 24,

@@ -4,7 +4,7 @@ This page records verified behavior against the pinned Textual 8.2.8 and
 Ratatui 0.30.2 inventory. Each case establishes the behavior it exercises.
 The first section records the Milestone 6 release audit at the commits it
 names; the later sections and the capability rows cover the features added
-up to 0.5.0. The
+since, and a row names the ABI version that added its feature. The
 [OpenSpec release audit](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/release-audit.md)
 has the Milestone 6 evidence, and the
 [widget and style index](../openspec/changes/archive/2026-12-02-specify-upstream-feature-parity/catalog-evidence.md)
@@ -61,6 +61,13 @@ then the minimum version series of its module; from 0.6 the module
 declares Go 1.24, the series CI builds with. The source-archive run at
 `03200ae` used Go 1.27.4.
 [Go module](../bindings/go/go.mod) · [CI toolchain](../.github/workflows/foundation.yml)
+
+The Python 3.9.24 run above predates 0.7: from 0.7 the `termite-tui`
+package requires Python 3.11 or later. CI tests the wheel with Python 3.11,
+3.13, 3.14 and 3.15 on Ubuntu 24.04, and the release workflow with 3.11 and
+3.13 on macOS and Windows and with every CPython 3.11 or later in the
+manylinux and musllinux images.
+[Python package](../bindings/python/pyproject.toml) · [Release workflow](../.github/workflows/release.yml)
 
 | Profile | Verification on the candidate | Behavior and fallback |
 | --- | --- | --- |

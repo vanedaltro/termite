@@ -102,7 +102,8 @@ enum {
     TERMITE_TARGETED = 5
 };
 
-/* Color codes: 0 default, 1 white, 2 cyan, 0x100 | index, 0x01RRGGBB.
+/* Color codes: 0 default, 1 bright white (ANSI 15), 2 bright cyan (ANSI 14),
+ * 0x100 | index for a palette entry (0 to 255), 0x01RRGGBB for RGB.
  * bold is 0 or 1; any other value is TERMITE_INVALID_ARGUMENT. */
 typedef struct {
     uint32_t foreground, background, bold;
