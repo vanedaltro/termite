@@ -40,7 +40,7 @@ Turn it on in the language you use:
 
 | Language | Screen-reader mode |
 | --- | --- |
-| Rust | `SessionOptions { accessibility: AccessibilityOptions::new().with_screen_reader(true), ..SessionOptions::default() }`, or `Session::set_screen_reader(true)` on an open session |
+| Rust | `SessionOptions::new().with_accessibility(AccessibilityOptions::new().with_screen_reader(true))`, or `Session::set_screen_reader(true)` on an open session |
 | Python (`termite_tui.app`) | `app.run(screen_reader=True)`; tests use `app.run_test(screen_reader=True)` or `app.headless(screen_reader=True)` |
 | Go | `ui.Run(ctx, app, ui.WithScreenReader())`, or `tui.Open(tui.WithScreenReader())` |
 | C, C++, Lua and the low-level Python `Session` | The open option `"accessibility": {"screen_reader": true}`, or the `screen_reader` operation with `enabled` |

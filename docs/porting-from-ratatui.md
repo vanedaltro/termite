@@ -17,7 +17,7 @@ Termite frame.
 | --- | --- | --- |
 | `Terminal<B: Backend>` | `immediate::ImmediateTerminal` | One type; the backend and viewport are `SessionOptions` |
 | `ratatui::init()` / `restore()` | `ImmediateTerminal::live(theme)` / `close()` | Termite also restores the terminal when the session drops |
-| `Viewport::Inline(n)` | `SessionOptions { viewport: Viewport::Inline { rows: n }, .. }` | Also `Fixed`; `headless` for tests |
+| `Viewport::Inline(n)` | `SessionOptions::new().with_viewport(Viewport::Inline { rows: n })` | Also `Fixed`; `SessionOptions::headless(size)` for tests |
 | `terminal.draw(\|frame\| ...)` | `terminal.draw(\|frame\| ...)` | Returns the painted `termite::RenderedFrame` |
 | `Frame::area()` | `Frame::area()` | |
 | `Frame::render_widget` / `render_stateful_widget` | the same names | |
@@ -28,7 +28,7 @@ Termite frame.
 | `buf.set_string(x, y, s, style)` | `buf.set_string(x, y, s, style)` | Returns the next column |
 | `buf.set_style(area, style)` | `buf.set_style(area, style)` | |
 | `Style` (`fg`, `bg`, `add_modifier`) | `immediate::CellStyle` (`fg`, `bg`, `bold`, `italic`, `reversed`, ...) | Unset fields keep the cell's value, like Ratatui's patches |
-| `Color::Red`, `Color::Rgb`, `Color::Indexed` | `Color::Indexed(1)`, `Color::Rgb`, `Color::Indexed` | Named colors are palette indices 0 to 15 |
+| `Color::Red`, `Color::Rgb`, `Color::Indexed` | `Color::Red`, `Color::Rgb`, `Color::Indexed` | The sixteen names use the standard numbering; Ratatui's `Gray`, `DarkGray`, `Light*` and `White` are `White`, `BrightBlack`, `Bright*` and `BrightWhite` |
 | `Modifier::BOLD` / `DIM` / `ITALIC` / ... | `bold` in `Style`; `dim`, `italic`, `underline`, `reverse`, ... in `TextAttributes` | Double underline and underline color too |
 | `Rect` | `termite::Rect` | `x` and `y` are `i32`, so areas can start off screen |
 | `Rect::inner(Margin)` | `Rect::inner(horizontal, vertical)` | Also `union`, `intersection`, `offset`, `rows()`, `columns()` |
@@ -112,7 +112,7 @@ let [header, body] = Layout::vertical([Constraint::Length(1), Constraint::Fill(1
 let block = Block::new()
     .border(BorderType::Rounded)
     .title_text("Logs")
-    .border_style(CellStyle::new().fg(Color::Indexed(6)));
+    .border_style(CellStyle::new().fg(Color::Cyan));
 frame.render_widget(Paragraph::plain("ready").block(block), body);
 ```
 
@@ -139,7 +139,7 @@ struct Meter(u16);
 impl ImmediateWidget for Meter {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let filled = area.width * self.0 / 100;
-        buf.set_string(area.x, area.y, &"█".repeat(filled.into()), CellStyle::new().fg(Color::Indexed(2)));
+        buf.set_string(area.x, area.y, &"█".repeat(filled.into()), CellStyle::new().fg(Color::Green));
     }
 }
 ```
