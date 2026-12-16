@@ -8,6 +8,15 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-16
+
+The first release candidate for 1.0. The API is the one 1.0.0 will ship:
+from here, a candidate changes only to fix bugs, and the API drift checks
+must show no difference before 1.0.0 is published. The two Rust aliases
+deprecated in 0.7 are removed. The Python package is `1.0.0rc1`, which pip
+installs only when asked for a prerelease (`pip install --pre termite-tui`
+or `termite-tui==1.0.0rc1`). The C ABI stays at 1.150.
+
 ### Changed
 
 - The release workflow publishes a release candidate: a `vX.Y.Z-rc.N` tag
@@ -1833,7 +1842,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/vanedaltro/termite/compare/v0.7.0...v1.0.0-rc.1
 [0.7.0]: https://github.com/vanedaltro/termite/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vanedaltro/termite/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/vanedaltro/termite/compare/v0.4.1...v0.5.0
