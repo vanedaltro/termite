@@ -29,8 +29,9 @@
   <!-- code: crates/termite/examples/tutorial_1.rs#view -->
   <p>A <code>Session</code> owns the terminal. <code>Session::live</code> switches to the full screen and
     <code>Session::headless</code> renders off-screen at a fixed size, which is how this page's screenshots are
-    made. Submit the view, then loop: <code>draw</code> paints the changed cells and <code>poll</code> waits for
-    the next event. <kbd>Escape</kbd> and <kbd>Ctrl</kbd>+<kbd>C</kbd> arrive as <code>Event::Quit</code>.
+    made. Submit the view, then loop: <code>draw</code> paints the changed cells and <code>poll_interaction</code>
+    waits for the next input and returns it with its <code>outcome</code>. <kbd>Escape</kbd> and
+    <kbd>Ctrl</kbd>+<kbd>C</kbd> arrive with the outcome <code>Event::Quit</code>.
     Always <code>close</code> the session, which restores the terminal.</p>
   <!-- code: crates/termite/examples/tutorial_1.rs#main -->
   <figure class="result">
@@ -47,7 +48,7 @@
     the bookkeeping simple.</p>
   <!-- code: crates/termite/examples/tutorial_2.rs#state -->
   <!-- code: crates/termite/examples/tutorial_2.rs#view -->
-  <p>When <code>poll</code> returns <code>Event::Action</code>, update your state and submit the whole view
+  <p>When an input's outcome is <code>Event::Action</code>, update your state and submit the whole view
     again. You never patch the screen by hand: Termite compares the new tree with the mounted one by key, keeps
     the focus on the button you pressed and redraws only the cells that changed.</p>
   <!-- code: crates/termite/examples/tutorial_2.rs#update -->
@@ -70,8 +71,7 @@
     fresh one in its place:</p>
   <!-- code: crates/termite/examples/tutorial_3.rs#app -->
   <!-- code: crates/termite/examples/tutorial_3.rs#view -->
-  <p>Switch from <code>poll</code> to <code>poll_interaction</code>, which routes every key to the focused control,
-    so typing reaches the field. Widgets report what happened to them through <code>poll_widget</code>; pressing
+  <p><code>poll_interaction</code> routes every key to the focused control, so typing reaches the field. Widgets report what happened to them through <code>poll_widget</code>; pressing
     <kbd>Enter</kbd> in a field reports <code>EditEvent::Submitted</code> with its text.</p>
   <!-- code: crates/termite/examples/tutorial_3.rs#step -->
   <p>The scripted session pastes a title, presses <kbd>Enter</kbd>, and starts typing the next task:</p>

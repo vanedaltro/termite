@@ -5,8 +5,9 @@ numbered, what counts as a breaking change in each language layer, how the C
 ABI and the scene protocol evolve, which Rust toolchains and platforms are
 supported, how features are deprecated and how releases are made.
 
-Termite is pre-1.0. The rules below already apply to every release, with the
-pre-1.0 exception for minor versions described in
+Termite is pre-1.0: 0.7.0 is the latest release, and `main` carries the
+first release candidate, 1.0.0-rc.1, which is not tagged yet. The rules
+below already apply to every release, with the pre-1.0 exception for minor versions described in
 [Versions before 1.0](#versions-before-10). The 1.0 release turns them into
 a long-term commitment: [The 1.0 freeze](#the-10-freeze) lists the surface
 it covers, [Checking the API](#checking-the-api) the CI checks that hold
@@ -516,8 +517,8 @@ runtime, so it follows the ABI rules:
   not know. Whether an existing key is omitted or `null` does not change.
   Error message text and key order are not part of the contract. The
   [protocol page](dashboard-protocol.md#what-abi-1-freezes) lists what
-  ABI 1 freezes, the legacy surface and the request keys that 0.6 still
-  ignores;
+  ABI 1 freezes, the legacy surface and the request keys that 0.6 ignored
+  and 0.7 rejects;
 - every registered replay fixture in `tests/fixtures/` must replay through
   Rust, C, C++, Go, Lua and Python with identical replies, release after
   release. That is the regression test for this policy;
@@ -553,7 +554,7 @@ in it is recorded by a baseline that CI compares on every pull request
   `tui/ui` and `tui/tuitest`, the flags and output of
   `cmd/termite-install` and the `termite_pkgconfig` build tag. Not covered:
   `internal/`. The module major follows the C ABI major ([Go](#go)).
-- **C ABI.** The 20 exported functions with their signatures and calling
+- **C ABI.** The 21 exported functions with their signatures and calling
   convention, the three struct layouts, status codes 0 to 11 and their
   rule, mask bits 0 to 62 (bit 63 reserved at zero), the `TERMITE_LOOP_*`
   bits, the handle, waker, thread-ownership and reply-lifetime rules, the
@@ -668,14 +669,15 @@ deprecated item keeps working until then, and the changelog lists it under
 
 The 1.0 API review
 ([`openspec/changes/prepare-1-0-api`](../openspec/changes/prepare-1-0-api/design.md))
-plans the last breaking changes in two minor releases:
+made the last breaking changes in two minor releases, 0.6.0 and 0.7.0:
 
 | Release | What happens |
 | --- | --- |
 | 0.6 | The breaking changes that need no deprecation are made directly and listed under "Changed" in the changelog: `#[non_exhaustive]` on the growth-prone `termite-tui` types, slices for public lists, error sources, the Python `__all__` lists. Deprecations start, each with its replacement: the `Session` method chains, the basic `Input` event model, duplicate type names, the old builder names, `SyntaxLanguage`, the Python driver exports, `testing.Pilot` and its `millis` and flag keywords, Python `Input`, `ScrollView`, the root text helpers, the C++ `Session(bool, ...)` constructor and `group` helper, the C `termite_document_group`, and the 0-based Lua `parent` (a notice only: the 1-based switch is in 0.7). |
 | 0.7 | Every 0.6 deprecation is removed and listed under "Removed". The remaining breaking changes land: protocol strictness on unknown request keys, the `termite-render` style and cell types, the `legacy` value aliases, the 1-based Lua `parent`, and Python 3.9 and 3.10 are dropped. A deprecation added in 0.7 may be removed in 1.0.0-rc.1, because 0.7 to 1.0.0 is also a breaking boundary. |
+| 1.0.0-rc.1 | The two Rust items deprecated in 0.7 are removed: `widget_api::Role` (use `termite::accessibility::Role`) and `ImmediateTerminal::next_event_async` (use `next_event`). Nothing else is deprecated. |
 | 1.0.0-rc.N | No new API. |
-| 1.0.0 | The same API as the last release candidate. Anything still deprecated stays, with its compiler or run-time warning, until 2.0. |
+| 1.0.0 | The same API as the last release candidate. Anything deprecated in a 1.x release stays, with its compiler or run-time warning, until 2.0. |
 
 From 1.0 the window is the general rule above: at least one minor release,
 and removal only in a major release. The C ABI and protocol labels
@@ -718,8 +720,8 @@ entry.
 
 ## Release process
 
-**Branches.** `main` carries the next minor release; its version is the next
-unreleased version (for example 0.8.0 while 0.7.x is current). Each released
+**Branches.** `main` carries the next release; its version is the next
+unreleased version (now `1.0.0-rc.1`, while 0.7.0 is the latest release). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
 `release/0.4`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
@@ -734,7 +736,8 @@ policy for 1.x lines will be set with the 1.0 release.
 
 1. Bump every published crate, `bindings/python/pyproject.toml` and
    `termite_tui.__version__` to the new version (`just version-check` fails
-   when they differ), and add a
+   when they differ; the Python package spells a release candidate
+   `X.Y.ZrcN`, as PEP 440 normalizes it), and add a
    `## [X.Y.Z]` section to `CHANGELOG.md` that credits the contributors.
 2. Run the release workflow by hand on the branch (`workflow_dispatch`).
    That is a dry run: it builds the C library archives and the wheels,
@@ -749,6 +752,13 @@ policy for 1.x lines will be set with the 1.0 release.
    `termite-render` and `termite-tui` to crates.io and, when enabled, the
    wheels to PyPI through Trusted Publishing and the rockspec to
    luarocks.org.
+
+   A release candidate tag, `vX.Y.Z-rc.N`, runs the same workflow. It
+   creates a GitHub prerelease, so the latest GitHub release stays the
+   last stable one, and pushes the Go prerelease tag
+   `bindings/go/vX.Y.Z-rc.N`. The wheels and the rockspec carry the
+   version as `X.Y.ZrcN` (`packaging/render.py`), so pip installs it only
+   with `--pre` or an exact version.
 4. After a minor release, move `main` to the next minor version.
 
 Tags are never moved or deleted after they are pushed, and a published
@@ -763,14 +773,18 @@ checked against the released behavior (see the
 [roadmap](../openspec/roadmap.md#milestone-11-documentation-stability-and-10)).
 The steps:
 
+Status: step 1 is done, and `main` is bumped to `1.0.0-rc.1` (step 2).
+The `v1.0.0-rc.1` tag is not pushed yet, so steps 3 to 5 have not started.
+
 1. **Entry.** Every blocker of the 1.0 API review is done or closed by a
    recorded decision, every 0.6 deprecation is removed or kept on purpose,
    the [API checks](#checking-the-api) pass and `tests/verify_docs.py`
    passes.
-2. **Release candidate.** Bump to `1.0.0-rc.1` (the Python package
-   normalizes it to `1.0.0rc1`), run the release workflow's dry run, and
-   push the `v1.0.0-rc.1` tag when the maintainer says so. The workflow
-   also pushes the candidate's Go tag (`bindings/go/vX.Y.Z-rc.N`).
+2. **Release candidate.** Bump to `1.0.0-rc.1` (the Python package and
+   the LuaRocks rockspec spell it `1.0.0rc1`), run the release workflow's
+   dry run, and push the `v1.0.0-rc.1` tag when the maintainer says so.
+   The tag creates a GitHub prerelease and pushes the candidate's Go tag
+   (`bindings/go/vX.Y.Z-rc.N`).
 3. **Baselines.** Commit the drift baselines from the release candidate
    tag: the `cargo-semver-checks` baseline, the public-API snapshots, the
    Python and Go surface snapshots and `termite.symbols`.
@@ -789,13 +803,13 @@ The maintainer accepted the review's recommendation for every decision
 
 | Decision | Outcome |
 | --- | --- |
-| D-1 basic event model | `Input`, `Session::inject` and `Session::poll` are deprecated for `InteractionInput` and `SessionEvent`; `termite_poll` stays as a legacy label |
+| D-1 basic event model | `Input`, `Session::inject` and `Session::poll` were deprecated in 0.6 and removed in 0.7 for `InteractionInput` and `SessionEvent`; `termite_poll` stays as a legacy label |
 | D-2 identifiers | `Key` and `ActionId` stay `u64` aliases; `TaskId` and `TransitionId` are newtypes |
 | D-3 crate root | flat, one canonical path per item; `devtools` only through its module |
 | D-4 worker results | `Result<u64, String>` by design; a generic task API may come in a 1.x minor |
 | D-5 serde | impls follow the protocol's additive rules; an optional `serde` feature on `termite-render` |
-| D-6 theme | `Theme` becomes opaque and stays the constructor parameter |
-| D-7 colors | `Color` gets all 16 ANSI names and `#[non_exhaustive]` |
+| D-6 theme | `Theme` is opaque (0.7) and stays the constructor parameter |
+| D-7 colors | `Color` has all 16 ANSI names and is `#[non_exhaustive]` (0.7) |
 | D-8 style model | an opaque `Cell` and a non-exhaustive `Style` in 0.7; the full merge only if there is capacity |
 | D-9 `termite-render` | released in lockstep and pinned exactly |
 | D-10 features | `syntax` is stable (it takes `SyntaxLanguageFn`); the `devtools` records are unstable |
