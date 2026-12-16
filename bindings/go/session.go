@@ -164,7 +164,8 @@ func Capabilities() uint64 { return uint64(C.termite_capabilities()) }
 func ABIVersion() uint32 { return uint32(C.termite_abi_version()) }
 
 // Style colors a node: Foreground and Background are color codes (0 default,
-// 1 white, 2 cyan, 0x100|index for the 256-color palette, 0x01RRGGBB).
+// 1 bright white (ANSI 15), 2 bright cyan (ANSI 14), 0x100|index for the
+// 256-color palette, 0x01RRGGBB).
 type Style struct {
 	Foreground, Background uint32
 	Bold                   bool

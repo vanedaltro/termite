@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. 0.7.0 is the latest release, and `main` carries the first 1.0 release candidate, 1.0.0-rc.1, which is not tagged yet. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
+Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. 0.7.0 is the last 0.x release, and 1.0.0-rc.1 is the first 1.0 release candidate. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 

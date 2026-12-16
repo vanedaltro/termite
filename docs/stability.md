@@ -5,9 +5,9 @@ numbered, what counts as a breaking change in each language layer, how the C
 ABI and the scene protocol evolve, which Rust toolchains and platforms are
 supported, how features are deprecated and how releases are made.
 
-Termite is pre-1.0: 0.7.0 is the latest release, and `main` carries the
-first release candidate, 1.0.0-rc.1, which is not tagged yet. The rules
-below already apply to every release, with the pre-1.0 exception for minor versions described in
+Termite is pre-1.0: 0.7.0 is the last 0.x release, and the 1.0 release
+candidates follow it. The rules below already apply to every release, with
+the pre-1.0 exception for minor versions described in
 [Versions before 1.0](#versions-before-10). The 1.0 release turns them into
 a long-term commitment: [The 1.0 freeze](#the-10-freeze) lists the surface
 it covers, [Checking the API](#checking-the-api) the CI checks that hold
@@ -721,7 +721,7 @@ entry.
 ## Release process
 
 **Branches.** `main` carries the next release; its version is the next
-unreleased version (now `1.0.0-rc.1`, while 0.7.0 is the latest release). Each released
+unreleased version (for example `1.0.0-rc.1` after 0.7.0). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
 `release/0.4`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
@@ -772,9 +772,6 @@ without API changes, once every page on the website and in `docs/` has been
 checked against the released behavior (see the
 [roadmap](../openspec/roadmap.md#milestone-11-documentation-stability-and-10)).
 The steps:
-
-Status: step 1 is done, and `main` is bumped to `1.0.0-rc.1` (step 2).
-The `v1.0.0-rc.1` tag is not pushed yet, so steps 3 to 5 have not started.
 
 1. **Entry.** Every blocker of the 1.0 API review is done or closed by a
    recorded decision, every 0.6 deprecation is removed or kept on purpose,
