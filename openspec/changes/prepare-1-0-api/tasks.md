@@ -308,12 +308,18 @@ Work packages:
 - [x] 5.1 Check the entry conditions: every blocker is done or decided,
   every 0.6 deprecation is removed or kept on purpose, the drift checks
   pass, and `tests/verify_docs.py` passes.
-- [ ] 5.2 Bump to `1.0.0-rc.1` and run the release workflow dry run. Tag
+- [x] 5.2 Bump to `1.0.0-rc.1` and run the release workflow dry run. Tag
   `v1.0.0-rc.1` only when the maintainer says so. The Go module tag is
   `bindings/go/v1.0.0-rc.1`.
-- [ ] 5.3 Commit the drift baselines from the RC tag: the
+  Tagged on 647448ee and published on 2026-12-16 (crates.io, PyPI
+  `1.0.0rc1`, GitHub prerelease, Go tag).
+- [x] 5.3 Commit the drift baselines from the RC tag: the
   `cargo-semver-checks` baseline, the public-api snapshots, the Python and
   Go surface snapshots and `termite.symbols`.
+  The snapshots in `tests/public-api` and `termite.symbols` are the ones at
+  the tag (the `api-drift` job passed on 647448ee), and the
+  `cargo-semver-checks` baseline is the latest `v*` tag
+  (`git describe`), so it is `v1.0.0-rc.1` from here.
 - [ ] 5.4 Hold one release cycle. Any snapshot diff is a release blocker.
   Bug fixes ship as `1.0.0-rc.N` only when the drift checks show no API
   difference.
