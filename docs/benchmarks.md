@@ -202,8 +202,8 @@ fresh for four stacks with that stack's usual widgets:
 | Stack | Code | Widgets |
 | --- | --- | --- |
 | Ratatui 0.30.2 (Crossterm backend) | [`ratatui/src/main.rs`](../benchmarks/compare/ratatui/src/main.rs) | `Table`, `Sparkline`, `Paragraph`; the log builds only the visible lines each frame |
-| Termite 0.3.0, Rust | [`termite/src/main.rs`](../benchmarks/compare/termite/src/main.rs) | `Table`, `Sparkline`, `LogView`, labels; the dashboard resubmits its scene each step, the counter updates its label in place |
-| Termite 0.3.0, Python app layer | [`termite-python/apps.py`](../benchmarks/compare/termite-python/apps.py) | `DataTable`, `Sparkline`, `Log`, `Label` |
+| Termite, Rust (the checkout; results below at 0.3.0) | [`termite/src/main.rs`](../benchmarks/compare/termite/src/main.rs) | `Table`, `Sparkline`, `LogView`, labels; the dashboard resubmits its scene each step, the counter updates its label in place |
+| Termite, Python app layer (the checkout; results below at 0.3.0) | [`termite-python/apps.py`](../benchmarks/compare/termite-python/apps.py) | `DataTable`, `Sparkline`, `Log`, `Label` |
 | Textual 8.2.8 | [`textual/apps.py`](../benchmarks/compare/textual/apps.py) | `DataTable`, `Sparkline`, `Log`, `Label` |
 
 Textual has no built-in line chart, so all four dashboards use a sparkline.
