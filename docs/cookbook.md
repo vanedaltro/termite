@@ -3,7 +3,7 @@
 The cookbook holds starter apps: small, complete programs you copy and make
 your own. The Rust starters are
 [cargo-generate](https://github.com/cargo-generate/cargo-generate)
-templates that become standalone crates depending on `termite-tui` 0.6,
+templates that become standalone crates depending on `termite-tui` 0.7,
 with a README, headless snapshot tests and a CI workflow for Linux, macOS
 and Windows. The [Python and Go starters](#python-and-go-starters) are
 single files for `pipx run` and small modules for `go run`, each with a
@@ -60,7 +60,7 @@ so what you learn in one carries over to the others:
   with layouts, Termite's widgets and direct buffer writes. Neither touches
   the terminal.
 - `run` in the same file is the event loop: draw, wait for the next event
-  with `ImmediateTerminal::next_event`, apply it. A wait that times out is
+  with `ImmediateTerminal::poll_event(timeout)`, apply it. A wait that times out is
   passed to `update` as `None`, which is when the log viewer polls its file
   and the dashboard takes a sample.
 - `src/main.rs` parses the command line, opens a live terminal, calls

@@ -9,7 +9,7 @@ toolchain versions.
 
 ## Prebuilt packages
 
-Replace `VERSION` with a release such as `0.5.0`. The release assets are
+Replace `VERSION` with a release such as `0.7.0`. The release assets are
 on the [GitHub releases page](https://github.com/vanedaltro/termite/releases).
 Termite 0.4.0 and 0.4.1 had only the x86_64 Linux, arm64 macOS and x86_64 Windows
 archives and wheels; the other platforms, the pkg-config files, the formula,
@@ -23,7 +23,7 @@ the port, the rockspec and the Go installer start with 0.5.0.
 | C and C++ (vcpkg) | `vcpkg install termite --overlay-ports=vcpkg` | From the unpacked `termite-VERSION-vcpkg-port.tar.gz`. |
 | C and C++ (any) | unpack `termite-VERSION-TARGET.tar.gz` | Then use `pkg-config termite` with `PKG_CONFIG_PATH=<dir>/lib/pkgconfig`. |
 | Go | `eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@vVERSION)"` | Downloads and verifies the library, then sets the cgo flags. |
-| Lua 5.4 and 5.5 | `luarocks install termite-tui TERMITE_DIR=<prefix>` | Builds the module against an installed C library. Up to 0.5 the rock was named `termite`. |
+| Lua 5.4 and 5.5 | `luarocks make termite-tui-VERSION-1.rockspec TERMITE_DIR=<prefix>` | Builds the module against an installed C library. The rockspec is attached to the release; the rock is not on luarocks.org. Up to 0.5 the rock was named `termite`. |
 
 Prebuilt artifacts by platform:
 
@@ -134,7 +134,7 @@ distribution. The release's `termite-tui-VERSION-1.rockspec` (and
 the library's prefix:
 
 ```sh
-luarocks install termite-tui TERMITE_DIR="$(brew --prefix termite)"
+luarocks make termite-tui-VERSION-1.rockspec TERMITE_DIR="$(brew --prefix termite)"
 # a release archive, or a library built from a checkout:
 luarocks make termite-tui-VERSION-1.rockspec TERMITE_DIR=/path/to/termite-VERSION-TARGET
 luarocks make packaging/luarocks/termite-tui-scm-1.rockspec \
@@ -147,8 +147,9 @@ Releases up to 0.5 attached the same rockspec as
 loads `termite` and `termite_authoring` keeps working. If an older
 `termite` rock is installed in the same tree, remove it first
 (`luarocks remove termite`), because both install the same modules.
-`luarocks install termite-tui` works once the rock is uploaded to
-luarocks.org; until then use `luarocks make` with the rockspec. On Linux
+The rock is not uploaded to luarocks.org (the release workflow's upload
+step is not configured), so `luarocks install termite-tui` does not find
+it; use `luarocks make` with the rockspec from the release. On Linux
 LuaRocks adds an rpath to `TERMITE_LIBDIR`. On macOS it does not: with an
 archive or a checkout build, also pass
 `LDFLAGS="-Wl,-rpath,<prefix>/lib"`; the Homebrew library needs nothing
