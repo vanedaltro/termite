@@ -53,7 +53,7 @@ library can open.
 
 Rust custom drawing can set a base `AttributedStyle` through
 `CellBuffer::paint_attributed`. `CellBuffer::text_attributes` and
-`Frame::text_attributes` report the resolved attributes, including on a
+`RenderedFrame::text_attributes` report the resolved attributes, including on a
 wide glyph's continuation columns. The legacy frame snapshot still reports
 colors and bold in its original format.
 
@@ -150,7 +150,7 @@ Press `w` twice to replace a wide-glyph label with a single-cell label.
 | `snapshot_svg` | Returns the current logical frame as an SVG string in `svg`. The fixed export palette keeps snapshots reproducible |
 | `snapshot_text` | Returns `version: 1` and `text`, the current frame as reviewable [snapshot text](testing.md#the-snapshot-format) (ABI 1.127) |
 | `snapshot_diff` | Compares snapshot texts and returns a cell diff and an HTML report. See [snapshot testing](dashboard-protocol.md#snapshot-testing) (ABI 1.127) |
-| `watch_stylesheet` | Takes the path to a local UTF-8 stylesheet. Draw and diagnostic polling detect file changes |
+| `watch_stylesheet` | Takes `path`, the path to a local UTF-8 stylesheet. Draw and diagnostic polling detect file changes |
 | `unwatch_stylesheet` | Stops watching the file |
 | `report_diagnostic` | Takes `level` (`info`, `warning`, or `error`), `message`, and an optional mounted component `key` |
 | `poll_diagnostic` | Returns the next diagnostic or null. Stylesheet syntax errors include the source file and a one-based line and column |
@@ -226,9 +226,9 @@ and a keyed table row.
 
 | API | Helpers |
 | --- | --- |
-| Rust | `Node::label`, `Node::styled`, `Node::row`, `Node::column`, and `TableRow::new` |
-| C | `termite_authoring.h` provides a caller-owned writer for labels, styles, groups, table rows, and submit documents |
-| C++ | `termite_authoring.hpp` provides label, group, table row, and submit builders returning strings |
+| Rust | `Node::label`, `Node::with_style`, `Node::row`, `Node::column`, and `TableRow::new` |
+| C | `termite_authoring.h` provides a caller-owned writer for labels, styles, rows, columns, table rows, and submit documents |
+| C++ | `termite_authoring.hpp` provides label, row, column, table row, and submit builders returning strings |
 | Python | `termite_tui.authoring` builds document dictionaries for labels, rows, columns, and table rows |
 | Go | `LabelNode`, `RowNode`, `ColumnNode`, and `TableRow` build values for `encoding/json` |
 | Lua | `require("termite_authoring")` builds JSON with label, style, layout, table row, and submit helpers |

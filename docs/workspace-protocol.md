@@ -40,7 +40,7 @@ C ABI 1.2 adds `TERMITE_CAP_INTERACTION_DOCUMENT` to `termite_capabilities`. It 
 
 For example, send a press with `{"kind":"key","key":{"character":"k"},"phase":"press","modifiers":{"control":true}}`. Named keys use strings such as `"tab"`, `"page_down"`, and `"escape"`. Function keys use `{"function":2}`. Modifiers include `shift`, `control`, `alt`, `super_key`, `hyper`, and `meta`. Key phases are `press`, `repeat`, and `release`. Terminal BackTab normalizes to Tab with Shift.
 
-Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"move"`, `{"down":"left"}`, `{"up":"right"}`, `{"drag":"middle"}`, or `{"wheel":{"x":1,"y":0}}`. Coordinates are zero-based. Other inputs include `{"kind":"paste","text":"a\\nb"}`, `{"kind":"terminal_focus","focused":true}`, and `{"kind":"resize","columns":40,"rows":10}`.
+Pointer events carry `column`, `row`, `modifiers`, and a `pointer` value of `"move"`, `{"down":"left"}`, `{"up":"right"}`, `{"drag":"middle"}`, or `{"wheel":{"x":1,"y":0}}`. Coordinates are zero-based. Other inputs include `{"kind":"paste","text":"a\nb"}`, `{"kind":"terminal_focus","focused":true}`, and `{"kind":"resize","columns":40,"rows":10}`.
 
 ### Committed text and composition
 
@@ -93,13 +93,13 @@ composition and the caret:
   preedit it is the preedit caret, and `width` is the cells of the
   cluster under it (1 at the end of the text). Browser and WebAssembly
   frames carry the same `caret` object, and the binary `termite_snapshot`
-  layout is unchanged. Rust reads it with `Frame::caret`. The
+  layout is unchanged. Rust reads it with `RenderedFrame::caret`. The
   [input-preedit replay](../tests/fixtures/input-preedit.ndjson) checks
   both in all six languages.
 
-The binding helpers build these inputs: Python `Pilot.compose(phase,
-text, caret)` and `Pilot.text(text)` (`SessionPilot` in `termite_tui.testing`, and the
-`App.run_test` pilot, with `caret` as a character index) and the
+The binding helpers build these inputs: Python `compose(phase, text,
+caret)` and `text(text)` on `SessionPilot` in `termite_tui.testing` and on
+the `App.run_test` pilot (with `caret` as a character index), and the
 `preedit` property of `Input` and `TextArea`; Go `tui.Compose`,
 `tui.Text`, `App.Preedit` and the tuitest `Pilot.Compose` and
 `Pilot.Text`; C `termite_document_compose` and
@@ -153,11 +153,11 @@ owner-routed popovers do not activate the button beneath them.
 | Operation | Fields besides `op` | Reply |
 | --- | --- | --- |
 | `name_screen` | `name` | `null` |
-| `push_screen` | `name`, `screen`, `root` | `null` |
+| `push_screen` | `name`, `screen`, `root`, optional `titles` | `null` |
 | `replace_screen` | `name`, `root` | `null`. Can replace a suspended view |
 | `pop_screen` | Optional modal `result` | `null` |
 | `screen_stack` | None | Screen names from base to active |
-| `add_screen_mode` | `name`, `root` | `null`. Register an independent stack with a root screen named after the mode |
+| `add_screen_mode` | `name`, `root`, optional `titles` | `null`. Register an independent stack with a root screen named after the mode |
 | `switch_screen_mode` | `name` | `null`. Restore that mode's stack and remembered focus |
 | `remove_screen_mode` | `name` | `null`. Remove an inactive custom mode and unmount its saved stack |
 | `active_screen_mode` | None | Active mode name |
@@ -171,7 +171,7 @@ owner-routed popovers do not activate the button beneath them.
 | `show_overlay` | `id`, `overlay`, `bounds`, `text`, `style`, optional `owner` | `null` |
 | `dismiss_overlay` | Overlay `id` | `removed` |
 | `overlays` | None | Active overlays in paint order |
-| `notify` | `body`, optional `title`, `severity`, `timeout_ms`, `owner` | Managed notification `id` |
+| `notify` | Optional `body`, `title`, `severity`, `timeout_ms`, and `owner` | Managed notification `id` |
 | `dismiss_notification` | Notification `id` | `removed` |
 | `clear_notifications` | None | `cleared` count |
 | `notifications` | None | Unexpired notifications, oldest first, with `id`, `title`, `severity`, `owner`, and `remaining_ms` |
@@ -223,7 +223,7 @@ reports that `action` outcome, and `poll_notification` reports the target.
 Pointer capture keeps routing to its owner. `inspect_cell` adds a
 `notification` field with the toast `id` and inline `target`. Rust exposes
 `Session::notify`, `dismiss_notification`, `clear_notifications`,
-`notifications`, `poll_notification`, `Frame::notification_at`, and a
+`notifications`, `poll_notification`, `RenderedFrame::notification_at`, and a
 thread-safe `NotificationSender` from `Session::notification_sender` that
 delivers on the owner thread at the next poll or draw.
 ABI 1.84 adds automatic hover tooltips alongside these explicit overlays. A node's optional `tooltip` field holds a literal string or styled spans, and the `tooltip` update property replaces or clears it. An uncaptured pointer move takes content from the hovered component or its nearest ancestor that has one. After a dwell on the session clock, 500 ms by default, the surface appears one row below the pointer. When the bottom edge would overflow, it appears above the pointer instead. If neither side fits, it is clamped to the active screen or modal bounds. Content is word-wrapped within `max_width`, 40 cells by default including one padding column on each side, and the available width. A move over another target or source restarts the dwell, and moves within the same target keep a visible surface in place. Leaving the content's path, capture, terminal blur, disabled mouse reports, any screen transition, removing or remounting the target or source, or clearing the source's content cancels a pending tooltip and removes a visible one. Resuming a screen does not restore it. Content updates and resizes repaint the visible surface on the next frame. Like explicit tooltips, the surface is input-transparent and stays out of layout and focus traversal. It uses the palette's `foreground` on `panel` when a theme palette is active, and black on white otherwise. Stylesheet rules apply only when their selector is a lone `Tooltip` type, optionally with `:dark`, `:light`, or `:inline`. Such rules can set `color`, `background`, `text-style`, and `underline-color`. Rust applications use `Node::with_tooltip`, `Property::Tooltip`, `Session::set_tooltip_options`, and `Session::tooltip`. Live hosts draw after the dwell elapses, for example after the `remaining` time reported by `tooltip`.
@@ -255,7 +255,7 @@ maximize the screen beneath it. Removing, replacing, or hiding the
 maximized component restores the layout. Rust exposes
 `Session::maximize`, `Session::maximize_container`,
 `Session::restore_maximized`, `Session::maximized`, and
-`Node::maximizable`.
+`Node::with_maximizable`.
 
 ABI 1.106 adds Escape restoration and the `:maximized-view` selector
 state. While a component is maximized, an Escape press or repeat without
