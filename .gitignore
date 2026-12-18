@@ -19,3 +19,6 @@ __pycache__/
 /fuzz/artifacts/
 /fuzz/coverage/
 /fuzz/target/
+
+# Local LuaRocks API key; the release workflow reads it from a repo secret.
+luarocks.env
