@@ -716,8 +716,10 @@ jobs:
           # does not bring. Installed before the dry-run exit so that a dry
           # run checks it too, with the interpreter luarocks runs on.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks lua-dkjson >/dev/null
-          lua=$(sed -n '1s/^#! *//p' "$(command -v luarocks)")
-          $lua -e 'require("dkjson")'
+          # The first two lines of luarocks (its lua-any header) choose that
+          # interpreter.
+          { head -n 2 "$(command -v luarocks)"; echo 'require("dkjson")'; } > json-check
+          chmod +x json-check && ./json-check
           if [ "$RELEASE" != true ]; then
               echo "::notice::Dry run: not uploading termite-tui-$PACKAGE_VERSION-1.rockspec to luarocks.org"
               exit 0
