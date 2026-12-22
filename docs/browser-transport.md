@@ -32,7 +32,9 @@ deployments can provide their own transport and access policy.
 The version 1 JSON protocol accepts `connect`, `input`, `refresh`,
 `preferences`, `accessibility_action` and `disconnect` messages on
 `POST /session`. Each request body is one packet,
-`{"version": 1, "message": {"kind": "refresh"}}`. Version 1 is frozen for the life of ABI 1: an
+`{"version": 1, "message": {"kind": "refresh"}}`. Every message kind,
+including `refresh` and `disconnect`, rejects keys it does not define with
+`400 invalid browser message`. Version 1 is frozen for the life of ABI 1: an
 incompatible change would add version 2 beside it. The live inspector's
 `{"ok": ...}`/`{"error": ...}` envelope is internal to `termite-web` and
 not part of this protocol. [Accessibility](#accessibility) describes

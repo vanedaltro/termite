@@ -155,6 +155,19 @@ fn refused_packets_get_the_hosts_status_and_keep_the_session() -> Result<(), Err
         page.handle(future.as_bytes(), NOW, ignore)?,
         rejected(400, "unsupported browser protocol version")
     );
+    // Version 1 rejects keys it does not define, on every message kind.
+    for message in [
+        json!({"kind": "refresh", "extra": true}),
+        json!({"kind": "disconnect", "extra": true}),
+        json!({"kind": "connect", "input": {"mouse": true, "paste": true, "focus": true, "key_phases": false}, "columns": 16, "rows": 3, "extra": true}),
+    ] {
+        let packet = json!({"version": 1, "message": message}).to_string();
+        assert_eq!(
+            page.handle(packet.as_bytes(), NOW, ignore)?,
+            rejected(400, "invalid browser message"),
+            "{packet}"
+        );
+    }
     // None of those connected; a valid connect still does, once.
     frame(page.handle(&connect(16, 3), NOW, ignore)?);
     assert_eq!(

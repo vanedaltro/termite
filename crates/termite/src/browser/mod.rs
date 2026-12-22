@@ -73,8 +73,10 @@ enum Message {
         key: NodeRef,
         action: AccessibilityAction,
     },
-    Refresh,
-    Disconnect,
+    // Empty struct variants, not unit variants: serde ignores extra keys on an
+    // internally tagged unit variant even under deny_unknown_fields.
+    Refresh {},
+    Disconnect {},
 }
 
 /// A semantic node named by its id (`"7"`, `"7:3"`) or its component key.
@@ -171,7 +173,7 @@ impl Connection {
                 Reply::Rejected(400, UNSUPPORTED_VERSION)
             });
         }
-        if matches!(packet.message, Message::Disconnect) && client.connected {
+        if matches!(packet.message, Message::Disconnect {}) && client.connected {
             return Ok(Reply::Disconnected);
         }
         let permitted = match &packet.message {
