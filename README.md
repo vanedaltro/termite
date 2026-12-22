@@ -447,9 +447,11 @@ viewer, a form wizard and a monitoring dashboard, as single-file
 
 ## What's new
 
+**1.0.0: the first stable release.** From here the public API of every language follows semantic versioning: a 1.x release adds to it and never breaks it ([stability policy](docs/stability.md)). The API is the one of the release candidates, and the C ABI stays at 1.150. Upgrading from 0.7 needs a change only if you use the two deprecated Rust aliases removed in 1.0.0-rc.1. See the [changelog](CHANGELOG.md).
+
 **1.0.0-rc.2: the second release candidate.** It fixes one bug: the browser transport's `refresh` and `disconnect` messages now reject unknown keys, like the other messages. The API is unchanged from 1.0.0-rc.1. See the [changelog](CHANGELOG.md).
 
-**1.0.0-rc.1: the first release candidate.** The API is the one 1.0.0 will ship; a candidate changes only to fix bugs. It removes the two Rust aliases deprecated in 0.7 (`widget_api::Role` and `ImmediateTerminal::next_event_async`). Until 1.0.0 is published, the install instructions use 0.7.0, the latest stable release. See the [changelog](CHANGELOG.md).
+**1.0.0-rc.1: the first release candidate.** The API is the one 1.0.0 will ship; a candidate changes only to fix bugs. It removes the two Rust aliases deprecated in 0.7 (`widget_api::Role` and `ImmediateTerminal::next_event_async`). See the [changelog](CHANGELOG.md).
 
 **0.7.0: the last breaking release before 1.0.** Everything deprecated in 0.6 is removed, `Color` names the sixteen ANSI colors (`Color::White` and `Color::Cyan` now mean ANSI 7 and 6), `termite-render` types are opaque or `#[non_exhaustive]`, the scene protocol rejects unknown keys, Lua `parent` is 1-based and Python needs 3.11. Each change is listed with its migration in the [changelog](CHANGELOG.md).
 

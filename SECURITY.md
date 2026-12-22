@@ -2,17 +2,18 @@
 
 ## Supported versions
 
-Termite is pre-1.0. Security fixes are released for the latest minor release
-line, from its maintenance branch, and land on `main` for the next release.
+Security fixes land on `main` for the next release and are released as a
+patch for the latest 1.x minor release line, from its maintenance branch.
 
 | Version | Supported | Notes |
 | --- | --- | --- |
-| 1.0.0 release candidates (`main`) | Yes | Fixes land here first. |
-| 0.7.x | Yes | Latest release line; patches come from a `release/0.7` branch, created from `v0.7.0` when the first patch is needed. |
-| 0.6.x and older | No | Upgrade to 0.7.x. |
+| `main` | Yes | Fixes land here first. |
+| 1.0.x | Yes | Latest release line; patches come from a `release/1.0` branch, created from `v1.0.0` when the first patch is needed. |
+| 0.7.x and older, and the 1.0.0 release candidates | No | Upgrade to 1.0.x. |
 
 When a new minor version is released, the previous line stops receiving
-fixes. The [stability policy](docs/stability.md#release-process) describes
+fixes: 1.x minor releases are backward compatible, so upgrading to the
+latest one needs no code changes. The [stability policy](docs/stability.md#release-process) describes
 the branches and the release process.
 
 ## Reporting a vulnerability

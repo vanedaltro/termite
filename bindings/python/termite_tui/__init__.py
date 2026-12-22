@@ -19,7 +19,7 @@ from typing import (
 )
 
 #: The package version; the crates and the C library of a release share it.
-__version__ = "1.0.0rc3"
+__version__ = "1.0.0"
 
 
 CAP_DASHBOARD_DOCUMENT = 1 << 0

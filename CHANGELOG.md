@@ -8,6 +8,22 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+The first stable release. The public API of every language is the one of the
+release candidates, and from here it follows the
+[stability policy](docs/stability.md): a 1.x release adds API and never
+breaks it. The C ABI stays at 1.150. Coming from 0.7, read the
+1.0.0-rc.1 and 1.0.0-rc.2 sections too: the only API removed is two Rust
+aliases deprecated in 0.7.
+
+### Changed
+
+- The patch policy for 1.x is set: the latest 1.x minor line gets bug and
+  security fixes, and 0.7 gets no more patches (`SECURITY.md`,
+  `docs/stability.md`).
+- The Python package is marked `Production/Stable` on PyPI.
+
 ### Known issues
 
 - Highlighting SQL that repeats an open `$$` tag can leak 1 KB in the
@@ -1887,7 +1903,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.2...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.2...v1.0.0
 [1.0.0-rc.2]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/vanedaltro/termite/compare/v0.7.0...v1.0.0-rc.1
 [0.7.0]: https://github.com/vanedaltro/termite/compare/v0.6.0...v0.7.0
