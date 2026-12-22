@@ -326,6 +326,8 @@ Work packages:
   `1.0.0-rc.2` carries one fix, the browser transport's `refresh` and
   `disconnect` rejecting unknown keys (#113). The snapshots,
   `termite.symbols` and the headers are identical to `v1.0.0-rc.1`.
+  Tagged on 4fda6605 and published on 2026-12-22 (crates.io, PyPI
+  `1.0.0rc2`, GitHub prerelease, Go tag, LuaRocks `1.0.0rc2`).
 - [ ] 5.5 Publish `1.0.0`. It is the last RC with only the version changed.
   Set the 1.x patch policy in `SECURITY.md` and `docs/stability.md`, and
   archive this change.

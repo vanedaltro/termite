@@ -1,0 +1,8 @@
+# Leaks in third-party code that LeakSanitizer ignores in the fuzz jobs. Every
+# other leak fails them. Each entry names one function, links the upstream
+# report and has an input in fuzz/regressions/ that fuzz/check-known-leaks.sh
+# runs without this file: when it stops leaking, remove the entry.
+
+# tree-sitter-sequel 0.3.13 drops the `$$` tag it scanned when it repeats the
+# open one. https://github.com/derekstride/tree-sitter-sql/issues/376
+leak:tree_sitter_sql_external_scanner_scan

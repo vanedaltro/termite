@@ -100,6 +100,16 @@ committed (`.gitignore`).
       -f input=fuzz/regressions/scene_document/unknown-query-field-with-capture
   ```
 
+## Known third-party leaks
+
+`fuzz/lsan.supp` lists the leaks in dependencies that the CI fuzz jobs
+ignore, one function each, with the upstream report; every other leak fails
+them. `fuzz/check-known-leaks.sh` runs in `fuzz-smoke` and fails when an
+entry is no longer needed. The only entry is the SQL grammar's scanner
+(`tree-sitter-sequel` 0.3.13), which can lose 1 KB when highlighted SQL
+repeats an open `$$` tag
+([upstream issue](https://github.com/derekstride/tree-sitter-sql/issues/376)).
+
 ## When a fuzzer finds a bug
 
 1. Reproduce it with `just fuzz-repro <target> <file>`, and minimize it with

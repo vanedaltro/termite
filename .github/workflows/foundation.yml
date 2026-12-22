@@ -303,8 +303,11 @@ jobs:
         run: |
           rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
           cargo install cargo-fuzz --locked --version 0.13.2
+          fuzz/setup-sanitizers.sh
       - name: Build every fuzz target
         run: cd fuzz && cargo "+$FUZZ_TOOLCHAIN" fuzz build
+      - name: Check the known third-party leaks
+        run: fuzz/check-known-leaks.sh
       - name: Run each target for 30 seconds
         run: |
           python3 fuzz/seed_corpus.py
