@@ -1,0 +1,807 @@
+# What the fragments in the guides leave out, for tests/verify_doc_samples.py.
+# `contains` picks one sample of the page; `wrap` surrounds it at {sample}.
+
+# Rust
+
+[[sample]]
+page = "docs/accessibility.md"
+lang = "rust"
+contains = "Network map"
+wrap = '''
+use termite::{Drawing, Node};
+fn sample(map: Drawing) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/alloc-rendering.md"
+lang = "rust"
+contains = "ProgressKind::Inline"
+wrap = '''
+fn sample() {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/async.md"
+lang = "rust"
+contains = "waker.post(1, Some(body))"
+wrap = '''
+fn sample() -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/devtools.md"
+lang = "rust"
+contains = "start_devtools"
+wrap = '''
+fn sample(session: &mut termite::Session) -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/immediate-mode.md"
+lang = "rust"
+contains = "Snapshots::new"
+wrap = '''
+fn sample() -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "ratatui::init()"
+skip = "Ratatui code, the before side of the comparison"
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "ImmediateTerminal::live(Theme::default())?;\n    loop"
+wrap = '''
+use std::time::Duration;
+use termite::{InteractionInput, KeySymbol, Theme};
+use termite::immediate::{ImmediateEvent, ImmediateTerminal};
+{sample}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "Block::bordered()"
+skip = "Ratatui code, the before side of the comparison"
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = ".title_text(\"Logs\")"
+wrap = '''
+use termite::Color;
+use termite::immediate::{Block, BorderType, CellStyle, Constraint, Frame, Layout, Paragraph};
+fn sample(frame: &mut Frame<'_>) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "impl Widget for Meter"
+skip = "Ratatui code, the before side of the comparison"
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "impl ImmediateWidget for Meter"
+wrap = '''
+use termite::{Color, Rect};
+use termite::immediate::{Buffer, CellStyle, ImmediateWidget};
+{sample}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "List::new("
+skip = "Ratatui code, the before side of the comparison"
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "List::plain("
+wrap = '''
+use termite::Rect;
+use termite::immediate::{CellStyle, Frame, List, ListState};
+struct App { list_state: ListState }
+impl App {
+fn sample(&mut self, frame: &mut Frame<'_>, area: Rect) {
+{sample}
+}
+}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "waker.post_text(1, result)"
+wrap = '''
+use std::time::Duration;
+use termite::immediate::{ImmediateEvent, ImmediateTerminal};
+fn fetch() -> String { String::new() }
+fn sample(terminal: &mut ImmediateTerminal, mut status: String) -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/porting-from-ratatui.md"
+lang = "rust"
+contains = "TermiteBackend::new"
+skip = "needs Ratatui; the termite-ratatui-compat tests cover the backend"
+
+[[sample]]
+page = "docs/testing.md"
+lang = "rust"
+contains = "tutorial_4_scripted"
+wrap = '''
+use termite::{Error, InteractionInput, Session, assert_snapshot};
+struct App { field: u64 }
+fn start() -> Result<(Session, App), Error> { todo!() }
+fn script() -> Vec<InteractionInput> { todo!() }
+fn replay(_: &mut Session, _: &mut App, _: Vec<InteractionInput>) -> Result<(), Error> { todo!() }
+{sample}
+'''
+
+[[sample]]
+page = "docs/testing.md"
+lang = "rust"
+contains = "calculator_pending_multiply"
+wrap = '''
+use termite::{Error, assert_snapshot, testing::Pilot};
+#[derive(Debug, PartialEq)]
+enum Op { Multiply }
+struct App { pilot: Pilot, active: Option<Op> }
+impl App {
+    fn new() -> Result<Self, Error> { todo!() }
+    fn click(&mut self, _: &str) -> Result<(), Error> { todo!() }
+}
+fn sample() -> Result<(), Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/testing.md"
+lang = "rust"
+contains = "terminal_update"
+wrap = '''
+fn sample(session: &mut termite::Session, update: termite::Update) -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/text-handling.md"
+lang = "rust"
+contains = "ClusterClass::EmojiVs16"
+wrap = '''
+fn sample(session: &mut termite::Session) -> Result<(), Box<dyn std::error::Error>> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/webassembly.md"
+lang = "rust"
+contains = "BrowserPage::new"
+wrap = '''
+use std::time::Duration;
+use termite::{Node, Session, Size, Theme, WallTime, browser::BrowserPage};
+struct State;
+fn view(_: &State) -> Node { todo!() }
+fn sample(state: State, unix_seconds: i64, utc_offset_seconds: i32, packet_bytes: &[u8], page_time: Duration)
+    -> Result<(), Box<dyn std::error::Error>> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/writing-widgets.md"
+lang = "rust"
+contains = "frame.render_custom_with"
+wrap = '''
+use termite::Rect;
+use termite::immediate::ImmediateTerminal;
+use termite::widget_api::{CustomWidget, RenderContext};
+fn sample(terminal: &mut ImmediateTerminal, counter: impl CustomWidget, area: Rect) -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/writing-widgets.md"
+lang = "rust"
+contains = "dispatch(&mut counter"
+wrap = '''
+use std::time::Duration;
+use termite::Rect;
+use termite::immediate::{ImmediateEvent, ImmediateTerminal};
+use termite::widget_api::{CustomWidget, dispatch};
+fn sample(terminal: &mut ImmediateTerminal, mut counter: impl CustomWidget, area: Rect, timeout: Duration)
+    -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/writing-widgets.md"
+lang = "rust"
+contains = "WidgetHandle::new(Counter(0))"
+wrap = '''
+use termite::{Node, Rect, Session, immediate::Buffer};
+use termite::widget_api::{CustomWidget, RenderContext, WidgetHandle};
+struct Counter(i32);
+impl CustomWidget for Counter {
+    fn type_name(&self) -> &str { "counter" }
+    fn render(&self, _: Rect, _: &mut Buffer, _: &RenderContext<'_>) {}
+}
+fn sample(session: &mut Session) -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+[[sample]]
+page = "docs/writing-widgets.md"
+lang = "rust"
+contains = "PartStyles::new()"
+wrap = '''
+use termite::Color;
+use termite::immediate::{CellStyle, Frame};
+use termite::widget_api::{PartStyles, RenderContext};
+fn sample(frame: &mut Frame<'_>) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/writing-widgets.md"
+lang = "rust"
+contains = "assert_modes_match"
+wrap = '''
+use termite::{Rect, Size, Theme, immediate::Buffer, testing::Snapshots};
+use termite::widget_api::{CustomWidget, RenderContext, WidgetHandle, testing};
+struct Counter(i32);
+impl CustomWidget for Counter {
+    fn type_name(&self) -> &str { "counter" }
+    fn render(&self, _: Rect, _: &mut Buffer, _: &RenderContext<'_>) {}
+}
+fn sample() -> Result<(), termite::Error> {
+{sample}
+Ok(())
+}
+'''
+
+# Go
+
+[[sample]]
+page = "docs/accessibility.md"
+lang = "go"
+contains = "ui.Assertive()"
+wrap = '''
+package sample
+
+import (
+	"github.com/vanedaltro/termite/bindings/go/tui"
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+func sample(app *ui.App) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "func NewCounter() *Counter"
+wrap = '''
+package main
+
+import (
+	"context"
+	"log"
+	"strconv"
+
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "type Task struct"
+wrap = '''
+package sample
+
+import "github.com/vanedaltro/termite/bindings/go/tui/ui"
+
+func sample(title string) any {
+{sample}
+	return t
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "ui.NewComputed(app"
+wrap = '''
+package sample
+
+import (
+	"fmt"
+
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+func sample(app *ui.App, unit *ui.Reactive[string]) any {
+{sample}
+	return label
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "app.updateStatus()"
+wrap = '''
+package sample
+
+import "github.com/vanedaltro/termite/bindings/go/tui/ui"
+
+type Todo struct{ ui.App }
+
+func (app *Todo) updateStatus() {}
+
+type Toggled struct{ ui.Message }
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "type Confirm struct"
+wrap = '''
+package sample
+
+import "github.com/vanedaltro/termite/bindings/go/tui/ui"
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "app.PushScreen(&Confirm"
+wrap = '''
+package sample
+
+import "github.com/vanedaltro/termite/bindings/go/tui/ui"
+
+type Confirm struct{ *ui.ModalScreen }
+
+func sample(app *ui.App, screen *Confirm) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "c.Add("
+wrap = '''
+package sample
+
+import (
+	"github.com/vanedaltro/termite/bindings/go/tui"
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+func sample(c *ui.Composer) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "app.RunWorker("
+wrap = '''
+package sample
+
+import (
+	"context"
+
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+type Loaded struct {
+	ui.Message
+	Report string
+}
+
+func fetch(ctx context.Context, city string) (string, error) { return city, ctx.Err() }
+
+func sample(app *ui.App, city string) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "app_counter_two"
+wrap = '''
+package sample
+
+import (
+	"testing"
+
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+type Counter struct {
+	ui.App
+	Count *ui.Reactive[int]
+}
+
+func NewCounter() *Counter { return &Counter{} }
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "func Options() []tui.Option"
+wrap = '''
+package sample
+
+import (
+	"strconv"
+
+	"github.com/vanedaltro/termite/bindings/go/tui"
+)
+
+type Counter struct {
+	App   *tui.App
+	Count int
+}
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "done <- app.Run(ctx)"
+wrap = '''
+package sample
+
+import (
+	"context"
+
+	"github.com/vanedaltro/termite/bindings/go/tui"
+)
+
+type Counter struct {
+	App   *tui.App
+	Count int
+}
+
+func (counter *Counter) Handle(event tui.Event) error { return nil }
+func Options() []tui.Option                           { return nil }
+func View(count int) tui.Node                         { return tui.Label("") }
+
+func sample(ctx context.Context) error {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "tui.SetTooltip("
+wrap = '''
+package sample
+
+import "github.com/vanedaltro/termite/bindings/go/tui"
+
+func sample(app *tui.App, t, v float64) (any, any) {
+{sample}
+	return value, reply
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "app.Post(Sample{"
+wrap = '''
+package sample
+
+import (
+	"time"
+
+	"github.com/vanedaltro/termite/bindings/go/tui"
+)
+
+type Sample struct{ Seconds, Load float64 }
+
+func elapsed() float64 { return 0 }
+func measure() float64 { return 0 }
+
+func sample(app *tui.App, ticker *time.Ticker) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/go.md"
+lang = "go"
+contains = "tui.WithHeadless()"
+wrap = '''
+package sample
+
+import (
+	"testing"
+
+	"github.com/vanedaltro/termite/bindings/go/tui"
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
+)
+
+type Counter struct {
+	App   *tui.App
+	Count int
+}
+
+func (counter *Counter) Handle(event tui.Event) error { return nil }
+func Options() []tui.Option                           { return nil }
+func View(count int) tui.Node                         { return tui.Label("") }
+
+{sample}
+'''
+
+[[sample]]
+page = "docs/testing.md"
+lang = "go"
+contains = "NewPlayer()"
+wrap = '''
+package sample
+
+import (
+	"testing"
+
+	"github.com/vanedaltro/termite/bindings/go/tui/tuitest"
+	"github.com/vanedaltro/termite/bindings/go/tui/ui"
+)
+
+type Player struct{ ui.App }
+
+func NewPlayer() *Player { return &Player{} }
+
+func TestPlayer(t *testing.T) {
+{sample}
+}
+'''
+
+# C and C++
+
+[[sample]]
+page = "docs/accessibility.md"
+lang = "c"
+contains = "termite_document_announce"
+wrap = '''
+#include "termite_authoring.h"
+void sample(TermiteDocument document) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/async.md"
+lang = "c"
+contains = "termite_post(waker"
+wrap = '''
+#include "termite.h"
+void sample(TermiteHandle session) {
+{sample}
+}
+'''
+
+[[sample]]
+page = "docs/accessibility.md"
+lang = "cpp"
+contains = "with_name(\"Play\")"
+wrap = '''
+#include "termite.hpp"
+#include "termite_authoring.hpp"
+using namespace termite::authoring;
+void sample(termite::Session &session) {
+{sample}
+}
+'''
+
+# Python
+
+[[sample]]
+page = "docs/accessibility.md"
+lang = "python"
+contains = "app.reduced_motion"
+wrap = '''
+from termite_tui.app import App
+app: App
+{sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "class Status(Widget)"
+wrap = '''
+from termite_tui.app import Widget, reactive
+{sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "class Dial(CustomWidget)"
+wrap = '''
+from termite_tui.app import reactive
+from termite_tui.widgets import Canvas, CustomEvent, CustomWidget
+{sample}
+
+    value = reactive(0)
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "TabbedContent.TabActivated"
+wrap = '''
+from termite_tui.app import App, on
+from termite_tui.widgets import Button, Input, TabbedContent
+class Sample(App):
+    {sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "Binding(\"ctrl+s\""
+wrap = '''
+from termite_tui.app import App, Binding
+class Sample(App):
+    {sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "class Confirm(ModalScreen)"
+wrap = '''
+from termite_tui.app import App, ComposeResult, ModalScreen
+from termite_tui.widgets import Button, Label
+self: App
+{sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "push_screen_wait"
+wrap = '''
+from termite_tui.app import App, ModalScreen, on, work
+from termite_tui.widgets import Button
+class Confirm(ModalScreen): ...
+class Sample(App):
+    {sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "yield Static(\"────\""
+wrap = '''
+from termite_tui.app import ComposeResult
+from termite_tui.widgets import Button, Static
+def compose() -> ComposeResult:
+    {sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "class Weather(App)"
+wrap = '''
+import asyncio
+from termite_tui.app import on
+from termite_tui.widgets import Input, Label
+{sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "get_current_worker()"
+wrap = '''
+from termite_tui.app import App, get_current_worker, work
+from termite_tui.widgets import Label
+def heavy_step(step: int) -> None: ...
+class Sample(App):
+    {sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "pilot.wait_for_workers()"
+wrap = '''
+from termite_tui.app import App, reactive
+class Counter(App):
+    count = reactive(0)
+{sample}
+'''
+
+[[sample]]
+page = "docs/python-apps.md"
+lang = "python"
+contains = "app.headless(size=(40, 6))"
+wrap = '''
+from termite_tui.app import App, reactive
+class Counter(App):
+    count = reactive(0)
+{sample}
+'''
+
+[[sample]]
+page = "docs/testing.md"
+lang = "python"
+contains = "assert_accessibility_snapshot"
+wrap = '''
+from termite_tui.app import App
+async def sample(app: App) -> None:
+    {sample}
+'''
+
+[[sample]]
+page = "docs/text-handling.md"
+lang = "python"
+contains = "set_bidi"
+wrap = '''
+from termite_tui import Session
+session: Session
+{sample}
+'''

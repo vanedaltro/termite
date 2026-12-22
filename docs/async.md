@@ -302,7 +302,8 @@ with Session(headless=True, columns=40, rows=3) as session:
     waker = session.waker()
     threading.Thread(target=lambda: waker.post_json(1, {"rows": 3})).start()
     session.poll(30_000)                     # returns when the post arrives
-    print(session.poll_posted().json())      # {'rows': 3}
+    if (message := session.poll_posted()) is not None:
+        print(message.json())                # {'rows': 3}
 ```
 
 Go's `Session.Waker()` returns a `*Waker` whose `Wake` and `Post` are safe

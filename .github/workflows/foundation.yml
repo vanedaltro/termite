@@ -439,6 +439,13 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.88.0
         run: python3 tests/verify_cookbook_bindings.py --race
+      - name: Compile every code sample in the guides
+        # Type-checks only, so one platform is enough.
+        if: runner.os == 'Linux'
+        env:
+          RUSTUP_TOOLCHAIN: 1.88.0
+          LUAC: luac5.4
+        run: MYPY="$RUNNER_TEMP/mypy/bin/mypy" python3 tests/verify_doc_samples.py
       - name: Drive the Python app counter in a pseudo-terminal
         env:
           TERM: xterm-256color

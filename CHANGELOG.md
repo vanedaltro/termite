@@ -8,6 +8,12 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Added
+
+- CI compiles the code samples in the guides and READMEs against the
+  current API in Rust, Go, C, C++ and Python, and checks the syntax of the
+  Lua, JSON and TOML ones (`just doc-samples`).
+
 ### Changed
 
 - CI no longer pulls images from Docker Hub, which refused anonymous pulls
