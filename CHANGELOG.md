@@ -8,11 +8,21 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-22
+
+The second release candidate for 1.0. It fixes one bug in the browser
+transport, whose version 1 is frozen from 1.0; the public API of every
+language is the same as in 1.0.0-rc.1, and the C ABI stays at 1.150. The
+Python package and the Lua rock are `1.0.0rc2`.
+
 ### Added
 
 - CI compiles the code samples in the guides and READMEs against the
   current API in Rust, Go, C, C++ and Python, and checks the syntax of the
   Lua, JSON and TOML ones (`just doc-samples`).
+- The Lua rock is on luarocks.org, from 0.7.0: `luarocks install termite-tui
+  VERSION TERMITE_DIR=<prefix>`. Name the version, because LuaRocks also
+  picks release candidates.
 
 ### Changed
 
@@ -1864,7 +1874,8 @@ through one Rust runtime and its C, C++, Python, Go and Lua bindings, at C ABI
 - The Go binding no longer aborts with "non-Go code set up signal handler
   without SA_ONSTACK flag" when the terminal is resized.
 
-[Unreleased]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/vanedaltro/termite/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/vanedaltro/termite/compare/v0.7.0...v1.0.0-rc.1
 [0.7.0]: https://github.com/vanedaltro/termite/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/vanedaltro/termite/compare/v0.5.0...v0.6.0
