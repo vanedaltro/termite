@@ -17,6 +17,13 @@ operations, so clients built against an older 1.x ABI keep working.
   images (`public.ecr.aws/docker/library/…`), and `cargo-deny` runs from
   its prebuilt binary instead of the Docker-based action.
 
+### Fixed
+
+- The browser transport's `refresh` and `disconnect` messages now reject
+  keys they do not define, like every other version 1 message, with
+  `400 invalid browser message`. They used to ignore extra keys. The
+  bundled page never sent any, so it is unaffected.
+
 ## [1.0.0-rc.1] - 2026-12-16
 
 The first release candidate for 1.0. The API is the one 1.0.0 will ship:
