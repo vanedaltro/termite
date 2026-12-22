@@ -448,7 +448,8 @@ release never changes it.
 | `0.6.0` | 1.150 |
 | `0.7.0` | 1.150 |
 | `1.0.0-rc.1` | 1.150 |
-| `1.0.0-rc.2` (unreleased) | 1.150 |
+| `1.0.0-rc.2` | 1.150 |
+| `1.0.0-rc.3` (unreleased) | 1.150 |
 
 Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
 is not planned for the 1.x releases. `tests/verify_docs.py` checks that

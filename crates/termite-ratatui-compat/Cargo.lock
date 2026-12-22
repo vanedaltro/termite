@@ -898,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "termite-render"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "serde",
  "unicode-bidi",
@@ -909,7 +909,7 @@ dependencies = [
 
 [[package]]
 name = "termite-tui"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "crossterm",
  "csscolorparser",

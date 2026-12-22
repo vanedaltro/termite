@@ -178,6 +178,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build and package the library in Alpine
         run: |
+          packaging/scripts/docker-pull-retry.sh "$ALPINE"
           docker run --rm -v "$PWD:/work" -w /work "$ALPINE" sh -c \
               'apk add --no-cache bash >/dev/null && packaging/scripts/linux-container-build.sh c-archive "$0" "$1" dist' \
               "${{ matrix.target }}" "$VERSION"
@@ -371,6 +372,7 @@ jobs:
           # official images (Docker Hub refused anonymous pulls).
           for image in public.ecr.aws/docker/library/python:3.11-alpine \
                        public.ecr.aws/docker/library/python:3.13-alpine; do
+              packaging/scripts/docker-pull-retry.sh "$image"
               # Rust's unwinder needs libgcc_s, which musllinux allows wheels to expect.
               docker run --rm -v "$PWD:/work" -w /work "$image" sh -c \
                   'apk add --no-cache bash libgcc >/dev/null && tests/verify_python_wheel.sh wheels/*.whl python3'
@@ -710,6 +712,12 @@ jobs:
           LUAROCKS_API_KEY: ${{ secrets.LUAROCKS_API_KEY }}
           PUBLISH_LUAROCKS: ${{ vars.PUBLISH_LUAROCKS }}
         run: |
+          # `luarocks upload` needs a JSON library, which the luarocks package
+          # does not bring. Installed before the dry-run exit so that a dry
+          # run checks it too, with the interpreter luarocks runs on.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks lua-dkjson >/dev/null
+          lua=$(sed -n '1s/^#! *//p' "$(command -v luarocks)")
+          $lua -e 'require("dkjson")'
           if [ "$RELEASE" != true ]; then
               echo "::notice::Dry run: not uploading termite-tui-$PACKAGE_VERSION-1.rockspec to luarocks.org"
               exit 0
@@ -718,5 +726,4 @@ jobs:
               echo "::notice::LuaRocks upload skipped: it needs the LUAROCKS_API_KEY secret and PUBLISH_LUAROCKS=true"
               exit 0
           fi
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -qq && sudo apt-get install -y -qq luarocks >/dev/null
           luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$PACKAGE_VERSION-1.rockspec"

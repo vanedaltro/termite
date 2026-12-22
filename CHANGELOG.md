@@ -8,6 +8,13 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow uploads the Lua rock: it installs the JSON library
+  `luarocks upload` needs. The 1.0.0rc2 rock was uploaded by hand.
+- The release workflow waits and tries again when the registry refuses to
+  serve an Alpine image.
+
 ## [1.0.0-rc.2] - 2026-12-22
 
 The second release candidate for 1.0. It fixes one bug in the browser
