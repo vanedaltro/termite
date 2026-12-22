@@ -304,7 +304,9 @@ entries) and runs the chosen one.
 type Confirm struct{ *ui.ModalScreen }
 
 func (c *Confirm) Compose(b *ui.Composer) { ... }
+```
 
+```go
 app.PushScreen(&Confirm{ui.NewModalScreen()}, func(result any) { ... })
 screen.Dismiss("yes")                  // or app.PopScreen("yes")
 ```

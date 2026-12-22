@@ -229,6 +229,11 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   (see the [stability policy](docs/stability.md#deprecation)).
 - **README snippets are real files.** Each quick-start snippet in the README
   must match its source file byte for byte; `just snippets` checks this.
+- **Code samples in the guides compile.** `just doc-samples` type-checks
+  every Rust, Go, C, C++ and Python block in `docs/` and the READMEs against
+  this checkout, and checks the syntax of the Lua, JSON and TOML ones; the
+  `consumers` CI job runs it. A sample that is a fragment needs an entry in
+  `tests/doc-samples.toml` with the imports and the function around it.
 
 ## Writing reliable tests
 

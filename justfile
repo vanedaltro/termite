@@ -141,6 +141,11 @@ snippets:
 docs-check:
     python3 tests/verify_docs.py
 
+# Compile the code samples in the guides (every language, or the ones named: rust, go, c, cpp, python, lua, data).
+[group('quality')]
+doc-samples *languages:
+    python3 tests/verify_doc_samples.py {{ languages }}
+
 # Check that the crates and the Python package share one version.
 [group('quality')]
 version-check:
