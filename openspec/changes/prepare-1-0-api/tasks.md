@@ -323,6 +323,9 @@ Work packages:
 - [ ] 5.4 Hold one release cycle. Any snapshot diff is a release blocker.
   Bug fixes ship as `1.0.0-rc.N` only when the drift checks show no API
   difference.
+  `1.0.0-rc.2` carries one fix, the browser transport's `refresh` and
+  `disconnect` rejecting unknown keys (#113). The snapshots,
+  `termite.symbols` and the headers are identical to `v1.0.0-rc.1`.
 - [ ] 5.5 Publish `1.0.0`. It is the last RC with only the version changed.
   Set the 1.x patch policy in `SECURITY.md` and `docs/stability.md`, and
   archive this change.
