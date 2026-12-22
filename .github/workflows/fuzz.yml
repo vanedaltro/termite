@@ -10,6 +10,7 @@ name: Fuzz
 #
 # Reports are symbolized with the runner's llvm-symbolizer, so crash and
 # leak stacks name functions and lines.
+# fuzz/lsan.supp lists the third-party leaks they ignore.
 #
 # A manual run can reproduce one committed input instead of fuzzing: set
 # `target` and `input` (a path relative to the repository root); `minimize`
@@ -56,19 +57,7 @@ jobs:
         run: |
           rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
           cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
-          # Rust's llvm-tools component has no llvm-symbolizer; use the
-          # runner's LLVM, installing it if the image has none.
-          symbolizer="$(ls /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$symbolizer" ]; then
-            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q llvm
-            symbolizer="$(command -v llvm-symbolizer)"
-          fi
-          "$symbolizer" --version
-          # ASan and LSan (which runs inside ASan) read these.
-          echo "ASAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
-          echo "LSAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
-          echo "ASAN_OPTIONS=symbolize=1" >> "$GITHUB_ENV"
-          echo "LSAN_OPTIONS=symbolize=1" >> "$GITHUB_ENV"
+          fuzz/setup-sanitizers.sh
       - name: Reproduce ${{ github.event.inputs.input }}
         if: github.event.inputs.input != ''
         env:
