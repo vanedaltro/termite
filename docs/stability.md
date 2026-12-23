@@ -448,7 +448,8 @@ release never changes it.
 | `0.7.0` | 1.150 |
 | `1.0.0-rc.1` | 1.150 |
 | `1.0.0-rc.2` | 1.150 |
-| `1.0.0` (unreleased) | 1.150 |
+| `1.0.0` | 1.150 |
+| `1.1.0` (unreleased) | 1.150 |
 
 Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
 is not planned for the 1.x releases. `tests/verify_docs.py` checks that
@@ -669,7 +670,7 @@ deprecated item keeps working until then, and the changelog lists it under
 ### The deprecation schedule to 1.0
 
 The 1.0 API review
-([`openspec/changes/prepare-1-0-api`](../openspec/changes/prepare-1-0-api/design.md))
+([`openspec/changes/archive/2026-12-23-prepare-1-0-api`](../openspec/changes/archive/2026-12-23-prepare-1-0-api/design.md))
 made the last breaking changes in two minor releases, 0.6.0 and 0.7.0:
 
 | Release | What happens |
@@ -800,7 +801,7 @@ The steps:
 
 The maintainer accepted the review's recommendation for every decision
 (D-1 to D-30 in the
-[design](../openspec/changes/prepare-1-0-api/design.md#decisions-for-the-maintainer)):
+[design](../openspec/changes/archive/2026-12-23-prepare-1-0-api/design.md#decisions-for-the-maintainer)):
 
 | Decision | Outcome |
 | --- | --- |

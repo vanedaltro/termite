@@ -699,7 +699,9 @@ jobs:
     # secret and the PUBLISH_LUAROCKS=true variable are set; otherwise it
     # explains why it skipped, so dry runs show the setting.
     needs: [version, packaging, github-release]
-    if: ${{ !cancelled() && needs.packaging.result == 'success' && (needs.github-release.result == 'success' || needs.github-release.result == 'skipped') }}
+    # A tag release waits for the GitHub release: `github-release` is also
+    # skipped when a build job fails, and nothing may be uploaded then.
+    if: ${{ !cancelled() && needs.packaging.result == 'success' && (needs.github-release.result == 'success' || (needs.github-release.result == 'skipped' && needs.version.outputs.release != 'true')) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -728,4 +730,13 @@ jobs:
               echo "::notice::LuaRocks upload skipped: it needs the LUAROCKS_API_KEY secret and PUBLISH_LUAROCKS=true"
               exit 0
           fi
-          luarocks upload --api-key="$LUAROCKS_API_KEY" "termite-tui-$PACKAGE_VERSION-1.rockspec"
+          rockspec="termite-tui-$PACKAGE_VERSION-1.rockspec"
+          # A re-run finds the version already there. That is fine only when
+          # it is the same file.
+          mkdir published
+          if (cd published && luarocks download --rockspec termite-tui "$PACKAGE_VERSION-1"); then
+              cmp "published/$rockspec" "$rockspec"
+              echo "::notice::$rockspec is already on luarocks.org"
+              exit 0
+          fi
+          luarocks upload --api-key="$LUAROCKS_API_KEY" "$rockspec"
