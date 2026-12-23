@@ -8,7 +8,7 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-22
+## [1.0.0] - 2026-12-23
 
 The first stable release. The public API of every language is the one of the
 release candidates, and from here it follows the
