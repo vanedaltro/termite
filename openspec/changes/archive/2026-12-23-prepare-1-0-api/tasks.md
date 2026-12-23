@@ -320,14 +320,18 @@ Work packages:
   the tag (the `api-drift` job passed on 647448ee), and the
   `cargo-semver-checks` baseline is the latest `v*` tag
   (`git describe`), so it is `v1.0.0-rc.1` from here.
-- [ ] 5.4 Hold one release cycle. Any snapshot diff is a release blocker.
+- [x] 5.4 Hold one release cycle. Any snapshot diff is a release blocker.
   Bug fixes ship as `1.0.0-rc.N` only when the drift checks show no API
   difference.
   `1.0.0-rc.2` carries one fix, the browser transport's `refresh` and
   `disconnect` rejecting unknown keys (#113). The snapshots,
   `termite.symbols` and the headers are identical to `v1.0.0-rc.1`.
   Tagged on 4fda6605 and published on 2026-12-22 (crates.io, PyPI
-  `1.0.0rc2`, GitHub prerelease, Go tag, LuaRocks `1.0.0rc2`).
-- [ ] 5.5 Publish `1.0.0`. It is the last RC with only the version changed.
+  `1.0.0rc2`, GitHub prerelease, Go tag, LuaRocks `1.0.0rc2`). The
+  maintainer ended the cycle on 2026-12-22, before the manual terminal and
+  screen-reader checks.
+- [x] 5.5 Publish `1.0.0`. It is the last RC with only the version changed.
   Set the 1.x patch policy in `SECURITY.md` and `docs/stability.md`, and
   archive this change.
+  Tagged on 9876ce42 and published on 2026-12-23 (crates.io, PyPI, GitHub
+  release, Go tag, LuaRocks).

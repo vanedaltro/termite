@@ -8,6 +8,12 @@ operations, so clients built against an older 1.x ABI keep working.
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow uploads the Lua rock only after the GitHub release
+  exists, and a re-run accepts a rock that is already published with the same
+  contents.
+
 ## [1.0.0] - 2026-12-23
 
 The first stable release. The public API of every language is the one of the

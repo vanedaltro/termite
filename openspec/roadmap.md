@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. 0.7.0 is the last 0.x release, and 1.0.0 is the first stable one. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
+Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) covers the work up to Milestone 11 and 1.0.0, the first stable release, published on 2026-12-23. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 
@@ -53,7 +53,7 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | Delivered |
 | H. Hardening and distribution | Every release | 7 | Continuous |
 | 10. Text handling and accessibility | 0.5.0 (planned for 0.6.0) | 8 and 9 | Delivered |
-| 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | In progress (1.0.0 prepared) |
+| 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | Complete (1.0.0) |
 
 Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9 and 10 shipped together in 0.5.0. Milestone 10's manual checks are listed in its section. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
 
@@ -208,7 +208,7 @@ Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9
 - **Exit:** 1.0.0 is published after a release candidate with no API changes for one release cycle; every page on the website and in `docs/` is checked against the released behaviour.
   - **Delivered, docs audit against 0.5.0:** README.md, CONTRIBUTING.md, SECURITY.md, every `docs/` page and every website page were read against the 0.5.0 code, justfile, workflows and release, and the drift was fixed (the stability policy's current ABI, Go module tags, platform tiers and release steps; statuses that predated Milestones 9 and 10; recipe and demo lists). [`tests/verify_docs.py`](../tests/verify_docs.py) (`just docs-check`, in `just verify` and the website CI job) now fails on a missing recipe, `TERMITE_*` name, path, link or heading anchor, `cargo run` example or package, an ABI newer than the library's, a stale current ABI or a named-feature table that differs from the runtime. The check has to pass again against the 1.0 release candidate. [OpenSpec](changes/archive/2026-12-09-audit-docs-against-0-5/tasks.md)
   - **Delivered through 1.0.0-rc.1, 1.0 API review and freeze plan:** six reviews of the public surface at 0.6.0 (Rust `termite-tui`, `termite-render` and packaging, the C ABI and scene protocol, Python, Go, and C++, C authoring and Lua), merged into 33 verified findings (9 blockers, 21 should-fix, 3 nice-to-have), the 1.0 freeze scope for each language, a deprecation plan, the release candidate process and 30 decisions, all accepted by the maintainer ([recorded decisions](../docs/stability.md#decisions-recorded-for-10)). 0.6.0 made the breaking changes that needed no deprecation and started the deprecations; 0.7.0 removed every 0.6 deprecation and made the remaining breaking changes; 1.0.0-rc.1 removed the two 0.7 deprecations. The release candidate entry conditions are met and `main` is at 1.0.0-rc.1.
-  - **Next, release candidate:** tag `v1.0.0-rc.1` (a GitHub prerelease, PyPI and LuaRocks version `1.0.0rc1`), commit the drift baselines from that tag, hold one release cycle with no API difference, then publish 1.0.0 and set the 1.x patch policy ([steps toward 1.0](../docs/stability.md#toward-10), tasks 5.2 to 5.5 of the [OpenSpec change](changes/prepare-1-0-api/tasks.md)). This docs review against 1.0.0-rc.1 is part of the exit condition. [OpenSpec](changes/prepare-1-0-api/design.md)
+  - **Delivered, 1.0.0:** `v1.0.0-rc.1` (2026-12-16) and `v1.0.0-rc.2` (2026-12-22) had no API differences, and 1.0.0 was published on 2026-12-23 with the 1.x patch policy in SECURITY.md. The manual checks in graphical terminals and with screen readers are still pending.
 
 ## Review and release checks
 
