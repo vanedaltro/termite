@@ -105,7 +105,7 @@ regions depend on the selected profile and terminal support. Use
 ## Real terminals and fuzzing
 
 The quick start, gallery, image fallback and system monitor run in tmux,
-GNU Screen and xterm.js (in Chromium) on every push. Windows Terminal, Kitty,
+GNU Screen and xterm.js (in Chromium) on every pull request. Windows Terminal, Kitty,
 iTerm2, WezTerm and Alacritty follow a manual release checklist; the results
 table records each run. Eight cargo-fuzz targets cover the scene protocol,
 chart values, stylesheets, terminal input, Markdown, syntax highlighting,

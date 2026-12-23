@@ -3,7 +3,7 @@
 The cookbook holds starter apps: small, complete programs you copy and make
 your own. The Rust starters are
 [cargo-generate](https://github.com/cargo-generate/cargo-generate)
-templates that become standalone crates depending on `termite-tui` 0.7,
+templates that become standalone crates depending on `termite-tui` 1.0,
 with a README, headless snapshot tests and a CI workflow for Linux, macOS
 and Windows. The [Python and Go starters](#python-and-go-starters) are
 single files for `pipx run` and small modules for `go run`, each with a

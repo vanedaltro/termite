@@ -91,7 +91,7 @@ deviation.
 | tmux | 3.8, macOS 26 arm64 (local) | Quick start, gallery, image fallback and system monitor passed | `feat/fuzzing-real-terminals` |
 | GNU Screen | 4.00.03, macOS 26 arm64 (local) | Quick start and gallery passed | `feat/fuzzing-real-terminals` |
 | xterm.js | 5.5.0 in Chromium (Playwright 1.58.2), macOS 26 arm64 (local) | Quick start, gallery, image fallback and system monitor passed | `feat/fuzzing-real-terminals` |
-| tmux, GNU Screen, xterm.js | Ubuntu 24.04 packages, CI | Runs on every push in the `real-terminals` job | — |
+| tmux, GNU Screen, xterm.js | Ubuntu 24.04 packages, CI | Runs on every pull request in the `real-terminals` job | — |
 
 ## Text width measurements
 
