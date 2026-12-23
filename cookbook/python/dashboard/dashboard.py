@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["termite-tui>=0.7"]
+# dependencies = ["termite-tui>=1.0"]
 # ///
 """A monitoring dashboard: live gauges, history sparklines and a service table.
 

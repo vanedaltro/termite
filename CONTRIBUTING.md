@@ -146,9 +146,9 @@ Patch releases come from the `release/X.Y` maintenance branches; the
 [stability policy](docs/stability.md#release-process) has the details.
 When `main` moves to the next version, add its row to the release-to-ABI
 table in the [stability policy](docs/stability.md#the-c-abi)
-(`just docs-check` fails without it). The 1.0 release candidates follow the
-[steps toward 1.0](docs/stability.md#toward-10): their API snapshots become
-the baselines that 1.x is checked against.
+(`just docs-check` fails without it). The API snapshots of the
+[1.0 release candidates](docs/stability.md#toward-10) are the baselines
+that 1.x is checked against.
 
 ## How changes are specified
 
@@ -185,7 +185,7 @@ archived into `openspec/specs/` once delivered. Run `just spec` to validate.
   `crates/termite-ffi/termite.symbols`. A pull request that changes it
   commits the regenerated snapshots (`just api-snapshots`) and lists the
   change in `CHANGELOG.md`: additions under "Added", and a removal or
-  changed signature under "Changed" with the migration. During the 1.0
+  changed signature under "Changed" with the migration. During a
   release candidate cycle any snapshot difference is a release blocker.
 - **New public types can grow.** A public enum, or a struct with public
   fields, gets `#[non_exhaustive]` and is built through `Default`, a

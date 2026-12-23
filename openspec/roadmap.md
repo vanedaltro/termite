@@ -1,6 +1,6 @@
 # Termite development roadmap
 
-Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. 0.7.0 is the last 0.x release, and 1.0.0-rc.1 is the first 1.0 release candidate. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
+Milestones 1–10 are complete (Milestones 9 and 10 shipped in 0.5.0); the [adoption roadmap](#adoption-roadmap) lists what comes next, Milestone 11 and the 1.0 release. 0.7.0 is the last 0.x release, and 1.0.0 is the first stable one. **Milestone 6, the feature-parity release,** removed Ratatui from every Termite dependency profile and verified the documented terminal UI capabilities of Textual 8.2.8 through all six language APIs. The [feature-parity change](changes/archive/2026-12-02-specify-upstream-feature-parity/proposal.md) defines the scope, and its [pinned inventory](changes/archive/2026-12-02-specify-upstream-feature-parity/feature-inventory.md) links each capability to its acceptance cases.
 
 ## Delivered milestones
 
@@ -53,7 +53,7 @@ Each milestone below starts as its own OpenSpec change, with a proposal, design,
 | 9. Rust immediate mode and third-party widgets | 0.5.0 | 7 | Delivered |
 | H. Hardening and distribution | Every release | 7 | Continuous |
 | 10. Text handling and accessibility | 0.5.0 (planned for 0.6.0) | 8 and 9 | Delivered |
-| 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | In progress (1.0.0-rc.1 prepared) |
+| 11. Documentation, stability and 1.0 | 1.0.0 | 8–10 and H | In progress (1.0.0 prepared) |
 
 Milestones 8 to 10 are delivered: Milestone 8 shipped in 0.4.0, and Milestones 9 and 10 shipped together in 0.5.0. Milestone 10's manual checks are listed in its section. The H track has no API dependencies, so fuzzing, benchmarks and extra build targets can proceed alongside it.
 

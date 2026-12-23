@@ -27,8 +27,8 @@ delete that line and fetch the published module and the C library it links
 
 ```sh
 go mod edit -dropreplace github.com/vanedaltro/termite/bindings/go
-eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v0.7.0)"
-go get github.com/vanedaltro/termite/bindings/go@v0.7.0
+eval "$(go run github.com/vanedaltro/termite/bindings/go/cmd/termite-install@v1.0.0)"
+go get github.com/vanedaltro/termite/bindings/go@v1.0.0
 go run .
 ```
 

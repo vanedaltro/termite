@@ -5,13 +5,12 @@ numbered, what counts as a breaking change in each language layer, how the C
 ABI and the scene protocol evolve, which Rust toolchains and platforms are
 supported, how features are deprecated and how releases are made.
 
-Termite is pre-1.0: 0.7.0 is the last 0.x release, and the 1.0 release
-candidates follow it. The rules below already apply to every release, with
-the pre-1.0 exception for minor versions described in
-[Versions before 1.0](#versions-before-10). The 1.0 release turns them into
-a long-term commitment: [The 1.0 freeze](#the-10-freeze) lists the surface
-it covers, [Checking the API](#checking-the-api) the CI checks that hold
-it in place, and [Toward 1.0](#toward-10) the release candidate process.
+From 1.0.0 the rules below are a long-term commitment:
+[The 1.0 freeze](#the-10-freeze) lists the surface it covers and
+[Checking the API](#checking-the-api) the CI checks that hold it in place.
+Earlier releases followed the same rules, with the exception for minor
+versions described in [Versions before 1.0](#versions-before-10);
+[Toward 1.0](#toward-10) records the release candidate process.
 
 ## What is versioned
 
@@ -58,9 +57,9 @@ Every published package follows [Semantic Versioning 2.0](https://semver.org/):
 ### Versions before 1.0
 
 Cargo and pip treat `0.x` minor versions as incompatible with each other, and
-Termite uses that room: a `0.x` minor release (`0.4` to `0.5`) may contain
+Termite used that room: a `0.x` minor release (`0.4` to `0.5`) could contain
 breaking changes. Each one is listed in the changelog under "Changed" with
-the code that has to change. Patch releases of a `0.x` line follow the full
+the code that has to change. Patch releases of a `0.x` line followed the full
 patch rule above, so `termite-tui = "0.4"` never breaks on `cargo update`.
 
 ### Rust: what counts as breaking
@@ -449,7 +448,7 @@ release never changes it.
 | `0.7.0` | 1.150 |
 | `1.0.0-rc.1` | 1.150 |
 | `1.0.0-rc.2` | 1.150 |
-| `1.0.0-rc.3` (unreleased) | 1.150 |
+| `1.0.0` (unreleased) | 1.150 |
 
 Termite 1.0 continues ABI 1 from the minor of its release candidate; ABI 2
 is not planned for the 1.x releases. `tests/verify_docs.py` checks that
@@ -581,7 +580,7 @@ These checks run in CI, so an API change is visible in review instead of
 being found by users. Each one fails with a diff and the command that
 regenerates its baseline. A change to a baseline is a reviewed change: a
 removal or a changed signature is breaking and needs its changelog entry,
-and during the release candidate cycle any difference is a release
+and during a release candidate cycle any difference is a release
 blocker.
 
 | Check | What it compares | Where it runs | Regenerate |
@@ -723,16 +722,19 @@ entry.
 ## Release process
 
 **Branches.** `main` carries the next release; its version is the next
-unreleased version (for example `1.0.0-rc.1` after 0.7.0). Each released
+unreleased version (for example 1.1.0 after 1.0.0). Each released
 minor line has a maintenance branch, `release/X.Y` (for example
-`release/0.4`), created from the `vX.Y.0` tag when the first patch is
+`release/1.0`), created from the `vX.Y.0` tag when the first patch is
 needed. Fixes land on `main` first and are cherry-picked to the maintenance
 branch; when that is not possible, the branch gets its own fix and `main`
 gets the equivalent change, as with 0.4.1.
 
-**Which lines get patches.** Before 1.0, only the latest released minor line
-receives patch releases (see the [security policy](../SECURITY.md)). The
-policy for 1.x lines will be set with the 1.0 release.
+**Which lines get patches.** Only the latest released 1.x minor line receives
+patch releases, for bugs and security alike (see the
+[security policy](../SECURITY.md)). When `1.(N+1).0` is released, `1.N.x`
+stops: a 1.x minor is backward compatible, so upgrading is the fix. The 0.x
+lines and the release candidates get no patches after 1.0.0. How long the
+last 1.x line is patched after 2.0 will be decided before 2.0 is released.
 
 **Cutting a release.**
 
