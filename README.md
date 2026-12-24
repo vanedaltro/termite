@@ -13,6 +13,19 @@ on [docs.rs](https://docs.rs/termite-tui)),
 [C++](https://vanedaltro.github.io/termite/api/cpp/index.html), and a
 [search](https://vanedaltro.github.io/termite/search.html) over all of it.
 
+## Install
+
+| Language | Install |
+| --- | --- |
+| Rust | `cargo add termite-tui` (imported as `termite`; Rust 1.88 or later) |
+| Python | `pip install termite-tui` (Python 3.11 or later; the wheel includes the C library) |
+| Go | `go get github.com/vanedaltro/termite/bindings/go@latest`, plus the C library |
+| C and C++ | A prebuilt library from the [latest release](https://github.com/vanedaltro/termite/releases/latest), or the Homebrew formula or vcpkg port attached to it |
+| Lua | `luarocks install termite-tui TERMITE_DIR=<prefix>`, with the C library installed at that prefix |
+
+The [installation guide](docs/install.md) has the steps for each language,
+including how to get the C library for Go and Lua.
+
 ## Quick start
 
 A view is a tree of keyed nodes. Submit it to a session, draw, and poll for
@@ -449,48 +462,16 @@ viewer, a form wizard and a monitoring dashboard, as single-file
 
 **1.0.0: the first stable release.** From here the public API of every language follows semantic versioning: a 1.x release adds to it and never breaks it ([stability policy](docs/stability.md)). The API is the one of the release candidates, and the C ABI stays at 1.150. Upgrading from 0.7 needs a change only if you use the two deprecated Rust aliases removed in 1.0.0-rc.1. See the [changelog](CHANGELOG.md).
 
-**1.0.0-rc.2: the second release candidate.** It fixes one bug: the browser transport's `refresh` and `disconnect` messages now reject unknown keys, like the other messages. The API is unchanged from 1.0.0-rc.1. See the [changelog](CHANGELOG.md).
+Earlier releases, each described in the [changelog](CHANGELOG.md):
 
-**1.0.0-rc.1: the first release candidate.** The API is the one 1.0.0 will ship; a candidate changes only to fix bugs. It removes the two Rust aliases deprecated in 0.7 (`widget_api::Role` and `ImmediateTerminal::next_event_async`). See the [changelog](CHANGELOG.md).
-
-**0.7.0: the last breaking release before 1.0.** Everything deprecated in 0.6 is removed, `Color` names the sixteen ANSI colors (`Color::White` and `Color::Cyan` now mean ANSI 7 and 6), `termite-render` types are opaque or `#[non_exhaustive]`, the scene protocol rejects unknown keys, Lua `parent` is 1-based and Python needs 3.11. Each change is listed with its migration in the [changelog](CHANGELOG.md).
-
-**0.6.0: ready for 1.0.** The API is prepared for the 1.0 freeze: growable Rust types are `#[non_exhaustive]`, every language has a defined public surface checked in CI, errors carry details in every language, and deprecated APIs warned before 0.7 removed them. Upgrading from 0.5 needs small changes, each listed with its migration in the [changelog](CHANGELOG.md). New [cookbook starters](docs/cookbook.md) in Rust, Python and Go, and the website has API references for every language with search. See the [stability policy](docs/stability.md) for the road to 1.0.
-
-**Milestone 10 (0.5.0): text handling and accessibility.** Width profiles, bidirectional text, line breaking, word movement, the screen-reader mode and the new palettes are opt-in.
-
-- Unicode text: grapheme clusters everywhere text is measured, wrapped or edited, width profiles with a terminal probe and fallback table, cluster-aware editing with opt-in word movement, and opt-in UAX #14 line breaking ([text handling guide](docs/text-handling.md)).
-- Bidirectional text: opt-in reordering of Arabic, Hebrew and Persian lines, a `direction` property and visual caret movement ([bidi](docs/text-handling.md#bidirectional-text)).
-- Input methods: inline preedit in fields and editors, from the Kitty keyboard protocol in terminals and from the browser's input method in the browser and WebAssembly page ([input methods](docs/text-handling.md#input-methods)).
-- Accessibility: a semantic tree, a terminal screen-reader mode, an ARIA mirror in the browser and WebAssembly painter, high-contrast and colourblind palettes, contrast checks and full reduced-motion coverage, in all six languages ([accessibility guide](docs/accessibility.md)). The manual screen-reader audit is still pending.
-
-**Milestone 9 (0.5.0): immediate mode and third-party widgets.**
-
-- [Immediate mode in Rust](#immediate-mode-in-rust): `ImmediateTerminal::draw(|frame| ...)` with a cell `Buffer`, `Layout` constraints and immediate widgets, plus a [Ratatui porting guide](docs/porting-from-ratatui.md).
-- A semver-stable [widget contract](#third-party-widgets), a `cargo generate` template and two example widget crates; Python, Go and C publish widgets as scene-protocol `custom` nodes (ABI 1.138).
-- [Benchmarks](#benchmarks) against Ratatui and Textual, with a 15% regression gate on every pull request.
-
-**Hardening and distribution (0.5.0).**
-
-- Prebuilt C libraries and wheels for Linux Arm64 and musl, Intel macOS and Windows on Arm, each with a pkg-config file.
-- A Homebrew formula, a vcpkg overlay port and a LuaRocks rockspec attached to each release, and `termite-install` for Go ([prebuilt packages](docs/install.md#prebuilt-packages)).
-- Eight cargo-fuzz targets ([fuzzing guide](docs/fuzzing.md)), checks in tmux, GNU Screen and xterm.js on every push ([terminal compatibility](docs/terminal-compatibility.md)), and `just preflight`.
-
-**Milestone 8 (0.4.0): idiomatic Python, Go and async runtimes.**
-
-- [`termite_tui.app`](#python-apps-with-termite_tuiapp): Textual-style Python apps with widgets, stylesheets, reactive attributes, workers and `run_test` pilots.
-- The [Go `ui` package](#go-apps-with-tuiui) with the same model.
-- A [wakeable event loop](#drive-it-from-async-code-and-other-threads) with an OS wait handle and a `tokio` feature.
-
-**Milestone 7 (0.3.0): dashboard plots, Windows and Intel macOS.**
-
-- Histograms, stacked and grouped bars, heatmaps, candlesticks, box plots, pie charts, axes, annotations, crosshair, zoom and pan, and big text.
-- Native Windows support and a universal2 macOS wheel.
+- **0.7 and 0.6:** the last breaking changes before 1.0, and a defined public API in every language. Read these sections if you upgrade from 0.5 or 0.6.
+- **0.5:** [text handling](docs/text-handling.md) for grapheme clusters, bidirectional text and input methods; [accessibility](docs/accessibility.md), whose manual screen-reader audit is still pending; [immediate mode in Rust](#immediate-mode-in-rust); [third-party widgets](#third-party-widgets); and [prebuilt packages](docs/install.md#prebuilt-packages).
+- **0.4:** [Python apps](#python-apps-with-termite_tuiapp), [Go apps](#go-apps-with-tuiui) and a [wakeable event loop](#drive-it-from-async-code-and-other-threads).
+- **0.3:** dashboard plots, native Windows support and Intel macOS wheels.
 
 Milestone 6 covered the terminal UI feature catalog of Textual 8.2.8; the
 [support matrix](docs/support-matrix.md) links each feature to its checks.
-The [roadmap](openspec/roadmap.md) lists what comes next: the 1.0
-stability work in Milestone 11.
+The [roadmap](openspec/roadmap.md) records what each milestone delivered.
 
 ## Screenshot gallery
 
@@ -910,7 +891,7 @@ On macOS with Homebrew Lua 5.4, set `LUA` to the interpreter in that formula's
 `bin` directory, `LUA_PKG_CONFIG=lua`, and `PKG_CONFIG_PATH` to its
 `lib/pkgconfig` directory.
 
-The examples also run in real terminal software on every push: tmux, GNU
+The examples also run in real terminal software on every pull request: tmux, GNU
 Screen and xterm.js in Chromium (`just real-terminals`). Graphical terminals
 follow a [manual release checklist](docs/terminal-compatibility.md). Eight
 [fuzz targets](docs/fuzzing.md) cover the scene protocol, stylesheets,
